@@ -115,15 +115,16 @@ def _exposed_data(_source: ReportSource, issues: list[Issue]) -> AttackPath | No
     if not hits:
         return None
     total = sum(i.count for i in hits)
+    worst = min(hits, key=lambda i: severity_rank(i.severity))
     return AttackPath(
         key="exposed_data",
-        title="Source, configuration or backup files are served",
+        title="Source, configuration, backup or debug content is served",
         detail=(
             f"{total} location{'s' if total != 1 else ''} "
-            f"{'return' if total != 1 else 'returns'} source, configuration "
-            "or backup content."
+            f"{'return' if total != 1 else 'returns'} source, configuration, "
+            "backup, log or debug content."
         ),
-        severity=Severity.HIGH.value,
+        severity=worst.severity,
         evidence=[i.name for i in hits[:5]],
         assets=_assets(hits),
         count=total,
