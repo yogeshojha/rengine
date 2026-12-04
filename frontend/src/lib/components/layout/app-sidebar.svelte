@@ -8,6 +8,7 @@
 	import { projectsStore } from '$lib/stores/projects.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { whatsNewStore } from '$lib/stores/whats-new.svelte';
+	import { liveScans } from '$lib/stores/live-scans.svelte';
 	import { bountyVocabulary } from '$lib/stores/bounty-vocabulary.svelte';
 	import { sidebarLayout } from '$lib/stores/sidebar-layout.svelte';
 	import { Feature } from '$lib/config/features';
@@ -33,7 +34,8 @@
 
 	$effect(() => {
 		const id = projectsStore.activeProject?.id;
-		if (id) untrack(() => void whatsNewStore.fetch(id));
+		const finished = liveScans.completedTick > 0;
+		if (id) untrack(() => void whatsNewStore.fetch(id, finished));
 	});
 
 	$effect(() => {
