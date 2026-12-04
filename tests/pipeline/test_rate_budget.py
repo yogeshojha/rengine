@@ -64,6 +64,6 @@ def test_no_headers_reports_nothing():
     assert unreadable_headers(None) == []
 
 
-@pytest.mark.parametrize(("rate", "size"), [(None, SHARD_SIZE), (150, 21), (5, 1)])
+@pytest.mark.parametrize(("rate", "size"), [(None, SHARD_SIZE), (150, 10), (5, 1)])
 def test_a_wafw00f_shard_holds_about_one_second_of_the_rate(rate, size: int):
     assert shard_size(rate) == size

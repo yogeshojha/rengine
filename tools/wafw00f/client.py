@@ -33,8 +33,8 @@ def unreadable_headers(headers: dict[str, str] | None) -> list[str]:
 
 DEFAULT_CONCURRENCY = 6
 SHARD_SIZE = 25
-# normal request, combined attack, then the generic checks
-REQUESTS_PER_URL = 7
+# measured on v2.4.2 with -a: 7 for a root that answers, 14 when every path redirects
+REQUESTS_PER_URL = 14
 
 
 class Wafw00fError(Exception):
