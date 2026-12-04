@@ -409,6 +409,17 @@
 		if (n >= 1 && n <= tabs.length) setTab(tabs[n - 1]);
 	}
 
+	let adoptedFor: string | null = null;
+
+	function adoptProject(id: string, projectId: string) {
+		adoptedFor = id;
+		if (projectsStore.activeProject?.id === projectId) return;
+		const owner = projectsStore.projects.find((p) => p.id === projectId);
+		if (!owner) return;
+		programsLoaded = false;
+		projectsStore.setActiveProject(owner);
+	}
+
 	async function fetchTarget() {
 		const id = targetId;
 		isLoading = true;
@@ -782,6 +793,13 @@
 
 	$effect(() => {
 		if (target && untrack(hasPendingEnrichment) && !pollTimer) untrack(startPolling);
+	});
+
+	$effect(() => {
+		const owner = target?.project_id;
+		const id = targetId;
+		if (!owner || !projectsStore.projects.length || adoptedFor === id) return;
+		untrack(() => adoptProject(id, owner));
 	});
 
 	$effect(() => {
