@@ -152,7 +152,13 @@ class TelegramListener:
         stopper = asyncio.create_task(stop.wait())
         try:
             while not stop.is_set():
-                cfg, token = await self._config()
+                try:
+                    cfg, token = await self._config()
+                except Exception as exc:
+                    self._note_error(type(exc).__name__)
+                    await self._publish(True)
+                    await self._sleep(stop, CONFIG_REFRESH_SECONDS)
+                    continue
                 if not cfg.enabled or not token:
                     if self._api is not None:
                         logger.info("telegram listener stopped by configuration")

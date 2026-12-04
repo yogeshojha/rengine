@@ -16,12 +16,20 @@ DATABASE_UNAVAILABLE = (
     "The database did not respond. Check that the db service is running."
 )
 
-_server_settings = {"application_name": f"{APP_NAME}-api"}
 
-if settings.DB_IDLE_TX_TIMEOUT > 0:
-    _server_settings["idle_in_transaction_session_timeout"] = str(
-        settings.DB_IDLE_TX_TIMEOUT * 1000
-    )
+def connect_args(role: str) -> dict:
+    """asyncpg arguments that bound the connect, every statement and an idle transaction."""
+    server = {"application_name": f"{APP_NAME}-{role}"}
+    if settings.DB_IDLE_TX_TIMEOUT > 0:
+        server["idle_in_transaction_session_timeout"] = str(
+            settings.DB_IDLE_TX_TIMEOUT * 1000
+        )
+    return {
+        "server_settings": server,
+        "timeout": CONNECT_TIMEOUT_SECONDS,
+        "command_timeout": COMMAND_TIMEOUT_SECONDS,
+    }
+
 
 engine = create_async_engine(
     settings.database_url,
@@ -32,11 +40,7 @@ engine = create_async_engine(
     pool_timeout=settings.DB_POOL_TIMEOUT,
     pool_recycle=settings.DB_POOL_RECYCLE,
     pool_pre_ping=True,
-    connect_args={
-        "server_settings": _server_settings,
-        "timeout": CONNECT_TIMEOUT_SECONDS,
-        "command_timeout": COMMAND_TIMEOUT_SECONDS,
-    },
+    connect_args=connect_args("api"),
 )
 
 async_db_session = async_sessionmaker(
