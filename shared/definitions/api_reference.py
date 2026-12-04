@@ -22,7 +22,6 @@ REFERENCE_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 GROUP_ORDER: tuple[str, ...] = tuple(name for name, _ in REFERENCE_GROUPS)
 
-EXAMPLE_BASE_URL = "https://rengine.example.com"
 EXAMPLE_KEY_VARIABLE = "RENGINE_KEY"
 EXAMPLE_VALUE = "…"
 # body fields shown in an example when the body requires none
@@ -64,13 +63,13 @@ def variable(name: str, before: str = "") -> str:
 PROJECT_VARIABLE = variable(PROJECT_PARAMETER)
 
 
-def curl(method: str, path: str, query: list[str], body: Any) -> str:
-    """A curl request to the example base URL, path variables as shell variables."""
+def curl(method: str, path: str, query: list[str], body: Any, base: str) -> str:
+    """A curl request to the base URL, path variables as shell variables."""
     pieces = path.split("/")
     for i, piece in enumerate(pieces):
         if piece.startswith("{") and piece.endswith("}"):
             pieces[i] = variable(piece[1:-1], pieces[i - 1] if i else "")
-    url = EXAMPLE_BASE_URL + "/".join(pieces)
+    url = base + "/".join(pieces)
     if query:
         url = f"{url}?{'&'.join(query)}"
     lines = ["curl" + ("" if method == "GET" else f" -X {method}") + f' "{url}"']
@@ -81,8 +80,8 @@ def curl(method: str, path: str, query: list[str], body: Any) -> str:
     return " \\\n  ".join(lines)
 
 
-def first_request(prefix: str) -> str:
+def first_request(prefix: str, base: str) -> str:
     method, path, body = FIRST_REQUEST
     return curl(
-        method, prefix + path, [f"{PROJECT_PARAMETER}={PROJECT_VARIABLE}"], body
+        method, prefix + path, [f"{PROJECT_PARAMETER}={PROJECT_VARIABLE}"], body, base
     )

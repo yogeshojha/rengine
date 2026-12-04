@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.api.deps import route_facts, served_routes
-from app.config import API_V1_PREFIX
+from app.config import API_V1_PREFIX, settings
 from shared.definitions.access_keys import AccessKeyLevel, KeyRule, key_rule
 from shared.definitions.api_reference import (
     EXAMPLE_FIELDS,
@@ -156,7 +156,7 @@ def _operation(
         access=LEVELS[rule],
         parameters=parameters,
         example=body,
-        curl=curl(method, path, query, body),
+        curl=curl(method, path, query, body, settings.ui_base_url),
     )
 
 

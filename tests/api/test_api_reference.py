@@ -12,7 +12,7 @@ from fastapi import FastAPI
 
 from app.api.deps import route_facts, served_routes
 from app.api.router import router as api_router
-from app.config import API_V1_PREFIX
+from app.config import API_V1_PREFIX, settings
 from app.main import app
 from app.services import api_reference
 from shared.definitions.access_keys import (
@@ -23,7 +23,6 @@ from shared.definitions.access_keys import (
     key_rule,
 )
 from shared.definitions.api_reference import (
-    EXAMPLE_BASE_URL,
     EXAMPLE_KEY_VARIABLE,
     FIRST_REQUEST,
     GROUP_ORDER,
@@ -43,6 +42,8 @@ from tests.api.test_access_keys import (  # noqa: F401
 )
 
 pytestmark = pytest.mark.api
+
+BASE_URL = settings.ui_base_url
 
 MIN_OPERATIONS = 50
 MAX_OPERATIONS = 80
@@ -118,10 +119,10 @@ def test_every_example_is_a_curl_request(operations):
             assert "-X" not in tokens
         else:
             assert tokens[tokens.index("-X") + 1] == op.method
-        url = next(t for t in tokens if t.startswith(EXAMPLE_BASE_URL))
+        url = next(t for t in tokens if t.startswith(BASE_URL))
         path = re.escape(op.path)
         pattern = re.sub(r"\\\{[^}]+\\\}", r"\\$[A-Z_]+", path)
-        assert re.fullmatch(re.escape(EXAMPLE_BASE_URL) + pattern + r"(\?.*)?", url)
+        assert re.fullmatch(re.escape(BASE_URL) + pattern + r"(\?.*)?", url)
         required = [
             p.name for p in op.parameters if p.location == "query" and p.required
         ]
@@ -148,7 +149,7 @@ def test_a_path_variable_is_named_after_its_collection(operations, method, path,
     op = next(
         o for o in operations if (o.method, o.path) == (method, API_V1_PREFIX + path)
     )
-    assert f"{EXAMPLE_BASE_URL}{API_V1_PREFIX}{url}" in op.curl
+    assert f"{BASE_URL}{API_V1_PREFIX}{url}" in op.curl
 
 
 def test_the_first_request_is_the_references_request(operations):
@@ -156,7 +157,7 @@ def test_the_first_request_is_the_references_request(operations):
     op = next(
         o for o in operations if (o.method, o.path) == (method, API_V1_PREFIX + path)
     )
-    first = first_request(API_V1_PREFIX)
+    first = first_request(API_V1_PREFIX, BASE_URL)
     assert first.split(" \\\n  ")[:-1] == op.curl.split(" \\\n  ")[:-1]
     tokens = shlex.split(first.replace("\\\n", " "))
     assert json.loads(tokens[-1]) == body

@@ -198,7 +198,7 @@ async def test_a_key_is_shown_once_and_authenticates_as_its_owner(api, flush_onl
     assert body["prefix"] == secret[: len("rngkey_") + 8]
     assert body["access"] == "read"
     assert body["expires_at"] is not None
-    assert body["first_request"] == first_request(API_V1_PREFIX)
+    assert body["first_request"] == first_request(API_V1_PREFIX, settings.ui_base_url)
     stored = await flush_only.scalar(
         select(AccessKey).where(AccessKey.id == body["id"])
     )

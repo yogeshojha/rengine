@@ -54,6 +54,15 @@ describe('requestFor', () => {
 		);
 	});
 
+	it('replaces the origin the server wrote, once', () => {
+		const sent = requestFor(
+			'curl -X POST "http://10.0.0.5:8080/api/v1/notes" \\\n  -d \'{"url": "https://other.example/x"}\'',
+			'https://r.example'
+		);
+		expect(sent).toContain('"https://r.example/api/v1/notes"');
+		expect(sent).toContain('"https://other.example/x"');
+	});
+
 	it('fills the open project and keeps the variable without one', () => {
 		expect(requestFor(curl, 'https://r.example', 'p1')).toContain('?project_id=p1"');
 		expect(requestFor(curl, 'https://r.example', null)).toContain('?project_id=$PROJECT_ID"');

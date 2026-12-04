@@ -14,7 +14,7 @@ import {
 	expiryDays,
 	expiryValue
 } from './access-keys';
-import { EXAMPLE_BASE_URL, EXAMPLE_KEY_VARIABLE, PROJECT_VARIABLE } from './api-reference';
+import { EXAMPLE_KEY_VARIABLE, PROJECT_VARIABLE } from './api-reference';
 
 describe('access key vocabulary', () => {
 	it('matches shared/definitions/access_keys.py', () => {
@@ -30,7 +30,6 @@ describe('access key vocabulary', () => {
 		expect(EXPIRY_DAYS).toEqual([30, 90, 365, null]);
 		expect(DEFAULT_EXPIRY_DAYS).toBe(90);
 		expect(LIMIT_DETAIL).toBe('An account holds at most 20 access keys.');
-		expect(EXAMPLE_BASE_URL).toBe('https://rengine.example.com');
 		expect(EXAMPLE_KEY_VARIABLE).toBe('RENGINE_KEY');
 		expect(PROJECT_VARIABLE).toBe('$PROJECT_ID');
 	});

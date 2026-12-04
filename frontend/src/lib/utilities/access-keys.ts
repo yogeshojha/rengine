@@ -1,5 +1,5 @@
 import { EXPIRY_LABELS } from '$lib/config/access-keys';
-import { EXAMPLE_BASE_URL, PROJECT_VARIABLE } from '$lib/config/api-reference';
+import { PROJECT_VARIABLE } from '$lib/config/api-reference';
 import type { AccessKey, ReferenceOperation } from '$lib/types/access-key';
 import {
 	expiresSoon,
@@ -24,9 +24,11 @@ export function keyExpiry(
 	return { label: `in ${plural(days, 'day')}`, tone: 'soon' };
 }
 
+const REQUEST_ORIGIN = /"https?:\/\/[^/"]+/;
+
 /** A server-built request sent to this origin, in the open project when one is given. */
 export function requestFor(curl: string, origin: string, projectId?: string | null): string {
-	const sent = curl.replace(EXAMPLE_BASE_URL, origin);
+	const sent = curl.replace(REQUEST_ORIGIN, `"${origin}`);
 	return projectId ? sent.replaceAll(PROJECT_VARIABLE, projectId) : sent;
 }
 

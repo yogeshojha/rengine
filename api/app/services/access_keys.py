@@ -10,7 +10,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import API_V1_PREFIX
+from app.config import API_V1_PREFIX, settings
 from app.core.ratelimit import record_failure, too_many_attempts
 from shared.definitions.access_keys import (
     ACCESS_KEY_PREFIX,
@@ -140,7 +140,7 @@ async def create_key(
     return AccessKeyCreated(
         **read(key).model_dump(),
         key=secret,
-        first_request=first_request(API_V1_PREFIX),
+        first_request=first_request(API_V1_PREFIX, settings.ui_base_url),
     )
 
 
