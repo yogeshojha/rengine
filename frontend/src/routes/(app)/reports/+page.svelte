@@ -6,7 +6,7 @@
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
-	import { ScrollArea } from '$lib/components/ui/scroll-area';
+	import SectionTabs from '$lib/components/section-tabs.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as InputGroup from '$lib/components/ui/input-group';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
@@ -72,6 +72,31 @@
 
 	const projectId = $derived(projectsStore.activeProject?.id ?? '');
 	const stale = $derived(!!projectId && reportsStore.rowsProjectId !== projectId);
+	const tabs = $derived([
+		{
+			value: 'reports',
+			label: 'Reports',
+			icon: FileTextIcon,
+			count: stale ? null : reportsStore.reports.length
+		},
+		{
+			value: 'templates',
+			label: 'Templates',
+			icon: LayoutTemplateIcon,
+			count: reportsStore.templates.length
+		},
+		{ value: 'themes', label: 'Themes', icon: PaletteIcon, count: reportCatalog.themes.length },
+		{
+			value: 'typefaces',
+			label: 'Typefaces',
+			icon: TypeIcon,
+			count: reportCatalog.catalog?.fonts.length
+		},
+		{ value: 'branding', label: 'Branding', icon: StampIcon }
+	]);
+	const tabHasAction = $derived(
+		activeTab === 'templates' || activeTab === 'themes' || activeTab === 'typefaces'
+	);
 	const isAdmin = $derived(auth.user?.is_superuser ?? false);
 	const scanFilter = $derived(page.url.searchParams.get('scan') ?? undefined);
 	const targetFilter = $derived(page.url.searchParams.get('target') ?? undefined);
@@ -281,6 +306,38 @@
 
 <svelte:head><title>{pageTitle(routeLabels.reports)}</title></svelte:head>
 
+{#snippet tabActions()}
+	{#if activeTab === 'templates'}
+		<LoadingButton
+			variant="outline"
+			size="sm"
+			loading={creatingTemplate}
+			loadingLabel="Creating"
+			disabled={!projectId || !reportCatalog.catalog}
+			onclick={newTemplate}
+		>
+			<PlusIcon class="size-3.5" />
+			New template
+		</LoadingButton>
+	{:else}
+		<Hint text={isAdmin ? null : 'Editable by administrators'}>
+			{#snippet child(props)}
+				<span {...props} class="inline-flex">
+					<Button
+						variant="outline"
+						size="sm"
+						disabled={!isAdmin}
+						onclick={() => (activeTab === 'themes' ? (uploadOpen = true) : (fontUploadOpen = true))}
+					>
+						<UploadIcon class="size-3.5" />
+						{activeTab === 'themes' ? 'Upload theme' : 'Upload typeface'}
+					</Button>
+				</span>
+			{/snippet}
+		</Hint>
+	{/if}
+{/snippet}
+
 <div class="flex flex-col gap-6">
 	<PageHeader
 		title={routeLabels.reports}
@@ -311,83 +368,7 @@
 			}
 		}
 	>
-		<div class="flex flex-wrap items-center justify-between gap-3 border-b">
-			<ScrollArea orientation="horizontal" class="w-full max-w-full self-end sm:w-fit">
-				<Tabs.List variant="line" class="h-10 w-max min-w-full justify-start">
-					<Tabs.Trigger value="reports" class="flex-none px-3">
-						<FileTextIcon class="size-4" />
-						Reports
-						{#if reportsStore.reports.length && !stale}
-							<span class="text-xs text-muted-foreground tabular-nums"
-								>{reportsStore.reports.length}</span
-							>
-						{/if}
-					</Tabs.Trigger>
-					<Tabs.Trigger value="templates" class="flex-none px-3">
-						<LayoutTemplateIcon class="size-4" />
-						Templates
-						{#if reportsStore.templates.length}
-							<span class="text-xs text-muted-foreground tabular-nums"
-								>{reportsStore.templates.length}</span
-							>
-						{/if}
-					</Tabs.Trigger>
-					<Tabs.Trigger value="themes" class="flex-none px-3">
-						<PaletteIcon class="size-4" />
-						Themes
-						{#if reportCatalog.themes.length}
-							<span class="text-xs text-muted-foreground tabular-nums"
-								>{reportCatalog.themes.length}</span
-							>
-						{/if}
-					</Tabs.Trigger>
-					<Tabs.Trigger value="typefaces" class="flex-none px-3">
-						<TypeIcon class="size-4" />
-						Typefaces
-						{#if reportCatalog.catalog?.fonts.length}
-							<span class="text-xs text-muted-foreground tabular-nums"
-								>{reportCatalog.catalog.fonts.length}</span
-							>
-						{/if}
-					</Tabs.Trigger>
-					<Tabs.Trigger value="branding" class="flex-none px-3">
-						<StampIcon class="size-4" />
-						Branding
-					</Tabs.Trigger>
-				</Tabs.List>
-			</ScrollArea>
-
-			{#if activeTab === 'templates'}
-				<LoadingButton
-					variant="outline"
-					size="sm"
-					loading={creatingTemplate}
-					loadingLabel="Creating"
-					disabled={!projectId || !reportCatalog.catalog}
-					onclick={newTemplate}
-				>
-					<PlusIcon class="size-3.5" />
-					New template
-				</LoadingButton>
-			{:else if activeTab === 'themes' || activeTab === 'typefaces'}
-				<Hint text={isAdmin ? null : 'Editable by administrators'}>
-					{#snippet child(props)}
-						<span {...props} class="inline-flex">
-							<Button
-								variant="outline"
-								size="sm"
-								disabled={!isAdmin}
-								onclick={() =>
-									activeTab === 'themes' ? (uploadOpen = true) : (fontUploadOpen = true)}
-							>
-								<UploadIcon class="size-3.5" />
-								{activeTab === 'themes' ? 'Upload theme' : 'Upload typeface'}
-							</Button>
-						</span>
-					{/snippet}
-				</Hint>
-			{/if}
-		</div>
+		<SectionTabs {tabs} actions={tabHasAction ? tabActions : null} />
 
 		{#if reportCatalog.loadError && (activeTab === 'templates' || activeTab === 'themes' || activeTab === 'typefaces')}
 			<LoadNotice sections={['Report catalog']} busy={catalogRetrying} onRetry={retryCatalog} />

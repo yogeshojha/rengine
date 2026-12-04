@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHeader from '$lib/components/page-header.svelte';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { page } from '$app/state';
 	import { goto, replaceState } from '$app/navigation';
@@ -914,8 +915,8 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="flex flex-col gap-4">
-	<h1 class="sr-only">{routeLabels['whats-new']}</h1>
+<div class="flex flex-col gap-6">
+	<PageHeader title={routeLabels['whats-new']} />
 
 	<Card.Root class="gap-0 overflow-clip py-0">
 		{#if !(error && !feed && tab !== NewTab.VISUAL)}
@@ -1044,6 +1045,7 @@
 					onChange={(v) => (minDistance = v)}
 				/>
 				<Button
+					size="sm"
 					variant={silentOnly ? 'secondary' : 'outline'}
 					class="text-xs font-normal"
 					aria-pressed={silentOnly}

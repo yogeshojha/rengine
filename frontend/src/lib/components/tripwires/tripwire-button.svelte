@@ -170,6 +170,7 @@
 							<Button
 								{...props}
 								variant="outline"
+								size="sm"
 								class={klass}
 								aria-label="Tripwire on this query"
 							>

@@ -186,10 +186,11 @@
 
 		<div class="flex items-center justify-end gap-3">
 			{#if dirty}<span class="text-xs text-muted-foreground">Unsaved changes</span>{/if}
-			<Button variant="outline" disabled={!dirty} onclick={() => (discardOpen = true)}>
+			<Button size="sm" variant="outline" disabled={!dirty} onclick={() => (discardOpen = true)}>
 				Discard
 			</Button>
 			<LoadingButton
+				size="sm"
 				loading={saving}
 				loadingLabel="Saving"
 				disabled={!isAdmin || !dirty}

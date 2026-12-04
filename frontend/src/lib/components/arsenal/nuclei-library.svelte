@@ -619,6 +619,7 @@
 			{/if}
 			{#if onlyCallback}
 				<Button
+					size="sm"
 					variant="secondary"
 					aria-label="Clear the need a callback filter"
 					onclick={() => (onlyCallback = false)}
@@ -629,7 +630,7 @@
 			{/if}
 			<Button
 				variant="outline"
-				size="icon"
+				size="icon-sm"
 				class="ml-auto"
 				aria-label="Refresh"
 				onclick={() => {

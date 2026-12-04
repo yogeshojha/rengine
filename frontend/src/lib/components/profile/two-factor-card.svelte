@@ -8,6 +8,7 @@
 	import CopyButton from '$lib/components/copy-button.svelte';
 	import LoadingButton from '$lib/components/loading-button.svelte';
 	import FormField from '$lib/components/form-field.svelte';
+	import PanelHead from '$lib/components/panel-head.svelte';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import * as Alert from '$lib/components/ui/alert/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -17,7 +18,6 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { toast } from 'svelte-sonner';
-	import ShieldIcon from '@lucide/svelte/icons/shield';
 	import ShieldCheckIcon from '@lucide/svelte/icons/shield-check';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import CopyIcon from '@lucide/svelte/icons/copy';
@@ -211,32 +211,17 @@
 
 <svelte:window onbeforeunload={handleBeforeUnload} />
 
-<Card.Root>
-	<Card.Header>
-		<div class="flex items-center gap-2">
-			<div class="p-2 rounded-lg bg-primary/10">
-				<ShieldIcon class="w-5 h-5 text-primary" />
-			</div>
-			<div class="flex-1">
-				<div class="flex items-center gap-2">
-					<Card.Title>Two-factor authentication</Card.Title>
-					{#if !twoFactorLoading}
-						{#if twoFactorEnabled}
-							<Badge variant="secondary" class="h-5 text-xs px-2 border-0">Enabled</Badge>
-						{:else}
-							<Badge variant="secondary" class="h-5 text-xs px-2">Disabled</Badge>
-						{/if}
-					{/if}
-				</div>
-				<Card.Description>Require a time-based one-time code at login.</Card.Description>
-			</div>
-		</div>
-	</Card.Header>
-	<Card.Content class="space-y-4">
+<Card.Root class="gap-0 overflow-hidden py-0">
+	<PanelHead title="Two-factor authentication" description="A time-based one-time code at login">
+		{#if !twoFactorLoading}
+			<Badge variant="secondary">{twoFactorEnabled ? 'Enabled' : 'Disabled'}</Badge>
+		{/if}
+	</PanelHead>
+	<div class="space-y-4 p-5">
 		{#if twoFactorLoading}
 			<div class="space-y-2">
 				<Skeleton class="h-4 w-2/3" />
-				<Skeleton class="h-9 w-32" />
+				<Skeleton class="h-8 w-32" />
 			</div>
 		{:else if twoFactorEnabled && !setupOpen}
 			<div class="flex items-center gap-2 text-sm text-muted-foreground">
@@ -291,6 +276,7 @@
 					</Button>
 					<div class="flex items-center gap-2">
 						<LoadingButton
+							size="sm"
 							variant="destructive"
 							onclick={handleDisable}
 							loading={isDisabling}
@@ -300,6 +286,7 @@
 							Disable two-factor
 						</LoadingButton>
 						<Button
+							size="sm"
 							variant="ghost"
 							onclick={() => {
 								disableOpen = false;
@@ -314,6 +301,7 @@
 				</div>
 			{:else}
 				<Button
+					size="sm"
 					variant="outline"
 					class="text-destructive hover:text-destructive hover:bg-destructive/10"
 					onclick={() => {
@@ -339,7 +327,7 @@
 					</div>
 				</div>
 				<div class="flex flex-wrap items-center gap-2">
-					<Button variant="outline" onclick={copyBackupCodes}>
+					<Button size="sm" variant="outline" onclick={copyBackupCodes}>
 						{#if copiedBackup}
 							<CheckIcon class="size-4 text-foreground" />
 							Copied
@@ -348,11 +336,11 @@
 							Copy codes
 						{/if}
 					</Button>
-					<Button variant="outline" onclick={downloadBackupCodes}>
+					<Button size="sm" variant="outline" onclick={downloadBackupCodes}>
 						<DownloadIcon class="size-4" />
 						Download codes
 					</Button>
-					<Button onclick={handleDone}>Done</Button>
+					<Button size="sm" onclick={handleDone}>Done</Button>
 				</div>
 			{:else}
 				<div class="grid gap-6 sm:grid-cols-[auto_1fr] sm:items-start">
@@ -396,6 +384,7 @@
 						</FormField>
 						<div class="flex items-center gap-2 pt-1">
 							<LoadingButton
+								size="sm"
 								onclick={handleVerify}
 								loading={isVerifying}
 								loadingLabel="Verifying"
@@ -403,7 +392,9 @@
 							>
 								Verify and enable
 							</LoadingButton>
-							<Button variant="ghost" onclick={closeSetup} disabled={isVerifying}>Cancel</Button>
+							<Button size="sm" variant="ghost" onclick={closeSetup} disabled={isVerifying}
+								>Cancel</Button
+							>
 						</div>
 					</div>
 				</div>
@@ -432,6 +423,7 @@
 					{/snippet}
 				</FormField>
 				<LoadingButton
+					size="sm"
 					type="submit"
 					loading={isSettingUp}
 					loadingLabel="Preparing"
@@ -441,7 +433,7 @@
 				</LoadingButton>
 			</form>
 		{/if}
-	</Card.Content>
+	</div>
 </Card.Root>
 
 <UnsavedChangesDialog

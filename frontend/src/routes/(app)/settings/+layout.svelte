@@ -8,8 +8,8 @@
 	import CpuIcon from '@lucide/svelte/icons/cpu';
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
-	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import PageHeader from '$lib/components/page-header.svelte';
+	import SectionTabs from '$lib/components/section-tabs.svelte';
 	import {
 		ADMIN_SETTINGS,
 		ROUTES,
@@ -36,6 +36,13 @@
 	const sections = $derived(
 		SETTINGS_SECTIONS.filter((section) => isAdmin || !ADMIN_SETTINGS.includes(section))
 	);
+	const tabs = $derived(
+		sections.map((section) => ({
+			value: section,
+			label: routeLabels[section],
+			icon: ICONS[section]
+		}))
+	);
 	const active = $derived(
 		sections.find((section) => page.url.pathname.startsWith(ROUTES.settings(section))) ?? ''
 	);
@@ -44,30 +51,14 @@
 <div class="flex w-full flex-col gap-6">
 	<PageHeader title={routeLabels.settings} description="Instance-wide configuration" />
 
-	<div class="flex flex-wrap items-center justify-between gap-3 border-b">
-		<Tabs.Root
-			value={active}
-			onValueChange={(v) => {
-				if (v && v !== active) goto(ROUTES.settings(v as SettingsSection));
-			}}
-			class="min-w-0 self-end"
-		>
-			<ScrollArea orientation="horizontal" class="w-full sm:w-fit">
-				<Tabs.List variant="line" class="h-10 w-max justify-start">
-					{#each sections as section (section)}
-						{@const Icon = ICONS[section]}
-						<Tabs.Trigger value={section} class="flex-none px-3">
-							<Icon class="size-4" />
-							{routeLabels[section]}
-						</Tabs.Trigger>
-					{/each}
-				</Tabs.List>
-			</ScrollArea>
-		</Tabs.Root>
-		{#if settingsActions.snippet}
-			<div class="flex items-center gap-2">{@render settingsActions.snippet()}</div>
-		{/if}
-	</div>
+	<Tabs.Root
+		value={active}
+		onValueChange={(v) => {
+			if (v && v !== active) goto(ROUTES.settings(v as SettingsSection));
+		}}
+	>
+		<SectionTabs {tabs} actions={settingsActions.snippet} />
+	</Tabs.Root>
 
 	{@render children()}
 </div>

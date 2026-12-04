@@ -55,6 +55,7 @@
 	<Popover.Trigger>
 		{#snippet child({ props })}
 			<Button
+				size="sm"
 				{...props}
 				variant="outline"
 				class={selected.length ? 'border-primary/50 bg-primary/5' : ''}

@@ -5,7 +5,7 @@
 	import { page } from '$app/state';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
-	import { ScrollArea } from '$lib/components/ui/scroll-area';
+	import SectionTabs from '$lib/components/section-tabs.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
@@ -53,6 +53,14 @@
 		ReportTemplate,
 		SectionEntry
 	} from '$lib/types/report';
+
+	const TABS = [
+		{ value: 'sections', label: 'Sections', icon: ListOrderedIcon },
+		{ value: 'look', label: 'Look', icon: PaletteIcon },
+		{ value: 'branding', label: 'Branding', icon: StampIcon },
+		{ value: 'narrative', label: 'Narrative', icon: PenLineIcon },
+		{ value: 'document', label: 'Document', icon: FileTextIcon }
+	];
 
 	const templateId = $derived(page.params.id ?? '');
 	const projectId = $derived(projectsStore.activeProject?.id ?? '');
@@ -372,30 +380,7 @@
 		{/if}
 
 		<Tabs.Root value="sections">
-			<ScrollArea orientation="horizontal" class="w-full max-w-full border-b">
-				<Tabs.List variant="line" class="h-10 w-max justify-start">
-					<Tabs.Trigger value="sections" class="flex-none px-3">
-						<ListOrderedIcon class="size-4" />
-						Sections
-					</Tabs.Trigger>
-					<Tabs.Trigger value="look" class="flex-none px-3">
-						<PaletteIcon class="size-4" />
-						Look
-					</Tabs.Trigger>
-					<Tabs.Trigger value="branding" class="flex-none px-3">
-						<StampIcon class="size-4" />
-						Branding
-					</Tabs.Trigger>
-					<Tabs.Trigger value="narrative" class="flex-none px-3">
-						<PenLineIcon class="size-4" />
-						Narrative
-					</Tabs.Trigger>
-					<Tabs.Trigger value="document" class="flex-none px-3">
-						<FileTextIcon class="size-4" />
-						Document
-					</Tabs.Trigger>
-				</Tabs.List>
-			</ScrollArea>
+			<SectionTabs tabs={TABS} />
 
 			<div class="mt-6" inert={template.is_builtin}>
 				<Tabs.Content value="sections"><SectionList bind:sections /></Tabs.Content>

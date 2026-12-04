@@ -9,6 +9,7 @@
 	import FlameIcon from '@lucide/svelte/icons/flame';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import PageHeader from '$lib/components/page-header.svelte';
+	import SectionTabs from '$lib/components/section-tabs.svelte';
 	import NucleiLibrary from '$lib/components/arsenal/nuclei-library.svelte';
 	import WordlistLibrary from '$lib/components/arsenal/wordlist-library.svelte';
 	import ThreatIntelLibrary from '$lib/components/arsenal/threat-intel-library.svelte';
@@ -20,6 +21,12 @@
 		wordlists: { label: 'Wordlists', icon: WholeWordIcon, panel: WordlistLibrary },
 		'threat-intel': { label: 'Threat intel', icon: FlameIcon, panel: ThreatIntelLibrary }
 	};
+
+	const TABS = ARSENAL_TABS.map((tab) => ({
+		value: tab,
+		label: TAB_META[tab].label,
+		icon: TAB_META[tab].icon
+	}));
 
 	const DEFAULT_TAB = ARSENAL_TABS[0];
 	const validTabs = new Set<string>(ARSENAL_TABS);
@@ -57,17 +64,7 @@
 			if (v) activeTab = v as ArsenalTab;
 		}}
 	>
-		<div class="border-b">
-			<Tabs.List variant="line" class="h-10 justify-start">
-				{#each ARSENAL_TABS as tab (tab)}
-					{@const Icon = TAB_META[tab].icon}
-					<Tabs.Trigger value={tab} class="flex-none px-3">
-						<Icon class="size-4" />
-						{TAB_META[tab].label}
-					</Tabs.Trigger>
-				{/each}
-			</Tabs.List>
-		</div>
+		<SectionTabs tabs={TABS} />
 
 		{#each ARSENAL_TABS as tab (tab)}
 			{@const Panel = TAB_META[tab].panel}

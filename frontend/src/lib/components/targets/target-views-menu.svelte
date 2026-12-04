@@ -78,7 +78,7 @@
 <DropdownMenu.Root bind:open={menuOpen}>
 	<DropdownMenu.Trigger>
 		{#snippet child({ props })}
-			<Button {...props} variant="outline" aria-label="Views">
+			<Button size="sm" {...props} variant="outline" aria-label="Views">
 				<Bookmark class="h-4 w-4" />
 				<span class="hidden sm:inline">Views</span>
 			</Button>

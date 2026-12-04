@@ -245,7 +245,7 @@
 	</Toggle>
 
 	{#if activeCount > 0}
-		<Button variant="ghost" onclick={clearAll}>
+		<Button size="sm" variant="ghost" onclick={clearAll}>
 			<XIcon class="size-3.5" />
 			Clear
 			<Badge variant="secondary" class="h-5 px-1.5 text-xs tabular-nums">{activeCount}</Badge>

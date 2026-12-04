@@ -9,6 +9,7 @@
 	import ScanEyeIcon from '@lucide/svelte/icons/scan-eye';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import PageHeader from '$lib/components/page-header.svelte';
+	import SectionTabs from '$lib/components/section-tabs.svelte';
 	import RulesPanel from '$lib/components/interest/rules-panel.svelte';
 	import DismissedPanel from '$lib/components/interest/dismissed-panel.svelte';
 	import ExposuresTable from '$lib/components/scans/results/interesting/interesting-table.svelte';
@@ -25,6 +26,12 @@
 		rules: { label: 'Rules', icon: ListFilterIcon },
 		dismissed: { label: 'Dismissed', icon: EyeOffIcon }
 	};
+
+	const TABS = EXPOSURE_TABS.map((tab) => ({
+		value: tab,
+		label: TAB_META[tab].label,
+		icon: TAB_META[tab].icon
+	}));
 
 	const DEFAULT_TAB = EXPOSURE_TABS[0];
 	const validTabs = new Set<string>(EXPOSURE_TABS);
@@ -84,17 +91,7 @@
 			if (v) activeTab = v as ExposureTab;
 		}}
 	>
-		<div class="border-b">
-			<Tabs.List variant="line" class="h-10 justify-start">
-				{#each EXPOSURE_TABS as tab (tab)}
-					{@const Icon = TAB_META[tab].icon}
-					<Tabs.Trigger value={tab} class="flex-none px-3">
-						<Icon class="size-4" />
-						{TAB_META[tab].label}
-					</Tabs.Trigger>
-				{/each}
-			</Tabs.List>
-		</div>
+		<SectionTabs tabs={TABS} />
 
 		<Tabs.Content value="exposures" class="space-y-4">
 			{#if projectsStore.activeProject}

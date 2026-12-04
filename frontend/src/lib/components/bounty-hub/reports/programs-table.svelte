@@ -2,6 +2,7 @@
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import SearchX from '@lucide/svelte/icons/search-x';
 	import { Button } from '$lib/components/ui/button';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import Hint from '$lib/components/hint.svelte';
@@ -99,7 +100,12 @@
 {/snippet}
 
 {#if rows.length === 0}
-	<EmptyState title="No programs match" compact class="border-0 bg-transparent py-16" />
+	<EmptyState
+		icon={SearchX}
+		title="No programs match"
+		compact
+		class="border-0 bg-transparent py-16"
+	/>
 {:else}
 	<ScrollArea orientation="horizontal">
 		<div class="w-full min-w-[640px]" role="table" aria-label="Programs">

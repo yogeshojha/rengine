@@ -316,7 +316,7 @@
 						<SortMenu sorts={CVE_SORTS} sortKey={sort.key} sortDir={sort.dir} {onSort} />
 						<Button
 							variant="outline"
-							size="icon"
+							size="icon-sm"
 							aria-label="Refresh"
 							disabled={refreshing}
 							onclick={rerun}

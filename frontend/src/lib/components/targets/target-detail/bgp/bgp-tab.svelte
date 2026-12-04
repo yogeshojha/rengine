@@ -307,7 +307,7 @@
 							class="font-mono text-xs"
 						/>
 					</InputGroup.Root>
-					<Button variant="outline" class="ml-auto gap-1.5" onclick={copyPrefixes}>
+					<Button size="sm" variant="outline" class="ml-auto gap-1.5" onclick={copyPrefixes}>
 						{#if copiedPrefixes}
 							<Check class="size-3.5" /> Copied
 						{:else}

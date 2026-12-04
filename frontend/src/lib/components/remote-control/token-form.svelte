@@ -44,6 +44,7 @@
 					class="h-9 min-w-0 flex-1 font-mono text-xs"
 				/>
 				<LoadingButton
+					size="sm"
 					type="submit"
 					loading={remoteControl.isSaving}
 					loadingLabel="Checking"

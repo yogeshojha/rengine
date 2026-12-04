@@ -34,6 +34,7 @@
 	<Popover.Trigger>
 		{#snippet child({ props })}
 			<Button
+				size="sm"
 				{...props}
 				variant="outline"
 				disabled={inert}

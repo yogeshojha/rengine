@@ -197,7 +197,7 @@
 				filters={{}}
 			/>
 		{/if}
-		<Button variant="outline" size="icon" aria-label="Refresh" onclick={retry}>
+		<Button variant="outline" size="icon-sm" aria-label="Refresh" onclick={retry}>
 			<RefreshCw class="size-4 {loading ? 'animate-spin' : ''}" />
 		</Button>
 	</div>

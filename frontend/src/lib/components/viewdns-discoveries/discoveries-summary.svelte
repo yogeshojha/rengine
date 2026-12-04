@@ -438,6 +438,7 @@
 
 		{#if settled && pending.length > 0 && may(Feature.TARGETS)}
 			<Button
+				size="sm"
 				variant="outline"
 				class="w-full gap-2 text-sm"
 				disabled={adding.size > 0}

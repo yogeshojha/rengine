@@ -26,11 +26,11 @@
 <Empty.Root class={cn('border bg-muted/20', compact ? 'py-8' : 'py-20', className)}>
 	<Empty.Header>
 		{#if Icon}
-			<Empty.Media variant="icon" class={compact ? 'size-12' : 'size-16'}>
-				<Icon class={cn('text-muted-foreground', compact ? 'size-5' : 'size-7')} />
+			<Empty.Media variant="icon" class="size-12">
+				<Icon class="size-5 text-muted-foreground" />
 			</Empty.Media>
 		{/if}
-		<Empty.Title class={compact ? '' : 'text-lg font-semibold'}>{title}</Empty.Title>
+		<Empty.Title>{title}</Empty.Title>
 		{#if description}
 			<Empty.Description class="max-w-md">{description}</Empty.Description>
 		{/if}

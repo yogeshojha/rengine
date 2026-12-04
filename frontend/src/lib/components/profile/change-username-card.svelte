@@ -5,8 +5,8 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import LoadingButton from '$lib/components/loading-button.svelte';
+	import PanelHead from '$lib/components/panel-head.svelte';
 	import { toast } from 'svelte-sonner';
-	import UserIcon from '@lucide/svelte/icons/user';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import { formatDate } from '$lib/utilities/dates';
 	import { MIN_USERNAME_LENGTH } from '$lib/constants';
@@ -70,24 +70,16 @@
 	};
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<div class="flex items-center gap-2">
-			<div class="p-2 rounded-lg bg-primary/10">
-				<UserIcon class="w-5 h-5 text-primary" />
-			</div>
-			<div>
-				<Card.Title>Change username</Card.Title>
-			</div>
-		</div>
-	</Card.Header>
+<Card.Root class="gap-0 overflow-hidden py-0">
+	<PanelHead title="Change username" />
 	<form
+		class="p-5"
 		onsubmit={(e) => {
 			e.preventDefault();
 			handleUsernameChange();
 		}}
 	>
-		<Card.Content class="space-y-4">
+		<div class="flex max-w-md flex-col gap-4">
 			<div class="space-y-2">
 				<Label for="current-username">Current username</Label>
 				<Input
@@ -133,10 +125,9 @@
 					Username changed · {formatDate(usernameSavedAt.toISOString())}
 				</p>
 			{/if}
-		</Card.Content>
-		<Card.Footer class="pt-2">
 			<LoadingButton
-				class="w-full"
+				size="sm"
+				class="self-start"
 				type="submit"
 				loading={isChangingUsername}
 				loadingLabel="Changing"
@@ -144,6 +135,6 @@
 			>
 				Change username
 			</LoadingButton>
-		</Card.Footer>
+		</div>
 	</form>
 </Card.Root>

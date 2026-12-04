@@ -45,6 +45,7 @@
 	<Popover.Trigger>
 		{#snippet child({ props })}
 			<Button
+				size="sm"
 				{...props}
 				variant="outline"
 				class="max-w-64 justify-between text-xs font-normal {value ? '' : 'text-muted-foreground'}"

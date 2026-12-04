@@ -21,7 +21,12 @@
 	import FeaturePage from '$lib/components/feature-page.svelte';
 	import { may } from '$lib/utilities/features';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
-	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
+	import SectionTabs from '$lib/components/section-tabs.svelte';
+	import PanelHead from '$lib/components/panel-head.svelte';
+	import type { IconComponent } from '$lib/config/icons';
+	import UserIcon from '@lucide/svelte/icons/user';
+	import ShieldCheckIcon from '@lucide/svelte/icons/shield-check';
+	import KeyRoundIcon from '@lucide/svelte/icons/key-round';
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import SidebarItems from '$lib/components/layout/sidebar-items.svelte';
@@ -37,6 +42,17 @@
 	import CircleSlashIcon from '@lucide/svelte/icons/circle-slash';
 	import { formatDate } from '$lib/utilities/dates';
 	import { getInitials } from '$lib/utilities/strings';
+
+	const TAB_ICONS: Record<ProfileTab, IconComponent> = {
+		account: UserIcon,
+		'two-factor': ShieldCheckIcon,
+		'access-keys': KeyRoundIcon
+	};
+	const TABS = PROFILE_TABS.map((value) => ({
+		value,
+		label: PROFILE_TAB_LABELS[value],
+		icon: TAB_ICONS[value]
+	}));
 
 	const tab = $derived.by((): ProfileTab => {
 		const asked = page.url.searchParams.get('tab');
@@ -57,40 +73,31 @@
 
 <svelte:head><title>{pageTitle(routeLabels.profile)}</title></svelte:head>
 
+{#snippet keyActions()}
+	<Button variant="outline" size="sm" href={ROUTES.apiReference}>
+		<BookOpenIcon class="size-4" />
+		{routeLabels['api-reference']}
+	</Button>
+	{#if may(Feature.API_ACCESS)}
+		<Hint text={full ? LIMIT_DETAIL : null}>
+			{#snippet child(props)}
+				<span {...props}>
+					<Button size="sm" disabled={full} onclick={() => (creating = true)}>
+						<PlusIcon class="size-4" />
+						New key
+					</Button>
+				</span>
+			{/snippet}
+		</Hint>
+	{/if}
+{/snippet}
+
 <div class="flex w-full flex-col gap-6">
 	<PageHeader title={routeLabels.profile} />
 
-	<div class="flex flex-wrap items-center justify-between gap-3 border-b">
-		<Tabs.Root value={tab} onValueChange={(v) => v && show(v)} class="min-w-0 self-end">
-			<ScrollArea orientation="horizontal" class="w-full sm:w-fit">
-				<Tabs.List variant="line" class="h-10 w-max justify-start">
-					{#each PROFILE_TABS as t (t)}
-						<Tabs.Trigger value={t} class="flex-none px-3">{PROFILE_TAB_LABELS[t]}</Tabs.Trigger>
-					{/each}
-				</Tabs.List>
-			</ScrollArea>
-		</Tabs.Root>
-		{#if tab === 'access-keys'}
-			<div class="flex items-center gap-2">
-				<Button variant="outline" size="sm" href={ROUTES.apiReference}>
-					<BookOpenIcon class="size-4" />
-					{routeLabels['api-reference']}
-				</Button>
-				{#if may(Feature.API_ACCESS)}
-					<Hint text={full ? LIMIT_DETAIL : null}>
-						{#snippet child(props)}
-							<span {...props}>
-								<Button size="sm" disabled={full} onclick={() => (creating = true)}>
-									<PlusIcon class="size-4" />
-									New key
-								</Button>
-							</span>
-						{/snippet}
-					</Hint>
-				{/if}
-			</div>
-		{/if}
-	</div>
+	<Tabs.Root value={tab} onValueChange={(v) => v && show(v)}>
+		<SectionTabs tabs={TABS} actions={tab === 'access-keys' ? keyActions : null} />
+	</Tabs.Root>
 
 	{#if tab === 'access-keys'}
 		<FeaturePage feature={Feature.API_ACCESS}>
@@ -99,45 +106,40 @@
 	{:else if tab === 'two-factor'}
 		<TwoFactorCard />
 	{:else}
-		<Card.Root class="overflow-hidden">
-			<Card.Content class="pt-0">
-				<div>
-					<div class="flex items-center gap-4">
-						<Avatar.Root class="size-14 rounded-md border">
-							<Avatar.Fallback
-								class="rounded-md bg-primary text-primary-foreground text-lg font-semibold"
-							>
-								{getInitials(auth.user?.username || 'U')}
-							</Avatar.Fallback>
-						</Avatar.Root>
+		<Card.Root class="gap-0 overflow-hidden py-0">
+			<div class="flex items-center gap-4 px-5 py-4">
+				<Avatar.Root class="size-10 rounded-md border">
+					<Avatar.Fallback
+						class="rounded-md bg-primary text-sm font-semibold text-primary-foreground"
+					>
+						{getInitials(auth.user?.username || 'U')}
+					</Avatar.Fallback>
+				</Avatar.Root>
 
-						<div class="min-w-0 flex-1">
-							<div class="flex flex-wrap items-baseline gap-x-2 mb-0.5">
-								<h2 class="text-xl font-semibold">{auth.user?.username}</h2>
-								{#if auth.user?.is_superuser}
-									<Badge variant="secondary" class="h-5 text-xs px-2">{ROLE_LABELS.admin}</Badge>
-								{/if}
-							</div>
-							<div class="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-								<span class="flex min-w-0 items-center gap-1.5 wrap-anywhere">
-									<MailIcon class="w-3.5 h-3.5 shrink-0" />
-									{auth.user?.email}
-								</span>
-								<span class="text-xs">•</span>
-								<span class="flex items-center gap-1.5">
-									{#if auth.user?.is_active}
-										<CheckCircleIcon class="w-3.5 h-3.5 text-foreground" />
-										Active
-									{:else}
-										<CircleSlashIcon class="w-3.5 h-3.5 text-muted-foreground" />
-										Inactive
-									{/if}
-								</span>
-							</div>
-						</div>
+				<div class="flex min-w-0 flex-1 flex-col gap-0.5">
+					<div class="flex flex-wrap items-center gap-x-2">
+						<h2 class="text-base leading-6 font-semibold">{auth.user?.username}</h2>
+						{#if auth.user?.is_superuser}
+							<Badge variant="secondary">{ROLE_LABELS.admin}</Badge>
+						{/if}
+					</div>
+					<div class="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+						<span class="flex min-w-0 items-center gap-1.5 wrap-anywhere">
+							<MailIcon class="size-3.5 shrink-0" />
+							{auth.user?.email}
+						</span>
+						<span class="flex items-center gap-1.5">
+							{#if auth.user?.is_active}
+								<CheckCircleIcon class="size-3.5 text-foreground" />
+								Active
+							{:else}
+								<CircleSlashIcon class="size-3.5" />
+								Inactive
+							{/if}
+						</span>
 					</div>
 				</div>
-			</Card.Content>
+			</div>
 		</Card.Root>
 
 		<div class="grid gap-6 md:grid-cols-2">
@@ -145,30 +147,23 @@
 			<ChangePasswordCard />
 		</div>
 
-		<Card.Root>
-			<Card.Header>
-				<Card.Title>Sidebar</Card.Title>
-				<Card.Description>Applies to this account in this browser</Card.Description>
+		<Card.Root class="gap-0 overflow-hidden py-0">
+			<PanelHead title="Sidebar" description="Applies to this account in this browser">
 				{#if sidebarLayout.customized}
-					<Card.Action>
-						<Button variant="ghost" size="sm" onclick={() => sidebarLayout.reset()}>Show all</Button
-						>
-					</Card.Action>
+					<Button variant="ghost" size="sm" onclick={() => sidebarLayout.reset()}>Show all</Button>
 				{/if}
-			</Card.Header>
-			<Card.Content>
+			</PanelHead>
+			<div class="p-5">
 				<SidebarItems />
-			</Card.Content>
+			</div>
 		</Card.Root>
 
-		<Card.Root>
-			<Card.Header>
-				<Card.Title>Account information</Card.Title>
-			</Card.Header>
-			<Card.Content>
-				<div class="grid gap-4 sm:grid-cols-2">
+		<Card.Root class="gap-0 overflow-hidden py-0">
+			<PanelHead title="Account information" />
+			<div class="p-5">
+				<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 					<div class="space-y-1">
-						<p class="text-sm font-medium text-muted-foreground">User ID</p>
+						<p class="text-xs text-muted-foreground">User ID</p>
 						<div class="flex items-center gap-1.5">
 							<p class="text-sm font-mono break-all">{auth.user?.id}</p>
 							{#if auth.user?.id}
@@ -178,19 +173,19 @@
 					</div>
 
 					<div class="space-y-1">
-						<p class="text-sm font-medium text-muted-foreground">Account type</p>
+						<p class="text-xs text-muted-foreground">Account type</p>
 						<p class="text-sm">
 							{roleLabel(auth.user?.is_superuser ?? false)}
 						</p>
 					</div>
 
 					<div class="space-y-1">
-						<p class="text-sm font-medium text-muted-foreground">Email address</p>
+						<p class="text-xs text-muted-foreground">Email address</p>
 						<p class="text-sm">{auth.user?.email}</p>
 					</div>
 
 					<div class="space-y-1">
-						<p class="text-sm font-medium text-muted-foreground">Account status</p>
+						<p class="text-xs text-muted-foreground">Account status</p>
 						<p class="text-sm">
 							{auth.user?.is_active ? 'Active' : 'Inactive'}
 						</p>
@@ -198,28 +193,28 @@
 
 					{#if auth.user?.created_at}
 						<div class="space-y-1">
-							<p class="text-sm font-medium text-muted-foreground">Member since</p>
+							<p class="text-xs text-muted-foreground">Member since</p>
 							<p class="text-sm">{formatDate(auth.user.created_at)}</p>
 						</div>
 					{/if}
 
 					{#if auth.user?.updated_at}
 						<div class="space-y-1">
-							<p class="text-sm font-medium text-muted-foreground">Last updated</p>
+							<p class="text-xs text-muted-foreground">Last updated</p>
 							<p class="text-sm">{formatDate(auth.user.updated_at)}</p>
 						</div>
 					{/if}
 
 					{#if auth.user && !auth.user.is_superuser}
-						<div class="space-y-1 sm:col-span-2">
-							<p class="text-sm font-medium text-muted-foreground">Features</p>
+						<div class="space-y-1 sm:col-span-2 lg:col-span-3">
+							<p class="text-xs text-muted-foreground">Features</p>
 							<p class="text-sm">
 								{heldFeatures.length ? heldFeatures.join(', ') : FEATURE_GRANT_LABELS.none}
 							</p>
 						</div>
 					{/if}
 				</div>
-			</Card.Content>
+			</div>
 		</Card.Root>
 	{/if}
 </div>

@@ -356,6 +356,7 @@
 						<Popover.Trigger>
 							{#snippet child({ props })}
 								<Button
+									size="sm"
 									{...props}
 									variant="outline"
 									class="sm:hidden {moreSelected ? 'border-primary/50 bg-primary/5' : ''}"

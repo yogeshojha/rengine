@@ -12,6 +12,7 @@
 	import X from '@lucide/svelte/icons/x';
 	import Ban from '@lucide/svelte/icons/ban';
 	import Search from '@lucide/svelte/icons/search';
+	import SearchX from '@lucide/svelte/icons/search-x';
 	import Columns3 from '@lucide/svelte/icons/columns-3';
 	import TagIcon from '@lucide/svelte/icons/tag';
 	import WorkflowIcon from '@lucide/svelte/icons/workflow';
@@ -726,7 +727,7 @@
 										<Button
 											{...mergeProps(hintProps, props)}
 											variant="outline"
-											size="icon"
+											size="icon-sm"
 											class={tagCount ? 'border-primary/50 bg-primary/5 text-primary' : ''}
 											aria-label={tagCount ? `Tag, ${tagCount} selected` : 'Tag'}
 										>
@@ -764,7 +765,7 @@
 										<Button
 											{...mergeProps(hintProps, props)}
 											variant="outline"
-											size="icon"
+											size="icon-sm"
 											class={engineCount ? 'border-primary/50 bg-primary/5 text-primary' : ''}
 											aria-label={engineCount ? `Engine, ${engineCount} selected` : 'Engine'}
 										>
@@ -792,7 +793,7 @@
 				<DropdownMenu.Root>
 					<DropdownMenu.Trigger>
 						{#snippet child({ props })}
-							<Button {...props} variant="outline" size="icon" aria-label="Columns and density">
+							<Button {...props} variant="outline" size="icon-sm" aria-label="Columns and density">
 								<Columns3 class="size-4" />
 							</Button>
 						{/snippet}
@@ -823,7 +824,7 @@
 						<Button
 							{...props}
 							variant="outline"
-							size="icon"
+							size="icon-sm"
 							aria-label="Refresh"
 							onclick={() => scansStore.refresh()}
 						>
@@ -836,7 +837,7 @@
 						<Button
 							{...props}
 							variant="outline"
-							size="icon"
+							size="icon-sm"
 							class="hidden sm:inline-flex"
 							aria-label="Keyboard shortcuts"
 							onclick={() => (shortcutsOpen = true)}
@@ -849,6 +850,7 @@
 					{#snippet child(props)}
 						<span {...props} class="inline-flex">
 							<LoadingButton
+								size="sm"
 								variant="outline"
 								disabled={!canCancelAll || !may(Feature.SCANS)}
 								loading={cancellingAll}
@@ -863,7 +865,7 @@
 				{#if onLaunch}
 					<GrantedControl feature={Feature.SCANS}>
 						{#snippet children({ denied, props })}
-							<Button {...props} disabled={denied} onclick={onLaunch}>
+							<Button size="sm" {...props} disabled={denied} onclick={onLaunch}>
 								<Plus class="size-4" /> New scan
 							</Button>
 						{/snippet}
@@ -934,7 +936,7 @@
 			</div>
 		</ScrollArea>
 	{:else if scans.length === 0 && filtered}
-		<EmptyState compact title="No scans match" class="border-0 bg-transparent py-16">
+		<EmptyState compact icon={SearchX} title="No scans match" class="border-0 bg-transparent py-16">
 			<Button size="sm" variant="outline" onclick={clearAll}>
 				<X class="size-4" /> Clear filters
 			</Button>

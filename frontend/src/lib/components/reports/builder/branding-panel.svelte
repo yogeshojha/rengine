@@ -187,7 +187,12 @@
 							class="h-9"
 							onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addRecipient())}
 						/>
-						<Button variant="outline" disabled={!distributionDraft.trim()} onclick={addRecipient}>
+						<Button
+							size="sm"
+							variant="outline"
+							disabled={!distributionDraft.trim()}
+							onclick={addRecipient}
+						>
 							Add
 						</Button>
 					</div>
@@ -257,7 +262,7 @@
 							/>
 							<Button
 								variant="ghost"
-								size="icon"
+								size="icon-sm"
 								class="text-muted-foreground hover:text-destructive"
 								onclick={() =>
 									(branding.revisions = branding.revisions.filter((_, i) => i !== index))}

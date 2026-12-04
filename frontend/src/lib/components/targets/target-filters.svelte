@@ -79,6 +79,7 @@
 		<Popover.Trigger>
 			{#snippet child({ props })}
 				<Button
+					size="sm"
 					{...props}
 					variant="outline"
 					class={selectedOrganizations.length > 0 ? 'border-primary/50 bg-primary/5' : ''}
@@ -131,6 +132,7 @@
 		<Popover.Trigger>
 			{#snippet child({ props })}
 				<Button
+					size="sm"
 					{...props}
 					variant="outline"
 					class={selectedTags.length > 0 ? 'border-primary/50 bg-primary/5' : ''}

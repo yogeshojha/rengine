@@ -69,7 +69,7 @@
 					<Button
 						{...props}
 						variant="outline"
-						size="icon"
+						size="icon-sm"
 						disabled={refreshing}
 						aria-label="Refresh {name}"
 						onclick={onRefresh}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHeader from '$lib/components/page-header.svelte';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
 	import { plural } from '$lib/utilities/strings';
@@ -16,6 +17,7 @@
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Search from '@lucide/svelte/icons/search';
+	import SearchX from '@lucide/svelte/icons/search-x';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import X from '@lucide/svelte/icons/x';
 	import Keyboard from '@lucide/svelte/icons/keyboard';
@@ -442,12 +444,13 @@
 	</button>
 {/snippet}
 
-<div class="flex flex-col gap-4">
-	<h1 class="sr-only">{label}</h1>
+<div class="flex flex-col gap-6">
+	<PageHeader title={label} />
 
 	{#if spec && !spec.tracks_reports}
 		<Card.Root class="gap-0 overflow-hidden py-0">
 			<EmptyState
+				icon={FileText}
 				title="{label} has no report API"
 				compact
 				class="rounded-none border-0 bg-transparent py-16"
@@ -492,7 +495,6 @@
 				<div
 					class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
 				>
-					<span class="text-sm font-semibold text-foreground">{label}</span>
 					{#if summary?.username}
 						<a
 							href={externalHref(`${platformUrl}/${summary.username}`)}
@@ -709,6 +711,7 @@
 						<DropdownMenu.Trigger>
 							{#snippet child({ props })}
 								<Button
+									size="sm"
 									{...props}
 									variant="outline"
 									class={filters.programs.length ? 'border-primary/50 bg-primary/5' : ''}
@@ -741,6 +744,7 @@
 						<DropdownMenu.Trigger>
 							{#snippet child({ props })}
 								<Button
+									size="sm"
 									{...props}
 									variant="outline"
 									class={filters.states.length ? 'border-primary/50 bg-primary/5' : ''}
@@ -770,7 +774,7 @@
 					<DropdownMenu.Root>
 						<DropdownMenu.Trigger>
 							{#snippet child({ props })}
-								<Button {...props} variant="outline" size="icon" aria-label="Density">
+								<Button {...props} variant="outline" size="icon-sm" aria-label="Density">
 									<Rows3 class="size-4" />
 								</Button>
 							{/snippet}
@@ -790,7 +794,7 @@
 							<Button
 								{...props}
 								variant="outline"
-								size="icon"
+								size="icon-sm"
 								class="hidden sm:inline-flex"
 								aria-label="Keyboard shortcuts"
 								onclick={() => (shortcutsOpen = true)}
@@ -899,7 +903,12 @@
 
 			{#if view === ReportView.Programs}
 				{#if programs.length === 0}
-					<EmptyState title="No programs" compact class="border-0 bg-transparent py-16" />
+					<EmptyState
+						icon={FileText}
+						title="No programs"
+						compact
+						class="border-0 bg-transparent py-16"
+					/>
 				{:else}
 					<ProgramsTable
 						{programs}
@@ -931,7 +940,12 @@
 					</Button>
 				</EmptyState>
 			{:else if reports.length === 0 && (hasFilters || filters.tab !== ALL_TAB)}
-				<EmptyState title="No reports match" compact class="border-0 bg-transparent py-16">
+				<EmptyState
+					icon={SearchX}
+					title="No reports match"
+					compact
+					class="border-0 bg-transparent py-16"
+				>
 					<Button size="sm" variant="outline" onclick={clearFilters}>
 						<X class="size-4" />
 						Clear filters

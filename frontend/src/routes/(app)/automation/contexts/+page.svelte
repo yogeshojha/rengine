@@ -28,6 +28,8 @@
 	import * as InputGroup from '$lib/components/ui/input-group';
 	import * as Select from '$lib/components/ui/select';
 	import EmptyState from '$lib/components/empty-state.svelte';
+	import PanelHead from '$lib/components/panel-head.svelte';
+	import * as Card from '$lib/components/ui/card';
 	import Hint from '$lib/components/hint.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import ContextListCard from '$lib/components/contexts/context-list-card.svelte';
@@ -235,16 +237,14 @@
 			{/each}
 		</div>
 	{:else if total === 0}
-		<section class="rounded-xl border border-border bg-muted/20 p-6 sm:p-8">
-			<div class="max-w-xl">
-				<h2 class="text-lg font-semibold tracking-tight">No scan contexts</h2>
-			</div>
-			<div class="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+		<Card.Root class="gap-0 overflow-hidden py-0">
+			<PanelHead title="No scan contexts" />
+			<div class="grid gap-2 p-5 sm:grid-cols-2 xl:grid-cols-4">
 				{#each CONTEXT_TEMPLATES as template (template.key)}
 					{@const facet = templateFacet(template)}
 					<button
 						type="button"
-						class="group flex flex-col gap-3 rounded-lg border border-border bg-card p-4 text-left transition-colors hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+						class="group flex flex-col gap-3 rounded-lg border p-3 text-left transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 						onclick={() => handleNewContext(template.key)}
 					>
 						<span class="flex items-start justify-between gap-2">
@@ -260,7 +260,7 @@
 					</button>
 				{/each}
 			</div>
-		</section>
+		</Card.Root>
 	{:else}
 		<div class="flex flex-wrap items-center gap-2">
 			<InputGroup.Root class="w-full sm:max-w-xs">

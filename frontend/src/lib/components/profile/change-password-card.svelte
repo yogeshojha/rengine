@@ -5,8 +5,8 @@
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { Separator } from '$lib/components/ui/separator/index.js';
 	import LoadingButton from '$lib/components/loading-button.svelte';
+	import PanelHead from '$lib/components/panel-head.svelte';
 	import { toast } from 'svelte-sonner';
-	import LockIcon from '@lucide/svelte/icons/lock';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import EyeIcon from '@lucide/svelte/icons/eye';
 	import EyeOffIcon from '@lucide/svelte/icons/eye-off';
@@ -75,24 +75,16 @@
 	};
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<div class="flex items-center gap-2">
-			<div class="p-2 rounded-lg bg-primary/10">
-				<LockIcon class="w-5 h-5 text-primary" />
-			</div>
-			<div>
-				<Card.Title>Change password</Card.Title>
-			</div>
-		</div>
-	</Card.Header>
+<Card.Root class="gap-0 overflow-hidden py-0">
+	<PanelHead title="Change password" />
 	<form
+		class="p-5"
 		onsubmit={(e) => {
 			e.preventDefault();
 			handlePasswordChange();
 		}}
 	>
-		<Card.Content class="space-y-4">
+		<div class="flex max-w-md flex-col gap-4">
 			<div class="space-y-2">
 				<Label for="current-password">Current password</Label>
 				<div class="relative">
@@ -191,10 +183,9 @@
 					Password changed · {formatDate(passwordSavedAt.toISOString())}
 				</p>
 			{/if}
-		</Card.Content>
-		<Card.Footer class="pt-2">
 			<LoadingButton
-				class="w-full"
+				size="sm"
+				class="self-start"
 				type="submit"
 				loading={isChangingPassword}
 				loadingLabel="Changing"
@@ -202,6 +193,6 @@
 			>
 				Change password
 			</LoadingButton>
-		</Card.Footer>
+		</div>
 	</form>
 </Card.Root>

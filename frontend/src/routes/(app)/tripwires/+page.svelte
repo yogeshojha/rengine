@@ -15,6 +15,7 @@
 	import CountTabs from '$lib/components/count-tabs.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
+	import PanelHead from '$lib/components/panel-head.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import RowSkeleton from '$lib/components/skeleton/row-skeleton.svelte';
@@ -280,16 +281,9 @@
 			<RowSkeleton rows={5} />
 		</Card.Root>
 	{:else if tripwires.length === 0}
-		<Card.Root class="gap-0 py-0">
-			<div class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
-				<div class="flex items-center gap-3">
-					<div class="flex size-9 items-center justify-center rounded-lg bg-muted">
-						<Zap class="size-4 text-muted-foreground" />
-					</div>
-					<span class="text-sm font-semibold">No tripwires</span>
-				</div>
-			</div>
-			<div class="px-5 py-5">
+		<Card.Root class="gap-0 overflow-hidden py-0">
+			<PanelHead title="No tripwires" />
+			<div class="p-5">
 				{#if catalog}
 					<TemplateGrid
 						templates={catalog.templates}

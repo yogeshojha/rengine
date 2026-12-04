@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHeader from '$lib/components/page-header.svelte';
 	import { Feature } from '$lib/config/features';
 	import { may, mayAny } from '$lib/utilities/features';
 	import { plural } from '$lib/utilities/strings';
@@ -739,8 +740,8 @@
 	</div>
 {/snippet}
 
-<div class="flex flex-col gap-4">
-	<h1 class="sr-only">{routeLabels.targets}</h1>
+<div class="flex flex-col gap-6">
+	<PageHeader title={routeLabels.targets} />
 
 	{#if projectsStore.activeProject}
 		<ProjectEstateTray
@@ -834,7 +835,12 @@
 					<DropdownMenu.Root>
 						<DropdownMenu.Trigger>
 							{#snippet child({ props })}
-								<Button {...props} variant="outline" size="icon" aria-label="Columns and density">
+								<Button
+									{...props}
+									variant="outline"
+									size="icon-sm"
+									aria-label="Columns and density"
+								>
 									<Columns3 class="size-4" />
 								</Button>
 							{/snippet}
@@ -869,7 +875,7 @@
 							<Button
 								{...props}
 								variant="outline"
-								size="icon"
+								size="icon-sm"
 								aria-label="Refresh"
 								onclick={handleRefresh}
 								disabled={isRefreshing}
@@ -883,7 +889,7 @@
 							<Button
 								{...props}
 								variant="outline"
-								size="icon"
+								size="icon-sm"
 								class="hidden sm:inline-flex"
 								aria-label="Keyboard shortcuts"
 								onclick={() => (shortcutsOpen = true)}

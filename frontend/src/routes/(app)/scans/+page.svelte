@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHeader from '$lib/components/page-header.svelte';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { ROUTES, routeLabels } from '$lib/config/routes';
 	import { page } from '$app/state';
@@ -161,8 +162,8 @@
 
 <svelte:head><title>{pageTitle(routeLabels.scans)}</title></svelte:head>
 
-<div class="flex flex-col gap-4">
-	<h1 class="sr-only">{routeLabels.scans}</h1>
+<div class="flex flex-col gap-6">
+	<PageHeader title={routeLabels.scans} />
 	<ScanHistoryTable
 		targetId={targetFilter}
 		targetIds={targetFilters}
