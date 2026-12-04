@@ -3,10 +3,10 @@ import re
 from zxcvbn import zxcvbn
 
 from app.config import settings
+from shared.definitions.auth import MAX_PASSWORD_LENGTH
 
 MIN_PASSWORD_SCORE = 3
 MIN_PASSWORD_LENGTH = 10
-MAX_PASSWORD_LENGTH = 1024
 
 
 MIN_USERNAME_LENGTH = 4

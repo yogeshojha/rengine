@@ -17,6 +17,7 @@ import type { NavChild, NavGroup, NavItem } from './nav-main.svelte';
 import { ASSET_DIMENSIONS, FINDINGS_ROOT, SURFACE } from '$lib/config/surface';
 import { FINDINGS_PATHS, ROUTES, routeLabels } from '$lib/config/routes';
 import { Capability } from '$lib/config/capabilities';
+import { auth } from '$lib/stores/auth.svelte';
 import { capabilitiesStore } from '$lib/stores/capabilities.svelte';
 import { liveScans } from '$lib/stores/live-scans.svelte';
 import { projectsStore } from '$lib/stores/projects.svelte';
@@ -90,7 +91,9 @@ export function navTrail(groups: NavGroup[], path: string): NavTrail | null {
 
 export function useSidebarNav() {
 	const bountyOn = $derived(capabilitiesStore.has(Capability.BOUNTY_PROGRAMS));
-	const reportPlatforms = $derived(bountyVocabulary.platforms.filter((p) => p.tracks_reports));
+	const reportPlatforms = $derived(
+		auth.user?.is_superuser ? bountyVocabulary.platforms.filter((p) => p.tracks_reports) : []
+	);
 	const findings = SURFACE[FINDINGS_ROOT];
 	const liveReports = $derived(
 		reports.rowsProjectId === projectsStore.activeProject?.id ? reports.liveCount : 0

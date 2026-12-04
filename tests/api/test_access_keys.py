@@ -169,9 +169,8 @@ def _bearer(secret: str) -> dict[str, str]:
 async def _key(
     session, user: User, access: AccessKeyLevel = AccessKeyLevel.WRITE, **fields
 ) -> str:
-    created = await access_keys.create_key(
-        session, user, AccessKeyCreate(name="script", access=access, **fields)
-    )
+    data = AccessKeyCreate(name="script", access=access, current_password=OLD, **fields)
+    created = await access_keys.create_key(session, user, data)
     return created.key
 
 
@@ -187,7 +186,7 @@ async def test_a_key_is_shown_once_and_authenticates_as_its_owner(api, flush_onl
 
     created = await api.post(
         _url("/access-keys"),
-        json={"name": "Nightly export", "access": "read"},
+        json={"name": "Nightly export", "access": "read", "current_password": OLD},
         headers=_cookie(user),
     )
     assert created.status_code == 201
@@ -227,23 +226,66 @@ async def test_no_expiry_and_the_expiry_choices(api, flush_only):
     user = await _user(flush_only)
     never = await api.post(
         _url("/access-keys"),
-        json={"name": "n", "expires_in_days": None},
+        json={"name": "n", "expires_in_days": None, "current_password": OLD},
         headers=_cookie(user),
     )
     assert never.status_code == 201
     assert never.json()["expires_at"] is None
     odd = await api.post(
         _url("/access-keys"),
-        json={"name": "n", "expires_in_days": 7},
+        json={"name": "n", "expires_in_days": 7, "current_password": OLD},
         headers=_cookie(user),
     )
     assert odd.status_code == 422
     assert EXPIRY_DETAIL in odd.text
     assert EXPIRY_DETAIL == "Choose an expiry: 30 days, 90 days, 1 year or No expiry."
     blank = await api.post(
-        _url("/access-keys"), json={"name": "   "}, headers=_cookie(user)
+        _url("/access-keys"),
+        json={"name": "   ", "current_password": OLD},
+        headers=_cookie(user),
     )
     assert blank.status_code == 422
+
+
+async def test_creating_a_key_needs_the_current_password(api, flush_only, redis):
+    user = await _user(flush_only)
+    reauth = auth.reauth_key(user)
+
+    missing = await api.post(
+        _url("/access-keys"), json={"name": "n"}, headers=_cookie(user)
+    )
+    assert missing.status_code == 422
+    assert reauth not in redis.store
+
+    wrong = await api.post(
+        _url("/access-keys"),
+        json={"name": "n", "current_password": NEW},
+        headers=_cookie(user),
+    )
+    assert (wrong.status_code, wrong.json()["detail"]) == (
+        403,
+        "Current password is incorrect.",
+    )
+    assert redis.store[reauth] == "1"
+    assert await access_keys.list_keys(flush_only, user.id) == []
+
+    redis.store[reauth] = str(auth.REAUTH_FAILURE_LIMIT)
+    locked = await api.post(
+        _url("/access-keys"),
+        json={"name": "n", "current_password": OLD},
+        headers=_cookie(user),
+    )
+    assert locked.status_code == 429
+    assert await access_keys.list_keys(flush_only, user.id) == []
+
+    redis.store[reauth] = "1"
+    right = await api.post(
+        _url("/access-keys"),
+        json={"name": "n", "current_password": OLD},
+        headers=_cookie(user),
+    )
+    assert right.status_code == 201
+    assert reauth not in redis.store
 
 
 async def test_a_key_of_another_account_is_not_found(api, flush_only):
@@ -271,7 +313,7 @@ REFUSED = [
     ("POST", "/auth/change-password", {"current_password": OLD, "new_password": NEW}),
     ("POST", "/auth/change-username", {"current_password": OLD, "new_username": "z"}),
     ("GET", "/access-keys", None),
-    ("POST", "/access-keys", {"name": "again"}),
+    ("POST", "/access-keys", {"name": "again", "current_password": OLD}),
     ("DELETE", f"/access-keys/{uuid.uuid4()}", None),
     ("GET", f"/users/{uuid.uuid4()}/access-keys", None),
     ("GET", "/users", None),
@@ -784,7 +826,9 @@ async def test_an_account_holds_a_capped_number_of_keys(api, flush_only):
     for _ in range(MAX_ACCESS_KEYS):
         await _key(flush_only, user)
     response = await api.post(
-        _url("/access-keys"), json={"name": "one more"}, headers=_cookie(user)
+        _url("/access-keys"),
+        json={"name": "one more", "current_password": OLD},
+        headers=_cookie(user),
     )
     assert (response.status_code, response.json()["detail"]) == (409, LIMIT_DETAIL)
 
@@ -794,7 +838,9 @@ async def test_an_account_holds_a_capped_number_of_keys(api, flush_only):
     oldest.expires_at = utc_now() - timedelta(days=1)
     await flush_only.flush()
     again = await api.post(
-        _url("/access-keys"), json={"name": "one more"}, headers=_cookie(user)
+        _url("/access-keys"),
+        json={"name": "one more", "current_password": OLD},
+        headers=_cookie(user),
     )
     assert again.status_code == 201
 

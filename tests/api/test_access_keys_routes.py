@@ -69,10 +69,15 @@ POST /auth/change-username
 POST /auth/login
 POST /auth/logout
 POST /auth/refresh
+POST /bounty-programs/events/seen
 PUT /bounty-programs/settings
 POST /bounty-programs/sync
 POST /bounty-programs/sync-feed
 POST /bounty-programs/{platform}/{handle}/sync
+GET /bounty-reports/{platform}
+GET /bounty-reports/{platform}/counts
+GET /bounty-reports/{platform}/programs
+GET /bounty-reports/{platform}/summary
 POST /bounty-reports/{platform}/sync
 GET /connectors
 POST /connectors
@@ -204,10 +209,6 @@ GET /bounty-programs/watches/{watch_id}/hosts
 GET /bounty-programs/watches/{watch_id}/hosts/counts
 GET /bounty-programs/{platform}/{handle}
 GET /bounty-programs/{platform}/{handle}/watch/preview
-GET /bounty-reports/{platform}
-GET /bounty-reports/{platform}/counts
-GET /bounty-reports/{platform}/programs
-GET /bounty-reports/{platform}/summary
 GET /cloud-storage
 GET /cloud-storage/target/{target_id}
 GET /contexts
@@ -403,7 +404,6 @@ GET /wordlists/{wordlist_id}/preview
 """
 
 WRITE = """
-POST /bounty-programs/events/seen
 POST /bounty-programs/watches/validate-query
 DELETE /bounty-programs/watches/{watch_id}
 PATCH /bounty-programs/watches/{watch_id}

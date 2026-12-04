@@ -129,8 +129,13 @@ export const PROGRAM_SORTS = [
 	{ value: 'age', label: 'Newest' },
 	{ value: 'name', label: 'Name' },
 	{ value: 'payout', label: 'Highest payout' },
-	{ value: 'reports', label: 'Most reports' }
+	{ value: 'reports', label: 'Most reports', account: true }
 ] as const;
+
+/** Sorts offered to a viewer. */
+export function programSorts(isAdmin: boolean) {
+	return PROGRAM_SORTS.filter((s) => isAdmin || !('account' in s));
+}
 
 export const DEFAULT_PROGRAM_SORT = PROGRAM_SORTS[0].value;
 

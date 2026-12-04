@@ -1,14 +1,30 @@
 from __future__ import annotations
 
+import contextlib
+import uuid
+from unittest.mock import MagicMock
+
+import httpx
 import pytest
 from fastapi import HTTPException
 
-from app.api.deps import get_current_superuser
+from app.api.deps import get_current_superuser, get_current_user
 from app.api.v1.bounty_reports import router
-from app.services.bounty_program import BountyProgramService
+from app.config import API_V1_PREFIX
+from app.core.database import get_session
+from app.main import app
+from app.services.bounty_program import ACCOUNT_SORTS, BountyProgramService
 from app.services.bounty_report import tracked_platform
-from shared.definitions.bounty_programs import PLATFORMS
+from app.services.instance_settings import InstanceSettingsService
+from shared.definitions.bounty_programs import (
+    PLATFORMS,
+    BountyPlatform,
+    ProgramState,
+    SubmissionState,
+)
 from shared.definitions.bounty_reports import SETTLED_STATES, ReportStage, report_state
+from shared.models.bounty_program import BountyProgram
+from shared.models.user import User
 from shared.services.bounty_providers import PROVIDERS_BY_PLATFORM, BountyProvider
 from shared.services.bounty_providers.hackerone import (
     _account,
@@ -154,11 +170,115 @@ def test_the_open_filter_matches_what_the_badge_calls_open():
         )
 
 
-def test_report_sync_is_superuser_only():
-    route = next(
-        r for r in router.routes if r.path == "/bounty-reports/{platform}/sync"
+def test_every_report_route_is_superuser_only():
+    for route in router.routes:
+        calls = {d.call for d in route.dependant.dependencies}
+        assert get_current_superuser in calls, route.path
+
+
+ADMIN_ONLY = {"detail": "Administrator access is required."}
+HACKERONE = BountyPlatform.HACKERONE.value
+
+
+@contextlib.asynccontextmanager
+async def _client(session, user: User):
+    async def same_session():
+        yield session
+
+    app.dependency_overrides[get_session] = same_session
+    app.dependency_overrides[get_current_user] = lambda: user
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test" + API_V1_PREFIX,
+        ) as client:
+            yield client
+    finally:
+        app.dependency_overrides.clear()
+
+
+async def test_a_standard_user_is_refused_the_account(estate):
+    member = await estate.member(estate.project_id)
+    admin = await estate.session.get(User, estate.user_id)
+    base = f"/bounty-reports/{HACKERONE}"
+    async with _client(estate.session, member) as client:
+        for path in (f"{base}/summary", f"{base}/programs", f"{base}/counts", base):
+            refused = await client.get(path)
+            assert (refused.status_code, refused.json()) == (403, ADMIN_ONLY), path
+        refused = await client.post(f"{base}/sync")
+        assert (refused.status_code, refused.json()) == (403, ADMIN_ONLY)
+    async with _client(estate.session, admin) as client:
+        assert (await client.get(f"{base}/summary")).status_code == 200
+
+
+async def test_only_an_administrator_marks_the_updates_seen(estate):
+    settings = await InstanceSettingsService(estate.session).get_or_create()
+    member = await estate.member(estate.project_id)
+    admin = await estate.session.get(User, estate.user_id)
+    async with _client(estate.session, member) as client:
+        refused = await client.post("/bounty-programs/events/seen")
+    assert (refused.status_code, refused.json()) == (403, ADMIN_ONLY)
+    await estate.session.refresh(settings)
+    assert settings.bounty_events_seen_at is None
+    async with _client(estate.session, admin) as client:
+        assert (await client.post("/bounty-programs/events/seen")).status_code == 200
+    await estate.session.refresh(settings)
+    assert settings.bounty_events_seen_at is not None
+
+
+async def test_the_account_totals_on_a_program_are_an_administrators(estate):
+    handle = f"qz{uuid.uuid4().hex[:8]}"
+    estate.session.add(
+        BountyProgram(
+            platform=HACKERONE,
+            handle=handle,
+            name="Qz Totals",
+            program_state=ProgramState.PUBLIC.value,
+            submission_state=SubmissionState.OPEN.value,
+            reports_for_user=3,
+            earnings_for_user=150.0,
+        )
     )
-    assert get_current_superuser in {d.call for d in route.dependant.dependencies}
+    await estate.session.flush()
+    member = await estate.member(estate.project_id)
+    admin = await estate.session.get(User, estate.user_id)
+    seen = {}
+    for user in (admin, member):
+        async with _client(estate.session, user) as client:
+            listed = await client.get("/bounty-programs", params={"q": handle})
+            detail = await client.get(f"/bounty-programs/{HACKERONE}/{handle}")
+        rows = [*listed.json()["items"], detail.json()]
+        seen[user.is_superuser] = [
+            (r["reports_for_user"], r["earnings_for_user"]) for r in rows
+        ]
+    assert seen == {True: [(3, 150.0)] * 2, False: [(None, None)] * 2}
+
+
+def test_a_standard_user_cannot_sort_by_the_accounts_reports():
+    service = BountyProgramService(MagicMock())
+    filters = dict.fromkeys(
+        (
+            "platforms",
+            "sources",
+            "q",
+            "state",
+            "submission",
+            "bounty",
+            "bookmarked",
+            "joined",
+            "scope",
+        )
+    )
+
+    def order(sort: str, *, account: bool) -> str:
+        return str(service.list_query(None, sort=sort, account=account, **filters))
+
+    assert order("reports", account=False) == order("age", account=False)
+    assert order("reports", account=True) != order("age", account=True)
+
+
+def test_the_account_sorts_are_the_sorts_on_account_totals():
+    assert {"reports"} == ACCOUNT_SORTS
 
 
 @pytest.mark.parametrize("platform", ["not-a-platform", "a" * 300])

@@ -85,9 +85,14 @@ def _bad_interval(value: str) -> str:
 
 EMPTY_COUNTS = {"in_scope_count": 0, "out_of_scope_count": 0, "importable_count": 0}
 
+# the account's own totals, served to administrators alone
+ACCOUNT_FIELDS = ("reports_for_user", "earnings_for_user")
 
-def _without_counts(program) -> dict:
+
+def _without_counts(program, *, account: bool) -> dict:
     data = program.model_dump()
+    if not account:
+        data.update(dict.fromkeys(ACCOUNT_FIELDS))
     for key in (
         *EMPTY_COUNTS,
         "source_labels",
@@ -117,6 +122,9 @@ SORTS = {
     "age": (col(BountyProgram.started_accepting_at), "desc"),
     "payout": (col(BountyProgram.max_payout), "desc"),
 }
+ACCOUNT_SORTS = frozenset(
+    key for key, (column, _) in SORTS.items() if column.key in ACCOUNT_FIELDS
+)
 
 
 class BountyProgramService:
@@ -382,8 +390,12 @@ class BountyProgramService:
             )
         return query
 
-    def list_query(self, platform: str | None, *, sort: str, **filters) -> Select:
+    def list_query(
+        self, platform: str | None, *, sort: str, account: bool, **filters
+    ) -> Select:
         query = self._filtered(platform, **filters)
+        if sort in ACCOUNT_SORTS and not account:
+            sort = "age"
         column, default_dir = SORTS.get(sort or "age", SORTS["age"])
         ordering = column.desc() if default_dir == "desc" else column.asc()
         return query.order_by(ordering.nullslast(), col(BountyProgram.name).asc())
@@ -438,7 +450,11 @@ class BountyProgramService:
         return out
 
     async def to_read(
-        self, programs: list[BountyProgram], project_id: UUID | None = None
+        self,
+        programs: list[BountyProgram],
+        project_id: UUID | None = None,
+        *,
+        account: bool,
     ) -> list[BountyProgramRead]:
         ids = [p.id for p in programs]
         counts = await self.counts_for(ids)
@@ -446,7 +462,7 @@ class BountyProgramService:
         watched = await self.watched_for(ids, project_id)
         return [
             BountyProgramRead(
-                **_without_counts(p),
+                **_without_counts(p, account=account),
                 **counts.get(p.id, EMPTY_COUNTS),
                 imported_count=imported.get(p.id, 0),
                 watched=p.id in watched,
@@ -487,6 +503,7 @@ class BountyProgramService:
         handle: str,
         *,
         project_id: UUID | None,
+        account: bool,
     ) -> BountyProgramDetail:
         program = await self.get_program(platform, handle)
         query = select(BountyScope).where(BountyScope.program_id == program.id)
@@ -520,7 +537,7 @@ class BountyProgramService:
             label = asset_type_spec(s.asset_type).label
             unreachable[label] = unreachable.get(label, 0) + 1
         return BountyProgramDetail(
-            **_without_counts(program),
+            **_without_counts(program, account=account),
             **counts.get(program.id, EMPTY_COUNTS),
             imported_count=len(existing),
             scopes=scopes,

@@ -15,6 +15,7 @@ from shared.definitions.access_keys import (
     MAX_NAME_LENGTH,
     AccessKeyLevel,
 )
+from shared.definitions.auth import MAX_PASSWORD_LENGTH
 from shared.utils.datetime import utc_now
 
 LEVEL_TYPE = SAEnum(
@@ -47,6 +48,7 @@ class AccessKeyCreate(BaseModel):
     name: str = PydanticField(min_length=1, max_length=MAX_NAME_LENGTH)
     access: AccessKeyLevel = AccessKeyLevel.READ
     expires_in_days: int | None = DEFAULT_EXPIRY_DAYS
+    current_password: str = PydanticField(max_length=MAX_PASSWORD_LENGTH)
 
     @field_validator("name")
     @classmethod

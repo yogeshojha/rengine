@@ -18,6 +18,7 @@
 		EVENT_TONE_BG,
 		assetIcon
 	} from '$lib/config/bounty-programs';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { bountyVocabulary } from '$lib/stores/bounty-vocabulary.svelte';
 	import { relativeTime } from '$lib/utilities/dates';
 	import { BountyEventKind, EventTone, type BountyEvent } from '$lib/types/bounty-program';
@@ -79,9 +80,9 @@
 		void load(filter, pageIndex);
 	});
 
-	// mark seen on read
+	// mark seen on an administrator's read
 	$effect(() => {
-		if (loading || events.length === 0) return;
+		if (!auth.user?.is_superuser || loading || events.length === 0) return;
 		void bountyProgramsApi.markEventsSeen().catch(() => {});
 	});
 

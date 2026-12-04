@@ -169,7 +169,7 @@ async def list_events(
 async def mark_events_seen(
     session: SessionDep,
     service: ServiceDep,
-    _current_user: CurrentUser,
+    _current_user: CurrentSuperuser,
 ) -> dict:
     """Mark every event seen."""
     await require_capability(session, CAP_BOUNTY_PROGRAMS)
@@ -267,6 +267,7 @@ async def list_programs(
     session: SessionDep,
     service: ServiceDep,
     access: Access,
+    current_user: CurrentUser,
     platform: str | None = Query(None, description="Platform key"),
     platforms: Annotated[list[str] | None, Query()] = None,
     sources: Annotated[list[str] | None, Query()] = None,
@@ -288,6 +289,7 @@ async def list_programs(
     query = service.list_query(
         platform,
         sort=sort,
+        account=current_user.is_superuser,
         platforms=platforms,
         sources=sources,
         q=q,
@@ -299,7 +301,9 @@ async def list_programs(
         scope=scope,
     )
     page = await apaginate(session, query)
-    page.items = await service.to_read(list(page.items), project_id)
+    page.items = await service.to_read(
+        list(page.items), project_id, account=current_user.is_superuser
+    )
     return page
 
 
@@ -489,6 +493,7 @@ async def program_detail(
     session: SessionDep,
     service: ServiceDep,
     access: Access,
+    current_user: CurrentUser,
     platform: PlatformPath,
     handle: str,
     project_id: Annotated[UUID | None, Query()] = None,
@@ -497,7 +502,9 @@ async def program_detail(
     if project_id is not None:
         check_open(access, project_id)
     BountyProgramService.require_platform(platform)
-    return await service.detail(platform, handle, project_id=project_id)
+    return await service.detail(
+        platform, handle, project_id=project_id, account=current_user.is_superuser
+    )
 
 
 @router.post("/{platform}/{handle}/sync")

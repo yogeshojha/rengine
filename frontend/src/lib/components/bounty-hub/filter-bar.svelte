@@ -10,11 +10,12 @@
 	import FacetedFilter from '$lib/components/scans/results/faceted-filter.svelte';
 	import {
 		DEFAULT_PROGRAM_SORT,
-		PROGRAM_SORTS,
 		PROGRAM_STATE_LABELS,
 		SUBMISSION_STATE_LABELS,
-		SOURCE_LABELS
+		SOURCE_LABELS,
+		programSorts
 	} from '$lib/config/bounty-programs';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { SELECT_NONE } from '$lib/constants';
 	import { SEARCH_DEBOUNCE_MS } from '$lib/utilities/scan-status';
 	import {
@@ -103,9 +104,12 @@
 	];
 
 	const ACTIVE = 'border-primary/50 bg-primary/5';
-	const sortLabel = $derived(
-		PROGRAM_SORTS.find((s) => s.value === (filters.sort ?? DEFAULT_PROGRAM_SORT))?.label ?? ''
+	const sorts = $derived(programSorts(auth.user?.is_superuser ?? false));
+	const sort = $derived(
+		sorts.find((s) => s.value === filters.sort) ??
+			sorts.find((s) => s.value === DEFAULT_PROGRAM_SORT)
 	);
+	const sortLabel = $derived(sort?.label ?? '');
 
 	const rewardValue = $derived(
 		filters.bounty === true ? 'bounty' : filters.bounty === false ? 'vdp' : SELECT_NONE
@@ -250,14 +254,14 @@
 	<div class="ml-auto">
 		<Select.Root
 			type="single"
-			value={filters.sort ?? DEFAULT_PROGRAM_SORT}
+			value={sort?.value ?? DEFAULT_PROGRAM_SORT}
 			onValueChange={(v) => patch({ sort: v })}
 		>
 			<Select.Trigger aria-label="Sort programs by {sortLabel}">
 				{sortLabel}
 			</Select.Trigger>
 			<Select.Content>
-				{#each PROGRAM_SORTS as option (option.value)}
+				{#each sorts as option (option.value)}
 					<Select.Item value={option.value}>{option.label}</Select.Item>
 				{/each}
 			</Select.Content>

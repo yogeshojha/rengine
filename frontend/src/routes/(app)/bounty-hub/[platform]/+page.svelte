@@ -244,9 +244,10 @@
 
 	$effect(() => {
 		const p = platform;
+		const admin = isAdmin;
 		untrack(() => {
 			void bountyVocabulary.load();
-			void loadAccount(p);
+			if (admin) void loadAccount(p);
 		});
 	});
 
@@ -443,7 +444,20 @@
 <div class="flex flex-col gap-4">
 	<h1 class="sr-only">{label}</h1>
 
-	{#if spec && !spec.tracks_reports}
+	{#if !isAdmin}
+		<Card.Root class="gap-0 overflow-hidden py-0">
+			<EmptyState
+				icon={FileText}
+				title="Reports are managed by administrators"
+				compact
+				class="rounded-none border-0 bg-transparent py-16"
+			>
+				<Button variant="outline" size="sm" href={ROUTES.bountyHub()}>
+					{routeLabels['bounty-hub']}
+				</Button>
+			</EmptyState>
+		</Card.Root>
+	{:else if spec && !spec.tracks_reports}
 		<Card.Root class="gap-0 overflow-hidden py-0">
 			<EmptyState
 				title="{label} has no report API"
@@ -533,32 +547,20 @@
 						</Hint>
 					{/if}
 				</div>
-				{#if isAdmin}
-					<Hint text="Refresh reports">
-						{#snippet child(props)}
-							<Button
-								{...props}
-								variant="outline"
-								size="icon-sm"
-								aria-label="Refresh reports"
-								disabled={refreshing}
-								onclick={() => refresh()}
-							>
-								<RefreshCw class="size-4 {refreshing ? 'animate-spin' : ''}" />
-							</Button>
-						{/snippet}
-					</Hint>
-				{:else}
-					<Hint text="Refreshed by administrators">
-						{#snippet child(props)}
-							<span {...props} class="inline-flex">
-								<Button variant="outline" size="icon-sm" aria-label="Refresh reports" disabled>
-									<RefreshCw class="size-4" />
-								</Button>
-							</span>
-						{/snippet}
-					</Hint>
-				{/if}
+				<Hint text="Refresh reports">
+					{#snippet child(props)}
+						<Button
+							{...props}
+							variant="outline"
+							size="icon-sm"
+							aria-label="Refresh reports"
+							disabled={refreshing}
+							onclick={() => refresh()}
+						>
+							<RefreshCw class="size-4 {refreshing ? 'animate-spin' : ''}" />
+						</Button>
+					{/snippet}
+				</Hint>
 			</div>
 
 			{#if summary?.error}
@@ -954,16 +956,10 @@
 					compact
 					class="border-0 bg-transparent py-16"
 				>
-					<Hint text={isAdmin ? null : 'Refreshed by administrators'}>
-						{#snippet child(props)}
-							<span {...props} class="inline-flex">
-								<Button size="sm" onclick={() => refresh()} disabled={refreshing || !isAdmin}>
-									<RefreshCw class="size-4" />
-									Refresh reports
-								</Button>
-							</span>
-						{/snippet}
-					</Hint>
+					<Button size="sm" onclick={() => refresh()} disabled={refreshing}>
+						<RefreshCw class="size-4" />
+						Refresh reports
+					</Button>
 				</EmptyState>
 			{:else}
 				<ScrollArea orientation="horizontal" class="min-h-0">

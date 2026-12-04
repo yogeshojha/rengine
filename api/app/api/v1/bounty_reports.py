@@ -7,7 +7,7 @@ from fastapi_pagination.ext.sqlalchemy import apaginate
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.capability import require_capability
-from app.api.deps import CurrentSuperuser, CurrentUser
+from app.api.deps import CurrentSuperuser
 from app.api.pagination import Page
 from app.core.database import get_session
 from app.services.bounty_report import BountyReportService, tracked_platform
@@ -28,7 +28,7 @@ PlatformPath = Annotated[str, Path(description="Bug bounty platform key")]
 
 @router.get("/{platform}/summary", response_model=BountyAccountSummary)
 async def summary(
-    session: SessionDep, _current_user: CurrentUser, platform: PlatformPath
+    session: SessionDep, _current_user: CurrentSuperuser, platform: PlatformPath
 ) -> BountyAccountSummary:
     """Reports, bounties and standing for the connected account."""
     await require_capability(session, CAP_BOUNTY_PROGRAMS)
@@ -37,7 +37,7 @@ async def summary(
 
 @router.get("/{platform}/programs", response_model=list[ProgramReports])
 async def programs(
-    session: SessionDep, _current_user: CurrentUser, platform: PlatformPath
+    session: SessionDep, _current_user: CurrentSuperuser, platform: PlatformPath
 ) -> list[ProgramReports]:
     """Every program the account reported to."""
     await require_capability(session, CAP_BOUNTY_PROGRAMS)
@@ -72,7 +72,7 @@ FiltersDep = Annotated[ReportFilters, Depends()]
 @router.get("/{platform}/counts")
 async def counts(
     session: SessionDep,
-    _current_user: CurrentUser,
+    _current_user: CurrentSuperuser,
     platform: PlatformPath,
     filters: FiltersDep,
 ) -> dict[str, int]:
@@ -85,7 +85,7 @@ async def counts(
 @router.get("/{platform}", response_model=Page[BountyReportRead])
 async def list_reports(
     session: SessionDep,
-    _current_user: CurrentUser,
+    _current_user: CurrentSuperuser,
     platform: PlatformPath,
     filters: FiltersDep,
     stage: str | None = Query(None, description="open, resolved or closed"),

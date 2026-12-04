@@ -11,6 +11,7 @@
 	import LoadingButton from '$lib/components/loading-button.svelte';
 	import UnsavedChangesDialog from '$lib/components/unsaved-changes-dialog.svelte';
 	import { accessKeysApi } from '$lib/api/access-keys';
+	import { ApiError } from '$lib/api/client';
 	import {
 		ACCESS_KEY_LEVELS,
 		AccessKeyLevel,
@@ -37,10 +38,13 @@
 	let { open = $bindable(), oncreated }: Props = $props();
 
 	const DEFAULT_EXPIRY = expiryValue(DEFAULT_EXPIRY_DAYS);
+	const PASSWORD_REFUSALS = new Set([400, 403, 429]);
 
 	let name = $state('');
 	let access = $state<string>(AccessKeyLevel.READ);
 	let expiry = $state(DEFAULT_EXPIRY);
+	let password = $state('');
+	let passwordError = $state('');
 	let saving = $state(false);
 	let created = $state<AccessKeyCreated | null>(null);
 	let copied = $state(false);
@@ -59,6 +63,8 @@
 		name = '';
 		access = AccessKeyLevel.READ;
 		expiry = DEFAULT_EXPIRY;
+		password = '';
+		passwordError = '';
 		created = null;
 		copied = false;
 	}
@@ -79,18 +85,22 @@
 	}
 
 	async function submit() {
-		if (!name.trim() || saving) return;
+		if (!name.trim() || !password || saving) return;
 		saving = true;
+		passwordError = '';
 		try {
 			created = await accessKeysApi.create({
 				name: name.trim(),
 				access: access as AccessKeyLevel,
-				expires_in_days: expiryDays(expiry)
+				expires_in_days: expiryDays(expiry),
+				current_password: password
 			});
+			password = '';
 			const { key: _secret, ...row } = created;
 			oncreated(row);
 		} catch (e) {
-			toast.error(e instanceof Error ? e.message : 'Access key not created');
+			if (e instanceof ApiError && PASSWORD_REFUSALS.has(e.status)) passwordError = e.message;
+			else toast.error(e instanceof Error ? e.message : 'Access key not created');
 		} finally {
 			saving = false;
 		}
@@ -180,6 +190,20 @@
 							{/each}
 						</ToggleGroup.Root>
 					</div>
+
+					<FormField label="Current password" error={passwordError || undefined} required>
+						{#snippet children({ id })}
+							<Input
+								{id}
+								type="password"
+								autocomplete="current-password"
+								disabled={saving}
+								aria-invalid={passwordError ? true : undefined}
+								bind:value={password}
+								oninput={() => (passwordError = '')}
+							/>
+						{/snippet}
+					</FormField>
 				</div>
 				<Dialog.Footer class="border-t px-6 py-4">
 					<Button type="button" variant="outline" disabled={saving} onclick={() => guard.close()}>
@@ -189,7 +213,7 @@
 						type="submit"
 						loading={saving}
 						loadingLabel="Creating"
-						disabled={!name.trim()}
+						disabled={!name.trim() || !password}
 					>
 						Create key
 					</LoadingButton>

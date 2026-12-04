@@ -22,6 +22,7 @@ export interface AccessKeyCreate {
 	name: string;
 	access: AccessKeyLevel;
 	expires_in_days: number | null;
+	current_password: string;
 }
 
 // mirrors shared/models/reference.py

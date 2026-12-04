@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentSuperuser, CurrentUser
+from app.api.v1.auth import require_current_password
 from app.core.database import get_session
 from app.services import access_keys
 from shared.models.access_key import AccessKeyCreate, AccessKeyCreated, AccessKeyRead
@@ -28,6 +29,7 @@ async def list_own_keys(current_user: CurrentUser, session: Session):
 async def create_key(
     data: AccessKeyCreate, current_user: CurrentUser, session: Session
 ):
+    await require_current_password(current_user, data.current_password)
     return await access_keys.create_key(session, current_user, data)
 
 
