@@ -93,6 +93,7 @@ def _kept(tmp_path: Path, env: str, ports: str) -> list[str]:
         tmp_path,
         'kept_reachability\necho "$MODE $SERVER_HOST $UI_PORT"',
         "env_set",
+        "published_ui_port",
         "kept_reachability",
     )
     assert done.returncode == 0, done.stderr
@@ -166,7 +167,9 @@ def test_cert_caddyfile_for_an_address(tmp_path):
     ],
 )
 def test_cert_mode_publishes_the_redirect_at_443_alone(tmp_path, port, published):
-    done = _sandbox(tmp_path, f"MODE=cert UI_PORT={port}\nwrite_ports", "write_ports")
+    done = _sandbox(
+        tmp_path, f"MODE=cert UI_PORT={port}\nwrite_ports", "ports_yml", "write_ports"
+    )
     assert done.returncode == 0, done.stderr
     ports = yaml.safe_load((tmp_path / "ports.yml").read_text())
     assert ports["services"]["caddy"]["ports"] == published
@@ -255,7 +258,9 @@ def test_the_certificate_check_lives_in_the_cli_alone():
 def test_the_certificate_is_copied_before_anything_is_written():
     main = _function(_text("install.sh"), "main")
     reconfigure = main.split(
-        'if [ "$RECONFIGURE" -eq 1 ]; then\n    check_certificate\n', 1
+        'if [ "$RECONFIGURE" -eq 1 ]; then\n    choose_kept_subnet\n'
+        "    check_certificate\n",
+        1,
     )[1]
     assert reconfigure.index("install_certificate") < reconfigure.index("update_env")
     fresh = main.split("    fetch_source\n", 1)[1]

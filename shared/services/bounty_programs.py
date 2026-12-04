@@ -4,9 +4,24 @@ from __future__ import annotations
 
 import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 
-from sqlalchemy import and_, delete, exists, not_, or_, select, text
+from sqlalchemy import (
+    Uuid,
+    and_,
+    any_,
+    bindparam,
+    delete,
+    event,
+    exists,
+    not_,
+    or_,
+    select,
+    text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 from sqlmodel import col
 
@@ -363,6 +378,28 @@ def mark_synced(session: Session) -> None:
 
 
 # ---------- alerts ----------
+
+
+@contextmanager
+def recording_events(session: Session) -> Iterator[list[uuid.UUID]]:
+    """The ids of the events this session writes inside the block."""
+    ids: list[uuid.UUID] = []
+
+    def collect(sess, _context, _instances) -> None:
+        ids.extend(row.id for row in sess.new if isinstance(row, BountyEventRow))
+
+    event.listen(session, "before_flush", collect)
+    try:
+        yield ids
+    finally:
+        event.remove(session, "before_flush", collect)
+
+
+def written(ids: list[uuid.UUID]):
+    """The events among these ids."""
+    return BountyEventRow.id == any_(
+        bindparam("written_events", list(ids), type_=ARRAY(Uuid))
+    )
 
 
 def _instance_alerting():

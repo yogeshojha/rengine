@@ -120,7 +120,7 @@ async def require_current_password(user: User, password: str | None) -> None:
         await record_failure(key, window_seconds=REAUTH_WINDOW_SECONDS)
         logger.warning("password confirmation failed", user=str(user.id))
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            status_code=status.HTTP_403_FORBIDDEN,
             detail="Current password is incorrect.",
         )
     await clear_failures(key)

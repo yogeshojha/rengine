@@ -3,8 +3,10 @@ from __future__ import annotations
 import ipaddress
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import cast, select, update
+from sqlalchemy.dialects.postgresql import INET
 
+from shared.definitions.endpoints import parse_url
 from shared.definitions.intensity import TransportTool
 from shared.definitions.ports import (
     CDN_EDGE_PORTS,
@@ -67,11 +69,13 @@ class PortScanStage(Stage):
             target_id=self.ctx.target_id,
             project_id=self.ctx.project_id,
         )
+        dead = self._mark_unreachable()
         rows = self._addresses()
         if not rows:
-            return StageResult(counts={"open_ports": 0, "scanned": 0})
+            self.session.commit()
+            return StageResult(counts={"open_ports": 0, "scanned": 0, "skipped": dead})
 
-        over = self._over_budget(len(rows))
+        plan, over = self._plan(rows, cfg)
         budget = (
             [
                 f"{counted(over, 'address', 'addresses')} over the address budget not scanned."
@@ -79,11 +83,10 @@ class PortScanStage(Stage):
             if over
             else []
         )
-        plan = self._plan(rows, cfg)
         self.session.commit()
         full = [ip for ip, d in plan.items() if d.policy == ScanPolicy.FULL.value]
         edge = [ip for ip, d in plan.items() if d.policy == ScanPolicy.WEB.value]
-        skipped = len(plan) - len(full) - len(edge)
+        skipped = len(plan) - len(full) - len(edge) + dead
         if not full and not edge:
             self.emit_progress(f"no address in scope to scan, {skipped} excluded")
             return StageResult(
@@ -208,45 +211,71 @@ class PortScanStage(Stage):
         except NaabuError as exc:
             failures.append(str(exc))
 
+    def _mark_unreachable(self) -> int:
+        """Record every address host discovery found dead as skipped."""
+        result = self.session.execute(
+            update(IpAddress)
+            .where(
+                IpAddress.scan_id == self.ctx.scan_id,
+                IpAddress.is_alive.is_(False),
+            )
+            .values(
+                scan_policy=ScanPolicy.SKIP.value,
+                scan_policy_reason=ScanPolicyReason.UNREACHABLE.value,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount or 0
+
     def _addresses(self) -> list[IpAddress]:
         return list(
             self.session.execute(
                 select(IpAddress)
-                .where(IpAddress.scan_id == self.ctx.scan_id)
-                .order_by(IpAddress.ip)
-                .limit(self.cfg.max_addresses)
+                .where(
+                    IpAddress.scan_id == self.ctx.scan_id,
+                    IpAddress.is_alive.is_not(False),
+                )
+                .order_by(cast(IpAddress.ip, INET))
             )
             .scalars()
             .all()
         )
 
-    def _over_budget(self, taken: int) -> int:
-        if taken < self.cfg.max_addresses:
-            return 0
-        total = self.session.execute(
-            select(func.count())
-            .select_from(IpAddress)
-            .where(IpAddress.scan_id == self.ctx.scan_id)
-        ).scalar_one()
-        return max(0, total - taken)
-
     def _named_private_seed(self) -> bool:
         """The target names a private address or netblock."""
-        return self.ctx.target_type in _NAMED_SEED_TYPES and not is_registry_routable(
-            self.ctx.target_value
-        )
+        value = self.ctx.target_value
+        if self.ctx.target_type == TargetType.URL.value:
+            parsed = parse_url(value)
+            value = parsed.host if parsed else ""
+            try:
+                ipaddress.ip_address(value)
+            except ValueError:
+                return False
+        elif self.ctx.target_type not in _NAMED_SEED_TYPES:
+            return False
+        return not is_registry_routable(value)
 
-    def _plan(self, rows: list[IpAddress], cfg: PortScanConfig) -> dict[str, Decision]:
+    def _plan(
+        self, rows: list[IpAddress], cfg: PortScanConfig
+    ) -> tuple[dict[str, Decision], int]:
+        """Decide every address, and count the scannable ones past the address budget."""
         excluded = self.ctx.resolved.excluded_ips or []
         skip_private = cfg.skip_private and not self._named_private_seed()
         plan: dict[str, Decision] = {}
+        room = cfg.max_addresses
+        over = 0
         for row in rows:
             decision = self._decide(row, cfg, excluded, skip_private=skip_private)
+            if decision.policy != ScanPolicy.SKIP.value:
+                if room <= 0:
+                    over += 1
+                    continue
+                room -= 1
             plan[row.ip] = decision
             row.scan_policy = decision.policy
             row.scan_policy_reason = decision.reason
             self.session.add(row)
-        return plan
+        return plan, over
 
     @staticmethod
     def _decide(

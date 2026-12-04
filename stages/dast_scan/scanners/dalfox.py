@@ -4,7 +4,7 @@ import secrets
 import time
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from shared.definitions.scan_surface import Tier
+from shared.definitions.scan_surface import BUDGET_NOTE, Tier
 from shared.definitions.vulnerabilities import SCANNER_LABELS, CoverageStatus, Scanner
 from shared.logging import get_logger
 from shared.services.scan_resolve import held_secrets, redact_secrets
@@ -25,6 +25,7 @@ _MARKER_LEN = 12
 _PROBE_TIMEOUT = 8
 _PER_INVOCATION = 100
 _MIN_BATCH_SECONDS = 30
+_BUDGET_SPENT = "The fuzzing time budget ran out."
 
 
 def _marker() -> str:
@@ -54,6 +55,18 @@ class DalfoxScanner(VulnScanner):
         plan: SurfacePlan = ctx.surface
         if not plan.requests:
             return self.skipped("This scan found no request with parameters to fuzz.")
+        remaining = self._remaining()
+        if remaining is not None and remaining < _MIN_BATCH_SECONDS:
+            coverage = Coverage(
+                group=self.label,
+                tier=Tier.DAST.value,
+                severities=list(ctx.cfg.severities),
+                hosts_total=len(plan.requests),
+            )
+            coverage.status = CoverageStatus.SKIPPED.value
+            coverage.error = BUDGET_NOTE
+            coverage.ended_at = utc_now()
+            return ScannerResult(coverage=[coverage])
 
         reflecting = self._reflecting(plan)
         if reflecting is None:
@@ -95,6 +108,12 @@ class DalfoxScanner(VulnScanner):
         result.coverage.append(self._fuzz(reflecting, coverage))
         result.findings = sum(c.findings for c in result.coverage)
         return result
+
+    def _remaining(self) -> float | None:
+        """Seconds left in the stage's fuzzing budget."""
+        if self.ctx.deadline is None:
+            return None
+        return self.ctx.deadline - time.monotonic()
 
     def _reflecting(self, plan: SurfacePlan) -> list[str] | None:
         """One marked GET per request; keep the URLs whose marker comes back in the body."""
@@ -139,7 +158,7 @@ class DalfoxScanner(VulnScanner):
             return None
         return reflecting
 
-    def _fuzz(self, urls: list[str], coverage: Coverage) -> Coverage:  # noqa: PLR0915
+    def _fuzz(self, urls: list[str], coverage: Coverage) -> Coverage:
         ctx = self.ctx
         secrets_list = held_secrets((ctx.net.headers or {}).values())
         options = DalfoxOptions(
@@ -177,8 +196,6 @@ class DalfoxScanner(VulnScanner):
             stored = ctx.store([finding])
             coverage.findings += stored
 
-        budget = ctx.cfg.max_minutes * 60 if ctx.cfg.max_minutes else None
-        deadline = None if budget is None else time.monotonic() + budget
         total = 0
         errors = []
         notes = []
@@ -188,14 +205,12 @@ class DalfoxScanner(VulnScanner):
             if ctx.aborted():
                 break
             timeout = None
-            if deadline is not None:
-                remaining = deadline - time.monotonic()
+            remaining = self._remaining()
+            if remaining is not None:
                 if remaining < _MIN_BATCH_SECONDS:
                     left = len(urls) - start
-                    notes.append(
-                        f"{left} requests not fuzzed. The {ctx.cfg.max_minutes}-minute "
-                        "budget ran out."
-                    )
+                    noun = "request" if left == 1 else "requests"
+                    notes.append(f"{left:,} {noun} not fuzzed. {_BUDGET_SPENT}")
                     coverage.status = CoverageStatus.PARTIAL.value
                     break
                 timeout = int(remaining)

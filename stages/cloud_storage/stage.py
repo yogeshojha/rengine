@@ -14,7 +14,6 @@ from shared.definitions.cloud_storage import (
     PROBE_TIMEOUT,
     SLOW_DOWN_BACKOFF,
 )
-from shared.definitions.domains import registrable_domain
 from shared.definitions.intensity import TransportTool
 from shared.enums.scan import AssetKind, Intensity, Phase, StageGroup, StageRole
 from shared.enums.target import TargetType
@@ -83,16 +82,21 @@ class CloudStorageStage(Stage):
         self._check_abort()
         cfg: CloudStorageConfig = self.cfg
         host = normalize_domain(self.ctx.target_value)
-        apex = registrable_domain(host) or host
-        if not apex or "." not in apex:
+        if "." not in host:
             return StageResult(counts={"candidates": 0, "cloud_buckets": 0})
-        label = apex.partition(".")[0]
+        label = cloud_storage.guess_label(host)
 
         referenced = self._referenced()
         passive = self.ctx.resolved.intensity == Intensity.PASSIVE.value
         guess = cfg.guess and not passive
+        warnings = []
+        if guess and label is None:
+            guess = False
+            warnings.append(
+                f"Bucket names not guessed. {host} has no registrable name of its own."
+            )
         found = cloud_storage.candidates(
-            label=label,
+            label=label or "",
             hostnames=[] if passive else self._hostnames(),
             referenced=referenced,
             words=cfg.words,
@@ -100,7 +104,9 @@ class CloudStorageStage(Stage):
             cap=MAX_CANDIDATES,
         )
         if not found.items:
-            return StageResult(counts={"candidates": 0, "cloud_buckets": 0})
+            return StageResult(
+                counts={"candidates": 0, "cloud_buckets": 0}, warnings=warnings
+            )
 
         self.emit_progress(
             f"checking {counted(len(found.items), 'bucket name')} across cloud providers"
@@ -121,7 +127,6 @@ class CloudStorageStage(Stage):
             if stored
             else "no buckets found"
         )
-        warnings = []
         if found.capped:
             warnings.append(f"Candidate names capped at {MAX_CANDIDATES:,}.")
         if unanswered:

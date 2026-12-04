@@ -18,6 +18,7 @@ from stages.base import ALL_TARGETS, Stage, StageResult
 from stages.dast_scan.config import DastScanConfig
 from stages.dast_scan.scanners import scanners
 from stages.vulnerability_scan.scanners import ScannerContext
+from stages.vulnerability_scan.scanners.nuclei import _deadline
 from stages.vulnerability_scan.stage import (
     FindingStore,
     cap_warnings,
@@ -108,6 +109,7 @@ class DastScanStage(Stage):
             on_split=_split,
             on_progress=self.emit_progress,
             is_aborted=self.ctx.is_aborted,
+            deadline=_deadline(cfg.max_minutes),
         )
 
         total, rows = run_scanners(self, context, cfg.scanners, scanners())

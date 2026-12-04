@@ -645,6 +645,49 @@ async def test_delivery_keeps_another_users_context_credentials_masked(estate, n
     assert "Authorization: Bearer real-token" in restored.request
 
 
+async def test_a_context_cleared_of_credentials_does_not_release_the_runs(estate, now):
+    other = User(
+        username=f"o{uuid.uuid4().hex[:8]}",
+        email=f"{uuid.uuid4().hex[:8]}@test.local",
+        hashed_password="x",
+    )
+    estate.session.add(other)
+    context = ScanContext(
+        project_id=estate.project_id, created_by=estate.user_id, name="Shared"
+    )
+    estate.session.add(context)
+    await estate.session.flush()
+    sid = await estate.scan(
+        "example.com",
+        "census",
+        at=now - timedelta(hours=1),
+        config={"headers": seal_headers({"Authorization": "Bearer real-token"})},
+    )
+    (await estate.session.get(Scan, sid)).context_id = context.id
+    await estate.vulns("census", [("cve-x", "high")], at=now, host=HOST)
+    finding = await estate.session.scalar(
+        select(Vulnerability).where(Vulnerability.scan_id == sid)
+    )
+    finding.protocol = Protocol.HTTP.value
+    finding.request = (
+        f"GET / HTTP/1.1\r\nHost: {HOST}\r\nAuthorization: Bearer {MASK}\r\n\r\n"
+    )
+    await estate.session.flush()
+    service, row = await _connector(estate)
+    row.restore_credentials = True
+
+    await service.handoff(
+        row.id, estate.project_id, HandoffRequest(finding_ids=[finding.id]), user=other
+    )
+    action = await estate.session.scalar(
+        select(ConnectorAction).where(ConnectorAction.connector_id == row.id)
+    )
+    assert action.scan_id is None
+    (masked,) = await service.take_actions(row)
+    assert f"Authorization: Bearer {MASK}" in masked.request
+    assert "real-token" not in masked.request
+
+
 # ---------- hand-off across content types ----------
 
 

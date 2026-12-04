@@ -23,6 +23,7 @@ from shared.models.connector import (
     ConnectorAction,
     ConnectorCandidate,
     ConnectorCreate,
+    FindingReport,
     HandoffRequest,
     IngestItem,
     IngestRequest,
@@ -317,6 +318,66 @@ async def test_scan_seeds_only_the_hosts_a_target_holds(estate, monkeypatch):
         await service.scan(row.id, estate.project_id, estate.user_id, [stray.id])
 
 
+async def test_scan_leaves_out_the_hosts_a_program_forbids(estate, monkeypatch):
+    await estate.target("example.com")
+    service, row, _ = await _connector(estate)
+    await service.ingest(
+        row,
+        IngestRequest(
+            items=[
+                IngestItem(url=f"https://{HOST}/a", status_code=200),
+                IngestItem(url="https://admin.example.com/b", status_code=200),
+                IngestItem(url="https://old.example.com/c", status_code=200),
+            ]
+        ),
+    )
+    stale = await estate.session.scalar(
+        select(ConnectorCandidate).where(
+            ConnectorCandidate.connector_id == row.id,
+            ConnectorCandidate.host == "old.example.com",
+        )
+    )
+    stale.notices = ["out_of_scope"]
+    await estate.session.flush()
+
+    async def forbidden(_project_id):
+        return {"admin.example.com": "Acme"}
+
+    monkeypatch.setattr(service, "forbidden_hosts", forbidden)
+    seeded: list[str] = []
+
+    class _FakeScanService:
+        def __init__(self, session):
+            pass
+
+        async def create(self, data, project_id, created_by):
+            scan = Scan(
+                project_id=project_id,
+                target_id=data.target_id,
+                engine_name="Rescan",
+                execution_config={},
+                created_by=created_by,
+            )
+            estate.session.add(scan)
+            await estate.session.flush()
+            seeded.extend(s.value for s in data.seed_assets)
+            return scan
+
+    monkeypatch.setattr("app.services.scan.ScanService", _FakeScanService)
+    admin = await estate.session.scalar(
+        select(ConnectorCandidate.id).where(
+            ConnectorCandidate.connector_id == row.id,
+            ConnectorCandidate.host == "admin.example.com",
+        )
+    )
+    with pytest.raises(
+        ConnectorError, match=r"admin\.example\.com is out of scope for Acme"
+    ):
+        await service.scan(row.id, estate.project_id, estate.user_id, [admin])
+    await service.scan(row.id, estate.project_id, estate.user_id)
+    assert seeded == [f"https://{HOST}/a"]
+
+
 async def test_replay_writes_only_the_hosts_the_target_holds(estate, now):
     scan_id = await estate.scan("example.com", "live", at=now, status="running")
     service, row, _ = await _connector(estate)
@@ -374,6 +435,71 @@ def test_holds(kind, value, host, held):
         project_id=uuid.uuid4(), target_value=value, target_type=kind, created_by=None
     )
     assert proxy_sync.holds(target, host) is held
+
+
+def test_the_most_specific_target_holds_a_host():
+    def target(kind, value):
+        return Target(
+            project_id=uuid.uuid4(),
+            target_value=value,
+            target_type=kind,
+            created_by=None,
+        )
+
+    apex = target(TargetType.DOMAIN, "example.com")
+    sub = target(TargetType.DOMAIN, "api.example.com")
+    url = target(TargetType.URL, "https://app.api.example.com")
+    wide = target(TargetType.IP_RANGE, "10.0.0.0/16")
+    narrow = target(TargetType.IP_RANGE, "10.0.1.0/24")
+    single = target(TargetType.IP, "10.0.1.5")
+    every = [apex, sub, url, wide, narrow, single]
+    assert proxy_sync.holder(every, "app.api.example.com") is url
+    assert proxy_sync.holder(every, "x.api.example.com") is sub
+    assert proxy_sync.holder(every, "www.example.com") is apex
+    assert proxy_sync.holder(every, "10.0.1.5") is single
+    assert proxy_sync.holder(every, "10.0.1.6") is narrow
+    assert proxy_sync.holder(every, "10.0.2.1") is wide
+    assert proxy_sync.holder(every, "other.test") is None
+
+
+async def test_url_and_range_targets_take_reported_findings_and_traffic(estate):
+    url = await estate.target(f"https://{HOST}", TargetType.URL)
+    network = await estate.target("192.0.2.0/24", TargetType.IP_RANGE)
+    service, row, _ = await _connector(estate)
+    reported = await service.record_finding(
+        row,
+        FindingReport(title="IDOR", url=f"https://{HOST}/orders/1", severity="high"),
+        estate.user_id,
+    )
+    assert reported.target_value == f"https://{HOST}"
+    finding = await estate.session.get(Vulnerability, reported.finding_id)
+    assert finding.target_id == url
+
+    await service.ingest(
+        row,
+        IngestRequest(
+            items=[
+                IngestItem(url=f"https://{HOST}/a", status_code=200),
+                IngestItem(url="https://192.0.2.7/b", status_code=200),
+            ]
+        ),
+    )
+    held = {
+        c.host: c.target_id
+        for c in (
+            await estate.session.execute(
+                select(ConnectorCandidate).where(
+                    ConnectorCandidate.connector_id == row.id
+                )
+            )
+        ).scalars()
+    }
+    assert held == {HOST: url, "192.0.2.7": network}
+    facts = await service.host_facts(row, "192.0.2.7")
+    assert facts.target_value == "192.0.2.0/24"
+    rows = await service._targets_all(estate.project_id)
+    assert {r.id for r in rows} == {url, network}
+    assert not any(isinstance(r, Target) for r in rows)
 
 
 # ---------- B6: the token limiter never refuses a valid token ----------

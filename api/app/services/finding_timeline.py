@@ -16,7 +16,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app.services.timeline import ALL, TIMED_OUT, TimelineColumn, TimelineService
 from app.services.vulnerability import VulnerabilityService
-from shared.definitions.scan_surface import SurfaceClass
+from shared.definitions.scan_surface import SurfaceClass, SurfaceState
 from shared.definitions.surface import SurfaceDimension
 from shared.definitions.timeline import (
     FINDING_GROUP_ORDER,
@@ -33,7 +33,6 @@ from shared.definitions.timeline import (
 )
 from shared.definitions.vulnerabilities import (
     SUPPRESSED_STATES,
-    Scanner,
     VulnState,
     severity_rank,
 )
@@ -70,20 +69,11 @@ from shared.services.asset_query import (
     syntax_error,
 )
 from shared.services.asset_query import predicates as preds
-from shared.services.issue_tracking.sync import (
-    DAST_STAGE,
-    DAST_TAG,
-    SCANNED_STATES,
-    VULN_STAGE,
-)
+from shared.services.issue_tracking import retest
+from shared.services.issue_tracking.retest import Selection, Surface
+from shared.services.issue_tracking.sync import DAST_STAGE, VULN_STAGE
 from shared.services.scan_scope import observing_stages
-from shared.services.scan_surface import wants_callback
 from shared.services.surface_query import vulnerabilities as surface_vulns
-from shared.services.vuln_templates import (
-    dast_predicate,
-    picked_predicate,
-    selection_predicate,
-)
 from shared.utils.datetime import utc_now
 from shared.utils.net import host_port
 
@@ -99,6 +89,7 @@ FIXED = FindingState.FIXED.value
 NOT_TESTED = FindingState.NOT_TESTED.value
 UNOBSERVED = FindingState.UNOBSERVED.value
 UNSEEN = FindingState.UNSEEN.value
+SCANNED_ROOTS = (SurfaceState.SCANNED.value, SurfaceState.COVERED.value)
 TOO_MANY = QueryError(
     message="Too many findings for the Timeline.", hint="Narrow the query."
 )
@@ -117,11 +108,22 @@ class Sighting(NamedTuple):
     is_kev: bool
     discovered_at: datetime
     replayed_from_id: UUID | None
+    url: str | None
 
 
 class Locator(NamedTuple):
     host: str
     port: int | None
+    url: str | None = None
+
+
+class _Probe(NamedTuple):
+    scanner: str
+    host: str
+    port: int | None
+    template_id: str
+    tags: list
+    url: str | None
 
 
 @dataclass
@@ -152,16 +154,24 @@ class Life:
 class Tested:
     """What each run selected and scanned, read once per window."""
 
-    selected: dict[int, set[str]] = field(default_factory=dict)
-    scanned: dict[UUID, set[Locator]] = field(default_factory=dict)
+    selected: dict[int, Selection] = field(default_factory=dict)
+    surfaces: dict[UUID, Surface] = field(default_factory=dict)
 
     def covers(self, col: TimelineColumn, row: Sighting) -> bool:
-        if not col.strict or row.scanner != Scanner.NUCLEI.value or not row.host:
+        if not col.strict:
             return False
-        if row.template_id not in self.selected.get(col.ord, ()):
-            return False
-        return Locator(row.host.lower(), row.port or None) in self.scanned.get(
-            col.scan.id, ()
+        return retest.retested(
+            row, self.surfaces.get(col.scan.id), self.selected.get(col.ord, Selection())
+        )
+
+    def judges(self, col: TimelineColumn, head: Sighting, loc: Locator) -> bool:
+        probe = _Probe(
+            head.scanner, loc.host, loc.port, head.template_id, head.tags, loc.url
+        )
+        return retest.retested(
+            probe,
+            self.surfaces.get(col.scan.id),
+            self.selected.get(col.ord, Selection()),
         )
 
 
@@ -294,6 +304,7 @@ class FindingTimelineService(TimelineService):
                 Vulnerability.is_kev,
                 Vulnerability.discovered_at,
                 Vulnerability.replayed_from_id,
+                Vulnerability.url,
             )
             .join(w, w.c.scan_id == Vulnerability.scan_id)
             .where(
@@ -345,51 +356,31 @@ class FindingTimelineService(TimelineService):
         self, columns: list[TimelineColumn], rows: Iterable[Sighting]
     ) -> Tested:
         rows = list(rows)
-        hosts = {row.host.lower() for row in rows if row.host}
         tested = Tested()
-        if not hosts:
+        if not any(row.host for row in rows):
             return tested
-        scanned = await self.session.execute(
-            select(ScanSurfaceItem.scan_id, ScanSurfaceItem.host, ScanSurfaceItem.port)
-            .where(
-                ScanSurfaceItem.scan_id.in_([c.scan.id for c in columns]),
-                ScanSurfaceItem.state.in_(SCANNED_STATES),
-                func.lower(ScanSurfaceItem.host).in_(hosts),
-            )
-            .distinct()
+        tested.surfaces = await retest.load_async(
+            self.session, [c.scan.id for c in columns], rows
         )
-        for scan_id, host, port in scanned.all():
-            found = tested.scanned.setdefault(scan_id, set())
-            found.add(Locator(host.lower(), port))
-            found.add(Locator(host.lower(), None))
         tested.selected = await self._selected(columns, rows)
         return tested
 
     async def _selected(
         self, columns: list[TimelineColumn], rows: list[Sighting]
-    ) -> dict[int, set[str]]:
+    ) -> dict[int, Selection]:
         """Per column: the finding checks the run selected and could send."""
         from stages.dast_scan.config import DastScanConfig  # noqa: PLC0415
         from stages.vulnerability_scan.config import (  # noqa: PLC0415
             VulnerabilityScanConfig,
         )
 
-        plain = {
-            r.template_id
-            for r in rows
-            if r.scanner == Scanner.NUCLEI.value and DAST_TAG not in (r.tags or [])
-        }
-        fuzzed = {
-            r.template_id
-            for r in rows
-            if r.scanner == Scanner.NUCLEI.value and DAST_TAG in (r.tags or [])
-        }
+        want = retest.wanted(rows)
         unheard = await self._unheard([c.scan.id for c in columns if c.strict])
-        out: dict[int, set[str]] = {}
-        cache: dict[str, set[str]] = {}
+        out: dict[int, Selection] = {}
+        cache: dict[str, Selection] = {}
         for col in columns:
-            if not col.strict or not (plain or fuzzed):
-                out[col.ord] = set()
+            if not col.strict or not any(want):
+                out[col.ord] = Selection()
                 continue
             configs = (col.scan.execution_config or {}).get("stages") or {}
             cfg = _stage_config(
@@ -407,37 +398,20 @@ class FindingTimelineService(TimelineService):
                 default=str,
             )
             if key not in cache:
-                cache[key] = await self._select(cfg, dast, plain, fuzzed, heard)
+                cache[key] = await self._select(cfg, dast, want, heard)
             out[col.ord] = cache[key]
         return out
 
-    async def _select(self, cfg, dast, plain: set[str], fuzzed: set[str], heard: bool):
-        columns = (VulnTemplate.template_id, VulnTemplate.needs_oast, VulnTemplate.tags)
-        rows: list = []
-        if plain and cfg is not None and Scanner.NUCLEI.value in cfg.scanners:
-            selection = cfg.selection()
-            wanted = VulnTemplate.template_id.in_(sorted(plain))
-            rows += (
-                await self.session.execute(
-                    select(*columns).where(selection_predicate(selection), wanted)
-                )
-            ).all()
-            if selection.custom_templates:
-                rows += (
-                    await self.session.execute(
-                        select(*columns).where(picked_predicate(selection), wanted)
-                    )
-                ).all()
-        if fuzzed and dast is not None and Scanner.NUCLEI.value in dast.scanners:
-            rows += (
-                await self.session.execute(
-                    select(*columns).where(
-                        dast_predicate(dast.severities, headless=dast.headless),
-                        VulnTemplate.template_id.in_(sorted(fuzzed)),
-                    )
-                )
-            ).all()
-        return {row.template_id for row in rows if heard or not wants_callback(row)}
+    async def _select(self, cfg, dast, want: retest.Wanted, heard: bool) -> Selection:
+        sent, based = retest.selection_queries(cfg, dast, want)
+        rows = [r for q in sent for r in (await self.session.execute(q)).all()]
+        bases = [r for q in based for r in (await self.session.execute(q)).all()]
+        return Selection.of(
+            rows,
+            blind_sweep=bool(cfg is not None and cfg.blind_sweep),
+            bases=bases,
+            heard=heard,
+        )
 
     async def _unheard(self, scan_ids: list[UUID]) -> set[UUID]:
         from shared.definitions.oast import OAST_COVERAGE_GROUP  # noqa: PLC0415
@@ -493,7 +467,7 @@ class FindingTimelineService(TimelineService):
             .where(
                 ScanSurfaceItem.scan_id.in_([c.scan.id for c in columns]),
                 ScanSurfaceItem.class_ == SurfaceClass.ROOT.value,
-                ScanSurfaceItem.state.in_(SCANNED_STATES),
+                ScanSurfaceItem.state.in_(SCANNED_ROOTS),
             )
             .group_by(ScanSurfaceItem.scan_id)
         )
@@ -825,7 +799,7 @@ class FindingTimelineService(TimelineService):
         first_seen_at: datetime | None,
     ) -> CheckRow:
         cells, library_ord, last_change, carried = _check_cells(
-            template_id, by_ord, columns, tested, created_at
+            head, by_ord, columns, tested, created_at
         )
         judged = cells[-1].state == CheckState.TESTED.value
         now = cells[-1].hosts if judged else None
@@ -943,7 +917,7 @@ def _last_change(cells: list[str], first: int) -> int:
 
 
 def _check_cells(
-    template_id: str,
+    head: Sighting,
     by_ord: dict[int, dict[str, Locator]],
     columns: list[TimelineColumn],
     tested: Tested,
@@ -963,10 +937,8 @@ def _check_cells(
         in_library = created_at is None or _started(col) >= created_at
         if in_library and library_ord is None and created_at is not None:
             library_ord = col.ord
-        scanned = tested.scanned.get(col.scan.id, set())
-        judged = {key for key, loc in known.items() if _covered(loc, scanned)}
-        selected = template_id in tested.selected.get(col.ord, ())
-        state = _check_state(col, found, in_library, selected and bool(judged))
+        judged = {key for key, loc in known.items() if tested.judges(col, head, loc)}
+        state = _check_state(col, found, in_library, bool(judged))
         cell = CheckCell(state=state, hosts=len(found))
         if state == CheckState.TESTED.value:
             carried = {key for key in (previous or set()) if key not in judged} - found
@@ -984,10 +956,6 @@ def _check_cells(
             previous = found | carried
         cells.append(cell)
     return cells, library_ord, last_change, carried
-
-
-def _covered(loc: Locator, scanned: set[Locator]) -> bool:
-    return loc in scanned or Locator(loc.host, None) in scanned
 
 
 def _check_state(
@@ -1010,7 +978,7 @@ def _host_key(row: Sighting) -> str:
 
 
 def _locator(row: Sighting) -> Locator:
-    return Locator((row.host or row.ip or "").lower(), row.port or None)
+    return Locator((row.host or row.ip or "").lower(), row.port or None, row.url)
 
 
 def _flag_for_mode(f: FindingTimelineFilter) -> FindingTimelineFilter:

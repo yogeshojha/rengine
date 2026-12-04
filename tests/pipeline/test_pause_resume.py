@@ -4,7 +4,13 @@ import pytest
 
 from shared.enums.scan import ScanActivityStatus, ScanStatus
 from shared.models.scan_activity import ScanActivity
-from shared.services.orchestrator import aggregate_status, stages_done, superseded
+from shared.services.orchestrator import (
+    aggregate_status,
+    halt_record,
+    stage_halted,
+    stages_done,
+    superseded,
+)
 from stages.registry import ordered_levels, resume_level
 
 pytestmark = pytest.mark.pipeline
@@ -95,3 +101,55 @@ def test_a_legacy_row_with_no_epoch_reads_as_zero():
 def test_a_task_that_carries_no_epoch_always_runs():
     assert superseded(0, None) is False
     assert superseded(7, None) is False
+
+
+# ---------- a stage in flight ----------
+
+
+def test_a_stage_of_the_current_canvas_keeps_running():
+    assert stage_halted(ScanStatus.RUNNING.value, 2, 2) is False
+
+
+def test_a_stage_missing_a_short_pause_stops_once_the_run_is_resumed():
+    assert stage_halted(ScanStatus.RUNNING.value, 3, 2) is True
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        ScanStatus.PAUSED.value,
+        ScanStatus.CANCELLED.value,
+        ScanStatus.COMPLETED.value,
+        ScanStatus.FAILED.value,
+        None,
+    ],
+)
+def test_a_stage_stops_on_a_run_that_is_not_running(status):
+    assert stage_halted(status, 1, 1) is True
+
+
+def test_a_stage_with_no_epoch_follows_the_status_alone():
+    assert stage_halted(ScanStatus.RUNNING.value, 4, None) is False
+
+
+# ---------- what a halted stage records ----------
+
+
+def test_a_stage_halted_by_a_pause_records_paused():
+    assert halt_record(ScanStatus.PAUSED.value, 2, 2) is ScanActivityStatus.PAUSED
+
+
+def test_a_stage_halted_by_a_cancel_records_aborted():
+    assert halt_record(ScanStatus.CANCELLED.value, 2, 2) is ScanActivityStatus.ABORTED
+
+
+def test_a_stage_of_a_resumed_run_records_nothing():
+    assert halt_record(ScanStatus.RUNNING.value, 3, 2) is None
+
+
+def test_a_stage_superseded_while_paused_again_records_nothing():
+    assert halt_record(ScanStatus.PAUSED.value, 3, 2) is None
+
+
+def test_a_stage_with_no_epoch_records_the_status():
+    assert halt_record(ScanStatus.PAUSED.value, 5, None) is ScanActivityStatus.PAUSED

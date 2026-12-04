@@ -262,7 +262,7 @@ async def test_a_username_change_needs_the_current_password(redis, flush_only):
     wrong = auth.UsernameChangeRequest(
         new_username=f"x{user.username}", current_password="wrong-password"
     )
-    assert await _status(auth.change_username(wrong, user, flush_only)) == 401
+    assert await _status(auth.change_username(wrong, user, flush_only)) == 403
 
     right = auth.UsernameChangeRequest(
         new_username=f"x{user.username}", current_password=PASSWORD
@@ -275,7 +275,7 @@ async def test_two_factor_setup_needs_the_current_password(redis, flush_only):
     user = await _user(flush_only)
     service = TOTPService(flush_only)
     wrong = totp.TwoFactorSetupRequest(current_password="wrong-password")
-    assert await _status(totp.setup_2fa(wrong, user, service)) == 401
+    assert await _status(totp.setup_2fa(wrong, user, service)) == 403
     assert user.totp_secret_encrypted is None
 
     right = totp.TwoFactorSetupRequest(current_password=PASSWORD)

@@ -22,7 +22,7 @@ from shared.enums.activity import ActivityEvent, ActivityLevel
 from shared.enums.notification import NotificationType
 from shared.enums.scan import (
     ACTIVITY_TERMINAL_STATUSES,
-    SCAN_TERMINAL_STATUSES,
+    SCAN_SETTLED_OR_PAUSED,
     ScanActivityStatus,
     ScanScope,
     ScanStatus,
@@ -68,12 +68,6 @@ from stages.registry import ordered_levels
 
 logger = get_logger(__name__)
 
-_FINALIZE_SKIPPED = (
-    ScanStatus.COMPLETED.value,
-    ScanStatus.FAILED.value,
-    ScanStatus.PAUSED.value,
-)
-
 
 def _undispatched(activities: list[ScanActivity]) -> str | None:
     """The stages the canvas did not reach."""
@@ -114,7 +108,7 @@ def _finalize_user_cancelled(
         if scan.started_at
         else derived_counts(session, scan.id)
     )
-    locked = session.get(Scan, scan.id, with_for_update=True)
+    locked = session.get(Scan, scan.id, with_for_update=True, populate_existing=True)
     if locked is None:
         session.commit()
         return
@@ -582,7 +576,7 @@ def finalize_scan_run(session: Session, scan: Scan) -> None:
     notifier = SyncNotificationPublisher()
     target_value = (scan.execution_config or {}).get("target_value", "")
 
-    if scan.status in _FINALIZE_SKIPPED:
+    if scan.status in SCAN_SETTLED_OR_PAUSED:
         return
 
     if scan.status == ScanStatus.CANCELLED.value:
@@ -606,10 +600,15 @@ def finalize_scan_run(session: Session, scan: Scan) -> None:
     if truncated:
         status = ScanStatus.FAILED.value
         logger.error("scan %s finalized incomplete: %s", scan.id, truncated)
+    seen = scan.run_epoch
     counts = _settled_counts(session, scan)
 
-    locked = session.get(Scan, scan.id, with_for_update=True)
-    if locked is None or locked.status in SCAN_TERMINAL_STATUSES:
+    locked = session.get(Scan, scan.id, with_for_update=True, populate_existing=True)
+    if (
+        locked is None
+        or locked.status != ScanStatus.RUNNING.value
+        or locked.run_epoch != seen
+    ):
         session.commit()
         return
 

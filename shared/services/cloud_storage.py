@@ -25,6 +25,8 @@ from shared.definitions.cloud_storage import (
     Provider,
     Source,
 )
+from shared.definitions.domains import registrable_domain
+from shared.definitions.estate import provider_of
 from shared.models.cloud_storage import CloudBucket
 from shared.utils.datetime import utc_now
 from shared.utils.text import strip_nul
@@ -81,6 +83,15 @@ def clean_words(values: list[str], *, max_length: int) -> list[str]:
         if value and len(value) <= max_length and value not in seen:
             seen.append(value)
     return seen
+
+
+def guess_label(host: str) -> str | None:
+    """The registrable domain's first label, or None for a numeric or platform label."""
+    apex = registrable_domain(host)
+    label = apex.partition(".")[0]
+    if not label or label.isdigit() or (host != apex and provider_of(host)):
+        return None
+    return label
 
 
 def guessed_names(label: str, words: list[str]) -> list[str]:

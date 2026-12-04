@@ -400,6 +400,7 @@ class ScanRead(BaseModel):
     tags: list[ScanTagSummary] = []
     target_runs: int | None = None
     queue_position: int | None = None
+    staged: bool | None = None
     source_ip: SourceIpRecord | None = None
 
 

@@ -3,23 +3,28 @@
 from __future__ import annotations
 
 import shutil
+import time
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
 from uuid import UUID
 
-from sqlalchemy import delete, exists, func, or_, select, update
+from sqlalchemy import and_, delete, exists, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
 
+from shared.definitions.exports import EXPORT_ROOT
 from shared.definitions.retention import (
     MAX_SCANS_PER_RUN,
     MEDIA_ROOT,
+    ORPHAN_GRACE_SECONDS,
     window_active,
 )
-from shared.enums.scan import SCAN_TERMINAL_STATUSES
+from shared.enums.scan import SCAN_TERMINAL_STATUSES, ScanStatus
 from shared.logging import get_logger
 from shared.models.activity_log import ActivityLog
 from shared.models.endpoint import EndpointResponse
+from shared.models.export import Export
 from shared.models.http_asset import HttpAsset
 from shared.models.instance_settings import InstanceSettings
 from shared.models.scan import Scan
@@ -29,6 +34,8 @@ from shared.utils.datetime import utc_now
 
 logger = get_logger(__name__)
 
+ORPHAN_BATCH = 1000
+
 
 @dataclass
 class RetentionResult:
@@ -37,6 +44,7 @@ class RetentionResult:
     media_removed: int = 0
     media_bytes: int = 0
     bodies_removed: int = 0
+    orphans_removed: int = 0
     scans_kept_newest: int = 0
     capped: bool = False
     windows: dict[str, int] = field(default_factory=dict)
@@ -48,6 +56,7 @@ class RetentionResult:
             "media_removed": self.media_removed,
             "media_bytes": self.media_bytes,
             "bodies_removed": self.bodies_removed,
+            "orphans_removed": self.orphans_removed,
             "scans_kept_newest": self.scans_kept_newest,
             "capped": self.capped,
             **self.windows,
@@ -58,36 +67,86 @@ def _settings(session: Session) -> InstanceSettings | None:
     return session.execute(select(InstanceSettings).limit(1)).scalars().first()
 
 
-def _has_newer(*, census: bool):
+def _started(model):
+    return func.coalesce(model.started_at, model.created_at)
+
+
+def _has_newer(model, *, census: bool, completed: bool = False):
     newer = aliased(Scan)
-    conds = [
-        newer.target_id == Scan.target_id,
-        newer.created_at > Scan.created_at,
-        newer.status.in_(SCAN_TERMINAL_STATUSES),
-    ]
+    conds = [newer.target_id == model.target_id]
+    if completed:
+        conds += [
+            _started(newer) > _started(model),
+            newer.status == ScanStatus.COMPLETED.value,
+        ]
+    else:
+        conds += [
+            newer.created_at > model.created_at,
+            newer.status.in_(SCAN_TERMINAL_STATUSES),
+        ]
     if census:
         conds.append(census_only(newer))
     return exists(select(1).where(*conds))
 
 
-def _protected():
-    """The most recent terminal scan of every target, and its most recent census run."""
-    return ~_has_newer(census=False) | (census_only() & ~_has_newer(census=True))
+def _protected(model=Scan):
+    """Each target's newest run, newest census run and newest completed census run."""
+    return (
+        ~_has_newer(model, census=False)
+        | (census_only(model) & ~_has_newer(model, census=True))
+        | (
+            census_only(model)
+            & (model.status == ScanStatus.COMPLETED.value)
+            & ~_has_newer(model, census=True, completed=True)
+        )
+    )
 
 
-def _expired(days: int) -> tuple:
+def _expired(days: int, model=Scan) -> tuple:
     cutoff = utc_now() - timedelta(days=days)
     return (
-        Scan.status.in_(SCAN_TERMINAL_STATUSES),
-        func.coalesce(Scan.completed_at, Scan.created_at) < cutoff,
+        model.status.in_(SCAN_TERMINAL_STATUSES),
+        func.coalesce(model.completed_at, model.created_at) < cutoff,
     )
+
+
+def _held_parents(days: int):
+    """Every ancestor of a run that stays."""
+    child = aliased(Scan)
+    held = (
+        select(child.parent_scan_id.label("id"))
+        .where(
+            child.parent_scan_id.isnot(None),
+            or_(~and_(*_expired(days, child)), _protected(child)),
+        )
+        .cte("held_parents", recursive=True)
+    )
+    up = aliased(Scan)
+    held = held.union(
+        select(up.parent_scan_id).where(
+            up.id == held.c.id, up.parent_scan_id.isnot(None)
+        )
+    )
+    return select(held.c.id)
+
+
+def scan_tree(scan_id: UUID):
+    """A run and every run nested under it."""
+    tree = select(Scan.id).where(Scan.id == scan_id).cte("scan_tree", recursive=True)
+    below = aliased(Scan)
+    tree = tree.union(select(below.id).where(below.parent_scan_id == tree.c.id))
+    return select(tree.c.id)
 
 
 def _expired_scans(session: Session, days: int) -> list[UUID]:
     return list(
         session.execute(
             select(Scan.id)
-            .where(*_expired(days), ~_protected())
+            .where(
+                *_expired(days),
+                ~_protected(),
+                Scan.id.not_in(_held_parents(days)),
+            )
             .order_by(func.coalesce(Scan.completed_at, Scan.created_at).asc())
             .limit(MAX_SCANS_PER_RUN + 1)
         ).scalars()
@@ -105,16 +164,59 @@ def _media_dir(scan_id: UUID) -> Path:
     return MEDIA_ROOT / str(scan_id)
 
 
-def _media_scan_ids() -> list[UUID]:
-    if not MEDIA_ROOT.is_dir():
-        return []
-    ids = []
-    for entry in MEDIA_ROOT.iterdir():
+def _uuid_dirs(root: Path) -> dict[UUID, Path]:
+    if not root.is_dir():
+        return {}
+    out = {}
+    for entry in root.iterdir():
         try:
-            ids.append(UUID(entry.name))
+            out[UUID(entry.name)] = entry
         except ValueError:
             continue
-    return ids
+    return out
+
+
+def _media_scan_ids() -> list[UUID]:
+    return list(_uuid_dirs(MEDIA_ROOT))
+
+
+def purge_files(scan_ids: Iterable[UUID], export_ids: Iterable[UUID]) -> None:
+    """Remove the media of these runs and the files of these exports."""
+    for scan_id in scan_ids:
+        shutil.rmtree(_media_dir(scan_id), ignore_errors=True)
+    for export_id in export_ids:
+        shutil.rmtree(Path(EXPORT_ROOT) / str(export_id), ignore_errors=True)
+
+
+def _aged(entries: dict[UUID, Path], cutoff: float) -> dict[UUID, Path]:
+    out = {}
+    for key, path in entries.items():
+        try:
+            if path.stat().st_mtime < cutoff:
+                out[key] = path
+        except OSError:
+            continue
+    return out
+
+
+def sweep_orphans(session: Session) -> int:
+    """Remove media and export directories whose run or export row is gone."""
+    cutoff = time.time() - ORPHAN_GRACE_SECONDS
+    removed = 0
+    for root, model in ((MEDIA_ROOT, Scan), (Path(EXPORT_ROOT), Export)):
+        aged = _aged(_uuid_dirs(root), cutoff)
+        ids = list(aged)
+        known: set[UUID] = set()
+        for start in range(0, len(ids), ORPHAN_BATCH):
+            chunk = ids[start : start + ORPHAN_BATCH]
+            known.update(
+                session.execute(select(model.id).where(model.id.in_(chunk))).scalars()
+            )
+        for key, path in aged.items():
+            if key not in known:
+                shutil.rmtree(path, ignore_errors=True)
+                removed += 1
+    return removed
 
 
 def _drop_media(scan_id: UUID) -> int:
@@ -211,15 +313,29 @@ def prune_scans(session: Session, days: int) -> ScanPrune:
         kept_newest=_kept_newest(session, days),
         capped=len(expired) > MAX_SCANS_PER_RUN,
     )
+    gone: set[UUID] = set()
     for scan_id in expired[:MAX_SCANS_PER_RUN]:
-        _drop_media(scan_id)
-        trail = session.execute(
-            ActivityLog.__table__.delete().where(ActivityLog.scan_id == scan_id)
+        if scan_id in gone:
+            continue
+        tree = list(session.execute(scan_tree(scan_id)).scalars())
+        exports = list(
+            session.execute(select(Export.id).where(Export.scan_id.in_(tree))).scalars()
         )
-        session.execute(Scan.__table__.delete().where(Scan.id == scan_id))
+        removed = session.execute(
+            Scan.__table__.delete().where(
+                Scan.id == scan_id, Scan.id.not_in(_held_parents(days))
+            )
+        )
+        if not removed.rowcount:
+            continue
+        trail = session.execute(
+            ActivityLog.__table__.delete().where(ActivityLog.scan_id.in_(tree))
+        )
         session.commit()
+        purge_files(tree, exports)
+        gone.update(tree)
         out.activity_removed += trail.rowcount or 0
-        out.removed += 1
+        out.removed += len(tree)
     return out
 
 
@@ -243,14 +359,21 @@ def enforce(session: Session) -> RetentionResult:
     result.scans_kept_newest = pruned.kept_newest
     result.activity_removed = pruned.activity_removed
     result.capped = pruned.capped
+    result.orphans_removed = sweep_orphans(session)
 
-    if result.scans_removed or result.media_removed or result.bodies_removed:
+    if (
+        result.scans_removed
+        or result.media_removed
+        or result.bodies_removed
+        or result.orphans_removed
+    ):
         logger.info(
             "retention enforced",
             scans_removed=result.scans_removed,
             media_removed=result.media_removed,
             media_bytes=result.media_bytes,
             bodies_removed=result.bodies_removed,
+            orphans_removed=result.orphans_removed,
             kept_newest=result.scans_kept_newest,
             capped=result.capped,
         )

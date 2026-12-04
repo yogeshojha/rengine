@@ -1,12 +1,19 @@
 from __future__ import annotations
 
+import time
+import uuid
 from types import SimpleNamespace
 
 import pytest
 
+from shared.definitions.intensity import Transport
+from shared.definitions.scan_surface import BUDGET_NOTE
 from shared.definitions.tools import TOOL_NAMES
 from shared.definitions.vulnerabilities import Scanner, Severity
-from stages.dast_scan.scanners.dalfox import _mark_url, _marker
+from shared.services.scan_surface import SurfaceItem, SurfacePlan
+from stages.dast_scan.config import DastScanConfig
+from stages.dast_scan.scanners.dalfox import DalfoxScanner, _mark_url, _marker
+from stages.vulnerability_scan.scanners.base import ScannerContext
 from tools.dalfox import DalfoxClient, DalfoxOptions, parse_finding
 from tools.dalfox.client import DALFOX_ALIASES
 from tools.runner.executor import merge_extra_args
@@ -100,3 +107,32 @@ def test_dalfox_takes_tool_args():
 
 def test_a_short_flag_cannot_restate_a_stage_flag():
     assert merge_extra_args(_args(rate=5), ["-r", "9999"], aliases=DALFOX_ALIASES) == []
+
+
+def test_dalfox_starts_nothing_once_the_stage_budget_is_spent(monkeypatch):
+    request = SurfaceItem(id=uuid.uuid4(), class_="request", value="https://a/p?id=1")
+    scanner = DalfoxScanner(
+        ScannerContext(
+            session=None,
+            scan_id=uuid.uuid4(),
+            target_id=uuid.uuid4(),
+            project_id=uuid.uuid4(),
+            cfg=DastScanConfig(max_minutes=30),
+            transport=Transport(
+                tool="nuclei", rate=150, threads=25, timeout=10, retries=1
+            ),
+            resolved=None,
+            net=None,
+            surface=SurfacePlan(requests=[request]),
+            selection=None,
+            deadline=time.monotonic(),
+        )
+    )
+    monkeypatch.setattr(DalfoxScanner, "availability", lambda _self: (True, None))
+
+    def probe(_self, _plan):
+        pytest.fail("the reflection probe ran")
+
+    monkeypatch.setattr(DalfoxScanner, "_reflecting", probe)
+    (row,) = scanner.run().coverage
+    assert (row.status, row.error) == ("skipped", BUDGET_NOTE)

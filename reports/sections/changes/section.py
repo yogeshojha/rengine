@@ -31,10 +31,14 @@ class ChangesSection(Section):
                 "label": SURFACE_LABELS[line.dimension],
                 "added": line.added,
                 "gone": line.gone,
+                "unconfirmed": line.unconfirmed,
                 "added_sample": line.added_sample[: cfg.max_items]
                 if cfg.list_added
                 else [],
                 "gone_sample": line.gone_sample[: cfg.max_items]
+                if cfg.list_gone
+                else [],
+                "unconfirmed_sample": line.unconfirmed_sample[: cfg.max_items]
                 if cfg.list_gone
                 else [],
             }

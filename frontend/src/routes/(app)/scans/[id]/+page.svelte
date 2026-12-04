@@ -420,6 +420,7 @@
 				(s) =>
 					s.id !== scan!.id &&
 					s.scope === scan!.scope &&
+					s.staged !== false &&
 					!isOpenStatus(s.status) &&
 					new Date(s.started_at ?? s.created_at).getTime() < at
 			) ?? null
@@ -717,7 +718,7 @@
 			scan = { ...updated, tags: scan?.tags ?? updated.tags };
 			toast.success('Scan paused');
 			load(true);
-		} else toast.error('Scan not paused');
+		} else toast.error(liveScans.error ?? 'Scan not paused');
 	}
 
 	async function resume() {
@@ -729,7 +730,7 @@
 			scan = { ...updated, tags: scan?.tags ?? updated.tags };
 			toast.success('Scan resumed');
 			load(true);
-		} else toast.error('Scan not resumed');
+		} else toast.error(liveScans.error ?? 'Scan not resumed');
 	}
 
 	async function confirmCancel() {

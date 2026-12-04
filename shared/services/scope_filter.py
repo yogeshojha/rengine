@@ -237,3 +237,10 @@ def host_excluded(
     except ValueError:
         return False
     return ip_excluded(host, excluded_ips)
+
+
+def addresses_excluded(ips: list[str], excluded_ips: list[str]) -> bool:
+    """True if a name resolves and every address it resolves to is excluded."""
+    return bool(ips and excluded_ips) and all(
+        ip_excluded(str(ip), excluded_ips) for ip in ips
+    )

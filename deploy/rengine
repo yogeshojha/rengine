@@ -70,6 +70,12 @@ cmd_status() {
   return 0
 }
 
+# true when release $1 is older than $2, a prerelease older than its release
+version_below() {
+  local a="${1/-/\~}" b="${2/-/\~}"
+  [ "$a" != "$b" ] && [ "$(printf '%s\n%s\n' "$a" "$b" | sort -V | head -1)" = "$a" ]
+}
+
 running_scans() {
   docker compose exec -T db sh -c \
     'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "select count(*) from scans where status = '"'"'running'"'"'"' \
@@ -79,7 +85,7 @@ running_scans() {
 cmd_update() {
   [ -n "$(env_get RENGINE_SRC)" ] && die "a source install. Update the checkout, then run install.sh --build again."
   [ -f api.env ] || die "api.env is missing. Run install.sh again to write it."
-  local tag="" backup=1 arg
+  local tag="" backup=1 arg latest=0
   for arg in "$@"; do
     case "$arg" in
       --no-backup) backup=0 ;;
@@ -91,6 +97,7 @@ cmd_update() {
     tag="$(curl -fsSLm 15 "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
       | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')"
     [ -n "$tag" ] || die "GitHub did not answer. Pass a tag: rengine update v3.0.1"
+    latest=1
   fi
   [[ "$tag" =~ ^v?[0-9A-Za-z._-]+$ ]] || die "not a release tag: $tag"
   local image_tag="${tag#v}"
@@ -99,6 +106,9 @@ cmd_update() {
   if [ "$image_tag" = "$current" ]; then
     printf 'Already on %s.\n' "$image_tag"
     return 0
+  fi
+  if [ "$latest" -eq 1 ] && [ -n "$current" ] && version_below "$image_tag" "$current"; then
+    die "the latest release, $image_tag, is older than the installed $current. Pass a tag to move to it: rengine update v$image_tag"
   fi
   printf 'Updating %s to %s\n' "${current:-unknown}" "$image_tag"
   local src

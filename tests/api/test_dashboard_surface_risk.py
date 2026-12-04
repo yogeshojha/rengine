@@ -7,7 +7,10 @@ import sqlalchemy as sa
 
 from app.services.dashboard_surface_risk import SurfaceRiskService
 from app.services.target_scope import TargetFilter, resolve_targets
+from shared.definitions.new_checks import NEW_CHECKS_KEY
+from shared.definitions.vulnerabilities import VulnState
 from shared.models.tag import Tag, TargetTag
+from shared.models.vulnerability import Vulnerability
 
 pytestmark = pytest.mark.api
 
@@ -90,3 +93,35 @@ async def test_a_tag_filter_narrows_the_rows(estate, now):
     assert out.targets_total == 2
     assert [r.target_value for r in out.rows] == ["tagged.example"]
     assert await estate.session.scalar(sa.select(sa.func.count()).select_from(Tag)) == 1
+
+
+async def test_a_target_row_counts_follow_ups_and_drops_set_aside_replays(estate, now):
+    old = now - timedelta(days=1)
+    await estate.scan("example.com", "census", at=old)
+    await estate.vulns("census", [("rep", "high"), ("kept", "low")], at=old)
+    source = await estate.session.scalar(
+        sa.select(Vulnerability.id).where(Vulnerability.fingerprint == "rep")
+    )
+    await estate.vulns("census", [("rep-replay", "high")], at=old, host="b.example.com")
+    await estate.session.execute(
+        sa.update(Vulnerability)
+        .where(Vulnerability.fingerprint == "rep-replay")
+        .values(replayed_from_id=source, template_id="rep")
+    )
+    await estate.triage("example.com", "rep", VulnState.FALSE_POSITIVE.value)
+    await estate.scan(
+        "example.com",
+        "follow-up",
+        at=now,
+        scope="focused",
+        config={NEW_CHECKS_KEY: {"checks": 1}},
+    )
+    await estate.vulns("follow-up", [("new", "critical")], at=now, kev=True)
+
+    out = await SurfaceRiskService(estate.session).rows(estate.project_id)
+
+    (row,) = out.rows
+    assert row.by_severity == {"low": 1, "critical": 1}
+    assert row.findings == 2
+    assert row.kev == 1
+    assert row.act == 1

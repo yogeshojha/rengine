@@ -4,17 +4,18 @@
 {% else %}
 <p class="block muted small">Compared against the run of {{ previous.completed_at|date('%d %b %Y') }}. Dimensions the previous run did not produce are omitted.</p>
 
+{% set unconfirmed = rows|sum(attribute='unconfirmed') %}
 <table class="table block">
-  <thead><tr><th>Dimension</th><th class="num" style="width:24mm">Added</th><th class="num" style="width:26mm">Removed</th></tr></thead>
+  <thead><tr><th>Dimension</th><th class="num" style="width:24mm">Added</th><th class="num" style="width:26mm">Removed</th>{% if unconfirmed %}<th class="num" style="width:28mm">Unconfirmed</th>{% endif %}</tr></thead>
   <tbody>
     {% for row in rows %}
-    <tr><td>{{ row.label }}</td><td class="num">{{ row.added|num }}</td><td class="num">{{ row.gone|num }}</td></tr>
+    <tr><td>{{ row.label }}</td><td class="num">{{ row.added|num }}</td><td class="num">{{ row.gone|num }}</td>{% if unconfirmed %}<td class="num">{{ row.unconfirmed|num }}</td>{% endif %}</tr>
     {% endfor %}
   </tbody>
 </table>
 
 {% for row in rows %}
-{% if row.added_sample or row.gone_sample %}
+{% if row.added_sample or row.gone_sample or row.unconfirmed_sample %}
 <div class="sub">
   <div class="label block">{{ row.label }}</div>
   {% if row.added_sample %}
@@ -24,6 +25,10 @@
   {% if row.gone_sample %}
   <p class="small"><strong>Removed</strong></p>
   <div class="chips">{% for item in row.gone_sample %}<span class="chip">{{ item|clip(48) }}</span>{% endfor %}{% if row.gone > row.gone_sample|length %}<span class="chip chip--solid">+{{ (row.gone - row.gone_sample|length)|num }} more</span>{% endif %}</div>
+  {% endif %}
+  {% if row.unconfirmed_sample %}
+  <p class="small"><strong>Unconfirmed</strong></p>
+  <div class="chips">{% for item in row.unconfirmed_sample %}<span class="chip">{{ item|clip(48) }}</span>{% endfor %}{% if row.unconfirmed > row.unconfirmed_sample|length %}<span class="chip chip--solid">+{{ (row.unconfirmed - row.unconfirmed_sample|length)|num }} more</span>{% endif %}</div>
   {% endif %}
 </div>
 {% endif %}

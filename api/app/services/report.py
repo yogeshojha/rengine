@@ -729,7 +729,7 @@ class ReportService:
         if finding_run is not None:
             scoped = [
                 Vulnerability.scan_id == finding_run,
-                ReportSource._not_suppressed(),
+                ReportSource._not_suppressed(finding_run),
             ]
             if severities is not None:
                 scoped.append(Vulnerability.severity.in_(severities))

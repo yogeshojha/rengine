@@ -230,12 +230,12 @@
 
 	async function pause(scan: ScanRead) {
 		if (await liveScans.pause(scan)) toast.success('Scan paused');
-		else toast.error('Scan not paused');
+		else toast.error(liveScans.error ?? 'Scan not paused');
 	}
 
 	async function resume(scan: ScanRead) {
 		if (await liveScans.resume(scan)) toast.success('Scan resumed');
-		else toast.error('Scan not resumed');
+		else toast.error(liveScans.error ?? 'Scan not resumed');
 	}
 
 	async function confirmCancel() {

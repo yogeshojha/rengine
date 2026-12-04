@@ -16,6 +16,7 @@ from app.services.issue_tracking import IssueFilingService, ticket_refs
 from app.services.vulnerability import VulnerabilityService
 from shared.definitions.evidence import Evidence
 from shared.definitions.issue_trackers import (
+    CREATE_MARK_SECONDS,
     MAX_GROUP_LOCATIONS,
     TRACKERS_BY_KIND,
     CommentKind,
@@ -27,7 +28,12 @@ from shared.definitions.issue_trackers import (
     valid_destination,
 )
 from shared.definitions.oast import OAST_COVERAGE_GROUP
-from shared.definitions.scan_surface import SurfaceState
+from shared.definitions.scan_surface import (
+    ROOT_TIERS,
+    SurfaceClass,
+    SurfaceState,
+    Tier,
+)
 from shared.definitions.vulnerabilities import CoverageStatus, Protocol
 from shared.models.issue_tracker import (
     FileSelection,
@@ -377,7 +383,9 @@ async def _tracker(estate) -> IssueTracker:
     return row
 
 
-async def _finding(estate, scan: str, fp: str, severity: str, at, template=None):
+async def _finding(
+    estate, scan: str, fp: str, severity: str, at, template=None, url=None
+):
     sid = estate.scans[scan]
     target_id = await estate._target_of(sid)
     estate.session.add(
@@ -391,6 +399,7 @@ async def _finding(estate, scan: str, fp: str, severity: str, at, template=None)
             severity=severity,
             matched_at=f"https://{fp}.example.com/",
             host=f"{fp}.example.com",
+            url=url,
             curl_command="curl -H 'Authorization: Bearer secret' https://x",
             discovered_at=at,
         )
@@ -398,7 +407,15 @@ async def _finding(estate, scan: str, fp: str, severity: str, at, template=None)
     await estate.session.flush()
 
 
-async def _scanned(estate, scan: str, host: str) -> None:
+async def _scanned(
+    estate,
+    scan: str,
+    host: str,
+    *,
+    state: str = SurfaceState.SCANNED.value,
+    asset: uuid.UUID | None = None,
+    representative: uuid.UUID | None = None,
+) -> None:
     sid = estate.scans[scan]
     estate.session.add(
         ScanSurfaceItem(
@@ -407,7 +424,10 @@ async def _scanned(estate, scan: str, host: str) -> None:
             project_id=estate.project_id,
             value=f"https://{host}",
             host=host,
-            state=SurfaceState.SCANNED.value,
+            http_asset_id=asset,
+            representative_id=representative,
+            state=state,
+            tiers_done=dict.fromkeys(ROOT_TIERS, CoverageStatus.COMPLETED.value),
         )
     )
     await estate.session.flush()
@@ -427,7 +447,14 @@ async def library(durable_estate):
     await session.commit()
 
 
-async def _check(estate, template: str, *, needs_oast: bool = False) -> None:
+async def _check(
+    estate,
+    template: str,
+    *,
+    needs_oast: bool = False,
+    tags: list[str] | None = None,
+    paths: list[str] | None = None,
+) -> None:
     estate.session.add(
         VulnTemplate(
             template_id=template,
@@ -435,7 +462,8 @@ async def _check(estate, template: str, *, needs_oast: bool = False) -> None:
             name=template.title(),
             severity="critical",
             protocol=Protocol.HTTP.value,
-            tags=["cve"],
+            tags=tags or ["cve"],
+            paths=paths or [],
             needs_oast=needs_oast,
         )
     )
@@ -661,6 +689,96 @@ async def test_absence_is_claimed_only_where_the_run_tested_the_check(
 
 
 @pytest.mark.parametrize(
+    ("origin_matched", "claimed"),
+    [(False, True), (True, False)],
+    ids=["origin-clean", "replay-never-ran"],
+)
+async def test_a_cluster_member_is_judged_through_its_origin(
+    durable_estate, fake, library, now, origin_matched, claimed
+):
+    estate = durable_estate
+    await estate.scan("example.com", "first", at=now)
+    await _finding(estate, "first", "a", "critical", now)
+    await _check(estate, "a")
+    await _tracker(estate)
+    await estate.session.commit()
+    await IssueFilingService(estate.session, access=EVERY_PROJECT).file(
+        estate.scans["first"], FileSelection(fingerprints=["a"]), estate.user_id
+    )
+    await _file_now(estate)
+
+    await estate.scan("example.com", "again", at=now)
+    await estate.activity("again", {"vulnerability_scan": "success"}, at=now)
+    origin = uuid.uuid4()
+    await _scanned(estate, "again", "origin.example.com", asset=origin)
+    await _scanned(
+        estate,
+        "again",
+        "a.example.com",
+        state=SurfaceState.COVERED.value,
+        asset=uuid.uuid4(),
+        representative=origin,
+    )
+    if origin_matched:
+        await _finding(estate, "again", "origin", "critical", now, template="a")
+    await estate.session.commit()
+    await estate.session.run_sync(lambda s: sync.observe_scan(s, estate.scans["again"]))
+    assert len(fake.comments) == int(claimed)
+    link = await estate.session.scalar(
+        select(TrackedIssueFinding).where(TrackedIssueFinding.fingerprint == "a")
+    )
+    assert link.present is not claimed
+
+
+@pytest.mark.parametrize("swept", [False, True], ids=["root-only", "directory-swept"])
+async def test_a_directory_finding_is_judged_on_the_directory_sweep(
+    durable_estate, fake, library, now, swept
+):
+    estate = durable_estate
+    base = "https://a.example.com/dir/"
+    await estate.scan("example.com", "first", at=now)
+    await _finding(estate, "first", "a", "critical", now, url=base)
+    await _check(estate, "a", tags=["exposure"], paths=["{{BaseURL}}/.git/config"])
+    await _tracker(estate)
+    await estate.session.commit()
+    await IssueFilingService(estate.session, access=EVERY_PROJECT).file(
+        estate.scans["first"], FileSelection(fingerprints=["a"]), estate.user_id
+    )
+    await _file_now(estate)
+
+    stages = {"vulnerability_scan": "success"}
+    config = None
+    if swept:
+        stages["dast_scan"] = "success"
+        config = {"stages": {"dast_scan": {"enabled": True, "directories": True}}}
+    await estate.scan("example.com", "again", at=now, config=config)
+    await estate.activity("again", stages, at=now)
+    await _scanned(estate, "again", "a.example.com")
+    if swept:
+        sid = estate.scans["again"]
+        estate.session.add(
+            ScanSurfaceItem(
+                scan_id=sid,
+                target_id=await estate._target_of(sid),
+                project_id=estate.project_id,
+                class_=SurfaceClass.BASE.value,
+                value=base,
+                host="a.example.com",
+                port=443,
+                state=SurfaceState.SCANNED.value,
+                tiers_done={Tier.BASES.value: CoverageStatus.COMPLETED.value},
+            )
+        )
+    await estate.session.commit()
+    await estate.session.run_sync(lambda s: sync.observe_scan(s, estate.scans["again"]))
+    assert len(fake.comments) == int(swept)
+    link = await estate.session.scalar(
+        select(TrackedIssueFinding).where(TrackedIssueFinding.fingerprint == "a")
+    )
+    assert link.present is not swept
+
+
+@pytest.mark.parametrize(
     ("config", "callback"),
     [
         ({"template_sets": ["panel"]}, False),
@@ -857,6 +975,124 @@ async def test_a_pending_issue_whose_task_was_lost_is_swept(durable_estate, fake
     issue.updated_at = now - timedelta(hours=1)
     await estate.session.commit()
     assert await estate.session.run_sync(sync.sweep_pending) == 1
+
+
+async def test_a_swept_issue_searches_its_reference_before_creating(
+    durable_estate, fake, now
+):
+    estate = durable_estate
+    await estate.scan("example.com", "run", at=now)
+    await _finding(estate, "run", "a", "high", now)
+    await _tracker(estate)
+    await estate.session.commit()
+    await IssueFilingService(estate.session, access=EVERY_PROJECT).file(
+        estate.scans["run"], FileSelection(fingerprints=["a"]), estate.user_id
+    )
+    issue = await estate.session.scalar(select(TrackedIssue))
+    issue.updated_at = now - timedelta(hours=1)
+    await estate.session.commit()
+    fake.marked = RemoteIssue(key="SEC-9", external_id="9", url="https://t/9")
+    assert await estate.session.run_sync(sync.sweep_pending) == 1
+    await estate.session.refresh(issue)
+    assert (issue.state, issue.external_key) == (FilingState.FILED.value, "SEC-9")
+    assert fake.created == []
+
+
+async def test_an_unrecorded_create_keeps_its_attempt_so_a_retry_searches(
+    durable_estate, fake, now, monkeypatch
+):
+    estate = durable_estate
+    await estate.scan("example.com", "run", at=now)
+    await _finding(estate, "run", "a", "high", now)
+    await _tracker(estate)
+    await estate.session.commit()
+    await IssueFilingService(estate.session, access=EVERY_PROJECT).file(
+        estate.scans["run"], FileSelection(fingerprints=["a"]), estate.user_id
+    )
+    record = sync._record
+
+    def unrecordable(issue, made, links, status):
+        record(issue, made, links, status)
+        issue.state = "x" * 64
+
+    monkeypatch.setattr(sync, "_record", unrecordable)
+    assert await _file_now(estate) == 0
+    issue = await estate.session.scalar(select(TrackedIssue))
+    await estate.session.refresh(issue)
+    assert (issue.state, issue.attempts) == (FilingState.FAILED.value, 1)
+    monkeypatch.setattr(sync, "_record", record)
+    issue.state = FilingState.PENDING.value
+    await estate.session.commit()
+    fake.marked = RemoteIssue(key="SEC-1", external_id="1", url="https://t/1")
+    await _file_now(estate)
+    await estate.session.refresh(issue)
+    assert (issue.state, issue.external_key) == (FilingState.FILED.value, "SEC-1")
+    assert len(fake.created) == 1
+
+
+class _Marks:
+    def __init__(self) -> None:
+        self.keys: dict[str, int] = {}
+
+    def set(self, key, _value, ex):
+        self.keys[key] = ex
+
+    def exists(self, key):
+        return int(key in self.keys)
+
+    def delete(self, key):
+        self.keys.pop(key, None)
+
+
+async def test_a_redelivered_filing_searches_when_a_create_was_in_flight(
+    durable_estate, fake, now, monkeypatch
+):
+    estate = durable_estate
+    marks = _Marks()
+    monkeypatch.setattr(sync, "sync_client", lambda: marks)
+    await estate.scan("example.com", "run", at=now)
+    await _finding(estate, "run", "a", "high", now)
+    await _tracker(estate)
+    await estate.session.commit()
+    await IssueFilingService(estate.session, access=EVERY_PROJECT).file(
+        estate.scans["run"], FileSelection(fingerprints=["a"]), estate.user_id
+    )
+    issue = await estate.session.scalar(select(TrackedIssue))
+    marks.set(f"issue:create:{issue.id}", "1", ex=60)
+    fake.marked = RemoteIssue(key="SEC-9", external_id="9", url="https://t/9")
+    await _file_now(estate)
+    await estate.session.refresh(issue)
+    assert (issue.state, issue.external_key) == (FilingState.FILED.value, "SEC-9")
+    assert fake.created == []
+    assert marks.keys == {}
+
+
+async def test_a_create_is_marked_until_its_outcome_commits(
+    durable_estate, fake, now, monkeypatch
+):
+    estate = durable_estate
+    marks = _Marks()
+    monkeypatch.setattr(sync, "sync_client", lambda: marks)
+    await estate.scan("example.com", "run", at=now)
+    await _finding(estate, "run", "a", "high", now)
+    await _tracker(estate)
+    await estate.session.commit()
+    await IssueFilingService(estate.session, access=EVERY_PROJECT).file(
+        estate.scans["run"], FileSelection(fingerprints=["a"]), estate.user_id
+    )
+    issue = await estate.session.scalar(select(TrackedIssue))
+    seen: list[dict[str, int]] = []
+    create = fake.create
+
+    def marked_create(*args):
+        seen.append(dict(marks.keys))
+        return create(*args)
+
+    fake.create = marked_create
+    assert await _file_now(estate) == 1
+    assert seen == [{f"issue:create:{issue.id}": CREATE_MARK_SECONDS}]
+    assert fake.markers == []
+    assert marks.keys == {}
 
 
 def test_a_grouped_body_fits_the_tracker_limit():

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import contextlib
+import os
 import re
+import tempfile
 from collections.abc import Callable, Iterator
+from pathlib import Path
 
 from tools.runner import CLIToolRunner, ToolNotFoundError
 from tools.runner.models import CommandRecorder
@@ -12,6 +15,8 @@ KATANA_BINARY = "katana"
 CHROME_BINARY = "/usr/local/bin/chrome"
 DEFAULT_TIMEOUT = 1800
 _KILL_SLACK_SECONDS = 120
+# past this many, -crawl-out-scope takes a file of patterns, one per line
+INLINE_OUT_SCOPE = 50
 
 # katana spells it -H/-headers; httpx and nuclei spell it -header
 HEADER_FLAG = "-headers"
@@ -115,7 +120,7 @@ class KatanaClient:
         except ToolNotFoundError as e:
             raise KatanaError(str(e)) from e
 
-    def _args(self) -> list[str]:
+    def _args(self, out_scope_file: str | None = None) -> list[str]:
         args = list(_BASE_FLAGS)
         args += ["-depth", str(self.depth)]
         args += ["-concurrency", str(self.threads)]
@@ -127,8 +132,11 @@ class KatanaClient:
         scheme = getattr(self, "scheme", None)
         if scheme and not in_scope:
             args += ["-crawl-scope", f"^{scheme}://"]
-        for pattern in getattr(self, "crawl_out_scope", None) or []:
-            args += ["-crawl-out-scope", pattern]
+        if out_scope_file:
+            args += ["-crawl-out-scope", out_scope_file]
+        else:
+            for pattern in getattr(self, "crawl_out_scope", None) or []:
+                args += ["-crawl-out-scope", pattern]
         if self.max_duration_minutes:
             args += ["-crawl-duration", f"{self.max_duration_minutes}m"]
         if self.rate_limit:
@@ -161,21 +169,40 @@ class KatanaClient:
         if not targets:
             yield iter(())
             return
-        with self._runner.stream_json(
-            args=self._args(),
-            input_data=targets,
-            input_flag="-list",
-            json_flag="-jsonl",
-            silent=True,
-            silent_flag="-silent",
-            timeout=self.kill_after(),
-            recorder=self.recorder,
-            tool=KATANA_BINARY,
-            extra_args=self.extra_args,
-            should_stop=should_stop,
-            stderr_sink=stderr_sink,
-        ) as stream:
+        with (
+            self._out_scope_file() as out_scope,
+            self._runner.stream_json(
+                args=self._args(out_scope),
+                input_data=targets,
+                input_flag="-list",
+                json_flag="-jsonl",
+                silent=True,
+                silent_flag="-silent",
+                timeout=self.kill_after(),
+                recorder=self.recorder,
+                tool=KATANA_BINARY,
+                extra_args=self.extra_args,
+                should_stop=should_stop,
+                stderr_sink=stderr_sink,
+            ) as stream,
+        ):
             yield stream.records
+
+    @contextlib.contextmanager
+    def _out_scope_file(self) -> Iterator[str | None]:
+        """A file of the out-of-scope patterns, past INLINE_OUT_SCOPE."""
+        patterns = self.crawl_out_scope
+        if len(patterns) <= INLINE_OUT_SCOPE:
+            yield None
+            return
+        descriptor, name = tempfile.mkstemp(prefix="katana_out_scope_", suffix=".txt")
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                handle.writelines(f"{pattern}\n" for pattern in patterns)
+            yield name
+        finally:
+            with contextlib.suppress(OSError):
+                Path(name).unlink(missing_ok=True)
 
     def kill_after(self) -> int:
         """Seconds before the runner kills the crawl. 0 is no limit."""

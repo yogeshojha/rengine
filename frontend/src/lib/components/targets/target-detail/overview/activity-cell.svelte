@@ -63,7 +63,8 @@
 		}
 		return census.map((scan, i) => ({
 			scan,
-			previous: census.slice(i + 1).find((s) => !isOpenStatus(s.status)) ?? null,
+			previous:
+				census.slice(i + 1).find((s) => !isOpenStatus(s.status) && s.staged !== false) ?? null,
 			rescans: (children[scan.id] ?? []).slice(0, 4)
 		}));
 	});

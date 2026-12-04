@@ -187,6 +187,8 @@
 					targetsStore.applyQueryState(parseQuery(params, otherProject));
 					changed = targetsStore.toQueryString() !== before;
 					urlReady = true;
+				} else if (targetsStore.filters.projectSlug !== activeProject.slug) {
+					targetsStore.applyQueryState({ selectedOrganizations: [], selectedTags: [] });
 				}
 				targetsStore.fetchAll(activeProject.slug, undefined, changed && targetsStore.hasFetched);
 			});

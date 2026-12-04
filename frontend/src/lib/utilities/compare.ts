@@ -30,5 +30,6 @@ export function eligibility(scans: ScanRead[]): Eligibility {
 			reason: current.scope === 'full' ? REFUSAL.FOCUSED_AGAINST_FULL : REFUSAL.FULL_AGAINST_FOCUSED
 		};
 	}
+	if (baseline.staged === false) return { ok: false, reason: REFUSAL.NO_STAGES };
 	return { ok: true, reason: '', baseline, current };
 }

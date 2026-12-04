@@ -11,6 +11,7 @@
 		assets: string[];
 		queryLabel?: string;
 		preview: RunPreview | null;
+		refusal?: string | null;
 		loading?: boolean;
 		disabled?: boolean;
 		onRemove?: (asset: string) => void;
@@ -20,6 +21,7 @@
 		assets,
 		queryLabel,
 		preview,
+		refusal = null,
 		loading = false,
 		disabled = false,
 		onRemove
@@ -95,6 +97,8 @@
 
 	{#if loading && !preview}
 		<Skeleton class="h-4 w-52" />
+	{:else if refusal}
+		<p class="text-xs text-destructive">{refusal}</p>
 	{:else if preview}
 		<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
 			<span class="font-medium text-foreground tabular-nums">

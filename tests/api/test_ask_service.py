@@ -421,6 +421,50 @@ async def test_reply_stores_nothing_when_the_provider_fails(ready, estate, monke
     assert frames == [(StreamEvent.ERROR.value, {"message": ask_service.NO_ANSWER})]
 
 
+async def test_an_answer_survives_a_tool_call_that_rolled_back(
+    ready, estate, monkeypatch
+):
+    async def rolled_back(ctx, name, args):
+        estate.session.expire_all()
+        step = TraceStep(
+            tool=name, label="Query assets", status=TraceStatus.FAILED.value, ms=4
+        )
+        return "Query timed out.", step
+
+    monkeypatch.setattr(ask_service.tools, "call", rolled_back)
+    monkeypatch.setattr(
+        ask_service,
+        "converse",
+        _fake_converse(
+            [
+                AgentEvent(CALL, name="query_assets", args={"query": "tech:gitlab"}),
+                AgentEvent(TEXT, text="It came back [F2]."),
+                AgentEvent(DONE, usage=Usage(10, 5), model="claude-opus-5"),
+            ],
+            {},
+        ),
+    )
+    frames = await _collect(
+        reply(
+            estate.session,
+            thread_id=ready["thread"].id,
+            user=ready["user"],
+            question=AskQuestion(text="Is it real?", scan_id=estate.scans["run"]),
+        )
+    )
+    assert frames[-1][0] == StreamEvent.DONE.value
+    done = frames[-1][1]
+    assert done["thread"]["message_count"] == 2
+    assert done["thread"]["title"] == "Is it real?"
+    stored = await AskService(estate.session).detail(
+        estate.user_id, ready["thread"].id, EVERY_PROJECT
+    )
+    assert [m.role for m in stored.messages] == [
+        MessageRole.USER.value,
+        MessageRole.ASSISTANT.value,
+    ]
+
+
 async def test_brief_states_the_verdict_and_availability(ready, estate, monkeypatch):
     service = AskService(estate.session)
     brief = await service.brief(estate.scans["run"], ready["vuln_id"])

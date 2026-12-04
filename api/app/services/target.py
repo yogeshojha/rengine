@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException, UploadFile, status
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
@@ -65,6 +65,7 @@ from shared.models import (
 from shared.models.activity_log import ActivityEvent
 from shared.models.bgp_summary import BgpSummaryRead, TargetBgpSummary
 from shared.models.dns import DnsLookup, DnsLookupRead, DnsRecordRead
+from shared.models.export import Export
 from shared.models.ripestat import (
     RIPEStatAbuseContact,
     RIPEStatAnnouncedPrefix,
@@ -101,6 +102,7 @@ from shared.services.celery_dispatch import (
 )
 from shared.services.organization import get_or_create_organization
 from shared.services.project_access import ProjectSet, may_open, scoped
+from shared.services.retention import purge_files
 from shared.services.tag import get_or_create_tag
 from shared.utils.datetime import utc_now
 from shared.utils.text import counted
@@ -963,12 +965,29 @@ class TargetService:
                 ),
             )
 
+        scans = list(
+            (
+                await self.session.execute(
+                    select(Scan.id).where(Scan.target_id == target.id)
+                )
+            ).scalars()
+        )
+        exports = list(
+            (
+                await self.session.execute(
+                    select(Export.id).where(
+                        or_(Export.target_id == target.id, Export.scan_id.in_(scans))
+                    )
+                )
+            ).scalars()
+        )
         await self.session.execute(
             sa_delete(TargetBgpSummary).where(TargetBgpSummary.target_id == target.id)
         )
 
         await self.session.delete(target)
         await self.session.commit()
+        await asyncio.to_thread(purge_files, scans, exports)
 
     async def import_targets_csv(
         self,

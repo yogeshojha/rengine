@@ -22,7 +22,7 @@ from shared.utils.net import redact_url_queries
 from toolbox import registry, store
 from toolbox.base import ToolContext, ToolError
 from toolbox.registry import ToolSpec
-from toolbox.runner import complete, expire, fail, validate
+from toolbox.runner import complete, fail, validate
 
 logger = get_logger(__name__)
 
@@ -52,7 +52,7 @@ def _opens(access: ProjectSet, run: ToolRunRead) -> bool:
 @router.get("/runs", response_model=list[ToolRunRead])
 async def toolbox_runs(current_user: CurrentUser, access: Access):
     return [
-        expire(run)
+        await store.expire_run(current_user.id, run)
         for run in await store.recent(current_user.id)
         if _opens(access, run)
     ]
@@ -69,11 +69,7 @@ async def toolbox_run(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Run expired."
         )
-    before = run.status
-    expire(run)
-    if run.status != before:
-        await store.save(current_user.id, run)
-    return run
+    return await store.expire_run(current_user.id, run)
 
 
 @router.delete("/runs", status_code=status.HTTP_204_NO_CONTENT)

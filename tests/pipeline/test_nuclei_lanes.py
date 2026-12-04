@@ -26,6 +26,7 @@ from stages.vulnerability_scan.scanners.nuclei import (
     _Templates,
 )
 from tools.nuclei.client import NucleiRun, NucleiStats, _drop_record
+from tools.nuclei.parser import parse_finding
 
 pytestmark = pytest.mark.pipeline
 
@@ -491,3 +492,75 @@ async def test_a_run_replays_at_the_spare_rate_while_a_lane_is_in_deep(monkeypat
     assert replay_rate == reduced < standard
     assert at[(REDUCED, Tier.BLIND.value)][2] <= replay_start
     assert replay_start <= at[(REDUCED, Tier.DEEP.value)][1]
+
+
+# ---------- replay ----------
+
+
+async def test_replay_past_the_cap_runs_no_empty_batch_and_counts_the_rest(
+    monkeypatch,
+):
+    monkeypatch.setattr(nuclei_scanner, "MAX_REPLAY_TARGETS", 2)
+    rep = _root("rep.example.com", members=5)
+    scanner = _scanner()
+    runs: list[list[str]] = []
+
+    def one(self, job, library, cap, store):
+        runs.append(job.targets)
+        coverage = Coverage(group=job.lane, tier=job.tier, batch=job.batch)
+        coverage.hosts_total = len(job.items)
+        return coverage
+
+    monkeypatch.setattr(NucleiScanner, "_one", one)
+    for check in ("x", "y"):
+        scanner._seen.append(
+            _Seen(Tier.BLIND.value, f"/t/{check}.yaml", check, check, f"{rep.value}/")
+        )
+    result = ScannerResult()
+    scanner._replay(SurfacePlan(roots=[rep]), _Templates(rows=[], paths={}), result)
+
+    assert [len(targets) for targets in runs] == [2]
+    capped = [row for row in result.coverage if row.status == "partial"]
+    assert [(row.tier, row.hosts_total) for row in capped] == [(Tier.REPLAY.value, 5)]
+    assert capped[0].error == (
+        "5 equivalent web assets not confirmed. Replay is capped at 2 per pass."
+    )
+
+
+async def test_a_finding_reaches_replay_only_once_it_is_stored(monkeypatch):
+    finding = parse_finding(
+        {
+            "template-id": "x",
+            "template-path": "/t/x.yaml",
+            "info": {"name": "X", "tags": ["cve"], "severity": "high"},
+            "type": "http",
+            "matched-at": "https://a.example.com/",
+            "url": "https://a.example.com/",
+        }
+    )
+
+    class _Finds(_Nuclei):
+        def scan(self, targets, **kwargs):
+            kwargs["on_finding"](finding)
+            return super().scan(targets)
+
+    scanner = _scanner()
+    remembered: list[int] = []
+
+    def store(batch):
+        remembered.append(len(scanner._seen))
+        return len(batch)
+
+    scanner.ctx.on_findings = store
+    nuclei = _Finds([])
+    monkeypatch.setattr(nuclei_scanner, "NucleiClient", nuclei.client)
+    scanner._run_lanes(
+        {STANDARD: [_job(Tier.BLIND.value, 1, [_root("a.example.com")])]},
+        _Templates(rows=[], paths={}),
+        ScannerResult(),
+    )
+
+    assert remembered == [0]
+    assert [(s.tier, s.fingerprint) for s in scanner._seen] == [
+        (Tier.BLIND.value, finding.fingerprint)
+    ]

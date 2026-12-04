@@ -6,6 +6,7 @@ REPO="yogeshojha/rengine"
 IMAGE_PREFIX="yogeshojha/rengine"
 DOCKER_SUBNET="172.29.0.0/24"
 CADDY_ADDR="172.29.0.253"
+PORT_START_FILE=/proc/sys/net/ipv4/ip_unprivileged_port_start
 # the services docker-compose.prod.yml builds, one at a time
 BUILT_SERVICES=(api worker-default frontend)
 # api/app/utils/validation.py:MIN_PASSWORD_LENGTH
@@ -132,6 +133,12 @@ env_get() { grep -E "^$1=" "$2" 2>/dev/null | head -1 | cut -d= -f2-; }
 # the host port ports.yml maps to a container port
 published_port() {
   sed -n "s/^ *- \"\([0-9.]*:\)\{0,1\}\([0-9]*\):$1\"\$/\2/p" "$RENGINE_HOME/ports.yml" 2>/dev/null | head -1
+}
+
+published_ui_port() {
+  local port
+  port="$(published_port 443)"
+  printf '%s' "${port:-$(published_port 80)}"
 }
 
 write_private() { (umask 077 && rm -f "$1" && cat >"$1"); }
@@ -372,6 +379,9 @@ resolve_tag() {
     | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')"
   [ -n "$GIT_TAG" ] || die "GitHub did not answer with the latest release. Pass --tag."
   valid_tag "$GIT_TAG" || die "not a release tag: $GIT_TAG"
+  case "$GIT_TAG" in
+    v[0-2].*) die "the latest release on GitHub is $GIT_TAG, which this installer does not install. Pass --tag with a 3.x release." ;;
+  esac
   IMAGE_TAG="${GIT_TAG#v}"
 }
 
@@ -386,10 +396,112 @@ fetch_source() {
   [ -f "$SRC_DIR/docker-compose.prod.yml" ] || die "the $GIT_TAG archive has no docker-compose.prod.yml"
 }
 
+# ---------- network ----------
+
+IP_INT=0
+ip_int() {
+  local IFS=. o
+  read -r -a o <<<"$1"
+  IP_INT=$(((o[0] << 24) | (o[1] << 16) | (o[2] << 8) | o[3]))
+}
+
+# IPv4 networks of docker, ours aside, and of the host routes off docker's bridges
+taken_subnets() {
+  local ids
+  ids="$(docker network ls -q 2>/dev/null || true)"
+  if [ -n "$ids" ]; then
+    # shellcheck disable=SC2086
+    docker network inspect -f '{{.Name}} {{range .IPAM.Config}}{{.Subnet}} {{end}}' $ids 2>/dev/null \
+      | awk '$1 != "rengine3_default" {for (i = 2; i <= NF; i++) print "docker", $i}' || true
+  fi
+  if command -v ip >/dev/null 2>&1; then
+    ip -4 route show 2>/dev/null | awk '$1 != "default" {
+      dev = ""
+      for (i = 2; i < NF; i++) if ($i == "dev") dev = $(i + 1)
+      if (dev != "docker0" && dev !~ /^br-/) print "route", $1
+    }' || true
+  fi
+}
+
+IP_MASK=0
+cidr_int() {
+  local bits=32
+  [[ "$1" == */* ]] && bits="${1#*/}"
+  ip_int "${1%/*}"
+  IP_MASK=$(((0xFFFFFFFF << (32 - bits)) & 0xFFFFFFFF))
+}
+
+# the preferred subnet, else the first /24 in 172.29-172.31 clear of docker networks, routes only steering
+pick_subnet() {
+  local prefer="${1:-}" kind net bits scope x y kinds=() starts=() masks=() scopes=(all docker)
+  [ "$FORCE" -eq 0 ] || scopes=(docker)
+  while read -r kind net; do
+    [[ "$net" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}(/([0-9]|[12][0-9]|3[0-2]))?$ ]] || continue
+    bits=32
+    [[ "$net" == */* ]] && bits="${net#*/}"
+    [ "$kind" = docker ] || [ "$bits" -ge 8 ] || continue
+    cidr_int "$net"
+    kinds+=("$kind")
+    masks+=("$IP_MASK")
+    starts+=($((IP_INT & IP_MASK)))
+  done < <(taken_subnets)
+  subnet_free() {
+    local i shared
+    cidr_int "$1"
+    for i in "${!starts[@]}"; do
+      [ "$2" = all ] || [ "${kinds[i]}" = docker ] || continue
+      shared=$((masks[i] & IP_MASK))
+      [ $((IP_INT & shared)) -ne $((starts[i] & shared)) ] || return 1
+    done
+  }
+  for scope in "${scopes[@]}"; do
+    if [ -n "$prefer" ] && subnet_free "$prefer" "$scope"; then
+      DOCKER_SUBNET="$prefer"
+      return 0
+    fi
+    for x in 29 30 31; do
+      for ((y = 0; y < 256; y++)); do
+        subnet_free "172.$x.$y.0/24" "$scope" || continue
+        DOCKER_SUBNET="172.$x.$y.0/24"
+        CADDY_ADDR="172.$x.$y.253"
+        return 0
+      done
+    done
+  done
+  die "every /24 from 172.29.0.0 to 172.31.255.0 overlaps a docker network. Remove unused networks: docker network prune"
+}
+
+# the host ports of a ports.yml on stdin
+host_ports() { sed -n 's/^ *- "\([0-9.]*:\)\{0,1\}\([0-9][0-9]*\):[0-9]*"$/\2/p'; }
+
+# rootless docker binds a published port from the user's account
+check_rootless() {
+  [ "$FORCE" -eq 0 ] || return 0
+  docker info -f '{{json .SecurityOptions}}' 2>/dev/null | grep -q rootless || return 0
+  getcap "$(command -v rootlesskit || true)" 2>/dev/null | grep -q cap_net_bind_service && return 0
+  local start port low="" held=" " flag=--ui-port
+  start="$(cat "$PORT_START_FILE" 2>/dev/null || true)"
+  [[ "$start" =~ ^[0-9]+$ ]] || start=1024
+  if [ "$RECONFIGURE" -eq 1 ] && [ -f "$RENGINE_HOME/ports.yml" ]; then
+    held=" $(host_ports <"$RENGINE_HOME/ports.yml" | tr '\n' ' ')"
+  fi
+  for port in $(ports_yml | host_ports); do
+    [[ "$held" == *" $port "* ]] && continue
+    [ -n "$low" ] && [ "$low" -le "$port" ] || low="$port"
+  done
+  [ -n "$low" ] && [ "$low" -lt "$start" ] || return 0
+  if [ "$MODE" = "domain" ]; then
+    die "rootless Docker publishes ports from $start up and Let's Encrypt needs 443 and 80. Set net.ipv4.ip_unprivileged_port_start=80, or pass --ip or --local with --ui-port $start or above. --force overrides."
+  fi
+  [ "$low" = "$API_PORT" ] && flag=--api-port
+  die "rootless Docker publishes ports from $start up and port $low is below it. Pass $flag $start or above, or set net.ipv4.ip_unprivileged_port_start=$low. --force overrides."
+}
+
 # ---------- existing install ----------
 
 RECONFIGURE=0
 KEEP_SETTINGS=0
+KEEP_MODE=0
 SECRET_KEY=""; JWT_SECRET_KEY=""; POSTGRES_PASSWORD=""; REDIS_PASSWORD=""; FLOWER_PASSWORD=""
 load_existing() {
   local env_file="$RENGINE_HOME/.env"
@@ -411,6 +523,12 @@ load_existing() {
     RECONFIGURE=1
   else
     KEEP_SETTINGS=1
+  fi
+  if [ "$KEEP_SETTINGS" -eq 1 ] && { [ -n "$UI_PORT" ] || [ "$API_FLAGGED" -eq 1 ] || [ "$NO_API" -eq 1 ]; }; then
+    # a port flag on a kept install is a reconfigure in the stored mode
+    KEEP_SETTINGS=0
+    RECONFIGURE=1
+    KEEP_MODE=1
   fi
   SECRET_KEY="$(env_get SECRET_KEY "$env_file")"
   POSTGRES_PASSWORD="$(env_get POSTGRES_PASSWORD "$env_file")"
@@ -446,8 +564,7 @@ kept_reachability() {
   PUBLIC_ORIGIN="$(env_get PUBLIC_ORIGIN "$env_file" || true)"
   RENGINE_HOST="$(env_get RENGINE_HOST "$env_file" || true)"
   API_PORT="$(published_port 8000)"
-  UI_PORT="$(published_port 443)"
-  UI_PORT="${UI_PORT:-$(published_port 80)}"
+  UI_PORT="$(published_ui_port)"
   MODE="$(env_get TLS_MODE "$env_file" || true)"
   if [ -z "$MODE" ]; then
     MODE=local
@@ -460,6 +577,42 @@ kept_reachability() {
     SERVER_HOST="${SERVER_HOST%:*}"
     SERVER_IP="$SERVER_HOST"
   fi
+}
+
+# the stored reachability under the port flags
+kept_mode() {
+  local ui="$UI_PORT" api="$API_PORT"
+  kept_reachability
+  if [ -n "$ui" ] && [ "$MODE" = "domain" ] && [ "$ui" != "443" ]; then
+    die "a domain install publishes the UI on 443. Pass --ip or --local with --ui-port to publish another port."
+  fi
+  [ -z "$ui" ] || UI_PORT="$ui"
+  [ "$API_FLAGGED" -eq 0 ] || API_PORT="$api"
+}
+
+# a stored subnet moves only while its network does not exist
+choose_kept_subnet() {
+  SUBNET_MOVED=0
+  docker network inspect rengine3_default >/dev/null 2>&1 && return 0
+  local stored
+  stored="$(env_get DOCKER_SUBNET "$RENGINE_HOME/.env" || true)"
+  stored="${stored:-$DOCKER_SUBNET}"
+  pick_subnet "$stored"
+  [ "$DOCKER_SUBNET" = "$stored" ] || SUBNET_MOVED=1
+  return 0
+}
+
+save_subnet() {
+  [ "${SUBNET_MOVED:-0}" -eq 1 ] || return 0
+  say "The docker network moves to $DOCKER_SUBNET."
+  env_set DOCKER_SUBNET "$DOCKER_SUBNET"
+  env_set CADDY_ADDR "$CADDY_ADDR"
+  env_set TRUSTED_PROXIES "$CADDY_ADDR"
+}
+
+kept_subnet() {
+  choose_kept_subnet
+  save_subnet
 }
 
 # an install written before api.env kept the administrator in .env
@@ -546,13 +699,13 @@ ask_reachability() {
       fi
       valid_port "$UI_PORT" || die "not a port: $UI_PORT"
       if [ "$UI_PORT" = "443" ]; then PUBLIC_ORIGIN="https://$SERVER_HOST"; else PUBLIC_ORIGIN="https://$SERVER_HOST:$UI_PORT"; fi
-      if [ -z "$TLS_CERT" ]; then
+      if [ -z "$TLS_CERT" ] && [ "$KEEP_MODE" -eq 0 ]; then
         ask "Certificate file, PEM, chain included"
         TLS_CERT="$ANSWER"
         [ -n "$TLS_CERT" ] || die "no certificate file"
         TLS_CERT="$(abs_file "$TLS_CERT")"
       fi
-      if [ -z "$TLS_KEY" ]; then
+      if [ -z "$TLS_KEY" ] && [ "$KEEP_MODE" -eq 0 ]; then
         ask "Private key file, PEM"
         TLS_KEY="$ANSWER"
         [ -n "$TLS_KEY" ] || die "no private key file"
@@ -572,7 +725,7 @@ ask_reachability() {
   esac
 
   # a reconfigured instance already holds its own ports
-  [ "$RECONFIGURE" -eq 1 ] && return 0
+  [ "$RECONFIGURE" -eq 1 ] && [ "$UI_PORT" = "$(published_ui_port)" ] && return 0
   [ "$FORCE" -eq 1 ] && return 0
   port_free "$UI_PORT" || die "port $UI_PORT is in use"
   if [ "$MODE" = "domain" ]; then
@@ -593,7 +746,7 @@ tls_cli() {
 }
 
 check_certificate() {
-  [ "$MODE" = "cert" ] || return 0
+  [ "$MODE" = "cert" ] && [ -n "$TLS_CERT" ] || return 0
   if [ -z "$SRC_DIR" ] && [ "$RECONFIGURE" -eq 1 ]; then
     if [ "$CHECKOUT" -eq 1 ]; then SRC_DIR="$SCRIPT_DIR"; elif [ -n "$GIT_TAG" ]; then fetch_source; fi
   fi
@@ -607,7 +760,7 @@ check_certificate() {
 }
 
 install_certificate() {
-  [ "$MODE" = "cert" ] || return 0
+  [ "$MODE" = "cert" ] && [ -n "$TLS_CERT" ] || return 0
   bash "$TLS_CLI" tls install "$TLS_CERT" "$TLS_KEY" "$RENGINE_HOME"
 }
 
@@ -620,12 +773,12 @@ ask_api() {
   fi
   if [ -n "$API_PORT" ]; then
     valid_port "$API_PORT" || die "not a port: $API_PORT"
-    if [ "$RECONFIGURE" -eq 1 ] && [ "$API_FLAGGED" -eq 0 ] && [ "$INTERACTIVE" -eq 1 ]; then
+    if [ "$RECONFIGURE" -eq 1 ] && [ "$API_FLAGGED" -eq 0 ] && [ "$KEEP_MODE" -eq 0 ] && [ "$INTERACTIVE" -eq 1 ]; then
       confirm "Keep the API published on 127.0.0.1:$API_PORT" y || API_PORT=""
     fi
     return 0
   fi
-  [ "$INTERACTIVE" -eq 1 ] || return 0
+  [ "$INTERACTIVE" -eq 1 ] && [ "$KEEP_MODE" -eq 0 ] || return 0
   say ""
   say "The interface, agents and connectors reach the API at $PUBLIC_ORIGIN/api."
   if confirm "Also publish the API over plain HTTP on 127.0.0.1" n; then
@@ -840,34 +993,36 @@ http://:80 {
 EOF
       ;;
   esac
+  chmod 644 "$RENGINE_HOME/Caddyfile"
 }
 
-write_ports() {
-  {
-    echo "# written by install.sh; every published port is decided here"
-    echo "services:"
-    echo "  caddy:"
+ports_yml() {
+  echo "# written by install.sh; every published port is decided here"
+  echo "services:"
+  echo "  caddy:"
+  echo "    ports:"
+  case "$MODE" in
+    domain)
+      echo "      - \"0.0.0.0:443:443\""
+      echo "      - \"0.0.0.0:80:80\""
+      ;;
+    ip | cert)
+      echo "      - \"0.0.0.0:$UI_PORT:443\""
+      [ "$UI_PORT" = "443" ] && echo "      - \"0.0.0.0:80:80\""
+      ;;
+    local)
+      echo "      - \"127.0.0.1:$UI_PORT:80\""
+      ;;
+  esac
+  if [ -n "$API_PORT" ]; then
+    echo "  api:"
     echo "    ports:"
-    case "$MODE" in
-      domain)
-        echo "      - \"0.0.0.0:443:443\""
-        echo "      - \"0.0.0.0:80:80\""
-        ;;
-      ip | cert)
-        echo "      - \"0.0.0.0:$UI_PORT:443\""
-        [ "$UI_PORT" = "443" ] && echo "      - \"0.0.0.0:80:80\""
-        ;;
-      local)
-        echo "      - \"127.0.0.1:$UI_PORT:80\""
-        ;;
-    esac
-    if [ -n "$API_PORT" ]; then
-      echo "  api:"
-      echo "    ports:"
-      echo "      - \"127.0.0.1:$API_PORT:8000\""
-    fi
-  } >"$RENGINE_HOME/ports.yml"
+    echo "      - \"127.0.0.1:$API_PORT:8000\""
+  fi
+  return 0
 }
+
+write_ports() { ports_yml >"$RENGINE_HOME/ports.yml"; }
 
 write_env() {
   local cors="[\"$PUBLIC_ORIGIN\"]"
@@ -1008,12 +1163,19 @@ link_cli() {
   fi
 }
 
+# the release a kept install moves to, applied once its images are in
+STAGED=0
+KEPT_TAG=""
+NEXT_COMPOSE=docker-compose.prod.yml
+NEXT_SRC=""
 refresh_keep() {
-  local before
+  local before stored
   before="$(env_get RENGINE_TAG "$RENGINE_HOME/.env")"
-  if [ "$IMAGE_FLAGGED" -eq 1 ]; then
-    sed -i "s|^RENGINE_IMAGE=.*|RENGINE_IMAGE=$IMAGE_PREFIX|" "$RENGINE_HOME/.env"
-  fi
+  KEPT_TAG="$before"
+  IMAGE_TAG="$before"
+  stored="$(env_get RENGINE_IMAGE "$RENGINE_HOME/.env" || true)"
+  [ "$IMAGE_FLAGGED" -eq 1 ] || [ -z "$stored" ] || IMAGE_PREFIX="$stored"
+  NEXT_SRC="$(env_get RENGINE_SRC "$RENGINE_HOME/.env" || true)"
   if [ "$CHECKOUT" -eq 1 ]; then
     resolve_tag
     SRC_DIR="$SCRIPT_DIR"
@@ -1021,13 +1183,43 @@ refresh_keep() {
     IMAGE_TAG="${GIT_TAG#v}"
     [ -n "$SRC_DIR" ] || fetch_source
   else
+    [ "$IMAGE_FLAGGED" -eq 0 ] || STAGED=1
     return 0
   fi
-  copy_release
-  sed -i "s|^RENGINE_TAG=.*|RENGINE_TAG=$IMAGE_TAG|" "$RENGINE_HOME/.env"
-  [ "$BUILD" -eq 1 ] && sed -i "s|^RENGINE_SRC=.*|RENGINE_SRC=$SCRIPT_DIR|" "$RENGINE_HOME/.env"
+  NEXT_COMPOSE=docker-compose.prod.yml.new
+  cp "$SRC_DIR/docker-compose.prod.yml" "$RENGINE_HOME/$NEXT_COMPOSE"
+  if [ "$BUILD" -eq 1 ]; then NEXT_SRC="$SCRIPT_DIR"; else NEXT_SRC=""; fi
+  STAGED=1
   if [ "$BUILD" -eq 1 ] || [ "$IMAGE_TAG" != "$before" ]; then UPGRADE=1; fi
   return 0
+}
+
+# docker compose on the staged release
+next_compose() {
+  if [ "$STAGED" -eq 0 ]; then
+    docker compose "$@"
+    return
+  fi
+  RENGINE_IMAGE="$IMAGE_PREFIX" RENGINE_TAG="$IMAGE_TAG" RENGINE_SRC="$NEXT_SRC" \
+    docker compose -f "$NEXT_COMPOSE" -f ports.yml "$@"
+}
+
+apply_release() {
+  [ "$STAGED" -eq 1 ] || return 0
+  if [ "$NEXT_COMPOSE" != "docker-compose.prod.yml" ]; then
+    copy_release
+    rm -f "$RENGINE_HOME/$NEXT_COMPOSE"
+  fi
+  env_set RENGINE_IMAGE "$IMAGE_PREFIX"
+  env_set RENGINE_TAG "$IMAGE_TAG"
+  env_set RENGINE_SRC "$NEXT_SRC"
+  STAGED=0
+}
+
+discard_release() {
+  [ "$STAGED" -eq 1 ] || return 0
+  [ "$NEXT_COMPOSE" = "docker-compose.prod.yml" ] || rm -f "$RENGINE_HOME/$NEXT_COMPOSE"
+  STAGED=0
 }
 
 # ---------- deploy ----------
@@ -1041,21 +1233,23 @@ check_collisions() {
 }
 
 pull_failed() {
-  local image tag
-  image="$(env_get RENGINE_IMAGE .env)"
-  tag="$(env_get RENGINE_TAG .env)"
-  if docker manifest inspect "$image-api:$tag" >/dev/null 2>&1; then
-    die "the image pull failed. Check the network and the free disk space, then run this script again."
+  local stays=""
+  [ "$STAGED" -eq 0 ] || stays=" The install stays on $KEPT_TAG."
+  discard_release
+  if docker manifest inspect "$IMAGE_PREFIX-api:$IMAGE_TAG" >/dev/null 2>&1; then
+    die "the image pull failed.$stays Check the network and the free disk space, then run this script again."
   fi
-  die "no images for release $tag at $image. Check the tag and the network, or pass --tag with an earlier release."
+  die "no images for release $IMAGE_TAG at $IMAGE_PREFIX.$stays Check the tag and the network, or pass --tag with an earlier release."
 }
 
 # database snapshot, then every service that holds a database connection stopped
 quiesce() {
-  if [ "$NO_BACKUP" -eq 0 ] && docker compose ps --status running --services 2>/dev/null | grep -qx db; then
+  if [ "$NO_BACKUP" -eq 0 ] && docker volume inspect rengine3_postgres_data >/dev/null 2>&1; then
+    docker compose up -d --wait db >/dev/null 2>&1 \
+      || { discard_release; die "the database did not start for the snapshot. Check: $CLI logs db, or pass --no-backup."; }
     step "Saving a database snapshot"
     scripts/backup.sh snapshot "$RENGINE_HOME/backups" \
-      || die "the database snapshot was not written. Free disk space, or pass --no-backup."
+      || { discard_release; die "the database snapshot was not written. Free disk space, or pass --no-backup."; }
   fi
   docker compose stop api worker-default worker-scans worker-control worker-beat channels ct-stream \
     >/dev/null 2>&1 || true
@@ -1067,16 +1261,22 @@ deploy() {
     local svc
     for svc in "${BUILT_SERVICES[@]}"; do
       step "Building the $svc image"
-      docker compose build "$svc" || die "the $svc image build failed. The output above names the step."
+      next_compose build "$svc" || { discard_release; die "the $svc image build failed. The output above names the step."; }
     done
   else
     step "Pulling images"
-    docker compose pull || pull_failed
+    next_compose pull || pull_failed
   fi
   [ "$UPGRADE" -eq 1 ] && quiesce
+  apply_release
   step "Starting"
   docker compose up -d --remove-orphans || die "the stack did not start. Check the output above and the logs: $CLI logs"
   if [ "$KEEP_SETTINGS" -eq 1 ] || [ "$RECONFIGURE" -eq 1 ]; then recreate_caddy; fi
+}
+
+initial_password() {
+  [ -n "$(env_get ADMIN_PASSWORD "$RENGINE_HOME/api.env")" ] || return 0
+  say "$1The initial password for $(env_get ADMIN_USERNAME "$RENGINE_HOME/api.env") is stored in $RENGINE_HOME/api.env."
 }
 
 recreate_caddy() {
@@ -1105,6 +1305,8 @@ wait_healthy() {
   [ "$MODE" = "domain" ] && say "For a domain, DNS must point here and port 80 must be reachable from the internet."
   if [ "$GENERATED_PASSWORD" -eq 1 ]; then
     say "Sign in at $PUBLIC_ORIGIN once the API answers. Username $ADMIN_USERNAME, password $ADMIN_PASSWORD. Stored in $RENGINE_HOME/api.env."
+  elif [ "$KEEP_SETTINGS" -eq 1 ] || [ "$RECONFIGURE" -eq 1 ]; then
+    initial_password ""
   fi
   exit 1
 }
@@ -1116,6 +1318,7 @@ summary() {
   say "  URL       $PUBLIC_ORIGIN"
   if [ "$KEEP_SETTINGS" -eq 1 ] || [ "$RECONFIGURE" -eq 1 ]; then
     say "  Sign in   admin credentials unchanged"
+    initial_password "            "
   else
     say "  Username  $ADMIN_USERNAME"
     if [ "$GENERATED_PASSWORD" -eq 1 ]; then
@@ -1157,11 +1360,13 @@ main() {
 
   if [ "$KEEP_SETTINGS" -eq 1 ]; then
     kept_reachability
+    kept_subnet
     write_caddyfile
     [ -n "$UI_PORT" ] && write_ports
     refresh_keep
     tls_dir
     if [ "$NO_START" -eq 1 ]; then
+      apply_release
       recreate_caddy
       say "Configuration kept."
       return 0
@@ -1172,18 +1377,25 @@ main() {
     return 0
   fi
 
+  [ "$KEEP_MODE" -eq 0 ] || kept_mode
   if [ "$RECONFIGURE" -eq 1 ] && [ -z "$API_PORT" ] && [ "$NO_API" -eq 0 ]; then
     API_PORT="$(published_port 8000)"
+  fi
+  if [ "$RECONFIGURE" -eq 1 ] && [ -z "$UI_PORT" ] && [ "$MODE" != "domain" ]; then
+    UI_PORT="$(published_ui_port)"
   fi
 
   ask_mode
   ask_reachability
   ask_api
+  check_rootless
   [ "$RECONFIGURE" -eq 1 ] || ask_admin
 
   if [ "$RECONFIGURE" -eq 1 ]; then
+    choose_kept_subnet
     check_certificate
     install_certificate
+    save_subnet
     update_env
     tls_dir
     write_caddyfile
@@ -1192,6 +1404,7 @@ main() {
   else
     say ""
     say "Sized for $MEM_GB GB memory and $CPUS CPUs: $SCAN_SLOTS scan slots, $PG_SHARED_BUFFERS Postgres buffers."
+    pick_subnet
     resolve_tag
     fetch_source
     check_certificate
@@ -1200,7 +1413,7 @@ main() {
   fi
 
   if [ "$NO_START" -eq 1 ]; then
-    [ "$RECONFIGURE" -eq 0 ] || recreate_caddy
+    [ "$RECONFIGURE" -eq 0 ] || { apply_release; recreate_caddy; }
     say ""
     say "Configuration written. Start with: $CLI start"
     return 0

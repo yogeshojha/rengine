@@ -51,17 +51,22 @@ WEB = SurfaceDimension.WEB_ASSETS.value
 VULN = SurfaceDimension.VULNERABILITIES.value
 
 
+OBSERVED = {"subdomain_discovery": "success", "http_probe": "success"}
+
+
 async def _two_runs(estate, now):
     """One host answers 200 on both runs, one flips to 200, one appears."""
     earlier = now - timedelta(days=3)
     await estate.scan("example.com", "first", at=earlier)
     await estate.hosts("first", ["www.example.com"], at=earlier, status=200)
     await estate.hosts("first", ["vpn.example.com"], at=earlier, status=403)
+    await estate.activity("first", OBSERVED, at=earlier)
     await estate.scan("example.com", "second", at=now)
     await estate.hosts(
         "second", ["www.example.com", "vpn.example.com"], at=now, status=200
     )
     await estate.hosts("second", ["new.example.com"], at=now, status=200)
+    await estate.activity("second", OBSERVED, at=now)
 
 
 async def _scan(estate, name: str):
@@ -130,6 +135,75 @@ async def test_becomes_true_fires_on_the_row_that_flipped_not_the_one_that_held(
     assert sorted(r.key for r in result.fired) == ["new.example.com", "vpn.example.com"]
     assert result.matched == 3
     assert result.previous_scan_id == estate.scans["first"]
+
+
+async def test_a_run_cancelled_before_its_probe_finished_is_not_the_baseline(
+    estate, now
+):
+    await _two_runs(estate, now)
+    cut = now - timedelta(days=1)
+    await estate.scan("example.com", "cut", at=cut, status="cancelled")
+    await estate.hosts("cut", ["www.example.com", "vpn.example.com"], at=cut)
+    await estate.activity(
+        "cut", {"subdomain_discovery": "success", "http_probe": "aborted"}, at=cut
+    )
+    result = await _evaluate(
+        estate,
+        await _scan(estate, "second"),
+        query="status:200",
+        fire_on=FireOn.BECOMES_TRUE.value,
+    )
+    assert result.previous_scan_id == estate.scans["first"]
+    assert sorted(r.key for r in result.fired) == ["new.example.com", "vpn.example.com"]
+
+
+async def test_a_holding_run_is_not_a_baseline(estate, now):
+    earlier = now - timedelta(days=1)
+    await estate.scan(
+        "example.com",
+        "watching",
+        at=earlier,
+        config={"manual": True, "watch": str(uuid.uuid4())},
+    )
+    await estate.hosts("watching", ["www.example.com"], at=earlier, status=200)
+    await estate.scan("example.com", "census", at=now)
+    await estate.hosts(
+        "census", ["www.example.com", "new.example.com"], at=now, status=200
+    )
+    await estate.activity("census", OBSERVED, at=now)
+    result = await _evaluate(
+        estate,
+        await _scan(estate, "census"),
+        query="status:200",
+        fire_on=FireOn.BECOMES_TRUE.value,
+    )
+    assert result.status == CheckStatus.NO_BASELINE.value
+    assert result.fired == []
+
+
+async def test_appears_after_a_run_cancelled_mid_probe_fires_on_the_new_rows(
+    estate, now
+):
+    earlier = now - timedelta(days=1)
+    await estate.scan("example.com", "cut", at=earlier, status="cancelled")
+    await estate.hosts("cut", ["www.example.com"], at=earlier)
+    await estate.activity(
+        "cut", {"subdomain_discovery": "success", "http_probe": "aborted"}, at=earlier
+    )
+    await estate.scan("example.com", "census", at=now)
+    await estate.hosts(
+        "census", ["www.example.com", "new.example.com"], at=now, status=200
+    )
+    await estate.activity("census", OBSERVED, at=now)
+    result = await _evaluate(
+        estate,
+        await _scan(estate, "census"),
+        query="",
+        fire_on=FireOn.APPEARS.value,
+    )
+    assert result.status == CheckStatus.FIRED.value
+    assert result.previous_scan_id == estate.scans["cut"]
+    assert [r.key for r in result.fired] == ["new.example.com"]
 
 
 async def test_matches_fires_on_every_run_including_the_first(estate, now):
@@ -530,6 +604,56 @@ async def test_a_started_rescan_holds_the_message_until_its_result(
     assert len(sent) == 1
     assert sent[0]["fired"] == 1
     assert sent[0]["rescan"].completed is True
+
+
+async def test_a_rescan_settled_twice_sends_its_message_once(
+    estate, now, flush_only, monkeypatch
+):
+    from shared.services.tripwires import actions  # noqa: PLC0415
+
+    await _two_runs(estate, now)
+    tripwire = _tripwire(
+        estate,
+        query="",
+        actions=[
+            {"kind": "notify", "channel_ids": []},
+            {"kind": "scan", "stages": ["http_probe"], "intensity": None},
+        ],
+    )
+    await estate.session.flush()
+    scan = await _scan(estate, "second")
+    sent: list[dict] = []
+
+    def record(*_args, **kwargs):
+        sent.append(kwargs)
+        return Outcome(kind="notify", status=OutcomeStatus.DONE.value)
+
+    monkeypatch.setattr(actions, "notify", record)
+    monkeypatch.setattr(
+        actions,
+        "start_run",
+        lambda *_a: Outcome(kind="scan", status=OutcomeStatus.DONE.value),
+    )
+    run = await estate.session.run_sync(
+        lambda s: check(s, tripwire, scan, act=actions.run_actions)
+    )
+    rescan_id = await estate.scan(
+        "example.com",
+        "rescan",
+        at=now,
+        status="cancelled",
+        scope="focused",
+        config={TRIPWIRE_KEY: {"tripwire_id": str(tripwire.id), "run_id": str(run.id)}},
+    )
+    rescan = await estate.session.get(Scan, rescan_id)
+    first = await estate.session.run_sync(lambda s: actions.settle_run(s, rescan))
+    second = await estate.session.run_sync(lambda s: actions.settle_run(s, rescan))
+
+    assert first is not None
+    assert second is None
+    assert len(sent) == 1
+    assert sent[0]["rescan"].completed is False
+    assert [o["kind"] for o in run.outcomes] == ["scan", "scan_result", "notify"]
 
 
 # ---------- delivery ----------

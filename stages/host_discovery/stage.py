@@ -69,9 +69,10 @@ class HostDiscoveryStage(Stage):
         self._check_abort()
         alive_ips = {item["ip"] for item in found}
 
+        unanswered = None if client.proxy_warning else False
         alive = 0
         for row in rows:
-            is_alive = row.ip in alive_ips
+            is_alive = True if row.ip in alive_ips else unanswered
             if row.is_alive is not is_alive:
                 row.is_alive = is_alive
                 self.session.add(row)

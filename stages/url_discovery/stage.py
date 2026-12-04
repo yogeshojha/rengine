@@ -93,7 +93,8 @@ class UrlDiscoveryStage(Stage):
             project_id=self.ctx.project_id,
             sifter=self.sifter,
         )
-        hosts, over = self._hosts()
+        address_excluded = self.hosts_on_excluded_addresses()
+        hosts, over = self._hosts(address_excluded)
         if not hosts:
             self.emit_progress("no live web asset to collect urls from")
             return StageResult(counts={"endpoints": seeded.created})
@@ -111,6 +112,7 @@ class UrlDiscoveryStage(Stage):
             recorder=self.ctx.recorder,
             on_progress=self.emit_progress,
             is_aborted=self.ctx.is_aborted,
+            address_excluded=address_excluded,
         )
 
         passive = self.ctx.resolved.intensity == Intensity.PASSIVE.value
@@ -228,7 +230,7 @@ class UrlDiscoveryStage(Stage):
             kept.append(obs)
         return kept
 
-    def _hosts(self) -> tuple[list[Host], int]:
+    def _hosts(self, address_excluded: frozenset[str]) -> tuple[list[Host], int]:
         rows = self.session.execute(
             select(
                 HttpAsset.url,
@@ -246,7 +248,9 @@ class UrlDiscoveryStage(Stage):
                 scheme=row.scheme,
             )
             for row in rows
-            if row.status_code is not None and row.status_code < _LIVE_MAX
+            if row.status_code is not None
+            and row.status_code < _LIVE_MAX
+            and row.host not in address_excluded
         ]
         live.sort(key=lambda h: (h.scheme != "https", h.host, h.port))
         return live[: self.cfg.max_hosts], max(0, len(live) - self.cfg.max_hosts)

@@ -24,7 +24,8 @@ from shared.definitions.constants import SCAN_QUEUES
 from shared.definitions.source_ip import SourceIpPhase
 from shared.enums.scan import (
     ACTIVITY_TERMINAL_STATUSES,
-    SCAN_TERMINAL_STATUSES,
+    SCAN_HALTED_STATUSES,
+    SCAN_SETTLED_OR_PAUSED,
     ScanActivityStatus,
     ScanStatus,
 )
@@ -37,7 +38,7 @@ from shared.services.celery_dispatch import (
     dispatch_scan_run,
     dispatch_source_ip_check,
 )
-from shared.services.orchestrator import superseded
+from shared.services.orchestrator import resumed_at, superseded
 from shared.services.orchestrator.events import ScanEventPublisher
 from shared.utils.datetime import utc_now
 from stages.registry import get_stage, resume_point
@@ -45,7 +46,6 @@ from stages.registry import get_stage, resume_point
 logger = get_logger(__name__)
 
 _DISPATCHED_TASK_IDS = 2
-_LAUNCH_SKIPPED = (*SCAN_TERMINAL_STATUSES, ScanStatus.PAUSED.value)
 
 STALL_GRACE_SECONDS = 600
 PENDING_GRACE_SECONDS = 300
@@ -105,7 +105,7 @@ def _launch_refused(session: Session, scan: Scan, epoch: int) -> dict | None:
     if superseded(scan.run_epoch, epoch):
         logger.info("launch of scan %s belongs to a superseded canvas", scan.id)
         return {"skipped": "superseded canvas"}
-    if scan.status in _LAUNCH_SKIPPED:
+    if scan.status in SCAN_HALTED_STATUSES:
         logger.info("scan %s is %s, not launching", scan.id, scan.status)
         return {"skipped": scan.status}
     if (
@@ -167,10 +167,12 @@ def run_scan_stage(self, scan_id: str, stage_name: str, epoch: int = 0) -> dict:
                 scan_id,
             )
             return {"skipped": "superseded canvas", "stage": stage_name}
-        if scan.status == ScanStatus.PAUSED.value:
-            logger.info("stage %s not started, scan %s paused", stage_name, scan_id)
-            return {"skipped": ScanStatus.PAUSED.value, "stage": stage_name}
-        run_stage(session, scan, spec, celery_task_id=self.request.id)
+        if scan.status in SCAN_SETTLED_OR_PAUSED:
+            logger.info(
+                "stage %s not started, scan %s is %s", stage_name, scan_id, scan.status
+            )
+            return {"skipped": scan.status, "stage": stage_name}
+        run_stage(session, scan, spec, celery_task_id=self.request.id, epoch=epoch)
     return {"stage": stage_name}
 
 
@@ -235,38 +237,50 @@ def admit() -> dict:
 @shared_task(name="app.tasks.scan.reap_stalled", max_retries=0)
 def reap_stalled() -> dict:
     """Resume a RUNNING scan whose canvas died, and settle one that never comes back."""
-    queued = _queued_scan_ids()
-    if queued is None:
-        return {"skipped": "queue unreadable"}
-    active = _active_task_ids()
-    if active is None:
-        return {"skipped": "no worker replied"}
     resumed = []
     abandoned = []
     with get_sync_session() as session:
+        running = session.execute(
+            select(Scan.id, Scan.run_epoch).where(
+                Scan.status == ScanStatus.RUNNING.value
+            )
+        ).all()
+        session.commit()
+        before = _queued_scan_ids()
+        if before is None:
+            return {"skipped": "queue unreadable"}
+        active = _active_task_ids()
+        if active is None:
+            return {"skipped": "no worker replied"}
+        after = _queued_scan_ids()
+        if after is None:
+            return {"skipped": "queue unreadable"}
+        queued = before | after
         requeued = _requeue_pending(session, queued)
-        scans = (
-            session.execute(select(Scan).where(Scan.status == ScanStatus.RUNNING.value))
-            .scalars()
-            .all()
-        )
-        for scan in scans:
-            if str(scan.id) in queued:
+        for scan_id, seen in running:
+            if str(scan_id) in queued:
+                continue
+            scan = session.get(Scan, scan_id, populate_existing=True)
+            if (
+                scan is None
+                or scan.status != ScanStatus.RUNNING.value
+                or scan.run_epoch != seen
+                or active.intersection(scan.celery_task_ids or [])
+            ):
                 continue
             resume = _resume_level(session, scan, active)
             if resume is None:
                 continue
             level, done, idle = resume
             if idle >= STALL_ABANDON_SECONDS:
-                logger.error(
-                    "scan %s abandoned after %.0fs with no task in flight",
-                    scan.id,
-                    idle,
-                )
-                _abandon(session, scan)
-                abandoned.append(str(scan.id))
+                if _abandon(session, scan.id, seen):
+                    logger.error(
+                        "scan %s abandoned after %.0fs with no task in flight",
+                        scan.id,
+                        idle,
+                    )
+                    abandoned.append(str(scan.id))
                 continue
-            seen = scan.run_epoch
             locked = session.get(
                 Scan, scan.id, with_for_update=True, populate_existing=True
             )
@@ -310,8 +324,17 @@ def _requeue_pending(session: Session, queued: set[str]) -> list[str]:
     return requeued
 
 
-def _abandon(session: Session, scan: Scan) -> None:
+def _abandon(session: Session, scan_id: uuid.UUID, seen: int | None) -> bool:
     """Close the ledger and hand the run to finalize."""
+    scan = session.get(Scan, scan_id, with_for_update=True, populate_existing=True)
+    if (
+        scan is None
+        or scan.status != ScanStatus.RUNNING.value
+        or scan.run_epoch != seen
+    ):
+        session.commit()
+        return False
+    scan.run_epoch = epoch = (scan.run_epoch or 0) + 1
     session.execute(
         update(ScanActivity)
         .where(
@@ -324,22 +347,22 @@ def _abandon(session: Session, scan: Scan) -> None:
             completed_at=utc_now(),
         )
     )
-    session.commit()
-
     stages = session.scalar(
         select(func.count())
         .select_from(ScanActivity)
         .where(ScanActivity.scan_id == scan.id)
     )
     if stages:
-        finalize_scan.apply_async(kwargs={"scan_id": str(scan.id)})
-        return
+        session.commit()
+        finalize_scan.apply_async(kwargs={"scan_id": str(scan.id), "epoch": epoch})
+        return True
 
     scan.status = ScanStatus.FAILED.value
     scan.error = _ABANDON_REASON
     scan.completed_at = utc_now()
     session.add(scan)
     session.commit()
+    return True
 
 
 def _broker() -> redis.Redis:
@@ -416,6 +439,9 @@ def _resume_level(
         (r.completed_at or r.started_at or r.created_at for r in rows),
         default=scan.started_at or scan.created_at,
     )
+    resumed = resumed_at(session, scan.id)
+    if resumed is not None:
+        last = max(last, resumed)
     idle = (utc_now() - last).total_seconds()
     if idle < STALL_GRACE_SECONDS:
         return None

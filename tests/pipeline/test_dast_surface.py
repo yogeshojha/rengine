@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
@@ -7,15 +8,21 @@ from types import SimpleNamespace
 import pytest
 
 from shared.definitions.intensity import Transport
+from shared.definitions.oast import OAST_COVERAGE_GROUP, OastConfig, OastMode
 from shared.definitions.scan_surface import Tier
 from shared.services.scan_surface import SurfaceItem, SurfacePlan, by_origin
 from shared.services.scan_surface.requests import _better, _rewrite
 from stages.dast_scan.config import DastScanConfig
+from stages.dast_scan.scanners import nuclei as dast_nuclei
 from stages.dast_scan.scanners import scanners
 from stages.dast_scan.scanners.nuclei import FUZZ_PARAM_FREQUENCY, NucleiDastScanner
 from stages.registry import execution_plan, stage_by_name
-from stages.vulnerability_scan.scanners.base import ScannerContext
-from stages.vulnerability_scan.scanners.nuclei import Job, _Templates
+from stages.vulnerability_scan.scanners.base import (
+    Coverage,
+    ScannerContext,
+    ScannerResult,
+)
+from stages.vulnerability_scan.scanners.nuclei import Job, _Seen, _Templates
 
 pytestmark = pytest.mark.pipeline
 
@@ -171,3 +178,148 @@ def test_a_fuzzing_job_passes_dast_and_the_parameter_patience():
 
     assert options.dast is True
     assert options.fuzz_param_frequency == FUZZ_PARAM_FREQUENCY
+
+
+# ---------- out-of-band checks ----------
+
+
+def _check(row_id: str, *, callback: bool = False) -> SimpleNamespace:
+    return SimpleNamespace(
+        id=row_id,
+        template_id=row_id,
+        tags=["dast"],
+        needs_oast=callback,
+        protocol="http",
+        paths=[],
+        simple=False,
+        requests=1,
+        origin="official",
+    )
+
+
+def _heard(scanner: NucleiDastScanner) -> NucleiDastScanner:
+    scanner._oast = OastConfig(
+        mode=OastMode.SELF_HOSTED.value, server="oast.example.com", wait_seconds=300
+    )
+    return scanner
+
+
+def _fuzz_run(
+    monkeypatch, scanner: NucleiDastScanner, rows: list, surface=None
+) -> tuple:
+    origin = uuid.uuid4()
+    scanner.ctx.surface = surface or SurfacePlan(
+        requests=[_item(f"https://a/p?id={i}", origin) for i in range(2)]
+    )
+    scanner.ctx.deadline = time.monotonic() + 600
+    scheduled: dict = {}
+
+    def run_lanes(self, lanes, library, result, **_kw):
+        scheduled.update(lanes)
+
+    monkeypatch.setattr(NucleiDastScanner, "availability", lambda _self: (True, None))
+    monkeypatch.setattr(dast_nuclei, "dast_templates", lambda *_a: rows)
+    monkeypatch.setattr(dast_nuclei, "exposure_templates", lambda *_a: [])
+    monkeypatch.setattr(
+        dast_nuclei,
+        "_resolve",
+        lambda found: _Templates(
+            rows=list(found), paths={r.id: f"/t/{r.id}.yaml" for r in found}
+        ),
+    )
+    monkeypatch.setattr(NucleiDastScanner, "_run_lanes", run_lanes)
+    monkeypatch.setattr(NucleiDastScanner, "_replay", lambda *_a, **_kw: None)
+    return scanner.run(), [job for jobs in scheduled.values() for job in jobs]
+
+
+def test_a_callback_check_is_not_sent_without_a_listener(monkeypatch):
+    result, jobs = _fuzz_run(
+        monkeypatch, _scanner(), [_check("sqli"), _check("ssrf", callback=True)]
+    )
+
+    assert [job.templates for job in jobs] == [["/t/sqli.yaml"]]
+    assert not any(job.oast for job in jobs)
+    (unheard,) = [row for row in result.coverage if row.group == OAST_COVERAGE_GROUP]
+    assert (unheard.status, unheard.templates_selected) == ("skipped", 1)
+
+
+def test_a_selection_of_callback_checks_alone_is_skipped(monkeypatch):
+    result, jobs = _fuzz_run(monkeypatch, _scanner(), [_check("ssrf", callback=True)])
+
+    assert jobs == []
+    (row,) = result.coverage
+    assert row.status == "skipped"
+    assert row.error.startswith("Every check in the selection needs a callback.")
+
+
+def test_a_callback_check_is_not_dropped_for_a_reason_it_does_not_cause(monkeypatch):
+    origin = uuid.uuid4()
+    result, jobs = _fuzz_run(
+        monkeypatch,
+        _scanner(directories=True),
+        [_check("sqli"), _check("ssrf", callback=True)],
+        SurfacePlan(bases=[_item("https://a/app/", origin, cls="base")]),
+    )
+
+    assert jobs == []
+    (row,) = result.coverage
+    assert row.error == "No fuzzing check applies to what this scan found."
+
+
+def test_callback_checks_wait_once_per_lane_in_their_own_tier(monkeypatch):
+    scanner = _heard(_scanner())
+    origin = uuid.uuid4()
+    surface = SurfacePlan(
+        requests=[_item(f"https://a/p?id={i}", origin) for i in range(250)]
+    )
+    _result, jobs = _fuzz_run(
+        monkeypatch,
+        scanner,
+        [_check("sqli"), _check("ssrf", callback=True)],
+        surface,
+    )
+
+    plain = [job for job in jobs if job.tier == Tier.DAST.value]
+    waiting = [job for job in jobs if job.tier == Tier.OAST.value]
+    assert [len(job.items) for job in plain] == [100, 100, 50]
+    assert all(job.templates == ["/t/sqli.yaml"] and not job.oast for job in plain)
+    (job,) = waiting
+    assert (job.templates, job.dast, job.oast) == (["/t/ssrf.yaml"], True, True)
+    assert len(job.items) == 250
+    assert jobs[-1] is job
+    assert scanner._deadline == scanner.ctx.deadline
+    scanner.ctx.net = SimpleNamespace(proxy_url=None, headers={})
+    scanner.ctx.resolved = SimpleNamespace(
+        follow_redirects=None, tool_args=lambda _t: []
+    )
+    assert scanner._options(job, Path("t.txt"), None).oast_wait_seconds == 300
+    assert scanner._options(plain[0], Path("t.txt"), None).oast_wait_seconds == 0
+
+
+def test_a_fuzzing_callback_finding_is_replayed_with_the_wait(monkeypatch):
+    scanner = _heard(_scanner())
+    member = SurfaceItem(id=uuid.uuid4(), class_="root", value="https://m.example")
+    plan = SurfacePlan(equivalents={"https://rep.example": [member]})
+    library = _Templates(
+        rows=[_check("ssrf", callback=True)], paths={"ssrf": "/t/ssrf.yaml"}
+    )
+    replayed: list[Job] = []
+
+    def one(self, job, library, cap, store):
+        replayed.append(job)
+        return Coverage(group=job.lane, tier=job.tier, batch=job.batch)
+
+    monkeypatch.setattr(NucleiDastScanner, "_one", one)
+    scanner._fuzzing = {"/t/ssrf.yaml"}
+    scanner._seen.append(
+        _Seen(
+            Tier.OAST.value,
+            "/t/ssrf.yaml",
+            "ssrf",
+            "fp",
+            "https://rep.example/fetch?u=1",
+        )
+    )
+    scanner._replay(plan, library, ScannerResult())
+
+    assert [(job.dast, job.oast) for job in replayed] == [(True, True)]

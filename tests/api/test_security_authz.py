@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.api.deps import get_current_superuser
 from app.main import app
@@ -22,6 +22,7 @@ from shared.enums.scan_schedule import ScheduleType
 from shared.enums.target import TargetType
 from shared.models.ip_address import IpAddress
 from shared.models.note import Note, NoteCreate, NoteUpdate
+from shared.models.project_member import ProjectMember
 from shared.models.proxy import Proxy
 from shared.models.scan import ScanCreate, SeedAsset
 from shared.models.scan_context import (
@@ -566,6 +567,31 @@ async def test_a_schedule_with_another_members_context_is_refused(estate, flush_
 
     with pytest.raises(ScanFactoryError, match="carries credentials"):
         await flush_only.run_sync(fire)
+
+
+async def test_a_schedule_stops_firing_once_its_creator_loses_the_project(estate):
+    creator = await estate.member(estate.project_id)
+    target_id = await estate.target("example.com")
+    engine = ScanEngine(project_id=estate.project_id, created_by=creator.id, name="e")
+    estate.session.add(engine)
+    await estate.session.flush()
+
+    def fire(session):
+        return build_scan_for_target_sync(
+            session,
+            project_id=estate.project_id,
+            target_id=target_id,
+            engine_id=engine.id,
+            context_id=None,
+            created_by=creator.id,
+        )
+
+    assert (await estate.session.run_sync(fire)).id is not None
+    await estate.session.execute(
+        delete(ProjectMember).where(ProjectMember.user_id == creator.id)
+    )
+    with pytest.raises(ScanFactoryError, match="no access to this project"):
+        await estate.session.run_sync(fire)
 
 
 # ---------- E7: launch seeds ----------

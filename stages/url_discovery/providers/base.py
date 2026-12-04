@@ -60,6 +60,7 @@ class ProviderContext:
     on_progress: Callable[[str], None] | None = None
     on_batch: Callable[[tuple[str, list[EndpointObservation]]], None] | None = None
     is_aborted: Callable[[], bool] | None = None
+    address_excluded: frozenset[str] = field(default_factory=frozenset)
 
 
 @dataclass
@@ -116,8 +117,12 @@ class UrlProvider(ABC):
         except ValueError:
             return False
         resolved = self.ctx.resolved
-        if not host or host_excluded(
-            host, resolved.excluded_subdomains or [], resolved.excluded_ips or []
+        if (
+            not host
+            or host in self.ctx.address_excluded
+            or host_excluded(
+                host, resolved.excluded_subdomains or [], resolved.excluded_ips or []
+            )
         ):
             return False
         hosts, apexes = self._scope

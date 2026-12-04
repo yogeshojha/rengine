@@ -15,6 +15,7 @@ from sqlalchemy import (
     case,
     cast,
     column,
+    delete,
     exists,
     func,
     not_,
@@ -51,7 +52,9 @@ from shared.enums.scan import (
     ScanStatus,
 )
 from shared.enums.scan_context import AuthType
+from shared.models.activity_log import ActivityLog
 from shared.models.api_key import APIKey
+from shared.models.export import Export
 from shared.models.instance_settings import SINGLETON_KEY, InstanceSettings
 from shared.models.recheck import AssetRecheck
 from shared.models.scan import (
@@ -107,6 +110,8 @@ from shared.services.credential_access import launch_refusal, superuser_of
 from shared.services.launch_plan import AdHocEngine, plan_label
 from shared.services.orchestrator.events import ScanEventPublisher
 from shared.services.project_access import ProjectSet
+from shared.services.recheck import UNTESTED
+from shared.services.retention import purge_files, scan_tree
 from shared.services.scan_factory import build_scan_row
 from shared.services.scan_resolve import (
     MASK,
@@ -988,7 +993,9 @@ class ScanService:
         queued = await self.queue_positions(
             [i.id for i in items if i.status == ScanStatus.PENDING.value], access
         )
+        staged = await self.staged_ids(scan_ids)
         for i in items:
+            i.staged = i.id in staged
             i.queue_position = queued.get(i.id)
             i.findings = findings.get(i.id)
             i.web_assets_ok = ok.get(i.id)
@@ -999,6 +1006,17 @@ class ScanService:
             i.is_first_scan = i.id in first_ids
             i.rescans = rescans.get(i.id)
             i.recheck = rechecks.get(i.id)
+
+    async def staged_ids(self, scan_ids: list[UUID]) -> set[UUID]:
+        """The scans that recorded at least one stage."""
+        if not scan_ids:
+            return set()
+        rows = await self.session.execute(
+            select(ScanActivity.scan_id)
+            .where(ScanActivity.scan_id.in_(scan_ids))
+            .distinct()
+        )
+        return set(rows.scalars().all())
 
     async def queue_positions(
         self, scan_ids: list[UUID], access: ProjectSet
@@ -1340,7 +1358,10 @@ class ScanService:
                 )
                 .select_from(AssetRecheck)
                 .join(change, true())
-                .where(AssetRecheck.scan_id.in_(scan_ids))
+                .where(
+                    AssetRecheck.scan_id.in_(scan_ids),
+                    func.coalesce(value[UNTESTED].astext, "false") != "true",
+                )
                 .group_by(AssetRecheck.scan_id, "field", "label", "tone")
             )
         ).all()
@@ -1684,11 +1705,36 @@ class ScanService:
 
     async def delete(self, id: UUID, project_id: UUID) -> None:
         scan = await self._get_scan(id, project_id)
-        held = scan.status == ScanStatus.RUNNING.value
-        if scan.status in SCAN_OPEN_STATUSES:
-            await asyncio.to_thread(revoke_scan_tasks, scan.celery_task_ids or [])
+        members = (
+            await self.session.execute(
+                select(Scan.id, Scan.status, Scan.celery_task_ids).where(
+                    Scan.id.in_(scan_tree(scan.id))
+                )
+            )
+        ).all()
+        tree = [m.id for m in members]
+        held = any(m.status == ScanStatus.RUNNING.value for m in members)
+        queued = [
+            task
+            for m in members
+            if m.status in SCAN_OPEN_STATUSES
+            for task in m.celery_task_ids or []
+        ]
+        if queued:
+            await asyncio.to_thread(revoke_scan_tasks, queued)
+        exports = list(
+            (
+                await self.session.execute(
+                    select(Export.id).where(Export.scan_id.in_(tree))
+                )
+            ).scalars()
+        )
+        await self.session.execute(
+            delete(ActivityLog).where(ActivityLog.scan_id.in_(tree))
+        )
         await self.session.delete(scan)
         await self.session.commit()
+        await asyncio.to_thread(purge_files, tree, exports)
         if held:
             await self._admit_waiting()
 

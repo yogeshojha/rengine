@@ -4,7 +4,7 @@ import pytest
 
 from stages.config import share_rate
 from stages.vulnerability_scan.scanners.nuclei import _rate_plan
-from tools.wafw00f.client import unreadable_headers
+from tools.wafw00f.client import SHARD_SIZE, shard_size, unreadable_headers
 
 pytestmark = pytest.mark.pipeline
 
@@ -62,3 +62,8 @@ def test_a_header_wafw00f_would_drop_is_named():
 
 def test_no_headers_reports_nothing():
     assert unreadable_headers(None) == []
+
+
+@pytest.mark.parametrize(("rate", "size"), [(None, SHARD_SIZE), (150, 21), (5, 1)])
+def test_a_wafw00f_shard_holds_about_one_second_of_the_rate(rate, size: int):
+    assert shard_size(rate) == size

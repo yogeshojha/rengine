@@ -181,15 +181,23 @@ def _launch_scope(seed: Seed, target: Target) -> str | None:
     return _scoped(seed, target)
 
 
-async def _recorded(session, target_id: uuid.UUID, keys: set[str]) -> set[str]:
+def _recorded_statement(target_id: uuid.UUID, keys: set[str]):
     names = select(Subdomain.name.label("key")).where(
         Subdomain.target_id == target_id, Subdomain.name.in_(sorted(keys))
     )
     addresses = select(IpAddress.ip.label("key")).where(
         IpAddress.target_id == target_id, IpAddress.ip.in_(sorted(keys))
     )
-    rows = await session.execute(union(names, addresses))
+    return union(names, addresses)
+
+
+async def _recorded(session, target_id: uuid.UUID, keys: set[str]) -> set[str]:
+    rows = await session.execute(_recorded_statement(target_id, keys))
     return {row[0] for row in rows}
+
+
+def _outside_key(seed: Seed) -> str | None:
+    return seed.value if seed.kind == SeedKind.ADDRESS.value else _host_of(seed)
 
 
 async def launch_refusal(session, assets: list[dict], target: Target) -> str | None:
@@ -200,7 +208,7 @@ async def launch_refusal(session, assets: list[dict], target: Target) -> str | N
         reason = _launch_scope(seed, target)
         if reason is None:
             continue
-        key = seed.value if seed.kind == SeedKind.ADDRESS.value else _host_of(seed)
+        key = _outside_key(seed)
         if not key or target.id is None:
             return _NOT_ACCEPTED.format(value=seed.value, reason=reason)
         outside.setdefault(key, (seed.value, reason))
@@ -211,6 +219,30 @@ async def launch_refusal(session, assets: list[dict], target: Target) -> str | N
         if key not in recorded:
             return _NOT_ACCEPTED.format(value=value, reason=reason)
     return None
+
+
+def in_target_sync(session, assets: list[dict], target: Target) -> list[dict]:
+    """The seeds a launch accepts for the target, in their order."""
+    outside: dict[int, str] = {}
+    for index, asset in enumerate(assets):
+        seed = _launch_seed(asset)
+        if _launch_scope(seed, target) is None:
+            continue
+        key = _outside_key(seed)
+        outside[index] = key if key and target.id is not None else ""
+    if not outside:
+        return list(assets)
+    keys = {key for key in outside.values() if key}
+    recorded = (
+        {row[0] for row in session.execute(_recorded_statement(target.id, keys))}
+        if keys
+        else set()
+    )
+    return [
+        asset
+        for index, asset in enumerate(assets)
+        if index not in outside or outside[index] in recorded
+    ]
 
 
 def as_assets(rows: list[TargetSeed]) -> list[dict]:

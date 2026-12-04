@@ -45,9 +45,7 @@ class KatanaProvider(UrlProvider):
                 rate_limit=self.ctx.transport.rate,
                 crawl_scope=cfg.crawl_scope,
                 crawl_in_scope=self._crawl_in_scope(),
-                crawl_out_scope=crawl_out_scope(
-                    self.ctx.resolved.excluded_subdomains or []
-                ),
+                crawl_out_scope=self._crawl_out_scope(),
                 include_js=True,
                 headless=cfg.headless,
                 exclude_extensions=list(cfg.static_extensions),
@@ -59,6 +57,11 @@ class KatanaProvider(UrlProvider):
             )
         except KatanaError as e:
             raise RuntimeError(str(e)) from e
+
+    def _crawl_out_scope(self) -> list[str]:
+        """-crawl-out-scope patterns for excluded hosts and hosts on excluded addresses."""
+        named = [f"^{re.escape(h)}$" for h in sorted(self.ctx.address_excluded)]
+        return crawl_out_scope([*(self.ctx.resolved.excluded_subdomains or []), *named])
 
     def _crawl_in_scope(self) -> list[str]:
         """-crawl-scope patterns for a target narrower than its zone."""

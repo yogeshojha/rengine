@@ -49,7 +49,7 @@ from toolbox import registry as toolbox_registry
 from toolbox import store
 from toolbox.base import ToolContext as LookupContext
 from toolbox.base import ToolError as LookupError
-from toolbox.runner import RUN_DEADLINE_SECONDS, expire, validate
+from toolbox.runner import RUN_DEADLINE_SECONDS, validate
 
 logger = get_logger(__name__)
 
@@ -419,7 +419,7 @@ class Dispatcher:
                     external_id, f"Run {short_id(run_id)} is no longer available."
                 )
                 return
-            run = expire(run)
+            run = await store.expire_run(user_id, run)
             if run.status in TERMINAL_STATUSES:
                 break
         if run is None or run.status not in TERMINAL_STATUSES:

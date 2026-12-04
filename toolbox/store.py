@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import uuid
 
+from redis.exceptions import WatchError
+
 from shared.definitions.toolbox import (
     RUN_TTL_SECONDS,
     RUNS_KEPT,
@@ -15,6 +17,7 @@ from shared.definitions.toolbox import (
 from shared.logging import get_logger
 from shared.redis import async_client, sync_client
 from shared.utils.datetime import utc_now
+from toolbox.runner import expire
 
 logger = get_logger(__name__)
 
@@ -82,6 +85,31 @@ async def get(user_id: uuid.UUID, run_id: str) -> ToolRunRead | None:
     return _load(raw)
 
 
+async def expire_run(user_id: uuid.UUID, run: ToolRunRead) -> ToolRunRead:
+    """Persist the deadline verdict only while the stored status is unchanged."""
+    read = run.status
+    verdict = expire(run)
+    if verdict.status == read:
+        return verdict
+    key = RUN_KEY.format(user_id=user_id, run_id=run.id)
+    try:
+        async with async_client().pipeline() as pipe:
+            await pipe.watch(key)
+            stored = _load(await pipe.get(key))
+            if stored is None:
+                return verdict
+            if stored.status != read:
+                return stored
+            pipe.multi()
+            pipe.set(key, _dump(verdict), ex=RUN_TTL_SECONDS, xx=True)
+            await pipe.execute()
+    except WatchError:
+        return await get(user_id, run.id) or verdict
+    except Exception as exc:
+        logger.debug("toolbox run verdict not stored", error=str(exc))
+    return verdict
+
+
 async def recent(user_id: uuid.UUID) -> list[ToolRunRead]:
     index = INDEX_KEY.format(user_id=user_id)
     try:
@@ -147,10 +175,22 @@ def save_sync(user_id: str, run: ToolRunRead) -> None:
 
 
 def mark_running(user_id: str, run_id: str) -> ToolRunRead | None:
-    run = get_sync(user_id, run_id)
-    if run is None:
+    """Mark a queued run running, or None when it is gone or no longer queued."""
+    key = RUN_KEY.format(user_id=user_id, run_id=run_id)
+    try:
+        with sync_client().pipeline() as pipe:
+            pipe.watch(key)
+            run = _load(pipe.get(key))
+            if run is None or run.status != RunStatus.QUEUED.value:
+                return None
+            run.status = RunStatus.RUNNING.value
+            run.started_at = utc_now().isoformat()
+            pipe.multi()
+            pipe.set(key, _dump(run), ex=RUN_TTL_SECONDS, xx=True)
+            pipe.execute()
+    except WatchError:
         return None
-    run.status = RunStatus.RUNNING.value
-    run.started_at = utc_now().isoformat()
-    save_sync(user_id, run)
+    except Exception as exc:
+        logger.debug("toolbox run not claimed", error=str(exc))
+        return None
     return run

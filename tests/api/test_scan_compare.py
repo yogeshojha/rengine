@@ -13,6 +13,9 @@ from shared.definitions.compare import (
     Refusal,
 )
 from shared.definitions.surface import SurfaceDimension
+from shared.definitions.vulnerabilities import Scanner
+from shared.enums.target import TargetType
+from shared.models.ip_address import IpAddress
 from shared.models.scan import Scan
 
 pytestmark = pytest.mark.api
@@ -20,6 +23,7 @@ pytestmark = pytest.mark.api
 WEB = SurfaceDimension.WEB_ASSETS.value
 VULNS = SurfaceDimension.VULNERABILITIES.value
 SERVICES = SurfaceDimension.SERVICES.value
+IPS = SurfaceDimension.IPS.value
 
 RAN_WEB = {"subdomain_discovery": "success", "http_probe": "success"}
 RAN_VULNS = {"vulnerability_scan": "success"}
@@ -137,6 +141,101 @@ async def test_a_partial_producing_stage_leaves_missing_rows_unconfirmed(estate,
         "Subdomain discovery was partial in the later run."
         " 1 missing web asset not confirmed."
     )
+
+
+async def test_a_clean_sibling_stage_does_not_confirm_a_partial_one(estate, now):
+    a, b, old = await _pair(estate, now)
+    await estate.hosts("first", ["gone.example.com"], at=old)
+    await estate.hosts("second", ["other.example.com"], at=now)
+    await estate.activity("first", RAN_WEB)
+    await estate.activity(
+        "second",
+        {
+            "subdomain_discovery": "partial",
+            "netblock_sweep": "success",
+            "http_probe": "success",
+        },
+    )
+
+    report = await ScanCompareService(estate.session).comparison(
+        a, b, estate.project_id
+    )
+
+    web = _dim(report, WEB)
+    assert web.disappeared == 0
+    assert web.unconfirmed == 1
+    assert web.verdict.comparability == Comparability.QUALITY_DIFFERS.value
+    assert web.verdict.note.startswith(
+        "Subdomain discovery was partial in the later run."
+    )
+
+
+async def test_an_ip_target_compares_addresses_like_for_like(estate, now):
+    tid = await estate.target("10.0.0.5", TargetType.IP)
+    config = {"target_type": TargetType.IP.value}
+    old = now - timedelta(hours=2)
+    a = await estate.scan("10.0.0.5", "first", at=old, config=config, engine=ENGINE)
+    b = await estate.scan("10.0.0.5", "second", at=now, config=config, engine=ENGINE)
+    for name, scan_id in (("first", a), ("second", b)):
+        estate.session.add(
+            IpAddress(
+                scan_id=scan_id,
+                target_id=tid,
+                project_id=estate.project_id,
+                ip="10.0.0.5",
+                source="seed",
+            )
+        )
+        await estate.activity(
+            name, {"seed_resolution": "success", "port_scan": "success"}
+        )
+
+    report = await ScanCompareService(estate.session).comparison(
+        a, b, estate.project_id
+    )
+
+    ips = _dim(report, IPS)
+    assert ips.unchanged == 1
+    assert ips.verdict.confirmed is True
+    assert ips.verdict.comparability == Comparability.LIKE_FOR_LIKE.value
+
+
+async def test_a_rengine_check_alone_does_not_cover_vulnerabilities(estate, now):
+    a, b, old = await _pair(estate, now)
+    await estate.vulns(
+        "first", [("takeover-a", "high")], at=old, scanner=Scanner.RENGINE.value
+    )
+    await estate.vulns("second", [("cve-a", "critical"), ("cve-b", "high")], at=now)
+    await estate.activity("first", RAN_WEB | {"takeover": "success"})
+    await estate.activity("second", RAN_WEB | RAN_VULNS)
+
+    report = await ScanCompareService(estate.session).comparison(
+        a, b, estate.project_id
+    )
+
+    vulns = _dim(report, VULNS)
+    assert vulns.verdict.comparability == Comparability.NOT_COVERED.value
+    assert vulns.verdict.note == "Not scanned in the earlier run."
+    assert vulns.appeared == 0
+    assert vulns.total_baseline == 1
+
+
+@pytest.mark.parametrize("superseded_first", [True, False])
+async def test_a_resumed_stage_reads_its_rerun_not_the_superseded_row(
+    estate, now, superseded_first
+):
+    a, b, _ = await _pair(estate, now)
+    await estate.activity("first", RAN_WEB | RAN_VULNS)
+    rows = [{"vulnerability_scan": "skipped"}, RAN_WEB | RAN_VULNS]
+    for row in rows if superseded_first else rows[::-1]:
+        await estate.activity("second", row)
+
+    report = await ScanCompareService(estate.session).comparison(
+        a, b, estate.project_id
+    )
+
+    verdict = _dim(report, VULNS).verdict
+    assert verdict.comparability == Comparability.LIKE_FOR_LIKE.value
 
 
 async def test_a_partial_stage_with_nothing_missing_states_no_count(estate, now):
@@ -353,6 +452,35 @@ async def test_the_baseline_defaults_to_the_previous_run(estate, now):
     assert report.baseline.scan_id == a
 
 
+async def test_a_holding_run_is_never_the_baseline(estate, now):
+    census = await estate.scan(
+        "example.com", "census", at=now - timedelta(hours=3), engine=ENGINE
+    )
+    browsing = await estate.scan(
+        "example.com",
+        "Browsing · Burp",
+        at=now - timedelta(hours=1),
+        config={"manual": True},
+    )
+    b = await estate.scan("example.com", "latest", at=now, engine=ENGINE)
+    await estate.activity("census", RAN_WEB)
+    await estate.activity("latest", RAN_WEB)
+    service = ScanCompareService(estate.session)
+
+    report = await service.comparison(None, b, estate.project_id)
+    assert report.baseline.scan_id == census
+    assert report.runs_between == 0
+
+    with pytest.raises(HTTPException) as raised:
+        await service.comparison(browsing, b, estate.project_id)
+    assert raised.value.status_code == 422
+    assert raised.value.detail[0]["msg"] == REFUSAL_REASON[Refusal.NO_STAGES.value]
+
+    runs = {r.scan_id: r for r in await service.comparable(b, estate.project_id)}
+    assert runs[census].comparable is True
+    assert runs[browsing].comparable is False
+
+
 async def test_a_target_with_one_run_has_nothing_to_compare(estate, now):
     b = await estate.scan("example.com", "only", at=now)
 
@@ -369,6 +497,8 @@ async def test_comparable_runs_explain_why_a_pair_is_refused(estate, now):
         "example.com", "focused", at=now - timedelta(hours=1), scope="focused"
     )
     b = await estate.scan("example.com", "latest", at=now)
+    for name in ("census", "focused", "latest"):
+        await estate.activity(name, RAN_WEB)
 
     runs = await ScanCompareService(estate.session).comparable(b, estate.project_id)
 
@@ -387,6 +517,8 @@ async def test_a_different_scan_context_is_a_run_difference(estate, now):
     first.context_name = "Unauthenticated"
     second.context_name = "Staff session"
     await estate.session.flush()
+    await estate.activity("first", RAN_WEB)
+    await estate.activity("second", RAN_WEB)
 
     report = await ScanCompareService(estate.session).comparison(
         a, b, estate.project_id
@@ -409,6 +541,8 @@ async def test_intensity_and_scope_differences_are_named(estate, now):
             "excluded_subdomains": ["staging.example.com"],
         },
     )
+    await estate.activity("first", RAN_WEB)
+    await estate.activity("second", RAN_WEB)
 
     report = await ScanCompareService(estate.session).comparison(
         a, b, estate.project_id
@@ -427,6 +561,8 @@ async def test_a_proxy_is_reported_without_its_url(estate, now):
         config_a={"proxy_url": None},
         config_b={"proxy_url": "http://user:secret@proxy.internal:8080"},
     )
+    await estate.activity("first", RAN_WEB)
+    await estate.activity("second", RAN_WEB)
 
     report = await ScanCompareService(estate.session).comparison(
         a, b, estate.project_id
@@ -463,7 +599,15 @@ async def test_runs_in_between_are_counted(estate, now):
     await estate.scan(
         "example.com", "middle", at=now - timedelta(hours=2), engine=ENGINE
     )
+    await estate.scan(
+        "example.com",
+        "Browsing · Burp",
+        at=now - timedelta(hours=1),
+        config={"manual": True},
+    )
     b = await estate.scan("example.com", "last", at=now, engine=ENGINE)
+    for name in ("first", "middle", "last"):
+        await estate.activity(name, RAN_WEB)
 
     report = await ScanCompareService(estate.session).comparison(
         a, b, estate.project_id

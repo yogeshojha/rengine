@@ -91,13 +91,23 @@ def _library() -> _Templates:
     return _Templates(rows=[], paths={})
 
 
+def _finding(fingerprint: str) -> SimpleNamespace:
+    return SimpleNamespace(
+        template_path="/t/x.yaml",
+        template_id="x",
+        fingerprint=fingerprint,
+        url=None,
+        matched_at=None,
+    )
+
+
 def _fake_one(hold: float, findings: int):
     def run(self, job, library, cap, store):
         coverage = Coverage(group=job.lane, tier=job.tier, batch=job.batch)
         deadline = time.monotonic() + hold
         sent = 0
         while sent < findings:
-            store(coverage, [f"{job.lane}-{job.batch}-{sent}"])
+            store(coverage, [_finding(f"{job.lane}-{job.batch}-{sent}")])
             sent += 1
             time.sleep(hold / max(findings, 1))
         while time.monotonic() < deadline:
@@ -172,7 +182,7 @@ async def test_a_broken_lane_does_not_cost_the_other_its_coverage(monkeypatch):
         if job.lane == REDUCED:
             msg = "nuclei fell over"
             raise RuntimeError(msg)
-        store(Coverage(group=job.lane), ["only-one"])
+        store(Coverage(group=job.lane), [_finding("only-one")])
         return Coverage(group=job.lane, tier=job.tier, batch=job.batch)
 
     monkeypatch.setattr(NucleiScanner, "_one", run)
@@ -183,7 +193,7 @@ async def test_a_broken_lane_does_not_cost_the_other_its_coverage(monkeypatch):
         scanner._run_lanes(lanes, _library(), outcome)
 
     assert [c.group for c in outcome.coverage] == [STANDARD]
-    assert writes.stored == ["only-one"]
+    assert [f.fingerprint for f in writes.stored] == ["only-one"]
 
 
 async def test_the_budget_cuts_between_batches_and_marks_the_rest(monkeypatch):

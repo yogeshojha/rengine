@@ -579,6 +579,7 @@ def send_alert(
             project_id=watch.project_id,
             channel_ids=channel_ids,
             attach=attach,
+            commit=False,
         )
     else:
         dispatch_sync(
@@ -611,8 +612,11 @@ def settle_probe(session: Session, scan: Scan) -> str | None:
     host_id = (scan.execution_config or {}).get(WATCH_HOST_KEY)
     if not host_id:
         return None
-    host = session.get(WatchHost, uuid.UUID(str(host_id)))
+    host = session.get(
+        WatchHost, uuid.UUID(str(host_id)), with_for_update=True, populate_existing=True
+    )
     if host is None:
+        session.commit()
         return None
     watch = session.get(ProgramWatch, host.watch_id)
     program = session.get(BountyProgram, watch.program_id) if watch else None

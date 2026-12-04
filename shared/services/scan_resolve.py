@@ -47,10 +47,9 @@ CREDENTIAL_HEADER = re.compile(rf"^{_CREDENTIAL_NAME}$", re.IGNORECASE)
 PROXY_CREDS_RE = re.compile(r"(\w+://)([^/\s]*)@")
 
 _HEADER_FLAG = r"-{1,2}(?:headers|header|H)(?:\s+|=)"
+_HEADER_END = r'([^\n]+?)(?=["\'](?:\s|$)|\s+-{1,2}[A-Za-z]|\s*$|\r?\n)'
 _HEADER_VALUE = re.compile(
-    rf'({_HEADER_FLAG}["\']?[\w-]+\s*:\s*)([^"\'\n]+?)'
-    r'(?=["\']|\s+-{1,2}[A-Za-z]|\s*$)',
-    re.IGNORECASE,
+    rf'({_HEADER_FLAG}["\']?[\w-]+\s*:\s*){_HEADER_END}', re.IGNORECASE
 )
 _CRED_FLAG = re.compile(
     r"((?:-{1,2}[\w-]*?(?:api[-_]?key|key|token|password|passwd|pass|secret|cookie"
@@ -58,8 +57,7 @@ _CRED_FLAG = re.compile(
     re.IGNORECASE,
 )
 _VAR_FLAG = re.compile(
-    r"((?<![\w-])-{1,2}var(?:[ \t]+|=)[\"']?([\w.-]+)=)([^\s\"']+)",
-    re.IGNORECASE,
+    r"((?<![\w-])-{1,2}(?:(?i:var)|V)(?:[ \t]+|=)[\"']?([\w.-]+)=)([^\s\"']+)"
 )
 _USER_FLAG = re.compile(
     r"((?<![\w-])-{1,2}(?:u|user|proxy-user)(?:[ \t]+|=)[\"']?([^\s:/\"'@\[]+):)"
@@ -233,8 +231,10 @@ def redact_secrets(text: str | None, secrets: Iterable[str]) -> str | None:
 
 
 def redact_recorded(text: str | None, secrets: Iterable[str] = ()) -> str:
-    """Mask credential flags and header values, then the caller's own secrets."""
-    return redact_secrets(redact_command(text or ""), secrets) or ""
+    """Mask the caller's own secrets, then credential flags and header values."""
+    secrets = list(secrets)
+    safe = redact_command(redact_secrets(text or "", secrets) or "")
+    return redact_secrets(safe, secrets) or ""
 
 
 def run_secrets(config: ResolvedScanConfig) -> list[str]:
@@ -264,10 +264,11 @@ _QUOTED_CREDENTIAL = re.compile(
 
 
 def scrub_error(text: str | None, secrets: Iterable[str] = ()) -> str | None:
-    """Mask URL queries, credential flags, headers and values, then the run's secrets."""
+    """Mask the run's secrets, then URL queries, credential flags, headers and values."""
     if not text:
         return text
-    safe = redact_url_queries(redact_command(text))
+    secrets = list(secrets)
+    safe = redact_url_queries(redact_command(redact_secrets(text, secrets)))
     safe = _QUOTED_CREDENTIAL.sub(rf"\1\3{MASK}\3", safe)
     safe = _ERROR_HEADER.sub(_masked_header, safe)
     return redact_secrets(safe, secrets)
@@ -656,9 +657,7 @@ _ERROR_HEADER = re.compile(
     rf"^([ \t]*{_CREDENTIAL_NAME}[ \t]*:[ \t]*)([^\r\n]*)", re.IGNORECASE | re.MULTILINE
 )
 _CREDENTIAL_HEADER_VALUE = re.compile(
-    rf'({_HEADER_FLAG}["\']?{_CREDENTIAL_NAME}\s*:\s*)([^"\'\n]+?)'
-    r'(?=["\']|\s+-{1,2}[A-Za-z]|\s*$)',
-    re.IGNORECASE,
+    rf'({_HEADER_FLAG}["\']?{_CREDENTIAL_NAME}\s*:\s*){_HEADER_END}', re.IGNORECASE
 )
 _QUERY_SECRET = re.compile(
     r"([?&;](?:[\w.\-]*(?:token|secret|password|passwd|api[_-]?key|apikey|signature)"

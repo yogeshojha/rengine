@@ -82,6 +82,11 @@ def build_scan_for_target_sync(
     from shared.models.scan_context import ScanContext  # noqa: PLC0415
     from shared.models.scan_engine import ScanEngine  # noqa: PLC0415
     from shared.models.target import Target  # noqa: PLC0415
+    from shared.models.user import User  # noqa: PLC0415
+    from shared.services.project_access import (  # noqa: PLC0415
+        may_open,
+        member_projects_sync,
+    )
 
     engine = session.get(ScanEngine, engine_id)
     if engine is None or engine.project_id != project_id:
@@ -103,6 +108,14 @@ def build_scan_for_target_sync(
     )
     if problem:
         raise ScanFactoryError(problem)
+    creator = session.get(User, created_by)
+    if (
+        creator is None
+        or not creator.is_active
+        or not may_open(member_projects_sync(session, creator), project_id)
+    ):
+        msg = "Schedule creator has no access to this project. Grant access or create the schedule again."
+        raise ScanFactoryError(msg)
 
     target = session.get(Target, target_id)
     if target is None or target.project_id != project_id:

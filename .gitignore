@@ -1,5 +1,6 @@
 # Environment variables
 .env
+api.env
 
 # OS
 .DS_Store

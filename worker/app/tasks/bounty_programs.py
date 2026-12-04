@@ -8,7 +8,6 @@ from shared.definitions.bounty_feed import FEEDS_BY_PLATFORM
 from shared.definitions.bounty_programs import (
     PLATFORMS_BY_KEY,
     BountyPlatform,
-    ProgramSource,
     ScopeAccess,
     notify_enabled,
     notify_events,
@@ -20,6 +19,7 @@ from shared.models.bounty_program import BountyEventRow, BountyProgram
 from shared.services import feed_ledger
 from shared.services.bounty_feed import (
     feed_due,
+    feed_refreshes,
     mark_feed_synced,
     sync_feeds,
     sync_platform,
@@ -27,10 +27,12 @@ from shared.services.bounty_feed import (
 from shared.services.bounty_programs import (
     alert_scopes,
     mark_synced,
+    recording_events,
     scopes_to_refresh,
     sync_due,
     sync_programs,
     sync_scopes,
+    written,
 )
 from shared.services.bounty_providers import (
     BountyProvider,
@@ -50,7 +52,6 @@ from shared.services.locks import (
 )
 from shared.services.notification_sync import SyncNotificationPublisher
 from shared.services.watch_sync import active_watches
-from shared.utils.datetime import utc_now
 
 logger = get_logger(__name__)
 
@@ -58,11 +59,11 @@ SCOPE_FAILURE_BUDGET = 25
 ALERT_LIMIT = 40
 
 
-def _publish(session, since, alerting, project_id) -> int:
+def _publish(session, ids, alerting, project_id) -> int:
     counts = dict(
         session.execute(
             select(BountyEventRow.kind, func.count())
-            .where(BountyEventRow.created_at >= since, alerting)
+            .where(written(ids), alerting)
             .group_by(BountyEventRow.kind)
         ).all()
     )
@@ -71,7 +72,7 @@ def _publish(session, since, alerting, project_id) -> int:
     rows = (
         session.execute(
             select(BountyEventRow)
-            .where(BountyEventRow.created_at >= since, alerting)
+            .where(written(ids), alerting)
             .order_by(BountyEventRow.created_at.desc())
             .limit(ALERT_LIMIT)
         )
@@ -108,7 +109,9 @@ def _publish(session, since, alerting, project_id) -> int:
     return sum(counts.values())
 
 
-def _notify(session, since) -> int:
+def _notify(session, ids) -> int:
+    if not ids:
+        return 0
     stored = session.execute(
         text("SELECT bounty_settings FROM instance_settings LIMIT 1")
     ).scalar_one_or_none()
@@ -119,7 +122,7 @@ def _notify(session, since) -> int:
         return 0
     watched = sorted({w.project_id for w in active_watches(session)})
     return sum(
-        _publish(session, since, alerting, project_id)
+        _publish(session, ids, alerting, project_id)
         for project_id, alerting in alert_scopes(kinds, watched)
     )
 
@@ -176,8 +179,7 @@ def _sync_platform(session, provider: BountyProvider, *, scopes: bool) -> dict:
 @shared_task(name="app.tasks.bounty_programs.sync")
 def sync(scopes: bool = True, force: bool = True, platform: str | None = None) -> dict:
     """Pull programs, then each program's scope, for every connected platform."""
-    started = utc_now()
-    with get_sync_session() as session:
+    with get_sync_session() as session, recording_events(session) as events:
         if not force and not sync_due(session):
             return {"skipped": "not_due"}
         providers = (
@@ -199,8 +201,10 @@ def sync(scopes: bool = True, force: bool = True, platform: str | None = None) -
                     continue
                 results.append(_sync_platform(session, provider, scopes=scopes))
 
+        if all(r.get("skipped") == "already_running" for r in results):
+            return {"platforms": results, "alerted": 0}
         mark_synced(session)
-        alerted = _notify(session, started)
+        alerted = _notify(session, events)
         if scopes:
             dispatch_watch_reconcile()
         return {"platforms": results, "alerted": alerted}
@@ -250,7 +254,7 @@ def sync_program(handle: str, platform: str = BountyPlatform.HACKERONE.value) ->
         ).scalar_one_or_none()
         if not program:
             return {"error": "unknown program"}
-        feed = program.source == ProgramSource.FEED.value
+        feed = feed_refreshes(session, program)
         key = (
             dataset(DatasetKind.PROGRAM_FEED.value)
             if feed
@@ -284,9 +288,12 @@ def sync_program(handle: str, platform: str = BountyPlatform.HACKERONE.value) ->
 @shared_task(name="app.tasks.bounty_programs.sync_feed")
 def sync_feed(force: bool = True) -> dict:
     """Public scope for the platforms with no researcher API."""
-    started = utc_now()
     kind = DatasetKind.PROGRAM_FEED.value
-    with get_sync_session() as session, sync_lock(session, dataset(kind)) as held:
+    with (
+        get_sync_session() as session,
+        recording_events(session) as events,
+        sync_lock(session, dataset(kind)) as held,
+    ):
         if not held:
             return {"skipped": "already_running"}
         if not force and not feed_due(session):
@@ -302,4 +309,4 @@ def sync_feed(force: bool = True) -> dict:
         if result["platforms"]:
             mark_feed_synced(session)
             dispatch_watch_reconcile()
-        return {**result, "alerted": _notify(session, started)}
+        return {**result, "alerted": _notify(session, events)}

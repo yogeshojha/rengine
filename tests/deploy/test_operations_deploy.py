@@ -102,7 +102,7 @@ def test_installer_takes_both_architectures_and_an_image_prefix():
     text = _text("install.sh")
     assert "x86_64 | aarch64) ;;" in text
     assert "--image) IMAGE_PREFIX=" in text
-    assert "docker compose pull || pull_failed" in text
+    assert "next_compose pull || pull_failed" in text
 
 
 # ---------- cache instance ----------
@@ -202,7 +202,7 @@ def test_installer_builds_every_image_one_at_a_time():
         if "build" in spec
     }
     assert sorted(listed) == sorted(built)
-    assert 'docker compose build "$svc"' in text
+    assert 'next_compose build "$svc"' in text
     assert "docker compose build ||" not in text
 
 

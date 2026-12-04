@@ -12,6 +12,8 @@ MAX_SCANS_PER_RUN = 200
 
 MEDIA_ROOT = Path("/app/scan_media")
 
+ORPHAN_GRACE_SECONDS = 6 * 3600
+
 
 def window_active(days: int) -> bool:
     return days > KEEP_FOREVER

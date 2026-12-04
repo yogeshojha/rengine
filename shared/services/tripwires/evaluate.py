@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import DBAPIError
 
@@ -23,7 +23,7 @@ from shared.definitions.tripwires import (
     Trigger,
     appears_query,
 )
-from shared.enums.scan import SCAN_TERMINAL_STATUSES
+from shared.enums.scan import SCAN_TERMINAL_STATUSES, ScanStatus
 from shared.logging import get_logger
 from shared.models.scan import Scan
 from shared.models.tag import TargetTag
@@ -33,7 +33,7 @@ from shared.services.asset_query import QueryScope, QuerySyntaxError
 from shared.services.asset_query.errors import NO_JIT, query_error_for
 from shared.services.locks import tripwire_check
 from shared.services.scan_deltas import TABLES
-from shared.services.scan_scope import census_only, covers
+from shared.services.scan_scope import census_only, covers, observed, ran_stages
 from shared.services.surface_query import for_dimension
 from shared.services.tripwires.identity import identity
 from shared.utils.datetime import utc_now
@@ -61,22 +61,25 @@ def _started(scan: Scan):
     return scan.started_at or scan.created_at
 
 
-def previous_scan(session: Session, scan: Scan, dimension: str) -> Scan | None:
+def previous_scan(
+    session: Session, scan: Scan, dimension: str, fire_on: str
+) -> Scan | None:
     """The target's newest settled census run before this one that covered the dimension."""
     started = func.coalesce(Scan.started_at, Scan.created_at)
-    stmt = (
-        select(Scan)
-        .where(
-            Scan.target_id == scan.target_id,
-            Scan.id != scan.id,
-            census_only(),
-            Scan.status.in_(SCAN_TERMINAL_STATUSES),
-            started < _started(scan),
-            covers(TABLES[dimension], dimension),
-        )
-        .order_by(started.desc())
-        .limit(1)
-    )
+    clauses = [
+        Scan.target_id == scan.target_id,
+        Scan.id != scan.id,
+        census_only(),
+        Scan.status.in_(SCAN_TERMINAL_STATUSES),
+        started < _started(scan),
+        covers(TABLES[dimension], dimension),
+    ]
+    if fire_on == FireOn.BECOMES_TRUE.value:
+        clauses += [
+            ran_stages(),
+            or_(Scan.status == ScanStatus.COMPLETED.value, observed(dimension)),
+        ]
+    stmt = select(Scan).where(*clauses).order_by(started.desc()).limit(1)
     return session.execute(stmt).scalars().first()
 
 
@@ -190,7 +193,7 @@ def evaluate(
         return Evaluation(CheckStatus.NOT_COVERED.value, detail=NOT_COVERED_DETAIL)
     previous = None
     if fire_on != FireOn.MATCHES.value:
-        previous = previous_scan(session, scan, dimension)
+        previous = previous_scan(session, scan, dimension, fire_on)
         if previous is None:
             return Evaluation(CheckStatus.NO_BASELINE.value, detail=FIRST_SCAN_DETAIL)
 

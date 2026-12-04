@@ -11,12 +11,13 @@ from collections.abc import Iterable
 from datetime import timedelta
 
 from pydantic import ValidationError
-from sqlalchemy import exists, func, select, text, tuple_
+from sqlalchemy import exists, select, text, tuple_
 from sqlalchemy.orm import Session, defer
 from sqlalchemy.orm.exc import StaleDataError
 
 from shared.definitions.activity import issues_filed, issues_not_filed
 from shared.definitions.issue_trackers import (
+    CREATE_MARK_SECONDS,
     MAX_COMMENT_ATTEMPTS,
     MAX_ERROR,
     PENDING_GRACE_SECONDS,
@@ -29,9 +30,8 @@ from shared.definitions.issue_trackers import (
     secret_fields,
 )
 from shared.definitions.oast import OAST_COVERAGE_GROUP
-from shared.definitions.scan_surface import SurfaceState
 from shared.definitions.surface import SurfaceDimension
-from shared.definitions.vulnerabilities import CoverageStatus, Scanner
+from shared.definitions.vulnerabilities import CoverageStatus
 from shared.enums.activity import ActivityEvent, ActivityLevel
 from shared.enums.scan import ScanActivityStatus, ScanScope, ScanStatus
 from shared.logging import get_logger
@@ -43,10 +43,9 @@ from shared.models.issue_tracker import (
 )
 from shared.models.scan import Scan
 from shared.models.scan_activity import ScanActivity
-from shared.models.scan_surface import ScanSurfaceItem
 from shared.models.target import Target
-from shared.models.vuln_template import VulnTemplate
 from shared.models.vulnerability import Vulnerability, VulnerabilityCoverage
+from shared.redis import sync_client
 from shared.services import locks
 from shared.services.activity_log import ActivityLogService
 from shared.services.asset_query.lead_cache import bump_sync
@@ -61,14 +60,10 @@ from shared.services.issue_trackers import (
 from shared.services.issue_trackers.base import UNREADABLE
 from shared.services.issue_trackers.document import Block, Doc
 from shared.services.issue_tracking import body as bodies
+from shared.services.issue_tracking import retest
+from shared.services.issue_tracking.retest import Selection, Surface
 from shared.services.scan_resolve import MASK
 from shared.services.scan_scope import covering_stages, producing_stages
-from shared.services.scan_surface import wants_callback
-from shared.services.vuln_templates import (
-    dast_predicate,
-    picked_predicate,
-    selection_predicate,
-)
 from shared.utils.datetime import utc_now
 
 logger = get_logger(__name__)
@@ -77,8 +72,6 @@ MAX_STATUS_READS = 300
 NOT_FOUND = "Not found"
 VULN_STAGE = "vulnerability_scan"
 DAST_STAGE = "dast_scan"
-DAST_TAG = "dast"
-SCANNED_STATES = (SurfaceState.SCANNED.value, SurfaceState.COVERED.value)
 _EVIDENCE_COLUMNS = (
     Vulnerability.request,
     Vulnerability.response,
@@ -246,18 +239,53 @@ def _record(
         link.announced = True
 
 
+def _create_key(issue_id: uuid.UUID) -> str:
+    return f"issue:create:{issue_id}"
+
+
+def _mark_create(issue_id: uuid.UUID) -> None:
+    try:
+        sync_client().set(_create_key(issue_id), "1", ex=CREATE_MARK_SECONDS)
+    except Exception:
+        logger.warning(
+            "issue create mark not saved", issue=str(issue_id), exc_info=True
+        )
+
+
+def _create_marked(issue_id: uuid.UUID) -> bool:
+    try:
+        return bool(sync_client().exists(_create_key(issue_id)))
+    except Exception:
+        logger.warning("issue create mark not read", issue=str(issue_id), exc_info=True)
+        return True
+
+
+def _clear_create(issue_id: uuid.UUID) -> None:
+    try:
+        sync_client().delete(_create_key(issue_id))
+    except Exception:
+        logger.warning(
+            "issue create mark not cleared", issue=str(issue_id), exc_info=True
+        )
+
+
 def _create(
-    session: Session, issue: TrackedIssue, tracker: IssueTracker, client: Tracker
+    session: Session,
+    issue: TrackedIssue,
+    tracker: IssueTracker,
+    client: Tracker,
+    swept: bool = False,
 ):
     """The remote issue for a claimed row, or the reason it was not filed."""
     marker = bodies.marker(issue.id)
     doc, links = _body_for(session, issue, tracker, client, marker)
     if doc is None:
         return None, links, "Findings for this issue were deleted."
-    if issue.attempts > 1:
+    if issue.attempts > 1 or swept or _create_marked(issue.id):
         found = client.find_marker(issue.destination, marker)
         if found is not None:
             return found, links, None
+    _mark_create(issue.id)
     made = client.create(
         issue.destination,
         issue.issue_type,
@@ -290,6 +318,7 @@ def _file_claimed(
     issue: TrackedIssue,
     tracker: IssueTracker | None,
     clients: _Clients,
+    swept: bool = False,
 ) -> str:
     """File one claimed row and commit its outcome."""
     issue.attempts += 1
@@ -299,7 +328,9 @@ def _file_claimed(
         return FAILED
     _serialize(session, tracker)
     try:
-        made, links, refusal = _create(session, issue, tracker, clients.of(tracker))
+        made, links, refusal = _create(
+            session, issue, tracker, clients.of(tracker), swept
+        )
     except RateLimitedError as exc:
         issue.error = _error(exc, tracker)
         issue.updated_at = utc_now()
@@ -327,6 +358,7 @@ def _file_claimed(
         session.commit()
         return FAILED
     _record(issue, made, links, clients.of(tracker).initial_status)
+    attempts = issue.attempts
     try:
         session.commit()
     except Exception:
@@ -334,6 +366,7 @@ def _file_claimed(
         logger.warning("issue record failed", issue=str(issue.id), exc_info=True)
         fresh = session.get(TrackedIssue, issue.id)
         if fresh is not None:
+            fresh.attempts = attempts
             _fail(fresh, _UNRECORDED.format(key=made.key))
             session.commit()
         return FAILED
@@ -361,7 +394,11 @@ def file_pending(
             key = (issue.project_id, issue.tracker_id)
             title = issue.title
             touched.add(issue.target_id)
-            outcome = _file_claimed(session, issue, tracker, clients)
+            issue_id = issue.id
+            outcome = _file_claimed(
+                session, issue, tracker, clients, older_than is not None
+            )
+            _clear_create(issue_id)
             if outcome == LIMITED:
                 limited.add(issue.tracker_id)
                 continue
@@ -663,23 +700,10 @@ def _stages_ran(session: Session, scan: Scan) -> dict[str, str] | None:
 
 
 def _scanned_hosts(
-    session: Session, scan: Scan, hosts: set[str]
-) -> set[tuple[str, int | None]]:
-    """Each scanned (host, port) among these hosts, and (host, None) for each."""
-    out: set[tuple[str, int | None]] = set()
-    if not hosts:
-        return out
-    for host, port in session.execute(
-        select(ScanSurfaceItem.host, ScanSurfaceItem.port).where(
-            ScanSurfaceItem.scan_id == scan.id,
-            ScanSurfaceItem.state.in_(SCANNED_STATES),
-            func.lower(ScanSurfaceItem.host).in_(sorted(hosts)),
-        )
-    ).all():
-        if host:
-            out.add((host.lower(), port))
-            out.add((host.lower(), None))
-    return out
+    session: Session, scan: Scan, vulns: Iterable[Vulnerability]
+) -> Surface:
+    """What the run's surface plan did on these findings' hosts."""
+    return retest.load(session, [scan.id], vulns).get(scan.id) or Surface()
 
 
 def _stage_config(model, configs: dict, name: str, ran: dict[str, str]):
@@ -696,42 +720,22 @@ def _selected_checks(
     scan: Scan,
     ran: dict[str, str],
     vulns: Iterable[Vulnerability],
-) -> set[str]:
-    """Check ids among these findings that the run selected and could send."""
+) -> Selection:
+    """The checks among these findings that the run selected and could send."""
     from stages.dast_scan.config import DastScanConfig  # noqa: PLC0415
     from stages.vulnerability_scan.config import (  # noqa: PLC0415
         VulnerabilityScanConfig,
     )
 
     configs = (scan.execution_config or {}).get("stages") or {}
-    fuzzed: set[str] = set()
-    plain: set[str] = set()
-    for vuln in vulns:
-        if vuln.template_id:
-            (fuzzed if DAST_TAG in (vuln.tags or []) else plain).add(vuln.template_id)
-    columns = (VulnTemplate.template_id, VulnTemplate.needs_oast, VulnTemplate.tags)
-    rows: list = []
     cfg = _stage_config(VulnerabilityScanConfig, configs, VULN_STAGE, ran)
-    if plain and cfg is not None and Scanner.NUCLEI.value in cfg.scanners:
-        selection = cfg.selection()
-        wanted = VulnTemplate.template_id.in_(sorted(plain))
-        rows += session.execute(
-            select(*columns).where(selection_predicate(selection), wanted)
-        ).all()
-        if selection.custom_templates:
-            rows += session.execute(
-                select(*columns).where(picked_predicate(selection), wanted)
-            ).all()
     dast = _stage_config(DastScanConfig, configs, DAST_STAGE, ran)
-    if fuzzed and dast is not None and Scanner.NUCLEI.value in dast.scanners:
-        rows += session.execute(
-            select(*columns).where(
-                dast_predicate(dast.severities, headless=dast.headless),
-                VulnTemplate.template_id.in_(sorted(fuzzed)),
-            )
-        ).all()
-    if not rows:
-        return set()
+    blind_sweep = bool(cfg is not None and cfg.blind_sweep)
+    sent, based = retest.selection_queries(cfg, dast, retest.wanted(vulns))
+    rows = [row for query in sent for row in session.execute(query).all()]
+    bases = [row for query in based for row in session.execute(query).all()]
+    if not (rows or bases):
+        return Selection(blind_sweep=blind_sweep)
     unheard = session.scalar(
         select(
             exists(
@@ -743,20 +747,14 @@ def _selected_checks(
             )
         )
     )
-    return {row.template_id for row in rows if not (unheard and wants_callback(row))}
+    return Selection.of(rows, blind_sweep=blind_sweep, bases=bases, heard=not unheard)
 
 
 def _checked_again(
-    vuln: Vulnerability | None,
-    hosts: set[tuple[str, int | None]],
-    selected: set[str],
+    vuln: Vulnerability | None, surface: Surface, selected: Selection
 ) -> bool:
-    """The run selected this finding's check and tested this finding's host."""
-    if vuln is None or vuln.scanner != Scanner.NUCLEI.value or not vuln.host:
-        return False
-    return (
-        vuln.template_id in selected and (vuln.host.lower(), vuln.port or None) in hosts
-    )
+    """The run sent this finding's check to its host and finished that work."""
+    return vuln is not None and retest.retested(vuln, surface, selected)
 
 
 def _superseded(session: Session, scan: Scan) -> bool:
@@ -805,16 +803,14 @@ def observe_scan(session: Session, scan_id: uuid.UUID) -> int:
     missing = [lk for lk, _ in rows if lk.present and lk.fingerprint not in seen]
     earlier = latest_vulns(session, [(lk.target_id, lk.fingerprint) for lk in missing])
     hosts = (
-        _scanned_hosts(
-            session, scan, {v.host.lower() for v in earlier.values() if v.host}
-        )
+        _scanned_hosts(session, scan, earlier.values())
         if ran and missing
-        else set()
+        else Surface()
     )
     selected = (
         _selected_checks(session, scan, ran, earlier.values())
         if ran and missing
-        else set()
+        else Selection()
     )
     per_issue: dict[uuid.UUID, tuple[TrackedIssue, list[TrackedIssueFinding]]] = {}
     for link, issue in rows:

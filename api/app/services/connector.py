@@ -336,9 +336,11 @@ class ConnectorService:
             include_static=row.include_static,
             ingest_tools=list(row.ingest_tools or []),
         )
-        targets = await self._targets_all(row.project_id)
-        if payload.program_id:
-            targets = await self._program_targets(payload.program_id, row.project_id)
+        targets = (
+            await self._program_targets(payload.program_id, row.project_id)
+            if payload.program_id
+            else await self._targets_all(row.project_id)
+        )
         chosen = await self._chosen_target(payload.target_id, row.project_id)
         forbidden = await self.forbidden_hosts(row.project_id)
         kept: list[tuple[Prepared, uuid.UUID | None]] = []
@@ -687,7 +689,9 @@ class ConnectorService:
         )
 
     async def _owned_domains(self, project_id: uuid.UUID) -> set[str]:
-        return {target_zone(value) for _, value in await self._targets_all(project_id)}
+        return {
+            target_zone(t.target_value) for t in await self._targets_all(project_id)
+        }
 
     async def discovered(
         self,
@@ -870,13 +874,11 @@ class ConnectorService:
                 return program
         return None
 
-    async def _targets_all(self, project_id: uuid.UUID) -> list[tuple[uuid.UUID, str]]:
+    async def _targets_all(self, project_id: uuid.UUID) -> list[proxy_sync.Holding]:
         rows = await self.session.execute(
-            select(Target.id, Target.target_value).where(
-                Target.project_id == project_id
-            )
+            select(*proxy_sync.HOLDING_COLUMNS).where(Target.project_id == project_id)
         )
-        return [(i, v) for i, v in rows.all()]
+        return list(rows.all())
 
     # reading --------------------------------------------------------------
 
@@ -1042,9 +1044,13 @@ class ConnectorService:
             return scan_ids
         runs = (
             await self.session.execute(
-                select(Scan.id, Scan.created_by, Scan.context_id, Scan.engine_id).where(
-                    Scan.id.in_(scan_ids)
-                )
+                select(
+                    Scan.id,
+                    Scan.created_by,
+                    Scan.context_id,
+                    Scan.engine_id,
+                    Scan.execution_config,
+                ).where(Scan.id.in_(scan_ids))
             )
         ).all()
         context_ids = {r.context_id for r in runs if r.context_id}
@@ -1069,8 +1075,11 @@ class ConnectorService:
         for run in runs:
             context = contexts.get(run.context_id)
             engine = engines.get(run.engine_id)
-            if (run.context_id and context is None) or (
-                run.engine_id and engine is None
+            sealed = bool((run.execution_config or {}).get("headers"))
+            if (
+                sealed
+                or (run.context_id and context is None)
+                or (run.engine_id and engine is None)
             ):
                 permitted = may_use(run.created_by, user.id, False)
             else:
@@ -1257,12 +1266,11 @@ class ConnectorService:
         if report.severity not in {s.value for s in Severity}:
             msg = f"Unknown severity {report.severity!r}."
             raise ConnectorError(msg)
-        targets = await self._targets_all(row.project_id)
-        target_id = self._resolve_target(parsed.host, targets)
-        if target_id is None:
+        owner = proxy_sync.holder(await self._targets_all(row.project_id), parsed.host)
+        if owner is None:
             msg = f"{parsed.host} does not belong to a target in this project. Add the target first."
             raise ConnectorError(msg)
-        target_value = next(v for i, v in targets if i == target_id)
+        target_id, target_value = owner.id, owner.target_value
 
         scan_id = await self._manual_run(row, target_id, created_by)
         title = strip_control(report.title).strip() or "Manual finding"
@@ -1465,6 +1473,7 @@ class ConnectorService:
                 for c in picked
                 if not c.methods or any(m.upper() in SAFE_METHODS for m in c.methods)
             ]
+        picked = self._in_scope(picked, await self.forbidden_hosts(project_id))
         owners = await self._targets_by_id(
             {c.target_id for c in picked if c.target_id is not None}, project_id
         )
@@ -1513,22 +1522,45 @@ class ConnectorService:
 
     # helpers --------------------------------------------------------------
 
+    def _in_scope(
+        self, picked: list[ConnectorCandidate], forbidden: dict[str, str]
+    ) -> list[ConnectorCandidate]:
+        """The picked shapes no program forbids."""
+        kept, refused = [], None
+        for candidate in picked:
+            program = self._forbidden(candidate.host, forbidden)
+            if program is None and NoticeKind.OUT_OF_SCOPE.value not in (
+                candidate.notices or []
+            ):
+                kept.append(candidate)
+            elif refused is None or (program and not refused[1]):
+                refused = (candidate.host, program)
+        if refused is not None and not kept:
+            host, program = refused
+            msg = (
+                f"{host} is out of scope for {program}."
+                if program
+                else f"{host} is out of scope."
+            )
+            raise ConnectorError(msg)
+        return kept
+
     async def _program_targets(
         self, program_id: uuid.UUID, project_id: uuid.UUID
-    ) -> list[tuple[uuid.UUID, str]]:
-        rows = (
-            await self.session.execute(
-                select(Target.id, Target.target_value)
-                .join(BountyScope, BountyScope.target_value == Target.target_value)
-                .where(
-                    Target.project_id == project_id,
-                    BountyScope.program_id == program_id,
-                    BountyScope.scope_state == ScopeState.IN_SCOPE.value,
-                )
-                .distinct()
+    ) -> list[proxy_sync.Holding]:
+        ids = (
+            select(Target.id)
+            .join(BountyScope, BountyScope.target_value == Target.target_value)
+            .where(
+                Target.project_id == project_id,
+                BountyScope.program_id == program_id,
+                BountyScope.scope_state == ScopeState.IN_SCOPE.value,
             )
-        ).all()
-        return [(i, v) for i, v in rows]
+        )
+        rows = await self.session.execute(
+            select(*proxy_sync.HOLDING_COLUMNS).where(Target.id.in_(ids))
+        )
+        return list(rows.all())
 
     async def _targets_by_id(
         self, target_ids: set[uuid.UUID], project_id: uuid.UUID
@@ -1717,9 +1749,9 @@ class ConnectorService:
         if not name:
             msg = "No host given."
             raise ConnectorError(msg)
-        targets = await self._targets_all(row.project_id)
-        target_id = self._resolve_target(name, targets)
-        target_value = next((v for i, v in targets if i == target_id), None)
+        owner = proxy_sync.holder(await self._targets_all(row.project_id), name)
+        target_id = owner.id if owner else None
+        target_value = owner.target_value if owner else None
         covered = bool(
             target_id and await self._covered_targets(row.project_id, {target_id})
         )
@@ -1759,16 +1791,12 @@ class ConnectorService:
             unvisited=len(scanned) - visited,
         )
 
+    @staticmethod
     def _resolve_target(
-        self, host: str, targets: list[tuple[uuid.UUID, str]]
+        host: str, targets: list[proxy_sync.Holding]
     ) -> uuid.UUID | None:
-        best: tuple[int, uuid.UUID] | None = None
-        for target_id, value in targets:
-            if _host_matches(host, value or "") and (
-                best is None or len(value) > best[0]
-            ):
-                best = (len(value), target_id)
-        return best[1] if best else None
+        owner = proxy_sync.holder(targets, host)
+        return owner.id if owner else None
 
     async def _count(
         self, connector_id: uuid.UUID, states: tuple[str, ...] | None = None

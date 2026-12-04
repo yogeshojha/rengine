@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from sqlalchemy import exists, select
+from sqlalchemy import and_, exists, select
 
 from shared.definitions.surface import SURFACE_KINDS, SURFACE_ORDER, SurfaceDimension
 from shared.definitions.vulnerabilities import Scanner
@@ -16,6 +16,11 @@ from shared.models.scan_activity import ScanActivity
 def census_only(model=Scan):
     """Runs that describe a target's whole surface."""
     return model.scope == ScanScope.FULL.value
+
+
+def ran_stages(model=Scan):
+    """Runs that started a stage. A holding run started none."""
+    return exists(select(1).where(ScanActivity.scan_id == model.id))
 
 
 @lru_cache(maxsize=1)
@@ -45,6 +50,51 @@ def covering_stages() -> dict[str, frozenset[str]]:
     return out
 
 
+def latest_statuses(rows) -> dict[str, str]:
+    """Each stage's last status; a skip never replaces an earlier attempt."""
+    skipped = ScanActivityStatus.SKIPPED.value
+    out: dict[str, str] = {}
+    for name, state in rows:
+        if state == skipped and out.get(name, skipped) != skipped:
+            continue
+        out[name] = state
+    return out
+
+
+@lru_cache(maxsize=64)
+def deciding_stages(dimension: str, target_type: str | None) -> frozenset[str]:
+    """Covering stages that apply to the target type, else its producers that do."""
+    from stages.registry import stage_by_name  # noqa: PLC0415
+
+    known = stage_by_name()
+
+    def applying(names: frozenset[str]) -> frozenset[str]:
+        return frozenset(
+            name
+            for name in names
+            if target_type is None
+            or name not in known
+            or target_type in known[name].applies_to
+        )
+
+    return applying(covering_stages()[dimension]) or applying(
+        producing_stages()[dimension]
+    )
+
+
+def finished_clean(
+    statuses: dict[str, str], dimension: str, target_type: str | None = None
+) -> bool:
+    """Every deciding stage that ran succeeded, and at least one ran."""
+    skipped = ScanActivityStatus.SKIPPED.value
+    states = [
+        statuses[name]
+        for name in deciding_stages(dimension, target_type)
+        if statuses.get(name) not in (None, skipped)
+    ]
+    return bool(states) and all(s == ScanActivityStatus.SUCCESS.value for s in states)
+
+
 def covers(model, dimension: str):
     """The scan wrote covering rows for the dimension, or a covering stage succeeded."""
     rows = select(1).where(model.scan_id == Scan.id)
@@ -68,3 +118,37 @@ def observing_stages() -> dict[str, frozenset[str]]:
     producing = producing_stages()
     covering = covering_stages()
     return {key: covering[key] | (names & always) for key, names in producing.items()}
+
+
+@lru_cache(maxsize=1)
+def required_stages() -> dict[str, frozenset[str]]:
+    """Dimension -> the always-on stages that observe it."""
+    from stages.registry import stages  # noqa: PLC0415
+
+    always = {s.name for s in stages() if s.always_on}
+    return {key: names & always for key, names in observing_stages().items()}
+
+
+def observed(dimension: str, model=Scan):
+    """A covering stage succeeded and every always-on stage observing the dimension ran."""
+    ran = (ScanActivityStatus.SUCCESS.value, ScanActivityStatus.PARTIAL.value)
+    clauses = [
+        exists(
+            select(1).where(
+                ScanActivity.scan_id == model.id,
+                ScanActivity.status == ScanActivityStatus.SUCCESS.value,
+                ScanActivity.name.in_(covering_stages()[dimension]),
+            )
+        )
+    ]
+    clauses += [
+        exists(
+            select(1).where(
+                ScanActivity.scan_id == model.id,
+                ScanActivity.name == name,
+                ScanActivity.status.in_(ran),
+            )
+        )
+        for name in sorted(required_stages()[dimension])
+    ]
+    return and_(*clauses)

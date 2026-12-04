@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from shared.definitions.cloud_storage import (
@@ -13,6 +15,7 @@ from shared.definitions.cloud_storage import (
 from shared.services import cloud_storage
 from shared.services.cloud_storage import Candidate
 from stages.cloud_storage.config import CloudStorageConfig
+from stages.cloud_storage.stage import CloudStorageStage
 from stages.registry import get_stage
 
 pytestmark = pytest.mark.pipeline
@@ -32,6 +35,44 @@ def test_guessed_names_join_the_label_with_each_word():
     assert "example-backup" in names
     assert "backup-example" in names
     assert "example.backup" in names
+
+
+@pytest.mark.parametrize(
+    ("host", "label"),
+    [
+        ("www.example.com", "example"),
+        ("shop.example.co.uk", "example"),
+        ("gov.np", None),
+        ("moha.gov.np", "moha"),
+        ("203.0.113.7", None),
+        ("123.com", None),
+        ("acme.zendesk.com", None),
+        ("acme.herokuapp.com", None),
+        ("zendesk.com", "zendesk"),
+    ],
+)
+def test_a_name_is_guessed_only_from_a_registrable_label(host: str, label):
+    assert cloud_storage.guess_label(host) == label
+
+
+@pytest.mark.parametrize("target", ["gov.np", "203.0.113.7", "acme.zendesk.com"])
+def test_a_target_with_no_name_of_its_own_says_guessing_was_skipped(
+    target: str, monkeypatch
+):
+    resolved = SimpleNamespace(
+        intensity="normal", stages={"cloud_storage": {"enabled": True, "guess": True}}
+    )
+    stage = CloudStorageStage(
+        None, SimpleNamespace(target_value=target, resolved=resolved, is_aborted=None)
+    )
+    monkeypatch.setattr(stage, "_referenced", list)
+    monkeypatch.setattr(stage, "_hostnames", list)
+    result = stage.run()
+    assert result.counts["candidates"] == 0
+    assert result.warnings == [
+        f"Bucket names not guessed. {target} has no registrable name of its own."
+    ]
+    assert not result.partial
 
 
 def test_candidates_keep_a_name_once_at_its_strongest_source():

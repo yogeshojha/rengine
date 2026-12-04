@@ -1,5 +1,14 @@
 # Security Policy
 
+## Supported versions
+
+| Version | Supported |
+| --- | --- |
+| 3.0.x | Yes |
+| 2.x and earlier | No |
+
+## Reporting a vulnerability
+
 To report a security vulnerability:
 
 1. Do not disclose a vulnerability publicly, including in GitHub issues, before the fix is released.

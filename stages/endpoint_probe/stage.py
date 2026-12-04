@@ -310,11 +310,13 @@ class EndpointProbeStage(Stage):
             .limit(headroom)
         ).all()
         if filtered:
+            on_excluded = self.hosts_on_excluded_addresses()
             rows = [
                 r
                 for r in rows
                 if not matches_any(r.path, excluded)
                 and not host_excluded(r.host, excluded_hosts, excluded_ips)
+                and r.host not in on_excluded
             ]
         return [r.url for r in rows[:budget]]
 

@@ -6,7 +6,29 @@ import type {
 	RescanSchema,
 	SeedSelection
 } from '$lib/types/recheck';
+import type { SeedKind } from '$lib/types/target';
 import { isLiveStatus } from '$lib/utilities/scan-status';
+
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+
+/** Mirrors shared/services/recheck.py:seed_key. */
+export function seedKey(seed: { kind?: string; value?: string }): [SeedKind, string] | null {
+	const value = (seed.value ?? '').trim();
+	if (!value) return null;
+	if (seed.kind === 'url') {
+		let host: string;
+		try {
+			host = new URL(value).hostname.toLowerCase().replace(/\.+$/, '');
+		} catch {
+			return null;
+		}
+		if (!host) return null;
+		if (host.startsWith('[')) return ['address', host.slice(1, -1)];
+		return [IPV4.test(host) ? 'address' : 'host', host];
+	}
+	if (seed.kind === 'host' || seed.kind === 'address') return [seed.kind, value];
+	return null;
+}
 
 export const isRecheckLive = (r: Recheck): boolean => isLiveStatus(r.status);
 

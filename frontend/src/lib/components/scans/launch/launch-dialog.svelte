@@ -23,6 +23,7 @@
 	import { engineCatalogStore } from '$lib/stores/engine-catalog.svelte';
 	import { scansStore } from '$lib/stores/scans.svelte';
 	import { projectsStore } from '$lib/stores/projects.svelte';
+	import { isTransient } from '$lib/api/client';
 	import { scansApi } from '$lib/api/scans';
 	import { scanEnginesApi } from '$lib/api/scan-engines';
 	import { targetsApi } from '$lib/api/targets';
@@ -211,10 +212,12 @@
 		if (!open || !seed || !p) {
 			runPreview = null;
 			runPreviewLoading = false;
+			launch.rescanRefusal = null;
 			return;
 		}
 		void JSON.stringify(seed.selection);
 		runPreviewLoading = true;
+		launch.rescanRefusal = null;
 		const seq = ++runPreviewSeq;
 		const body = { selection: seed.selection };
 		void scansApi
@@ -222,8 +225,10 @@
 			.then((r) => {
 				if (seq === runPreviewSeq) runPreview = r;
 			})
-			.catch(() => {
-				if (seq === runPreviewSeq) runPreview = null;
+			.catch((e) => {
+				if (seq !== runPreviewSeq) return;
+				runPreview = null;
+				launch.rescanRefusal = isTransient(e) ? null : (e as Error).message;
 			})
 			.finally(() => {
 				if (seq === runPreviewSeq) runPreviewLoading = false;
@@ -466,6 +471,7 @@
 							assets={launch.rescan.assets}
 							queryLabel={launch.rescan.queryLabel}
 							preview={runPreview}
+							refusal={launch.rescanRefusal}
 							loading={runPreviewLoading}
 							disabled={launching}
 							onRemove={launch.rescan.selection.picks

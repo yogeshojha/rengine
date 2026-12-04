@@ -11,8 +11,9 @@ from app.services.dashboard_overview import (
     WEB,
     DashboardOverviewService,
     _act,
-    _suppressed,
+    vuln_scope,
 )
+from app.services.surface_scope import SurfaceScopeService
 from app.services.target_scope import Targets
 from shared.definitions.vulnerabilities import (
     ACTIONABLE_SEVERITIES,
@@ -22,6 +23,7 @@ from shared.models.dashboard import DashboardSurfaceRisk, SurfaceRiskTarget
 from shared.models.scan import Scan
 from shared.models.subdomain import Subdomain
 from shared.models.vulnerability import Vulnerability
+from shared.services.asset_query import vuln_suppressed
 from shared.services.asset_query.predicates import live
 from shared.utils.datetime import utc_now
 
@@ -52,8 +54,11 @@ class SurfaceRiskService:
         web_cover = {tid: ids[0] for tid, ids in covered[WEB].items() if ids}
         vuln_cover = {tid: ids[0] for tid, ids in covered[VULNS].items() if ids}
 
+        follow_ups = await SurfaceScopeService(self.session).follow_up_runs(
+            project_id, vuln_cover
+        )
         live_by_scan = await self._live(list(web_cover.values()))
-        findings = await self._findings(list(vuln_cover.values()))
+        findings = await self._findings(vuln_scope(vuln_cover, scans, follow_ups))
 
         for t in targets:
             runs = runs_by_target.get(t.id)
@@ -61,8 +66,7 @@ class SurfaceRiskService:
                 continue
             latest = runs[0]
             web_id = web_cover.get(t.id)
-            vuln_id = vuln_cover.get(t.id)
-            sev = findings["sev"].get(vuln_id, {}) if vuln_id else {}
+            sev = findings["sev"].get(t.id, {})
             row = SurfaceRiskTarget(
                 target_id=t.id,
                 target_value=t.target_value,
@@ -71,8 +75,8 @@ class SurfaceRiskService:
                 live=live_by_scan.get(web_id, 0) if web_id else 0,
                 findings=sum(sev.values()),
                 actionable=sum(sev.get(s, 0) for s in ACTIONABLE_SEVERITIES),
-                act=findings["act"].get(vuln_id, 0) if vuln_id else 0,
-                kev=findings["kev"].get(vuln_id, 0) if vuln_id else 0,
+                act=findings["act"].get(t.id, 0),
+                kev=findings["kev"].get(t.id, 0),
                 by_severity=sev,
                 scan_id=latest.id,
                 scan_status=latest.status,
@@ -102,26 +106,28 @@ class SurfaceRiskService:
         out: dict[str, dict] = {"sev": {}, "act": {}, "kev": {}}
         if not scan_ids:
             return out
-        open_rows = and_(Vulnerability.scan_id.in_(scan_ids), not_(_suppressed()))
+        open_rows = and_(
+            Vulnerability.scan_id.in_(scan_ids), not_(vuln_suppressed(scan_ids))
+        )
         rows = await self.session.execute(
-            select(Vulnerability.scan_id, Vulnerability.severity, func.count())
+            select(Vulnerability.target_id, Vulnerability.severity, func.count())
             .where(open_rows)
-            .group_by(Vulnerability.scan_id, Vulnerability.severity)
+            .group_by(Vulnerability.target_id, Vulnerability.severity)
         )
         sev: dict[UUID, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-        for scan_id, severity, n in rows.all():
-            sev[scan_id][coerce_severity(severity)] += int(n)
+        for target_id, severity, n in rows.all():
+            sev[target_id][coerce_severity(severity)] += int(n)
         out["sev"] = {k: dict(v) for k, v in sev.items()}
         tiers = await self.session.execute(
             select(
-                Vulnerability.scan_id,
+                Vulnerability.target_id,
                 func.count().filter(_act()),
                 func.count().filter(Vulnerability.is_kev.is_(True)),
             )
             .where(open_rows)
-            .group_by(Vulnerability.scan_id)
+            .group_by(Vulnerability.target_id)
         )
-        for scan_id, act, kev in tiers.all():
-            out["act"][scan_id] = int(act or 0)
-            out["kev"][scan_id] = int(kev or 0)
+        for target_id, act, kev in tiers.all():
+            out["act"][target_id] = int(act or 0)
+            out["kev"][target_id] = int(kev or 0)
         return out

@@ -184,6 +184,7 @@ export interface ScanRead {
 	tags?: ScanTagSummary[];
 	target_runs?: number | null;
 	queue_position?: number | null;
+	staged?: boolean | null;
 	source_ip?: SourceIpRecord | null;
 }
 

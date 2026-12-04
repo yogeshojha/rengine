@@ -54,6 +54,7 @@ function createLiveScansStore() {
 	let hasFetched = $state(false);
 	let fetchedAt = $state(0);
 	let completedTick = $state(0);
+	let error = $state<string | null>(null);
 	const runs = new SvelteMap<string, LiveRun>();
 	const previousDurations = new SvelteMap<string, number | null>();
 
@@ -269,6 +270,9 @@ function createLiveScansStore() {
 		get summary() {
 			return summary;
 		},
+		get error() {
+			return error;
+		},
 		get completedTick() {
 			return completedTick;
 		},
@@ -320,11 +324,13 @@ function createLiveScansStore() {
 		async pause(scan: ScanRead): Promise<ScanRead | null> {
 			const pid = projectId;
 			if (!pid) return null;
+			error = null;
 			try {
 				const updated = await scansApi.pause(scan.id, pid);
 				scheduleRefresh();
 				return updated;
-			} catch {
+			} catch (e) {
+				error = e instanceof Error ? e.message : null;
 				return null;
 			}
 		},
@@ -332,11 +338,13 @@ function createLiveScansStore() {
 		async resume(scan: ScanRead): Promise<ScanRead | null> {
 			const pid = projectId;
 			if (!pid) return null;
+			error = null;
 			try {
 				const updated = await scansApi.resume(scan.id, pid);
 				scheduleRefresh();
 				return updated;
-			} catch {
+			} catch (e) {
+				error = e instanceof Error ? e.message : null;
 				return null;
 			}
 		},

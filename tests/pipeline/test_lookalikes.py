@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 from shared.definitions.lookalikes import (
@@ -21,6 +23,17 @@ def _item(**records) -> Lookalike:
     return Lookalike(
         domain="exarnple.com", technique="replacement", records=Records(**records)
     )
+
+
+def test_dnstwist_imports_without_missing_module_notices(monkeypatch, capsys):
+    monkeypatch.setenv("DEBUG", "true")
+    monkeypatch.delitem(sys.modules, "dnstwist", raising=False)
+    lookalikes._fuzzer_class.cache_clear()
+    try:
+        assert lookalikes._fuzzer_class().__name__ == "Fuzzer"
+    finally:
+        lookalikes._fuzzer_class.cache_clear()
+    assert capsys.readouterr().err == ""
 
 
 def test_permutations_exclude_the_apex_and_carry_a_known_technique():

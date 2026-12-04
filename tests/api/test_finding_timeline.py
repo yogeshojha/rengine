@@ -7,6 +7,12 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 
 from app.services.finding_timeline import FindingTimelineService
+from shared.definitions.scan_surface import (
+    ROOT_TIERS,
+    SurfaceClass,
+    SurfaceState,
+    Tier,
+)
 from shared.definitions.timeline import (
     CheckFlag,
     CheckState,
@@ -15,7 +21,8 @@ from shared.definitions.timeline import (
     FindingTimelineMode,
     Observation,
 )
-from shared.definitions.vulnerabilities import VulnState
+from shared.definitions.vulnerabilities import CoverageStatus, VulnState
+from shared.models.scan_surface import ScanSurfaceItem
 from shared.models.timeline import FindingTimelineFilter
 from shared.models.vulnerability import Vulnerability
 
@@ -125,6 +132,59 @@ async def test_an_absent_finding_on_an_unscanned_host_is_not_tested(estate, now)
     assert item.state == FindingState.NOT_TESTED.value
     assert item.not_tested_runs == 1
     assert item.open_days == 1
+
+
+async def test_a_scanned_service_does_not_stand_in_for_a_partial_root(estate, now):
+    stamps = await _runs(estate, now, 2)
+    await _library(estate, now, GIT)
+    await estate.vulns("run0", [(GIT, "high")], at=stamps[0])
+    await estate.surface("run1", [HOST])
+    sid = estate.scans["run1"]
+    await estate.session.execute(
+        sa.update(ScanSurfaceItem)
+        .where(ScanSurfaceItem.scan_id == sid)
+        .values(state=SurfaceState.PARTIAL.value)
+    )
+    estate.session.add(
+        ScanSurfaceItem(
+            project_id=estate.project_id,
+            scan_id=sid,
+            target_id=await estate.target("example.com"),
+            class_=SurfaceClass.SERVICE.value,
+            value=f"{HOST}:443",
+            host=HOST,
+            port=443,
+            state=SurfaceState.SCANNED.value,
+            tiers_done={Tier.SERVICES.value: CoverageStatus.COMPLETED.value},
+        )
+    )
+    await estate.session.flush()
+
+    item = _item(await _search(estate, "run1"), GIT)
+
+    assert _states(item) == [FindingState.OPEN.value, FindingState.NOT_TESTED.value]
+
+
+async def test_a_check_the_cut_deep_sweep_held_is_not_fixed(estate, now):
+    stamps = await _runs(estate, now, 2)
+    await _library(estate, now, GIT)
+    await estate.vulns("run0", [(GIT, "high")], at=stamps[0])
+    await estate.surface("run1", [HOST])
+    await estate.session.execute(
+        sa.update(ScanSurfaceItem)
+        .where(ScanSurfaceItem.scan_id == estate.scans["run1"])
+        .values(
+            tiers_done={
+                **dict.fromkeys(ROOT_TIERS, CoverageStatus.COMPLETED.value),
+                Tier.DEEP.value: "budget",
+            }
+        )
+    )
+    await estate.session.flush()
+
+    item = _item(await _search(estate, "run1"), GIT)
+
+    assert _states(item) == [FindingState.OPEN.value, FindingState.NOT_TESTED.value]
 
 
 async def test_a_check_the_run_did_not_select_is_not_tested(estate, now):

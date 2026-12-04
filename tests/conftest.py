@@ -22,9 +22,9 @@ from shared.config import BaseAppSettings
 from shared.definitions.ask import AskSubject
 from shared.definitions.issue_trackers import TrackerKind
 from shared.definitions.lookalikes import Verdict
-from shared.definitions.scan_surface import SurfaceState
+from shared.definitions.scan_surface import ROOT_TIERS, SurfaceState
 from shared.definitions.secrets import SecretGroup
-from shared.definitions.vulnerabilities import Scanner, TemplateOrigin
+from shared.definitions.vulnerabilities import CoverageStatus, Scanner, TemplateOrigin
 from shared.definitions.watch import WatchHostState
 from shared.enums.activity import ActivityEvent
 from shared.enums.notification import NotificationSeverity, NotificationType
@@ -481,6 +481,9 @@ class Estate:
                     port=port,
                     scheme="https",
                     state=SurfaceState.SCANNED.value,
+                    tiers_done=dict.fromkeys(
+                        ROOT_TIERS, CoverageStatus.COMPLETED.value
+                    ),
                 )
             )
         await self.session.flush()

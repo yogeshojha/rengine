@@ -73,6 +73,7 @@ class RulesProvider(InterestProvider):
         self.warnings: list[str] = []
 
     def evaluate(self, ctx: InterestContext) -> Iterable[RawSignal]:
+        self.warnings = []
         query_ctx = QueryContext(scope=QueryScope((ctx.scan.id,)), now=ctx.now)
         for rule in ctx.rules:
             if not rule.enabled:

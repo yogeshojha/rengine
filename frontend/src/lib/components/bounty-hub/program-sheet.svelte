@@ -30,6 +30,7 @@
 		formatPayout
 	} from '$lib/config/bounty-programs';
 	import { bountyVocabulary } from '$lib/stores/bounty-vocabulary.svelte';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { ROUTES } from '$lib/config/routes';
 	import { formatMoney } from '$lib/config/bounty-reports';
 	import { formatShortDate } from '$lib/utilities/dates';
@@ -58,6 +59,7 @@
 	let { program, projectId, open, onOpenChange, onImported, onWatch, onOpenWatch }: Props =
 		$props();
 	let watchOpen = $state(false);
+	const isAdmin = $derived(auth.user?.is_superuser ?? false);
 
 	let detail = $state<BountyProgramDetail | null>(null);
 	let loading = $state(false);
@@ -95,7 +97,7 @@
 			if (!isCurrent(handle, platform)) return;
 			apply(d);
 			const key = `${platform}:${handle}`;
-			if (unfetched(d) && !autoFetched.has(key)) {
+			if (isAdmin && unfetched(d) && !autoFetched.has(key)) {
 				autoFetched.add(key);
 				void fetchScope(handle, platform);
 			}
@@ -402,16 +404,23 @@
 							compact
 							class="rounded-none border-0 bg-transparent py-16"
 						>
-							<LoadingButton
-								loading={syncing}
-								loadingLabel="Fetching"
-								variant="outline"
-								size="sm"
-								onclick={refreshScope}
-							>
-								<RefreshCwIcon class="size-3.5" />
-								Fetch scope
-							</LoadingButton>
+							<Hint text={isAdmin ? null : 'Fetched by administrators'}>
+								{#snippet child(props)}
+									<span {...props} class="inline-flex">
+										<LoadingButton
+											loading={syncing}
+											loadingLabel="Fetching"
+											variant="outline"
+											size="sm"
+											disabled={!isAdmin}
+											onclick={refreshScope}
+										>
+											<RefreshCwIcon class="size-3.5" />
+											Fetch scope
+										</LoadingButton>
+									</span>
+								{/snippet}
+							</Hint>
 						</EmptyState>
 					{/if}
 				{:else}

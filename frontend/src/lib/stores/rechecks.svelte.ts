@@ -1,7 +1,8 @@
+import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { scansApi } from '$lib/api/scans';
 import type { FocusedRun, Recheck, RescanCreate, RescanSchema } from '$lib/types/recheck';
-import { isRecheckLive } from '$lib/utilities/rechecks';
+import { isRecheckLive, seedKey } from '$lib/utilities/rechecks';
 
 const POLL_MS = 3000;
 
@@ -9,6 +10,8 @@ class RechecksStore {
 	schema = $state<RescanSchema | null>(null);
 	private byScan = new SvelteMap<string, SvelteMap<string, Recheck[]>>();
 	private timers = new Map<string, ReturnType<typeof setTimeout>>();
+	private watchers = new Map<string, number>();
+	private started = new SvelteMap<string, string>();
 	private schemaPending: Promise<void> | null = null;
 
 	async loadSchema(): Promise<void> {
@@ -51,9 +54,33 @@ class RechecksStore {
 		const run = await scansApi.rescan(projectId, body);
 		this.optimistic(body, run);
 		for (const scan of run.scans) {
-			if (scan.parent_scan_id) this.schedule(scan.parent_scan_id, projectId, 800);
+			if (!scan.parent_scan_id) continue;
+			this.started.set(scan.parent_scan_id, projectId);
+			this.schedule(scan.parent_scan_id, projectId, 800);
 		}
 		return run;
+	}
+
+	watchRescans(projectId: string): () => void {
+		const ids = [...this.started].filter(([, p]) => p === projectId).map(([id]) => id);
+		untrack(() => ids.forEach((id) => this.watch(id, projectId)));
+		return () => ids.forEach((id) => this.unwatch(id));
+	}
+
+	watch(scanId: string, projectId: string): void {
+		if (!scanId) return;
+		this.watchers.set(scanId, (this.watchers.get(scanId) ?? 0) + 1);
+		void this.load(scanId, projectId);
+	}
+
+	unwatch(scanId: string): void {
+		const left = (this.watchers.get(scanId) ?? 0) - 1;
+		if (left > 0) {
+			this.watchers.set(scanId, left);
+			return;
+		}
+		this.watchers.delete(scanId);
+		this.stop(scanId);
 	}
 
 	stop(scanId: string): void {
@@ -65,6 +92,8 @@ class RechecksStore {
 	reset(): void {
 		for (const timer of this.timers.values()) clearTimeout(timer);
 		this.timers.clear();
+		this.watchers.clear();
+		this.started.clear();
 		this.byScan.clear();
 		this.schema = null;
 	}
@@ -86,14 +115,19 @@ class RechecksStore {
 			const parent = scan.parent_scan_id;
 			if (!parent) continue;
 			const map = new SvelteMap(this.byScan.get(parent) ?? []);
+			const keys: Record<string, string> = {};
 			for (const seed of scan.execution_config?.seed_assets ?? []) {
+				const key = seedKey({ kind: seed.kind || kind, value: seed.value });
+				if (key) keys[key[1]] = key[0];
+			}
+			for (const [assetKey, assetKind] of Object.entries(keys)) {
 				const pending: Recheck = {
 					id: scan.id,
 					scan_id: scan.id,
 					parent_scan_id: parent,
 					dimension,
-					asset_kind: seed.kind || kind,
-					asset_key: seed.value,
+					asset_kind: assetKind,
+					asset_key: assetKey,
 					changed: false,
 					changes: [],
 					created_at: scan.created_at,
@@ -101,7 +135,7 @@ class RechecksStore {
 					stage_titles: run.stage_titles,
 					duration_seconds: null
 				};
-				map.set(seed.value, [pending, ...(map.get(seed.value) ?? [])]);
+				map.set(assetKey, [pending, ...(map.get(assetKey) ?? [])]);
 			}
 			this.byScan.set(parent, map);
 		}
@@ -112,7 +146,8 @@ class RechecksStore {
 		const live = [...(this.byScan.get(scanId)?.values() ?? [])].some((rows) =>
 			rows.some(isRecheckLive)
 		);
-		if (!live) return;
+		if (!live) this.started.delete(scanId);
+		if (!live || !this.watchers.has(scanId)) return;
 		this.timers.set(
 			scanId,
 			setTimeout(() => {

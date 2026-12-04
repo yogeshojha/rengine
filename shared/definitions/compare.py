@@ -302,6 +302,7 @@ class Refusal(StrEnum):
     NO_EARLIER_RUN = "no_earlier_run"
     NEED_ONE_MORE = "need_one_more"
     TOO_MANY = "too_many"
+    NO_STAGES = "no_stages"
 
 
 REFUSAL_REASON: dict[str, str] = {
@@ -317,6 +318,7 @@ REFUSAL_REASON: dict[str, str] = {
     Refusal.NO_EARLIER_RUN.value: "No earlier run of this target to compare with.",
     Refusal.NEED_ONE_MORE.value: "Select one more run of the same target.",
     Refusal.TOO_MANY.value: "Select exactly two runs.",
+    Refusal.NO_STAGES.value: "This run ran no stages.",
 }
 
 MAX_RUN_DIFFERENCES = 12

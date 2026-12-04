@@ -23,6 +23,20 @@ AGGREGATOR_SOURCES: frozenset[str] = frozenset(
     }
 )
 
+# sources that guess a name
+GUESSED_SOURCES: frozenset[str] = frozenset(
+    {
+        SubdomainSource.BRUTEFORCE.value,
+        SubdomainSource.PERMUTATION.value,
+    }
+)
+
+
+def unobserved(sources) -> bool:
+    """A name only aggregators and guesses produced."""
+    return set(sources or ()) <= AGGREGATOR_SOURCES | GUESSED_SOURCES
+
+
 _OCTET = r"(?:25[0-5]|2[0-4]\d|[01]?\d?\d)"
 _ADDRESS = re.compile(rf"(?<!\d){_OCTET}[-_.]{_OCTET}[-_.]{_OCTET}[-_.]{_OCTET}(?!\d)")
 _OCTET_LABEL = re.compile(rf"^{_OCTET}$")
@@ -58,4 +72,11 @@ def sift(
     return kept, dropped
 
 
-__all__ = ["AGGREGATOR_SOURCES", "NameRule", "reverse_dns_shaped", "sift"]
+__all__ = [
+    "AGGREGATOR_SOURCES",
+    "GUESSED_SOURCES",
+    "NameRule",
+    "reverse_dns_shaped",
+    "sift",
+    "unobserved",
+]

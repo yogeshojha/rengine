@@ -85,6 +85,7 @@ FEATURE = "ask"
 DEFAULT_TITLE = "New thread"
 ASK_FAILED = "Ask did not complete. Check the api log."
 NO_ANSWER = "The model returned no answer."
+THREAD_NOT_FOUND = "Thread not found."
 
 
 def off_code(cfg: AIConfig | None) -> str | None:
@@ -375,7 +376,9 @@ async def _finding(
 
 @dataclass
 class _Turn:
-    thread: AskThread
+    thread_id: uuid.UUID
+    project_id: uuid.UUID
+    target_id: uuid.UUID | None
     cfg: AIConfig
     ctx: context.Context
     facts: list[Fact]
@@ -416,7 +419,7 @@ async def _open(
     access = await member_projects(session, user)
     thread = await service.get(user.id, thread_id, access)
     if thread is None:
-        return "Thread not found."
+        return THREAD_NOT_FOUND
     cfg = await load_config_async(session)
     reason = availability(cfg)
     if reason or cfg is None:
@@ -433,7 +436,17 @@ async def _open(
     await session.commit()
     text = question.text
     asked = AskMessage(thread_id=thread.id, role=MessageRole.USER.value, text=text)
-    return _Turn(thread, cfg, ctx, facts, earlier, text, asked)
+    return _Turn(
+        thread.id,
+        thread.project_id,
+        thread.target_id,
+        cfg,
+        ctx,
+        facts,
+        earlier,
+        text,
+        asked,
+    )
 
 
 async def _settle(session: AsyncSession, turn: _Turn) -> dict:
@@ -446,7 +459,7 @@ async def _settle(session: AsyncSession, turn: _Turn) -> dict:
     usage = turn.usage
     cost = (usage.charge or turn.cfg.charge(usage.usage, usage.model or None)).usd
     answer = AskMessage(
-        thread_id=turn.thread.id,
+        thread_id=turn.thread_id,
         role=MessageRole.ASSISTANT.value,
         text=clean,
         citations=[c.model_dump() for c in cites],
@@ -458,7 +471,9 @@ async def _settle(session: AsyncSession, turn: _Turn) -> dict:
         output_tokens=usage.output_tokens,
         cost_usd=cost,
     )
-    thread = turn.thread
+    thread = await session.get(AskThread, turn.thread_id)
+    if thread is None:
+        raise AIError(THREAD_NOT_FOUND)
     session.add(turn.asked)
     session.add(answer)
     if thread.title is None:
@@ -490,7 +505,7 @@ async def _settle(session: AsyncSession, turn: _Turn) -> dict:
 async def _run(session: AsyncSession, user: User, turn: _Turn) -> AsyncIterator[str]:
     tctx = ToolContext(
         session=session,
-        token=tools.identity_for(user, turn.thread.project_id, turn.thread.target_id),
+        token=tools.identity_for(user, turn.project_id, turn.target_id),
         ui_base_url=settings.ui_base_url,
         client=ASK_CLIENT,
     )
@@ -550,7 +565,7 @@ async def reply(
         if isinstance(turn, str):
             yield _frame(StreamEvent.ERROR, {"message": turn})
             return
-        with ledger.source("thread", turn.thread.id, user.id):
+        with ledger.source("thread", turn.thread_id, user.id):
             async for chunk in _run(session, user, turn):
                 yield chunk
         payload = await _settle(session, turn)

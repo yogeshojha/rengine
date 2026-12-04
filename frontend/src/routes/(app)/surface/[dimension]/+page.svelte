@@ -22,6 +22,7 @@
 	import SecretsTable from '$lib/components/scans/results/secrets-table.svelte';
 	import { projectsStore } from '$lib/stores/projects.svelte';
 	import { surfaceStore } from '$lib/stores/surface.svelte';
+	import { liveScans } from '$lib/stores/live-scans.svelte';
 	import {
 		FINDINGS_TABS,
 		SURFACE,
@@ -55,7 +56,14 @@
 	$effect(() => {
 		const id = projectId;
 		if (!id) return;
-		untrack(() => void surfaceStore.load(id));
+		untrack(() => void surfaceStore.load(id, true));
+	});
+
+	$effect(() => {
+		if (liveScans.completedTick === 0) return;
+		untrack(() => {
+			if (projectId) void surfaceStore.load(projectId, true);
+		});
 	});
 
 	function openTab(tab: ResultTab, filter?: string) {

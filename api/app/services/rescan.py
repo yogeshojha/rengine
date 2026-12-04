@@ -40,15 +40,24 @@ from shared.models.scan import (
     SeedSelection,
     run_seconds,
 )
+from shared.models.target import Target
 from shared.models.vuln_template import VulnTemplate
+from shared.services import target_seeds
 from shared.services.focused import focused_overrides
+from shared.services.recheck import seed_keys
 from shared.utils.validation import validate_ip
 from stages.registry import stage_by_name
 
 
 def _seed_kind(value: str, default: str) -> str:
-    """An IP value is an address seed in every dimension."""
+    """A URL is a URL seed and an IP value an address seed in every dimension."""
+    if "://" in value:
+        return SeedKind.URL.value
     return SeedKind.ADDRESS.value if validate_ip(value) else default
+
+
+def _seeds(values: list[str], kind: str) -> list[SeedAsset]:
+    return [SeedAsset(kind=_seed_kind(value, kind), value=value) for value in values]
 
 
 _MAX_RUNS = 50
@@ -102,10 +111,7 @@ class RescanService:
                         overrides=overrides,
                         intensity=data.intensity
                         or (parent.execution_config or {}).get("intensity"),
-                        seed_assets=[
-                            SeedAsset(kind=_seed_kind(value, kind), value=value)
-                            for value in group.values
-                        ],
+                        seed_assets=_seeds(group.values, kind),
                         parent_scan_id=self._anchor(parent),
                         run_group_id=run_group_id,
                         dimension=data.dimension,
@@ -131,6 +137,7 @@ class RescanService:
         picked = self._stages(data.stages, data.dimension)
         known = stage_by_name()
         kind = seed_kind_for(data.dimension)
+        await self._accepted(resolved.groups, kind)
         noun, noun_plural = SEED_KIND_NOUN[kind]
         return RunPreview(
             dimension=data.dimension,
@@ -174,6 +181,19 @@ class RescanService:
                 detail="The selection matched no assets in a completed scan.",
             )
         return resolved
+
+    async def _accepted(self, groups, kind: str) -> None:
+        """Refuse the seeds a launch would refuse."""
+        for group in groups:
+            target = await self.session.get(Target, group.target_id)
+            if target is None:
+                continue
+            assets = [seed.model_dump() for seed in _seeds(group.values, kind)]
+            problem = await target_seeds.launch_refusal(self.session, assets, target)
+            if problem:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST, detail=problem
+                )
 
     async def _named_scans(self, selection: SeedSelection, project_id: UUID) -> None:
         named = {p.scan_id for p in selection.picks if p.scan_id is not None}
@@ -252,8 +272,7 @@ class RescanService:
                 and (values or {}).get("enabled")
             ]
             duration = run_seconds(run)
-            for seed in config.get("seed_assets") or []:
-                key = seed.get("value") or ""
+            for asset_kind, key in seed_keys(config.get("seed_assets") or []):
                 row = diffed.get((run.id, key))
                 out.append(
                     RecheckRead(
@@ -261,7 +280,7 @@ class RescanService:
                         scan_id=run.id,
                         parent_scan_id=parent_scan_id,
                         dimension=config.get("_dimension") or "",
-                        asset_kind=seed.get("kind") or "",
+                        asset_kind=asset_kind,
                         asset_key=key,
                         changed=bool(row.changed) if row else False,
                         changes=row.changes if row else [],

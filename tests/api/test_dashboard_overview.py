@@ -3,13 +3,19 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
+import sqlalchemy as sa
 
 from app.services.dashboard_overview import DashboardOverviewService
+from app.services.surface_scope import SurfaceScopeService
+from shared.definitions.new_checks import NEW_CHECKS_KEY
 from shared.definitions.surface import SurfaceDimension
+from shared.definitions.vulnerabilities import VulnState
+from shared.models.vulnerability import Vulnerability
 
 pytestmark = pytest.mark.api
 
 WEB = SurfaceDimension.WEB_ASSETS.value
+VULNS = SurfaceDimension.VULNERABILITIES.value
 
 
 def _metric(overview, key: str):
@@ -164,3 +170,74 @@ async def test_findings_per_day_split_by_severity_need_a_baseline(estate, now):
     assert today.findings["high"] == 0, "a was reported by the first run"
     earlier = next(d for d in out.daily if d.date == old.date().isoformat())
     assert sum(earlier.findings.values()) == 0, "a first run has no baseline"
+
+
+async def _replayed(estate, scan: str, source: str, replay: str, at) -> None:
+    await estate.vulns(scan, [(source, "high")], at=at)
+    source_id = await estate.session.scalar(
+        sa.select(Vulnerability.id).where(Vulnerability.fingerprint == source)
+    )
+    await estate.vulns(scan, [(replay, "high")], at=at, host="b.example.com")
+    await estate.session.execute(
+        sa.update(Vulnerability)
+        .where(Vulnerability.fingerprint == replay)
+        .values(replayed_from_id=source_id, template_id=source)
+    )
+
+
+async def test_a_replay_of_a_set_aside_finding_is_not_open(estate, now):
+    await estate.scan("example.com", "run", at=now)
+    await _replayed(estate, "run", "rep", "rep-replay", now)
+    await estate.vulns("run", [("other", "low")], at=now)
+    await estate.triage("example.com", "rep", VulnState.FALSE_POSITIVE.value)
+
+    out = await DashboardOverviewService(estate.session).overview(
+        estate.project_id, "7d"
+    )
+
+    assert out.risk.total == 1
+    assert out.risk.suppressed == 2
+    assert out.risk.tiers == {"act": 0, "attend": 0, "track": 1}
+    assert [f.template_id for f in out.risk.queue] == ["other"]
+    assert _metric(out, VULNS).value == 1
+
+
+async def test_findings_count_the_follow_up_runs_the_page_lists(estate, now):
+    old = now - timedelta(days=1)
+    await estate.scan("example.com", "census", at=old)
+    await estate.vulns("census", [("a", "high"), ("b", "low")], at=old)
+    await estate.scan(
+        "example.com",
+        "follow-up",
+        at=now,
+        scope="focused",
+        config={NEW_CHECKS_KEY: {"checks": 1}},
+    )
+    await estate.vulns("follow-up", [("c", "critical")], at=now)
+
+    out = await DashboardOverviewService(estate.session).overview(
+        estate.project_id, "7d"
+    )
+
+    page = await SurfaceScopeService(estate.session).coverage(estate.project_id, VULNS)
+    assert page.total == 3
+    assert out.risk.total == page.total
+    assert _metric(out, VULNS).value == page.total
+    assert out.risk.targets_scanned == 1
+    assert out.risk.tiers["act"] == 1
+    totals = {d.date: d.total[VULNS] for d in out.daily}
+    assert totals[now.date().isoformat()] == _metric(out, VULNS).value
+    assert totals[old.date().isoformat()] == 2
+
+
+async def test_failed_runs_per_day_match_the_window_count(estate, now):
+    await estate.scan("example.com", "failed", at=now, status="failed")
+    await estate.scan("example.com", "cancelled", at=now, status="cancelled")
+
+    out = await DashboardOverviewService(estate.session).overview(
+        estate.project_id, "7d"
+    )
+
+    today = next(d for d in out.daily if d.date == now.date().isoformat())
+    assert out.failed_in_window == 1
+    assert today.failed == 1

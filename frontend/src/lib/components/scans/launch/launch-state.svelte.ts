@@ -56,6 +56,7 @@ export interface TargetChip {
 export class LaunchState {
 	targets = $state<TargetChip[]>([]);
 	rescan = $state<RescanSeed | null>(null);
+	rescanRefusal = $state<string | null>(null);
 	mode = $state<LaunchMode>('quick');
 	engineId = $state<string | null>(null);
 	patch = $state<StageOverrides>({});
@@ -143,7 +144,9 @@ export class LaunchState {
 		if (this.catalog && this.runningStages.length === 0) return 'Select at least one stage.';
 		return null;
 	});
-	readonly canLaunch = $derived(this.blockReason === null && !!this.catalog);
+	readonly canLaunch = $derived(
+		this.blockReason === null && !(this.rescan && this.rescanRefusal) && !!this.catalog
+	);
 
 	stageState(name: string) {
 		return this.resolution?.states.get(name) ?? 'off';
@@ -241,6 +244,7 @@ export class LaunchState {
 		this.mode = 'quick';
 		this.engineId = null;
 		this.rescan = seed;
+		this.rescanRefusal = null;
 		this.intensity = null;
 		const next: StageOverrides = {};
 		for (const stage of this.catalog?.stages ?? []) {
@@ -319,6 +323,7 @@ export class LaunchState {
 		this.savedQuick = null;
 		this.targets = [];
 		this.rescan = null;
+		this.rescanRefusal = null;
 		this.mode = 'quick';
 		this.engineId = null;
 		this.patch = {};

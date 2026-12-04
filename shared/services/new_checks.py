@@ -6,8 +6,8 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import func, not_, or_, select, text
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, exists, func, not_, or_, select, text
+from sqlalchemy.orm import Session, aliased
 
 from shared.definitions.new_checks import (
     FOLLOW_UP_STAGES,
@@ -39,6 +39,7 @@ from shared.services.launch_plan import AdHocEngine
 from shared.services.proxy_resolve import scan_proxy_url
 from shared.services.scan_factory import build_scan_row
 from shared.services.scan_resolve import merge_engine_context
+from shared.services.scan_scope import census_only, ran_stages
 from shared.services.scan_surface import split
 from shared.services.vuln_templates import selected_templates
 from shared.utils.datetime import utc_now
@@ -46,34 +47,6 @@ from shared.utils.datetime import utc_now
 logger = get_logger(__name__)
 
 _VULN_STAGE = FOLLOW_UP_STAGES[-1]
-
-_COVERING_SCANS = """
-SELECT DISTINCT ON (s.target_id) s.id
-  FROM scans s
-  JOIN targets t ON t.id = s.target_id
- WHERE t.new_checks
-   AND s.status = :completed
-   AND s.scope = :full
-   AND NOT EXISTS (
-       SELECT 1 FROM scans o
-        WHERE o.target_id = s.target_id AND o.status = ANY(:open)
-   )
- ORDER BY s.target_id, coalesce(s.started_at, s.created_at) DESC
-"""
-
-_WAITING_TARGETS = """
-SELECT count(*)
-  FROM targets t
- WHERE t.new_checks
-   AND NOT EXISTS (
-       SELECT 1 FROM scans s
-        WHERE s.target_id = t.id AND s.status = :completed AND s.scope = :full
-   )
-   AND NOT EXISTS (
-       SELECT 1 FROM scans o
-        WHERE o.target_id = t.id AND o.status = ANY(:open)
-   )
-"""
 
 _BUSY_TARGETS = """
 SELECT count(*)
@@ -128,36 +101,57 @@ def window_end(rows: list[tuple[str, datetime]], until: datetime) -> datetime:
     return until
 
 
+def _completed_census(model=Scan):
+    return and_(
+        model.status == ScanStatus.COMPLETED.value,
+        census_only(model),
+        ran_stages(model),
+    )
+
+
+def _in_flight(target_id):
+    other = aliased(Scan)
+    return exists(
+        select(1).where(
+            other.target_id == target_id, other.status.in_(SCAN_OPEN_STATUSES)
+        )
+    )
+
+
 def covering_scans(session: Session) -> list[Scan]:
     """The latest completed census run of every target that follows new checks."""
-    ids = [
-        row[0]
-        for row in session.execute(
-            text(_COVERING_SCANS),
-            {
-                "completed": ScanStatus.COMPLETED.value,
-                "full": ScanScope.FULL.value,
-                "open": list(SCAN_OPEN_STATUSES),
-            },
-        ).all()
-    ]
-    if not ids:
-        return []
-    scans = session.execute(select(Scan).where(Scan.id.in_(ids))).scalars().all()
+    stmt = (
+        select(Scan)
+        .join(Target, Target.id == Scan.target_id)
+        .where(Target.new_checks, _completed_census(), not_(_in_flight(Scan.target_id)))
+        .distinct(Scan.target_id)
+        .order_by(
+            Scan.target_id, func.coalesce(Scan.started_at, Scan.created_at).desc()
+        )
+    )
+    scans = session.execute(stmt).scalars().all()
     return sorted(scans, key=lambda s: str(s.target_id))
 
 
 def waiting_targets(session: Session) -> int:
     """Following targets with no completed census run and no scan in flight."""
-    count = session.execute(
-        text(_WAITING_TARGETS),
-        {
-            "completed": ScanStatus.COMPLETED.value,
-            "full": ScanScope.FULL.value,
-            "open": list(SCAN_OPEN_STATUSES),
-        },
-    ).scalar()
-    return int(count or 0)
+    census = aliased(Scan)
+    stmt = (
+        select(func.count())
+        .select_from(Target)
+        .where(
+            Target.new_checks,
+            not_(
+                exists(
+                    select(1).where(
+                        census.target_id == Target.id, _completed_census(census)
+                    )
+                )
+            ),
+            not_(_in_flight(Target.id)),
+        )
+    )
+    return int(session.execute(stmt).scalar() or 0)
 
 
 def busy_targets(session: Session) -> int:

@@ -83,6 +83,10 @@ STAGE_COUNT_LABELS: dict[str, Label] = {
     "waf": ("firewall identified", "firewalls identified"),
     "web_services": noun(_SERVICES, before="web"),
     "whois": ("WHOIS record", "WHOIS records"),
+    "wildcard_answers_dropped": (
+        "response matching the wildcard dropped",
+        "responses matching the wildcard dropped",
+    ),
     "zones": ("zone checked", "zones checked"),
 }
 

@@ -15,6 +15,7 @@
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import LoadingButton from '$lib/components/loading-button.svelte';
+	import Hint from '$lib/components/hint.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import RowSkeleton from '$lib/components/skeleton/row-skeleton.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -50,6 +51,7 @@
 		type BountyHubTab
 	} from '$lib/config/routes';
 	import { projectsStore } from '$lib/stores/projects.svelte';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { relativeTime } from '$lib/utilities/dates';
 	import {
 		ProgramSource,
@@ -124,6 +126,7 @@
 	let loading = $state(true);
 	let programsSeq = 0;
 	let syncing = $state(false);
+	const isAdmin = $derived(auth.user?.is_superuser ?? false);
 	let selected = $state<BountyProgram | null>(null);
 	let sheetOpen = $state(false);
 	let filters = $state<BountyProgramFilters>(arrival.filters);
@@ -479,16 +482,23 @@
 				<NewspaperIcon class="size-4" />
 				What's new
 			</Button>
-			<LoadingButton
-				loading={syncing}
-				loadingLabel="Refreshing"
-				variant="outline"
-				size="sm"
-				onclick={sync}
-			>
-				<RefreshCwIcon class="size-4" />
-				Refresh all platforms
-			</LoadingButton>
+			<Hint text={isAdmin ? null : 'Refreshed by administrators'}>
+				{#snippet child(props)}
+					<span {...props} class="inline-flex">
+						<LoadingButton
+							loading={syncing}
+							loadingLabel="Refreshing"
+							variant="outline"
+							size="sm"
+							disabled={!isAdmin}
+							onclick={sync}
+						>
+							<RefreshCwIcon class="size-4" />
+							Refresh all platforms
+						</LoadingButton>
+					</span>
+				{/snippet}
+			</Hint>
 			<Button variant="outline" size="sm" onclick={() => (settingsOpen = true)}>
 				<SettingsIcon class="size-4" />
 				Settings
@@ -572,10 +582,22 @@
 							compact
 							class="rounded-none border-0 bg-transparent py-16"
 						>
-							<LoadingButton size="sm" loading={syncing} loadingLabel="Refreshing" onclick={sync}>
-								<RefreshCwIcon class="size-4" />
-								Refresh all platforms
-							</LoadingButton>
+							<Hint text={isAdmin ? null : 'Refreshed by administrators'}>
+								{#snippet child(props)}
+									<span {...props} class="inline-flex">
+										<LoadingButton
+											size="sm"
+											loading={syncing}
+											loadingLabel="Refreshing"
+											disabled={!isAdmin}
+											onclick={sync}
+										>
+											<RefreshCwIcon class="size-4" />
+											Refresh all platforms
+										</LoadingButton>
+									</span>
+								{/snippet}
+							</Hint>
 						</EmptyState>
 					{:else if programs.length === 0}
 						<EmptyState

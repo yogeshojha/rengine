@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from shared.services.scan_resolve import redact_command
+from shared.services.scan_resolve import held_secrets, redact_recorded
 from tools.dalfox.parser import parse_finding
 from tools.nuclei.parser import Finding
 from tools.runner import CLIToolRunner, OutputFormat, ToolNotFoundError
@@ -124,7 +124,9 @@ class DalfoxClient:
             extra_args=self.extra_args,
             should_stop=should_stop,
         )
-        run.command = redact_command(result.command)
+        run.command = redact_recorded(
+            result.command, held_secrets((self.options.headers or {}).values())
+        )
         if result.exit_code not in (0, _FINDINGS_EXIT):
             run.error = result.error
         for record in result.json_records:

@@ -193,7 +193,7 @@ A source install updates with `git pull`, then `install.sh --build`.
 
 ## Upgrading from reNgine 2.x
 
-reNgine 3.0 uses a new data model and does not import a 2.x database. Install 3.0 as a new instance and add targets again.
+reNgine 3.0 uses a new data model and does not import a 2.x database. Install 3.0 as a new instance and add targets again. 2.x receives no further fixes or security updates.
 
 ## Contributing
 

@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from shared.definitions.datasets import DatasetKind
 from shared.definitions.oast import needs_callback
+from shared.definitions.scan_surface import SWEEP_REQUEST_CAP
 from shared.definitions.vulnerabilities import (
     CUSTOM_ROOT,
     DAST_ROOT,
@@ -40,11 +41,14 @@ from shared.logging import get_logger
 from shared.models.vuln_template import TemplateSelection, VulnTemplate
 from shared.services import feed_ledger
 from shared.services.locks import dataset, sync_lock
+from shared.services.scan_surface.tiers import requests_of
 from shared.utils.datetime import utc_now
 from shared.utils.text import strip_control
 from shared.utils.yaml_safe import DocumentTooLargeError, load_document
 
 logger = get_logger(__name__)
+
+EXPOSURE_SET = "exposure"
 
 ARCHIVE_URL = (
     "https://codeload.github.com/projectdiscovery/nuclei-templates/zip/refs/heads/main"
@@ -579,6 +583,22 @@ def dast_predicate(severities: Iterable[str], *, headless: bool):
     return and_(*clauses)
 
 
+def exposure_selection(severities: Iterable[str]) -> TemplateSelection:
+    """The checks the directory sweep draws from, before `under_base`."""
+    return TemplateSelection(
+        severities=list(severities), template_sets=[EXPOSURE_SET], headless=False
+    )
+
+
+def under_base(row) -> bool:
+    """An http check within the sweep cap that requests a path below its input."""
+    return (
+        row.protocol == Protocol.HTTP.value
+        and requests_of(row) <= SWEEP_REQUEST_CAP
+        and any(p != _BASE_URL and p.startswith(_BASE_URL) for p in row.paths or [])
+    )
+
+
 def picked_predicate(selection: TemplateSelection):
     """The rows a plan names by id, under the same protocol exclusions."""
     return and_(
@@ -606,12 +626,14 @@ def selected_templates(
 
 
 __all__ = [
+    "EXPOSURE_SET",
     "ParsedTemplate",
     "TemplateError",
     "custom_path",
     "custom_root",
     "custom_row",
     "dast_predicate",
+    "exposure_selection",
     "index_directory",
     "library_ready",
     "official_root",
@@ -624,4 +646,5 @@ __all__ = [
     "shape_indexed",
     "store_custom",
     "sync_official",
+    "under_base",
 ]

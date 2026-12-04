@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -122,6 +122,17 @@ def _started():
     return func.coalesce(Scan.started_at, Scan.created_at)
 
 
+def follow_ups_after(runs, after: dict[UUID, datetime | None]) -> list[UUID]:
+    """The follow-up runs started after their target's census pick."""
+    return [
+        row.id
+        for row in runs
+        if row.at is not None
+        and (picked := after.get(row.target_id)) is not None
+        and row.at > picked
+    ]
+
+
 class SurfaceScopeService:
     def __init__(self, session: AsyncSession):
         self.session = session
@@ -136,28 +147,27 @@ class SurfaceScopeService:
             picks = [row for row in picks if row.target_id in targets]
         ids = [row.id for row in picks]
         if dimension == SurfaceDimension.VULNERABILITIES.value:
-            ids.extend(await self._follow_ups(project_id, picks))
+            after = {row.target_id: row.at for row in picks}
+            ids.extend(
+                follow_ups_after(await self.follow_up_runs(project_id, after), after)
+            )
         return QueryScope(tuple(ids), project_id=project_id)
 
-    async def _follow_ups(self, project_id: UUID, picks) -> list[UUID]:
-        """New-checks runs completed after each target's census pick."""
-        if not picks:
+    async def follow_up_runs(self, project_id: UUID, target_ids) -> list:
+        """Completed new-checks runs of these targets."""
+        target_ids = list(target_ids)
+        if not target_ids:
             return []
-        at_by_target = {row.target_id: row.at for row in picks}
         rows = await self.session.execute(
             select(Scan.id, Scan.target_id, _started().label("at")).where(
                 Scan.project_id == project_id,
                 Scan.scope == ScanScope.FOCUSED.value,
                 Scan.status == ScanStatus.COMPLETED.value,
                 cast(Scan.execution_config, JSONB).has_key(NEW_CHECKS_KEY),
-                Scan.target_id.in_(list(at_by_target)),
+                Scan.target_id.in_(target_ids),
             )
         )
-        return [
-            row.id
-            for row in rows.all()
-            if row.at is not None and row.at > at_by_target[row.target_id]
-        ]
+        return list(rows.all())
 
     async def scan_covers(self, scan_id: UUID, dimension: str) -> bool:
         model = TABLES[dimension]

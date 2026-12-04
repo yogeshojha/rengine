@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from typing import TYPE_CHECKING, ClassVar
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from shared.definitions.intensity import Transport, transport_for
 from shared.definitions.surface import SURFACE_COUNT_COLUMNS, SurfaceDimension
@@ -17,12 +17,14 @@ from shared.enums.target import TargetType
 from shared.logging import get_logger
 from shared.models.scan import Scan
 from shared.models.scan_context import PROBE_SCHEME
+from shared.models.subdomain import Subdomain
 from shared.services.celery_dispatch import (
     dispatch_interest_live,
     dispatch_tripwire_live,
 )
 from shared.services.debounce import claim
 from shared.services.orchestrator.aggregate import derived_counts
+from shared.services.scope_filter import addresses_excluded
 from shared.utils.text import REFUSED_ROW
 from shared.utils.validation import extract_asn_number
 from stages.config import StageConfig
@@ -186,6 +188,20 @@ class Stage(ABC):
             proxy_url=self.ctx.resolved.proxy_url,
             headers=dict(self.ctx.resolved.headers or {}),
             probe_scheme=PROBE_SCHEME.get(self.ctx.resolved.http_protocol),
+        )
+
+    def hosts_on_excluded_addresses(self) -> frozenset[str]:
+        """Names of this scan whose every resolved address the scan context excludes."""
+        excluded = self.ctx.resolved.excluded_ips or []
+        if not excluded:
+            return frozenset()
+        rows = self.session.execute(
+            select(Subdomain.name, Subdomain.resolved_ips).where(
+                Subdomain.scan_id == self.ctx.scan_id
+            )
+        ).all()
+        return frozenset(
+            name for name, ips in rows if addresses_excluded(ips or [], excluded)
         )
 
     def results_sink[T](

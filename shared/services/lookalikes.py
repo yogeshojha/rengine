@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
 import html
+import io
 import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import cache
 from urllib.parse import urlsplit
 
-import dnstwist
 import idna
 import ppdeep
 from sqlalchemy import delete, func, select
@@ -84,13 +86,21 @@ class Lookalike:
     registrar: str | None = None
 
 
+@cache
+def _fuzzer_class() -> type:
+    """dnstwist's Fuzzer, imported with its missing-module notices discarded."""
+    with contextlib.redirect_stderr(io.StringIO()):
+        import dnstwist  # noqa: PLC0415
+    return dnstwist.Fuzzer
+
+
 def permutations(
     apex: str, *, tld_swap: bool, words: list[str], cap: int
 ) -> list[tuple[str, str]]:
     """(domain, technique) for every permutation of the apex, the apex excluded."""
     swap = list(SWAP_TLDS) if tld_swap else []
     label, _, suffix = apex.partition(".")
-    fuzzer = dnstwist.Fuzzer(apex, dictionary=words, tld_dictionary=swap)
+    fuzzer = _fuzzer_class()(apex, dictionary=words, tld_dictionary=swap)
     fuzzer.subdomain, fuzzer.domain, fuzzer.tld = "", idna.decode(label), suffix
     fuzzer.generate()
     out: dict[str, str] = {}

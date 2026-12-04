@@ -50,6 +50,12 @@ SCAN_TERMINAL_STATUSES = (
     ScanStatus.FAILED.value,
     ScanStatus.CANCELLED.value,
 )
+SCAN_HALTED_STATUSES = (*SCAN_TERMINAL_STATUSES, ScanStatus.PAUSED.value)
+SCAN_SETTLED_OR_PAUSED = (
+    ScanStatus.COMPLETED.value,
+    ScanStatus.FAILED.value,
+    ScanStatus.PAUSED.value,
+)
 ACTIVITY_TERMINAL_STATUSES = (
     ScanActivityStatus.SUCCESS.value,
     ScanActivityStatus.PARTIAL.value,

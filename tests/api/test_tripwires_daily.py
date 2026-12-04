@@ -466,6 +466,7 @@ async def test_a_started_rescan_holds_the_leak_message_until_its_result(
     from shared.services.tripwires import actions  # noqa: PLC0415
 
     await estate.scan("example.com", "census", at=now)
+    await estate.activity("census", {"http_probe": "success"}, at=now)
     await _rise(estate)
     tripwire = _tripwire(
         estate,
@@ -530,3 +531,62 @@ async def test_a_rescan_of_a_target_with_no_completed_scan_is_skipped(
     assert [(o["status"], o["detail"]) for o in runs[0].outcomes] == [
         (OutcomeStatus.SKIPPED.value, DAILY_NOT_SCANNED)
     ]
+
+
+async def test_a_rescan_never_takes_a_holding_run_as_its_basis(estate, now, flush_only):
+    from shared.definitions.tripwires import DAILY_NOT_SCANNED  # noqa: PLC0415
+    from shared.services.tripwires import actions  # noqa: PLC0415
+
+    await estate.scan(
+        "example.com", "watching", at=now, config={"manual": True, "watch": "w"}
+    )
+    await _rise(estate)
+    _tripwire(
+        estate, actions=[{"kind": "scan", "stages": ["http_probe"], "intensity": None}]
+    )
+    await estate.session.flush()
+    runs = await estate.session.run_sync(
+        lambda s: check_changes(s, act=actions.run_leak_actions)
+    )
+    assert [(o["status"], o["detail"]) for o in runs[0].outcomes] == [
+        (OutcomeStatus.SKIPPED.value, DAILY_NOT_SCANNED)
+    ]
+
+
+async def test_a_rescan_drops_leaked_hostnames_outside_the_target(
+    estate, now, flush_only
+):
+    from shared.services.tripwires import actions  # noqa: PLC0415
+
+    await estate.scan("shop.example.com", "census", at=now)
+    await estate.activity("census", {"http_probe": "success"}, at=now)
+    await _rise(estate, "shop.example.com")
+    _tripwire(
+        estate, actions=[{"kind": "scan", "stages": ["http_probe"], "intensity": None}]
+    )
+    await estate.session.flush()
+    runs = await estate.session.run_sync(
+        lambda s: check_changes(s, act=actions.run_leak_actions)
+    )
+    assert [(o["status"], o["detail"]) for o in runs[0].outcomes] == [
+        (OutcomeStatus.SKIPPED.value, actions.NO_SEEDS)
+    ]
+
+
+async def test_launch_seeds_keep_names_under_the_target_or_recorded_by_its_scans(
+    estate, now
+):
+    from shared.services.target_seeds import in_target_sync  # noqa: PLC0415
+
+    target_id = await estate.target("shop.example.com")
+    await estate.scan("shop.example.com", "census", at=now)
+    await estate.hosts("census", ["cdn.example.net"], at=now)
+    target = await estate.session.get(Target, target_id)
+    seeds = [
+        {"kind": "host", "value": "vpn.example.com"},
+        {"kind": "host", "value": "a.shop.example.com"},
+        {"kind": "host", "value": "cdn.example.net"},
+        {"kind": "address", "value": "203.0.113.9"},
+    ]
+    kept = await estate.session.run_sync(lambda s: in_target_sync(s, seeds, target))
+    assert [seed["value"] for seed in kept] == ["a.shop.example.com", "cdn.example.net"]

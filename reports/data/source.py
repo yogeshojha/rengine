@@ -45,13 +45,13 @@ from shared.definitions.reports import MAX_REPORT_ROWS, ReportScope
 from shared.definitions.secrets import DETECTOR_LABELS
 from shared.definitions.surface import SURFACE_ORDER, SurfaceDimension
 from shared.definitions.vulnerabilities import (
-    SUPPRESSED_STATES,
     Severity,
     severity_rank,
 )
 from shared.enums.scan import (
     ACTIVITY_STARTED_STATUSES,
     SCAN_LIVE_STATUSES,
+    SCAN_OPEN_STATUSES,
     ScanStatus,
 )
 from shared.logging import get_logger
@@ -65,14 +65,16 @@ from shared.models.scan_activity import ScanActivity
 from shared.models.secret import Secret
 from shared.models.subdomain import Subdomain
 from shared.models.target import Target
-from shared.models.vulnerability import (
-    Vulnerability,
-    VulnerabilityCoverage,
-    VulnerabilityTriage,
-)
+from shared.models.vulnerability import Vulnerability, VulnerabilityCoverage
 from shared.services import scan_deltas
+from shared.services.asset_query import ScopeLike, vuln_suppressed
 from shared.services.asset_query import predicates as preds
-from shared.services.scan_scope import census_only, covers
+from shared.services.scan_scope import (
+    census_only,
+    covers,
+    finished_clean,
+    latest_statuses,
+)
 from shared.services.surface_query import vulnerabilities as surface_vulns
 from shared.utils.datetime import utc_now
 from shared.utils.net import host_port, is_registry_routable
@@ -267,7 +269,10 @@ class ReportSource:
         if dimension == _DIM.VULNERABILITIES.value:
             rows = self.session.execute(
                 select(Vulnerability.scan_id, func.count())
-                .where(Vulnerability.scan_id.in_(scan_ids), self._not_suppressed())
+                .where(
+                    Vulnerability.scan_id.in_(scan_ids),
+                    self._not_suppressed(scan_ids),
+                )
                 .group_by(Vulnerability.scan_id)
             ).all()
             return {scan_id: int(n) for scan_id, n in rows}
@@ -386,20 +391,12 @@ class ReportSource:
     # ---------- vulnerabilities ----------
 
     @staticmethod
-    def _suppressed():
-        return (
-            select(VulnerabilityTriage.id)
-            .where(
-                VulnerabilityTriage.target_id == Vulnerability.target_id,
-                VulnerabilityTriage.fingerprint == Vulnerability.fingerprint,
-                VulnerabilityTriage.state.in_(SUPPRESSED_STATES),
-            )
-            .exists()
-        )
+    def _suppressed(scope: ScopeLike):
+        return vuln_suppressed(scope)
 
     @classmethod
-    def _not_suppressed(cls):
-        return ~cls._suppressed()
+    def _not_suppressed(cls, scope: ScopeLike):
+        return ~cls._suppressed(scope)
 
     @cached_property
     def findings(self) -> list[Finding]:
@@ -409,7 +406,7 @@ class ReportSource:
         rows = self.session.execute(
             select(Vulnerability, self._is_new(_DIM.VULNERABILITIES.value))
             .options(*(defer(c, raiseload=True) for c in _BODIES))
-            .where(Vulnerability.scan_id == scan_id, self._not_suppressed())
+            .where(Vulnerability.scan_id == scan_id, self._not_suppressed(scan_id))
             .order_by(
                 surface_vulns.severity_rank(),
                 Vulnerability.is_kev.desc(),
@@ -455,13 +452,16 @@ class ReportSource:
         previous = self.previous_scan
         if previous is None:
             return []
+        scan_id = self.scan_for(_DIM.VULNERABILITIES.value)
+        if scan_id is None:
+            return []
         earlier = aliased(Vulnerability)
         ids = set(
             self.session.execute(
                 select(Vulnerability.id)
                 .where(
-                    Vulnerability.scan_id == self.scan_for(_DIM.VULNERABILITIES.value),
-                    self._not_suppressed(),
+                    Vulnerability.scan_id == scan_id,
+                    self._not_suppressed(scan_id),
                     ~exists().where(
                         earlier.scan_id == previous.id,
                         earlier.fingerprint == Vulnerability.fingerprint,
@@ -528,7 +528,7 @@ class ReportSource:
             return counts
         rows = self.session.execute(
             select(Vulnerability.severity, func.count())
-            .where(Vulnerability.scan_id == scan_id, self._not_suppressed())
+            .where(Vulnerability.scan_id == scan_id, self._not_suppressed(scan_id))
             .group_by(Vulnerability.severity)
         ).all()
         for severity, count in rows:
@@ -544,7 +544,7 @@ class ReportSource:
             self.session.execute(
                 select(func.count())
                 .select_from(Vulnerability)
-                .where(Vulnerability.scan_id == scan_id, self._suppressed())
+                .where(Vulnerability.scan_id == scan_id, self._suppressed(scan_id))
             ).scalar()
             or 0
         )
@@ -1104,6 +1104,21 @@ class ReportSource:
         )
         counts = self._counts(dimension, ids)
         return [counts.get(scan_id, 0) for scan_id in ids]
+
+    def absence_confirmed(self, dimension: str) -> bool:
+        """The run settled and every stage deciding the dimension finished clean."""
+        scan_id = self.scan_for(dimension)
+        if scan_id is None:
+            return False
+        run = self.session.get(Scan, scan_id)
+        if run is None or run.status in SCAN_OPEN_STATUSES:
+            return False
+        rows = self.session.execute(
+            select(ScanActivity.name, ScanActivity.status)
+            .where(ScanActivity.scan_id == scan_id)
+            .order_by(ScanActivity.created_at)
+        ).all()
+        return finished_clean(latest_statuses(rows), dimension, self.subject_type)
 
     def added_and_gone(
         self, dimension: str, limit: int = 40

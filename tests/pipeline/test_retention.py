@@ -1,11 +1,17 @@
 from __future__ import annotations
 
+import os
+import uuid
 from datetime import timedelta
 
 import pytest
 import sqlalchemy as sa
 
-from shared.enums.scan import ScanStatus
+from shared.definitions.retention import ORPHAN_GRACE_SECONDS
+from shared.enums.activity import ActivityEvent
+from shared.enums.scan import ScanScope, ScanStatus
+from shared.models.activity_log import ActivityLog
+from shared.models.export import Export
 from shared.models.http_asset import HttpAsset
 from shared.models.instance_settings import InstanceSettings
 from shared.models.scan import Scan
@@ -13,6 +19,18 @@ from shared.models.subdomain import Subdomain
 from shared.services import retention
 
 pytestmark = pytest.mark.pipeline
+
+FOCUSED = ScanScope.FOCUSED.value
+
+
+@pytest.fixture(autouse=True)
+def roots(tmp_path, monkeypatch):
+    media, exports = tmp_path / "media", tmp_path / "exports"
+    media.mkdir()
+    exports.mkdir()
+    monkeypatch.setattr(retention, "MEDIA_ROOT", media)
+    monkeypatch.setattr(retention, "EXPORT_ROOT", str(exports))
+    return media, exports
 
 
 async def _windows(session, *, scans: int, shots: int) -> None:
@@ -33,6 +51,21 @@ async def _run(durable_estate, **windows) -> retention.RetentionResult:
 
 async def _scan_ids(session) -> set:
     return set(await session.scalars(sa.select(Scan.id)))
+
+
+async def _nest(estate, child: str, parent: str) -> None:
+    await estate.session.execute(
+        sa.update(Scan)
+        .where(Scan.id == estate.scans[child])
+        .values(parent_scan_id=estate.scans[parent])
+    )
+    await estate.session.flush()
+
+
+def _aged(path) -> None:
+    path.mkdir(parents=True)
+    stamp = path.stat().st_mtime - ORPHAN_GRACE_SECONDS - 60
+    os.utime(path, (stamp, stamp))
 
 
 async def test_a_run_inside_the_window_is_kept(durable_estate, now):
@@ -181,3 +214,134 @@ async def test_the_identity_survives_the_evidence(durable_estate, now):
     ).one()
     assert row.response_body is None
     assert row.content_hash == "deadbeef"
+
+
+async def test_the_newest_completed_census_outlives_a_cancelled_one(
+    durable_estate, now
+):
+    await durable_estate.scan("example.com", "covering", at=now - timedelta(days=40))
+    await durable_estate.scan(
+        "example.com",
+        "cancelled",
+        at=now - timedelta(days=35),
+        status=ScanStatus.CANCELLED.value,
+    )
+    await durable_estate.scan("example.com", "follow-up", at=now, scope=FOCUSED)
+
+    result = await _run(durable_estate, scans=30, shots=0)
+
+    assert result.scans_removed == 0
+    remaining = await _scan_ids(durable_estate.session)
+    assert durable_estate.scans["covering"] in remaining
+    assert durable_estate.scans["cancelled"] in remaining
+
+
+@pytest.mark.parametrize(
+    ("child_status", "child_age"),
+    [(ScanStatus.COMPLETED.value, 1), (ScanStatus.RUNNING.value, 200)],
+)
+async def test_a_parent_stays_while_a_nested_run_stays(
+    durable_estate, now, child_status, child_age
+):
+    await durable_estate.scan("example.com", "parent", at=now - timedelta(days=100))
+    await durable_estate.scan("example.com", "newer", at=now - timedelta(days=95))
+    await durable_estate.scan(
+        "example.com",
+        "child",
+        at=now - timedelta(days=child_age),
+        status=child_status,
+        scope=FOCUSED,
+    )
+    await _nest(durable_estate, "child", "parent")
+
+    result = await _run(durable_estate, scans=90, shots=0)
+
+    assert result.scans_removed == 0
+    remaining = await _scan_ids(durable_estate.session)
+    assert durable_estate.scans["parent"] in remaining
+    assert durable_estate.scans["child"] in remaining
+
+
+async def test_a_removed_parent_counts_and_clears_its_nested_runs(
+    durable_estate, now, roots
+):
+    media, exports = roots
+    old = now - timedelta(days=200)
+    await durable_estate.scan("example.com", "parent", at=old)
+    await durable_estate.scan("example.com", "child", at=old, scope=FOCUSED)
+    await durable_estate.scan("example.com", "keeper", at=now)
+    await _nest(durable_estate, "child", "parent")
+    child = durable_estate.scans["child"]
+    export = Export(
+        project_id=durable_estate.project_id, dimension="subdomains", scan_id=child
+    )
+    durable_estate.session.add_all(
+        [
+            export,
+            ActivityLog(
+                event_type=ActivityEvent.SCAN_COMPLETED,
+                title="Scan completed",
+                project_id=durable_estate.project_id,
+                scan_id=child,
+            ),
+        ]
+    )
+    await durable_estate.session.flush()
+    (media / str(child)).mkdir()
+    (exports / str(export.id)).mkdir()
+
+    result = await _run(durable_estate, scans=90, shots=0)
+
+    assert result.scans_removed == 2
+    assert result.activity_removed == 1
+    assert await _scan_ids(durable_estate.session) == {durable_estate.scans["keeper"]}
+    assert not (media / str(child)).exists()
+    assert not (exports / str(export.id)).exists()
+
+
+async def test_files_of_deleted_runs_and_exports_are_swept(durable_estate, now, roots):
+    media, exports = roots
+    live = await durable_estate.scan("example.com", "live", at=now)
+    _aged(media / str(live))
+    _aged(media / "toolbox")
+    orphan = media / str(uuid.uuid4())
+    _aged(orphan)
+    fresh = media / str(uuid.uuid4())
+    fresh.mkdir()
+    dropped = exports / str(uuid.uuid4())
+    _aged(dropped)
+
+    result = await _run(durable_estate, scans=0, shots=0)
+
+    assert result.orphans_removed == 2
+    assert sorted(p.name for p in media.iterdir()) == sorted(
+        [str(live), "toolbox", fresh.name]
+    )
+    assert not dropped.exists()
+
+
+async def test_a_run_nested_after_the_listing_holds_its_parent(
+    durable_estate, now, roots, monkeypatch
+):
+    media, _ = roots
+    parent = await durable_estate.scan(
+        "example.com", "parent", at=now - timedelta(days=200)
+    )
+    await durable_estate.scan("example.com", "newer", at=now - timedelta(days=150))
+    child = await durable_estate.scan(
+        "example.com",
+        "child",
+        at=now,
+        status=ScanStatus.RUNNING.value,
+        scope=FOCUSED,
+    )
+    await _nest(durable_estate, "child", "parent")
+    (media / str(child)).mkdir()
+    monkeypatch.setattr(retention, "_expired_scans", lambda *_: [parent])
+
+    result = await _run(durable_estate, scans=90, shots=0)
+
+    assert result.scans_removed == 0
+    remaining = await _scan_ids(durable_estate.session)
+    assert {parent, child} <= remaining
+    assert (media / str(child)).exists()

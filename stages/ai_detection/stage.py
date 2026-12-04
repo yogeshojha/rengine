@@ -34,6 +34,7 @@ from stages.base import ALL_TARGETS, Stage, StageResult
 from tools.julius import JuliusClient, JuliusError, JuliusOptions, JuliusRun
 from tools.julius.client import MCP_PROBES_DIR
 from tools.runner.abort import StageAbortedError
+from tools.runner.pacing import Pacer
 
 logger = get_logger(__name__)
 
@@ -55,22 +56,6 @@ class _Batch:
     roots: dict[str, _Root]
     cost: int
     mcp: bool = False
-
-
-class _Pacer:
-    """Spaces batch starts so the stage averages no more than its rate."""
-
-    def __init__(self, rate: int | None) -> None:
-        self.rate = rate
-        self.next_at = time.monotonic()
-
-    def wait_seconds(self) -> float:
-        return max(0.0, self.next_at - time.monotonic())
-
-    def spend(self, cost: int) -> None:
-        if not self.rate:
-            return
-        self.next_at = max(self.next_at, time.monotonic()) + cost / self.rate
 
 
 class AiDetectionStage(Stage):
@@ -230,7 +215,7 @@ class AiDetectionStage(Stage):
         deadline: float,
     ) -> _Outcome:
         outcome = _Outcome()
-        pacer = _Pacer(self.transport.rate)
+        pacer = Pacer(self.transport.rate)
         state = _Ledger(mcp=mcp_client is not None)
         running: dict[Future[JuliusRun], _Batch] = {}
 
@@ -244,7 +229,7 @@ class AiDetectionStage(Stage):
                     and pacer.wait_seconds() == 0
                 ):
                     batch = batches.popleft()
-                    pacer.spend(batch.cost)
+                    pacer.slot(batch.cost)
                     runner = mcp_client if batch.mcp else client
                     future = pool.submit(
                         runner.probe, batch.targets, timeout=self._timeout(batch)
@@ -307,6 +292,8 @@ class _Ledger:
                 self.probed[root.url] = root
             path = target[len(root.url) :]
             for match in run.matches.get(target, []):
+                if match.error:
+                    continue
                 if batch.mcp and match.service != MCP_SERVICE:
                     continue
                 self.found.setdefault(root.url, []).append(

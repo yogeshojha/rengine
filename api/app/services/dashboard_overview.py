@@ -10,7 +10,6 @@ from sqlalchemy import (
     and_,
     case,
     cast,
-    exists,
     func,
     not_,
     or_,
@@ -22,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.services import scan_deltas as stored_deltas
 from app.services.dashboard import DashboardService
 from app.services.scan import ScanService
+from app.services.surface_scope import SurfaceScopeService, follow_ups_after
 from app.services.target_estate import TargetEstateService
 from app.services.target_scope import Targets
 from shared.definitions.dashboard import (
@@ -59,7 +59,6 @@ from shared.definitions.vulnerabilities import (
     ACTIONABLE_SEVERITIES,
     SEVERITY_LABELS,
     SEVERITY_ORDER,
-    SUPPRESSED_STATES,
     Severity,
     coerce_severity,
 )
@@ -95,14 +94,10 @@ from shared.models.scan_schedule import ScanSchedule
 from shared.models.subdomain import Subdomain
 from shared.models.target import Target
 from shared.models.threat_intel import IntelSignal
-from shared.models.vulnerability import (
-    SeverityCount,
-    Vulnerability,
-    VulnerabilityTriage,
-)
+from shared.models.vulnerability import SeverityCount, Vulnerability
 from shared.models.whois import WhoisRecord
 from shared.services import scan_deltas
-from shared.services.asset_query import NO_JIT, lead_cache
+from shared.services.asset_query import NO_JIT, lead_cache, vuln_suppressed
 from shared.services.asset_query.predicates import (
     answered,
     cert_state,
@@ -120,7 +115,7 @@ IPS = SurfaceDimension.IPS.value
 VULNS = SurfaceDimension.VULNERABILITIES.value
 
 _TABLES = scan_deltas.TABLES
-_TERMINAL_BAD = (ScanStatus.FAILED.value, ScanStatus.CANCELLED.value)
+_FAILED = ScanStatus.FAILED.value
 
 Counts = dict[str, dict[UUID, tuple[int, datetime]]]
 Covered = dict[str, dict[UUID, list[UUID]]]
@@ -130,14 +125,12 @@ def _started(scan: Scan) -> datetime:
     return scan.started_at or scan.created_at
 
 
-def _suppressed():
-    return exists(
-        select(1).where(
-            VulnerabilityTriage.target_id == Vulnerability.target_id,
-            VulnerabilityTriage.fingerprint == Vulnerability.fingerprint,
-            VulnerabilityTriage.state.in_(SUPPRESSED_STATES),
-        )
-    )
+def vuln_scope(
+    cover: dict[UUID, UUID], scans: dict[UUID, Scan], follow_ups: list
+) -> list[UUID]:
+    """Each target's covering scan plus the follow-up runs after it."""
+    after = {tid: _started(scans[sid]) for tid, sid in cover.items()}
+    return [*cover.values(), *follow_ups_after(follow_ups, after)]
 
 
 def _severity_rank():
@@ -191,6 +184,9 @@ class DashboardOverviewService:
         scoped = targets
         targets, expires = await self._targets(project_id, scoped)
         run_ids, runs_total = await self._run_ids(project_id, series_cutoff, scoped)
+        follow_ups = await SurfaceScopeService(self.session).follow_up_runs(
+            project_id, (t.id for t in targets)
+        )
         monitored = await self._monitored(project_id)
         facets = lead_cache.fingerprint(
             project_id,
@@ -213,13 +209,14 @@ class DashboardOverviewService:
                 scoped,
                 (targets, expires),
                 (run_ids, runs_total),
+                follow_ups,
                 monitored,
             )
 
         return await lead_cache.cached(
             self.session,
             name="dashboard_overview",
-            scans=tuple(run_ids),
+            scans=(*run_ids, *(row.id for row in follow_ups)),
             facets=facets,
             model=DashboardOverview,
             build=lambda: build(self.session),
@@ -234,6 +231,7 @@ class DashboardOverviewService:
         scoped: Targets,
         estate: tuple[list[Target], dict[UUID, datetime | None]],
         runs: tuple[list[UUID], int],
+        follow_ups: list,
         monitored: set[UUID],
     ) -> DashboardOverview:
         now = utc_now()
@@ -280,17 +278,20 @@ class DashboardOverviewService:
         in_window = [s for s in scans.values() if _started(s) >= cutoff]
         out.runs_in_window = len(in_window)
         out.outcomes_in_window = dict(Counter(s.status for s in in_window))
-        out.failed_in_window = out.outcomes_in_window.get(ScanStatus.FAILED.value, 0)
+        out.failed_in_window = out.outcomes_in_window.get(_FAILED, 0)
+
+        risk_ids = vuln_scope(latest_cover[VULNS], scans, follow_ups)
+        out.risk = await self._risk(risk_ids, firsts, baselines, in_window, cutoff)
+        out.risk.targets_scanned = len(latest_cover[VULNS])
 
         out.surface = self._surface(counts, latest_cover)
         addresses = await self._addresses(list(latest_cover[IPS].values()))
         for metric in out.surface:
             if metric.key == IPS:
                 metric.value = addresses
+            elif metric.key == VULNS:
+                metric.value = out.risk.total
         out.answering_hosts = await self._answering(list(latest_cover[WEB].values()))
-
-        risk_ids = list(latest_cover[VULNS].values())
-        out.risk = await self._risk(risk_ids, firsts, baselines, in_window, cutoff)
 
         service_ids = list(latest_cover[SERVICES].values())
         out.exposure = await self._exposure(service_ids, scans, names)
@@ -317,6 +318,7 @@ class DashboardOverviewService:
             counts,
             retired,
             severity_firsts,
+            await self._follow_up_counts(follow_ups),
         )
         out.targets = [
             DashboardTargetRow(
@@ -464,7 +466,7 @@ class DashboardOverviewService:
                 continue
             result = await self.session.execute(
                 select(model.scan_id, func.count(), func.min(model.discovered_at))
-                .where(model.scan_id.in_(scan_ids), not_(_suppressed()))
+                .where(model.scan_id.in_(scan_ids), not_(vuln_suppressed(scan_ids)))
                 .group_by(model.scan_id)
             )
             out[key] = {row[0]: (int(row[1]), row[2]) for row in result.all()}
@@ -547,7 +549,7 @@ class DashboardOverviewService:
             .where(
                 Vulnerability.scan_id.in_(sids),
                 not_(scan_deltas.seen_earlier(VULNS)),
-                not_(_suppressed()),
+                not_(vuln_suppressed(sids)),
             )
             .group_by(Vulnerability.scan_id, Vulnerability.severity)
         )
@@ -601,16 +603,17 @@ class DashboardOverviewService:
         in_window: list[Scan],
         since: datetime,
     ) -> DashboardRisk:
-        risk = DashboardRisk(targets_scanned=len(risk_ids))
+        risk = DashboardRisk()
         risk.new_in_window = sum(
             firsts[VULNS].get(s.id, 0) for s in in_window if s.id in baselines[VULNS]
         )
         if not risk_ids:
             return risk
         live_rows = Vulnerability.scan_id.in_(risk_ids)
+        suppressed = vuln_suppressed(risk_ids)
         rows = await self.session.execute(
             select(Vulnerability.severity, func.count())
-            .where(live_rows, not_(_suppressed()))
+            .where(live_rows, not_(suppressed))
             .group_by(Vulnerability.severity)
         )
         tally: dict[str, int] = defaultdict(int)
@@ -632,7 +635,7 @@ class DashboardOverviewService:
                         Vulnerability.kev_due_date < func.current_date()
                     ),
                     func.count(func.distinct(Vulnerability.target_id)),
-                ).where(live_rows, not_(_suppressed()))
+                ).where(live_rows, not_(suppressed))
             )
         ).one()
         risk.kev = int(kev or 0)
@@ -648,7 +651,7 @@ class DashboardOverviewService:
                     IntelSignal.scan_id.in_(risk_ids),
                     IntelSignal.kind.in_(EXPLOITED_SIGNALS),
                     IntelSignal.created_at >= since,
-                    not_(_suppressed()),
+                    not_(suppressed),
                 )
             )
             or 0
@@ -657,7 +660,7 @@ class DashboardOverviewService:
             await self.session.scalar(
                 select(func.count())
                 .select_from(Vulnerability)
-                .where(live_rows, _suppressed())
+                .where(live_rows, suppressed)
             )
             or 0
         )
@@ -674,7 +677,7 @@ class DashboardOverviewService:
         )
         cells = await self.session.execute(
             select(Vulnerability.severity, rung, func.count())
-            .where(live_rows, not_(_suppressed()))
+            .where(live_rows, not_(suppressed))
             .group_by(Vulnerability.severity, rung)
         )
         matrix: dict[tuple[str, str], int] = defaultdict(int)
@@ -692,7 +695,7 @@ class DashboardOverviewService:
                     func.count().filter(_act()),
                     func.count().filter(and_(not_(_act()), _attend())),
                     func.count().filter(and_(not_(_act()), not_(_attend()))),
-                ).where(live_rows, not_(_suppressed()))
+                ).where(live_rows, not_(suppressed))
             )
         ).one()
         risk.tiers = {
@@ -705,6 +708,7 @@ class DashboardOverviewService:
         self, risk_ids: list[UUID], baselines: dict[str, set[UUID]]
     ) -> list[DashboardFinding]:
         live_rows = Vulnerability.scan_id.in_(risk_ids)
+        suppressed = vuln_suppressed(risk_ids)
         spread = (
             select(
                 Vulnerability.target_id.label("target_id"),
@@ -720,7 +724,7 @@ class DashboardOverviewService:
                 .filter(Vulnerability.replayed_from_id.isnot(None))
                 .label("replays"),
             )
-            .where(live_rows, not_(_suppressed()))
+            .where(live_rows, not_(suppressed))
             .group_by(Vulnerability.target_id, Vulnerability.template_id)
             .subquery()
         )
@@ -1009,6 +1013,7 @@ class DashboardOverviewService:
         counts: Counts,
         retired: dict[str, dict[UUID, int]],
         severity_firsts: dict[UUID, dict[str, int]],
+        follow_up_counts: dict[UUID, list[tuple[datetime, int]]],
     ) -> list[DashboardDay]:
         days: dict[str, DashboardDay] = {}
         start = series_cutoff.date()
@@ -1022,7 +1027,8 @@ class DashboardOverviewService:
                 findings=dict.fromkeys(SEVERITY_ORDER, 0),
             )
         for key, per_target in covered.items():
-            for ids in per_target.values():
+            for tid, ids in per_target.items():
+                extra = follow_up_counts.get(tid, []) if key == VULNS else []
                 timeline = sorted(
                     (
                         (_started(scans[sid]), counts[key].get(sid, (0, None))[0])
@@ -1042,14 +1048,17 @@ class DashboardOverviewService:
                     while at < len(timeline) and timeline[at][0] < end:
                         at += 1
                     if at:
-                        day.total[key] += timeline[at - 1][1]
+                        picked, n = timeline[at - 1]
+                        day.total[key] += n + sum(
+                            c for when, c in extra if picked < when < end
+                        )
         for s in scans.values():
             key = _started(s).date().isoformat()
             day = days.get(key)
             if day is None:
                 continue
             day.runs += 1
-            if s.status in _TERMINAL_BAD:
+            if s.status == _FAILED:
                 day.failed += 1
             day.outcomes[s.status] = day.outcomes.get(s.status, 0) + 1
             for dim in SURFACE_ORDER:
@@ -1060,6 +1069,25 @@ class DashboardOverviewService:
                 for severity, n in severity_firsts.get(s.id, {}).items():
                     day.findings[severity] = day.findings.get(severity, 0) + n
         return list(days.values())
+
+    async def _follow_up_counts(
+        self, follow_ups: list
+    ) -> dict[UUID, list[tuple[datetime, int]]]:
+        """Open findings of each follow-up run, by target."""
+        ids = [row.id for row in follow_ups]
+        out: dict[UUID, list[tuple[datetime, int]]] = defaultdict(list)
+        if not ids:
+            return out
+        rows = await self.session.execute(
+            select(Vulnerability.scan_id, func.count())
+            .where(Vulnerability.scan_id.in_(ids), not_(vuln_suppressed(ids)))
+            .group_by(Vulnerability.scan_id)
+        )
+        found = {sid: int(n) for sid, n in rows.all()}
+        for row in follow_ups:
+            if row.at is not None and found.get(row.id):
+                out[row.target_id].append((row.at, found[row.id]))
+        return out
 
     async def _retired(
         self, covered: Covered, scans: dict[UUID, Scan], series_cutoff: datetime

@@ -151,8 +151,10 @@ def to_json(ctx: RenderContext) -> str:
                 "dimension": c.dimension,
                 "added": c.added,
                 "gone": c.gone,
+                "unconfirmed": c.unconfirmed,
                 "added_sample": c.added_sample,
                 "gone_sample": c.gone_sample,
+                "unconfirmed_sample": c.unconfirmed_sample,
             }
             for c in brief.changes
         ],

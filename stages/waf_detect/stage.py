@@ -43,6 +43,7 @@ class WafDetectStage(Stage):
 
         try:
             client = Wafw00fClient(
+                rate=self.transport.rate,
                 proxy_url=net.proxy_url,
                 headers=net.headers,
                 concurrency=self.transport.threads,

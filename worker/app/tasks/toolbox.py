@@ -43,8 +43,8 @@ def run(
 ) -> dict:
     record = store.mark_running(user_id, run_id)
     if record is None:
-        logger.info("toolbox run gone before it started", run_id=run_id)
-        return {"run_id": run_id, "status": "gone"}
+        logger.info("toolbox run not queued", run_id=run_id)
+        return {"run_id": run_id, "status": "skipped"}
 
     spec = registry.get(tool)
     if spec is None:

@@ -15,6 +15,7 @@ from shared.logging import get_logger
 from shared.models.scan import Scan
 from shared.models.scan_activity import ScanActivity
 from shared.services.orchestrator.aggregate import derived_counts
+from shared.services.orchestrator.epoch import halt_record, stage_halted
 from shared.services.orchestrator.events import ScanEventPublisher
 from shared.services.orchestrator.tracking import (
     MAX_STAGE_DELIVERIES,
@@ -37,7 +38,6 @@ from tools.runner.abort import aborting_on
 logger = get_logger(__name__)
 
 _ABORT_POLL_SECONDS = 2.0
-_HALTED_STATUSES = (ScanStatus.CANCELLED.value, ScanStatus.PAUSED.value)
 _UNSETTLED_ACTIVITY_STATUSES = (
     ScanActivityStatus.RUNNING.value,
     ScanActivityStatus.PAUSED.value,
@@ -45,7 +45,7 @@ _UNSETTLED_ACTIVITY_STATUSES = (
 _WORKER_LOST = "The worker stopped twice during this stage. Stage not run again."
 
 
-def _throttled_abort(scan_id: uuid.UUID) -> Callable[[], bool]:
+def _throttled_abort(scan_id: uuid.UUID, epoch: int | None) -> Callable[[], bool]:
     lock = threading.Lock()
     state = {"at": 0.0, "halted": False}
 
@@ -58,7 +58,7 @@ def _throttled_abort(scan_id: uuid.UUID) -> Callable[[], bool]:
                 return False
             state["at"] = now
             try:
-                state["halted"] = _scan_is_halted(scan_id)
+                state["halted"] = _scan_is_halted(scan_id, epoch)
             except Exception:
                 logger.warning("abort check failed, keeping last answer", exc_info=True)
             return state["halted"]
@@ -74,28 +74,28 @@ def load_resolved(execution_config: dict) -> ResolvedScanConfig:
     return config
 
 
-def _scan_is_halted(scan_id: uuid.UUID) -> bool:
+def _scan_is_halted(scan_id: uuid.UUID, epoch: int | None) -> bool:
     with get_sync_session() as session:
         scan = session.get(Scan, scan_id)
-        return scan is None or scan.status in _HALTED_STATUSES
+        return scan is None or stage_halted(scan.status, scan.run_epoch, epoch)
 
 
-def _halt_status(scan_id: uuid.UUID) -> ScanActivityStatus:
-    """PAUSED while the scan is paused, ABORTED otherwise."""
+def _halt_decision(scan_id: uuid.UUID, epoch: int | None) -> ScanActivityStatus | None:
     try:
         with get_sync_session() as session:
             scan = session.get(Scan, scan_id)
-            paused = scan is not None and scan.status == ScanStatus.PAUSED.value
+            if scan is None:
+                return ScanActivityStatus.ABORTED
+            return halt_record(scan.status, scan.run_epoch, epoch)
     except Exception:
         logger.warning("halt status read failed, recording an abort", exc_info=True)
         return ScanActivityStatus.ABORTED
-    return ScanActivityStatus.PAUSED if paused else ScanActivityStatus.ABORTED
 
 
 def _register_task_id(session: Session, scan: Scan, celery_task_id: str | None) -> None:
     if not celery_task_id:
         return
-    locked = session.get(Scan, scan.id, with_for_update=True)
+    locked = session.get(Scan, scan.id, with_for_update=True, populate_existing=True)
     if locked is None:
         session.commit()
         return
@@ -187,6 +187,7 @@ def run_stage(
     spec: StageSpec,
     *,
     celery_task_id: str | None,
+    epoch: int | None = None,
 ) -> None:
     events = ScanEventPublisher(scan_id=str(scan.id), project_id=str(scan.project_id))
     activity_svc = ScanActivityService(session)
@@ -231,7 +232,7 @@ def run_stage(
             stage_name=spec.name,
             recorder=recorder,
             events=events,
-            is_aborted=_throttled_abort(scan.id),
+            is_aborted=_throttled_abort(scan.id, epoch),
         )
         stage = spec.stage_cls(session, ctx)
 
@@ -247,15 +248,24 @@ def run_stage(
         with aborting_on(ctx.is_aborted), holding_secrets(resolved):
             result = stage.run()
         # a killed tool returns normally
-        if _scan_is_halted(scan.id):
+        if _scan_is_halted(scan.id, epoch):
             raise StageAbortedError
     except StageAbortedError:
+        halted = _halt_decision(scan.id, epoch)
+        if halted is None:
+            session.rollback()
+            logger.info(
+                "stage %s of scan %s stopped, its canvas was superseded",
+                spec.name,
+                scan.id,
+            )
+            return
         _fail_stage(
             activity_svc,
             events,
             spec,
             activity.id,
-            _halt_status(scan.id),
+            halted,
         )
         return
     except Exception as exc:

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from shared.definitions.bounty_feed import (
     BASE_URL,
     FEEDS,
+    FEEDS_BY_PLATFORM,
     SCOPE_KEYS,
     FeedSpec,
     asset_type,
@@ -39,6 +40,7 @@ from shared.services.bounty_programs import (
     scope_snapshot,
     terms_changes,
 )
+from shared.services.bounty_providers import provider_for
 from shared.utils.datetime import utc_now
 from shared.utils.text import strip_control
 
@@ -149,9 +151,13 @@ def _scope_rows(spec: FeedSpec, entry: dict, program_id) -> dict:
     return rows
 
 
+_UNSTATED = frozenset({"joined", "bookmarked"})
+
+
 def sync_platform(session: Session, spec: FeedSpec) -> dict:
     """Refresh one platform."""
     entries = _download(spec)
+    api_held = provider_for(session, spec.platform) is not None
     existing = {
         p.handle: p
         for p in session.execute(
@@ -177,13 +183,22 @@ def sync_platform(session: Session, spec: FeedSpec) -> dict:
                 session.add(event_row(program, BountyEvent.PROGRAM_ADDED.value))
         else:
             if program.source == ProgramSource.API.value:
-                program.sources = sorted({*program.sources, ProgramSource.FEED.value})
-                session.commit()
-                continue
+                if api_held:
+                    program.sources = sorted(
+                        {*program.sources, ProgramSource.FEED.value}
+                    )
+                    session.commit()
+                    continue
+                program.scopes_synced_at = None
+                program.scope_access = None
+                program.sources = [
+                    s for s in program.sources if s != ProgramSource.API.value
+                ]
             for kind, detail in terms_changes(program, row):
                 session.add(event_row(program, kind, detail=detail[:MAX_EVENT_DETAIL]))
             for key, value in row.items():
-                setattr(program, key, value)
+                if key not in _UNSTATED:
+                    setattr(program, key, value)
             program.sources = sorted({*program.sources, ProgramSource.FEED.value})
             updated += 1
 
@@ -207,6 +222,14 @@ def sync_platform(session: Session, spec: FeedSpec) -> dict:
         "updated": updated,
         "assets": assets,
     }
+
+
+def feed_refreshes(session: Session, program: BountyProgram) -> bool:
+    """The feed refreshes the program's scope, not the platform's API."""
+    return program.source == ProgramSource.FEED.value or (
+        program.platform in FEEDS_BY_PLATFORM
+        and provider_for(session, program.platform) is None
+    )
 
 
 def sync_feeds(session: Session) -> dict:

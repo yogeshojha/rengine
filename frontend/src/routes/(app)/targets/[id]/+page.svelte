@@ -444,47 +444,56 @@
 	async function fetchSummary(silent = false) {
 		const project = projectsStore.activeProject;
 		if (!project) return;
+		const id = targetId;
 		if (!silent) summaryLoading = true;
 		try {
-			summary = await targetsApi.getSummary(targetId, project.id);
+			const fresh = await targetsApi.getSummary(id, project.id);
+			if (id !== targetId) return;
+			summary = fresh;
 			summaryError = null;
 			loaded('Surface');
 		} catch (e) {
+			if (id !== targetId) return;
 			summaryError = e instanceof Error ? e.message : 'Summary not loaded';
 			notLoadedNow('Surface');
 		} finally {
-			if (!silent) summaryLoading = false;
+			if (!silent && id === targetId) summaryLoading = false;
 		}
 	}
 
 	async function fetchHistory() {
 		const project = projectsStore.activeProject;
 		if (!project) return;
+		const id = targetId;
 		try {
 			const res = await scansApi.list(project.id, {
-				target_id: targetId,
+				target_id: id,
 				size: HISTORY_SIZE,
 				sort_by: 'started',
 				sort_dir: 'desc',
 				include_focused: true
 			});
+			if (id !== targetId) return;
 			history = res.items;
 			loaded('Runs');
 		} catch {
-			notLoadedNow('Runs');
+			if (id === targetId) notLoadedNow('Runs');
 		} finally {
-			historyLoaded = true;
+			if (id === targetId) historyLoaded = true;
 		}
 	}
 
 	async function fetchPrograms() {
 		const project = projectsStore.activeProject;
 		if (!project || !capabilitiesStore.has(Capability.BOUNTY_PROGRAMS)) return;
+		const id = targetId;
 		try {
-			programs = (await targetsApi.getPrograms(targetId, project.id)).items;
+			const items = (await targetsApi.getPrograms(id, project.id)).items;
+			if (id !== targetId) return;
+			programs = items;
 			loaded('Programs');
 		} catch {
-			notLoadedNow('Programs');
+			if (id === targetId) notLoadedNow('Programs');
 		}
 	}
 

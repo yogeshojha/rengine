@@ -16,10 +16,11 @@
 		auth.checkAuth();
 
 		function handleSessionExpired() {
+			const had = auth.isAuthenticated;
 			auth.clearSession();
 			const { pathname, search } = window.location;
 			if (pathname === ROUTES.login) return;
-			markSessionExpired();
+			if (had) markSessionExpired();
 			goto(ROUTES.loginThen(pathname + search));
 		}
 

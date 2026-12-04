@@ -139,14 +139,17 @@ def _changes(source: ReportSource) -> list[ChangeLine]:
         )
         if not added_total and not gone_total:
             continue
+        confirmed = source.absence_confirmed(dimension)
         lines.append(
             ChangeLine(
                 dimension=dimension,
                 added=added_total,
-                gone=gone_total,
+                gone=gone_total if confirmed else 0,
+                unconfirmed=0 if confirmed else gone_total,
                 baseline=source.has_baseline(dimension),
                 added_sample=added,
-                gone_sample=gone,
+                gone_sample=gone if confirmed else [],
+                unconfirmed_sample=[] if confirmed else gone,
             )
         )
     return lines

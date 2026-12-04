@@ -534,6 +534,20 @@ export function originLabel(v: VulnerabilityRead): string {
 	}
 }
 
+/** Mirrors VulnerabilityService.seeds: an HTTP finding's origin, else its host or address. */
+export function rescanSeed(v: Pick<VulnerabilityRead, 'matched_at' | 'host' | 'ip'>): string {
+	const at = v.matched_at || '';
+	if (/^https?:\/\//i.test(at)) {
+		try {
+			const url = new URL(at);
+			return `${url.protocol}//${url.host}`;
+		} catch {
+			// unreadable URL
+		}
+	}
+	return v.host || v.ip || '';
+}
+
 export function epssPercent(value: number | null | undefined): string | null {
 	if (value === null || value === undefined) return null;
 	return epssLabel(value);

@@ -131,6 +131,7 @@
 		compileVulnQuery,
 		emptyVulnQuery,
 		facetsAsRecord,
+		rescanSeed,
 		vulnActiveFacetCount,
 		vulnQueryChips,
 		DEFAULT_VULN_VIEW,
@@ -1287,7 +1288,14 @@
 		if (!active || !projectId) return;
 		void rechecks.loadSchema();
 		if (projectWide || !scanId) return;
-		untrack(() => rechecks.load(scanId, projectId));
+		const id = scanId;
+		untrack(() => rechecks.watch(id, projectId));
+		return () => rechecks.unwatch(id);
+	});
+
+	$effect(() => {
+		if (!active || !projectId || !projectWide) return;
+		return rechecks.watchRescans(projectId);
 	});
 
 	function pickedRows() {
@@ -1300,7 +1308,7 @@
 		const picks: SeedPick[] = [];
 		const seen: Record<string, true> = {};
 		for (const v of rows) {
-			const value = v.host || v.ip;
+			const value = rescanSeed(v);
 			if (!value) continue;
 			const key = `${value}:${v.scan_id ?? ''}`;
 			if (seen[key]) continue;

@@ -6,12 +6,15 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, select
+from sqlalchemy import cast, func, select
+from sqlalchemy.dialects.postgresql import JSONB
 
 from shared.definitions.compare import WATCHED_FIELDS, FieldKind, WatchedField
+from shared.definitions.endpoints import parse_url
+from shared.definitions.new_checks import NEW_CHECKS_KEY
 from shared.definitions.rescan import SeedKind
 from shared.definitions.surface import SurfaceDimension
-from shared.enums.scan import ScanActivityStatus, ScanScope
+from shared.enums.scan import ScanActivityStatus, ScanScope, ScanStatus
 from shared.logging import get_logger
 from shared.models.endpoint import Endpoint
 from shared.models.port import Port
@@ -21,6 +24,7 @@ from shared.models.subdomain import Subdomain
 from shared.models.vulnerability import Vulnerability
 from shared.utils.datetime import utc_now
 from shared.utils.text import counted
+from shared.utils.validation import validate_ip
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -30,6 +34,8 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 _RAN = (ScanActivityStatus.SUCCESS.value, ScanActivityStatus.PARTIAL.value)
+
+UNTESTED = "untested"
 
 _HOST_FIELDS: tuple[WatchedField, ...] = tuple(
     f
@@ -83,11 +89,41 @@ def _count_change(field: str, label: str, before: int, after: int) -> dict | Non
     return _change(field, label, before, after, "up" if after > before else "down")
 
 
+def seed_key(seed: dict) -> tuple[str, str] | None:
+    """The asset a seed is rechecked as, a URL counting for its host or address."""
+    kind = seed.get("kind")
+    value = (seed.get("value") or "").strip()
+    if not value:
+        return None
+    if kind == SeedKind.URL.value:
+        parsed = parse_url(value)
+        if parsed is None:
+            return None
+        if validate_ip(parsed.host):
+            return SeedKind.ADDRESS.value, parsed.host
+        return SeedKind.HOST.value, parsed.host
+    if kind in (SeedKind.HOST.value, SeedKind.ADDRESS.value):
+        return kind, value
+    return None
+
+
+def seed_keys(seeds: list[dict]) -> list[tuple[str, str]]:
+    keys = (seed_key(seed) for seed in seeds)
+    return list(dict.fromkeys(key for key in keys if key is not None))
+
+
 class _Differ:
-    def __init__(self, session: Session, scan_id: uuid.UUID, parent_id: uuid.UUID):
+    def __init__(
+        self,
+        session: Session,
+        scan_id: uuid.UUID,
+        parent_id: uuid.UUID,
+        follow_ups: list[uuid.UUID] | None = None,
+    ):
         self.session = session
         self.scan_id = scan_id
         self.parent_id = parent_id
+        self.findings_before = [parent_id, *(follow_ups or [])]
 
     def hosts(self, names: list[str]) -> dict[str, dict]:
         rows = self.session.execute(
@@ -122,16 +158,51 @@ class _Differ:
         if not values:
             return {}
         rows = self.session.execute(
-            select(Vulnerability.scan_id, column, Vulnerability.fingerprint).where(
-                Vulnerability.scan_id.in_([self.scan_id, self.parent_id]),
+            select(Vulnerability, column).where(
+                Vulnerability.scan_id.in_([self.scan_id, *self.findings_before]),
                 column.in_(values),
             )
         ).all()
         out: dict[str, dict[str, set]] = {}
-        for scan_id, key, fingerprint in rows:
-            side = "now" if scan_id == self.scan_id else "before"
-            out.setdefault(key, {"now": set(), "before": set()})[side].add(fingerprint)
+        earlier: list[tuple[str, Vulnerability]] = []
+        for vuln, key in rows:
+            side = "now" if vuln.scan_id == self.scan_id else "before"
+            sides = out.setdefault(
+                key, {"now": set(), "before": set(), "untested": set()}
+            )
+            sides[side].add(vuln.fingerprint)
+            if side == "before":
+                earlier.append((key, vuln))
+        missing = [
+            (key, vuln)
+            for key, vuln in earlier
+            if vuln.fingerprint not in out[key]["now"]
+        ]
+        tested = self._tested([vuln for _, vuln in missing])
+        for key, vuln in missing:
+            if vuln.fingerprint not in tested:
+                out[key]["untested"].add(vuln.fingerprint)
         return out
+
+    def _tested(self, vulns: list[Vulnerability]) -> set[str]:
+        """Fingerprints whose check this run sent to their host and finished."""
+        from shared.models.scan import Scan  # noqa: PLC0415
+        from shared.services.issue_tracking.sync import (  # noqa: PLC0415
+            _checked_again,
+            _scanned_hosts,
+            _selected_checks,
+            _stages_ran,
+        )
+
+        scan = self.session.get(Scan, self.scan_id)
+        if not vulns or scan is None:
+            return set()
+        ran = _stages_ran(self.session, scan)
+        if ran is None:
+            return set()
+        hosts = _scanned_hosts(self.session, scan, vulns)
+        selected = _selected_checks(self.session, scan, ran, vulns)
+        return {v.fingerprint for v in vulns if _checked_again(v, hosts, selected)}
 
     def endpoints(self, hosts: list[str]) -> dict[str, dict[str, int]]:
         if not hosts:
@@ -198,20 +269,28 @@ def _ports_change(sides: dict[str, set] | None) -> dict | None:
 def _findings_change(sides: dict[str, set] | None) -> dict | None:
     if not sides:
         return None
-    entry = _set_change("findings", "Findings", sides["before"], sides["now"])
-    if entry is not None:
-        entry["after"] = _finding_summary(sides)
+    untested = sides.get("untested", set())
+    before = sides["before"] - untested
+    entry = _set_change("findings", "Findings", before, sides["now"])
+    if entry is None and not untested:
+        return None
+    if entry is None:
+        entry = _change("findings", "Findings", None, None)
+        entry[UNTESTED] = True
+    entry["after"] = _finding_summary(before, sides["now"], len(untested))
     return entry
 
 
-def _finding_summary(sides: dict[str, set]) -> str:
-    gained = len(sides["now"] - sides["before"])
-    lost = len(sides["before"] - sides["now"])
+def _finding_summary(before: set, now: set, untested: int) -> str:
+    gained = len(now - before)
+    lost = len(before - now)
     parts = []
     if gained:
         parts.append(f"+{gained} new")
     if lost:
         parts.append(f"{lost} gone")
+    if untested:
+        parts.append(f"{untested} not tested")
     return " · ".join(parts)
 
 
@@ -285,20 +364,39 @@ def _ran_stages(session: Session, scan_id: uuid.UUID) -> set[str]:
     }
 
 
+def _follow_ups(session: Session, scan: Scan) -> list[uuid.UUID]:
+    """Completed new-checks runs nested under the parent run, started before this one."""
+    from shared.models.scan import Scan  # noqa: PLC0415
+
+    started = func.coalesce(Scan.started_at, Scan.created_at)
+    return list(
+        session.execute(
+            select(Scan.id).where(
+                Scan.parent_scan_id == scan.parent_scan_id,
+                Scan.id != scan.id,
+                Scan.scope == ScanScope.FOCUSED.value,
+                Scan.status == ScanStatus.COMPLETED.value,
+                cast(Scan.execution_config, JSONB).has_key(NEW_CHECKS_KEY),
+                started < scan.created_at,
+            )
+        ).scalars()
+    )
+
+
 def compute_rechecks(session: Session, scan: Scan) -> int:
     """Write one AssetRecheck per seeded asset."""
     if scan.scope != ScanScope.FOCUSED.value or scan.parent_scan_id is None:
         return 0
     config = scan.execution_config or {}
-    seeds = config.get("seed_assets") or []
-    if not seeds:
+    keys = seed_keys(config.get("seed_assets") or [])
+    if not keys:
         return 0
     dimension = config.get("_dimension") or SurfaceDimension.WEB_ASSETS.value
 
-    hosts = [s["value"] for s in seeds if s.get("kind") == SeedKind.HOST.value]
-    addresses = [s["value"] for s in seeds if s.get("kind") == SeedKind.ADDRESS.value]
+    hosts = [value for kind, value in keys if kind == SeedKind.HOST.value]
+    addresses = [value for kind, value in keys if kind == SeedKind.ADDRESS.value]
     lookups = _Lookups(
-        _Differ(session, scan.id, scan.parent_scan_id),
+        _Differ(session, scan.id, scan.parent_scan_id, _follow_ups(session, scan)),
         hosts,
         addresses,
         _ran_stages(session, scan.id),
@@ -314,7 +412,7 @@ def compute_rechecks(session: Session, scan: Scan) -> int:
             dimension=dimension,
             asset_kind=kind,
             asset_key=key,
-            changed=bool(changes),
+            changed=any(not change.get(UNTESTED) for change in changes),
             changes=changes,
             created_at=now,
         )

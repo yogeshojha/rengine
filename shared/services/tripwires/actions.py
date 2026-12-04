@@ -59,7 +59,8 @@ from shared.services.notification_sync import SyncNotificationPublisher
 from shared.services.proxy_resolve import scan_proxy_url
 from shared.services.scan_factory import build_scan_row
 from shared.services.scan_resolve import merge_engine_context
-from shared.services.scan_scope import census_only
+from shared.services.scan_scope import census_only, ran_stages
+from shared.services.target_seeds import in_target_sync
 from shared.services.tripwires.identity import identity, seed_kind_of
 from shared.utils.datetime import utc_now
 from shared.utils.text import counted
@@ -74,6 +75,7 @@ DAILY_LIMIT = f"Daily limit of {MAX_RUNS_PER_DAY} runs reached."
 NO_SEEDS = "No host or address to scan."
 NO_STAGES = "No stage to run."
 PASSIVE = "Every chosen stage is off at passive intensity."
+_SCAN_RESULT = "scan_result"
 
 
 def parse_actions(raw: list) -> list[TripwireAction]:
@@ -290,6 +292,8 @@ def start_run(
         if s in RESCANNABLE_STAGES
     ]
     target = session.get(Target, scan.target_id)
+    if target is not None and seeds:
+        seeds = in_target_sync(session, seeds, target)
     refused = (
         NO_SEEDS
         if not seeds or target is None
@@ -369,6 +373,13 @@ def start_run(
 # ---------- the run's result ----------
 
 
+def _settled(run: TripwireRun, scan: Scan) -> bool:
+    return any(
+        o.get("kind") == _SCAN_RESULT and o.get("scan_id") == str(scan.id)
+        for o in run.outcomes or []
+    )
+
+
 def settle_run(session: Session, scan: Scan) -> Outcome | None:
     """Record what a tripwire's focused run found on the check that started it."""
     marker = (scan.execution_config or {}).get(TRIPWIRE_KEY) or {}
@@ -376,9 +387,10 @@ def settle_run(session: Session, scan: Scan) -> Outcome | None:
         run_id = uuid.UUID(str(marker.get("run_id")))
     except (TypeError, ValueError):
         return None
-    run = session.get(TripwireRun, run_id)
+    run = session.get(TripwireRun, run_id, with_for_update=True, populate_existing=True)
     tripwire = session.get(Tripwire, run.tripwire_id) if run is not None else None
-    if run is None or tripwire is None:
+    if run is None or tripwire is None or _settled(run, scan):
+        session.commit()
         return None
     counts = dict(
         session.execute(
@@ -403,7 +415,7 @@ def settle_run(session: Session, scan: Scan) -> Outcome | None:
             listed if listed else "no findings"
         )
     outcome = Outcome(
-        kind="scan_result",
+        kind=_SCAN_RESULT,
         status=OutcomeStatus.FAILED.value if failed else OutcomeStatus.DONE.value,
         detail=detail,
         scan_id=scan.id,
@@ -546,6 +558,7 @@ def basis_scan(session: Session, target_id: uuid.UUID) -> Scan | None:
                 Scan.target_id == target_id,
                 census_only(),
                 Scan.status == ScanStatus.COMPLETED.value,
+                ran_stages(),
             )
             .order_by(func.coalesce(Scan.started_at, Scan.created_at).desc())
             .limit(1)

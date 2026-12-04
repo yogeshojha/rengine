@@ -31,6 +31,7 @@ from app.services.ask.service import (
     ASK_FAILED,
     DEFAULT_TITLE,
     NO_ANSWER,
+    THREAD_NOT_FOUND,
     _frame,
     _message_read,
     _title,
@@ -95,7 +96,6 @@ from shared.utils.text import strip_control
 
 logger = get_logger(__name__)
 
-THREAD_NOT_FOUND = "Thread not found."
 FIRST_SENTENCE = re.compile(r"^[^.!?\n]*(?:[.!?](?=\s|$)|(?=\n))")
 WORD = re.compile(r"[\w-]+")
 BLOCK_WORD = re.compile(r"^b\d{1,2}$")

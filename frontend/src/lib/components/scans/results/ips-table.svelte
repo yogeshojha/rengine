@@ -643,7 +643,14 @@
 		if (!active || !projectId) return;
 		void rechecks.loadSchema();
 		if (projectWide || !scanId) return;
-		untrack(() => rechecks.load(scanId, projectId));
+		const id = scanId;
+		untrack(() => rechecks.watch(id, projectId));
+		return () => rechecks.unwatch(id);
+	});
+
+	$effect(() => {
+		if (!active || !projectId || !projectWide) return;
+		return rechecks.watchRescans(projectId);
 	});
 
 	function pickOf(ip: string): SeedPick {

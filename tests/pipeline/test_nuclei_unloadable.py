@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import contextlib
 import zipfile
+from types import SimpleNamespace
 
 import pytest
 
@@ -16,7 +18,12 @@ from stages.vulnerability_scan.scanners.nuclei import (
     _unloaded,
     _unloaded_row,
 )
-from tools.nuclei.client import _drop_record
+from tools.nuclei.client import (
+    NucleiClient,
+    NucleiOptions,
+    _drop_record,
+    input_keys,
+)
 from tools.nuclei.parser import parse_finding
 
 pytestmark = pytest.mark.pipeline
@@ -100,6 +107,68 @@ def test_a_host_skipped_after_repeated_errors_is_a_drop() -> None:
 
 def test_an_unrelated_line_is_not_a_drop() -> None:
     assert _drop_record("[INF] Templates loaded for current scan: 6182") is None
+
+
+def _client(lines: list[str]) -> NucleiClient:
+    client = object.__new__(NucleiClient)
+    client.options = NucleiOptions()
+    client.recorder = None
+
+    @contextlib.contextmanager
+    def stream(targets, sink, timeout, should_stop=None):
+        for line in lines:
+            sink(line)
+        yield SimpleNamespace(
+            records=iter(()), stopped=False, return_code=0, timed_out=False, stderr=""
+        )
+
+    client._stream = stream
+    return client
+
+
+def _skipped(host: str) -> str:
+    return (
+        f"[INF] Skipped {host} from target list as found unresponsive "
+        'permanently: cause="connection refused"'
+    )
+
+
+def test_a_skip_on_a_port_the_batch_never_named_is_not_a_drop() -> None:
+    run = _client([_skipped("172.29.0.13:4040")]).scan(["http://172.29.0.13:3000"])
+    assert run.dropped == []
+
+
+def test_a_skip_of_an_input_is_a_drop() -> None:
+    run = _client([_skipped("172.29.0.13:3000"), _skipped("example.com:443")]).scan(
+        ["http://172.29.0.13:3000", "https://example.com/login?next=1"]
+    )
+    assert [d["host"] for d in run.dropped] == ["172.29.0.13:3000", "example.com:443"]
+
+
+def test_a_honeypot_named_by_its_bare_address_is_a_drop() -> None:
+    line = "[WRN] Potential honeypot detected: 10.0.0.1 (matched 37 distinct templates)"
+    run = _client([line]).scan(["https://10.0.0.1:8443"])
+    assert [d["host"] for d in run.dropped] == ["10.0.0.1"]
+
+
+def test_every_input_shape_has_the_names_nuclei_skips_it_by() -> None:
+    keys = input_keys(
+        [
+            "https://Example.com",
+            "http://[2001:db8::1]:8080/x",
+            "mail.example.com:465",
+            "name.example.com",
+        ]
+    )
+    assert {
+        "example.com:443",
+        "[2001:db8::1]:8080",
+        "mail.example.com:465",
+        "name.example.com",
+        "name.example.com:443",
+    } <= keys
+    assert "example.com:4040" not in keys
+    assert "mail.example.com:443" not in keys
 
 
 def _archive(path, entries: dict[str, str]):

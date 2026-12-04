@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import random
 import uuid
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
 
 from sqlalchemy import bindparam, delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -26,7 +26,7 @@ from shared.models.port import Port
 from shared.models.subdomain import Subdomain
 from shared.services import port_inventory, response_names, web_hygiene
 from shared.services.port_inventory import ServiceObservation
-from shared.services.scope_filter import matches_any
+from shared.services.scope_filter import addresses_excluded, ip_excluded, matches_any
 from shared.utils.datetime import utc_now
 from shared.utils.net import host_port
 from shared.utils.software import parse_banner
@@ -40,6 +40,7 @@ from stages.http_probe.config import (
     HttpProbeConfig,
 )
 from stages.subdomain.config import DNS_BATCH_SIZE, DNS_IDLE_TIMEOUT
+from stages.subdomain.noise import unobserved
 from stages.subdomain.parser import passes_included
 from tools.dnsx.client import DnsxClient, DnsxError
 from tools.httpx.client import HttpxClient, HttpxError
@@ -106,6 +107,40 @@ class _Mentions:
     rejected: int = 0
     skipped: int = 0
     unresolved: bool = False
+    ports_cut: int = 0
+    hosts_cut: int = 0
+
+
+@dataclass
+class _Targets:
+    queue: list[str] = field(default_factory=list)
+    over_cap: int = 0
+    ports_cut: int = 0
+    hosts_cut: int = 0
+    held: set[str] = field(default_factory=set)
+    held_ports: set[int] = field(default_factory=set)
+
+
+def _fingerprint(fields: dict) -> tuple:
+    return (fields.get("status_code"), fields.get("title"), fields.get("content_hash"))
+
+
+@dataclass
+class _Catchall:
+    """The wildcard's answer per scheme and port, read off a canary name."""
+
+    names: set[str]
+    answers: dict[tuple, tuple]
+    dropped: set[str] = field(default_factory=set)
+
+    def matches(self, fields: dict) -> bool:
+        if fields.get("host") not in self.names:
+            return False
+        answer = self.answers.get((fields.get("scheme"), fields.get("port")))
+        if answer is None or answer != _fingerprint(fields):
+            return False
+        self.dropped.add(fields.get("url") or "")
+        return True
 
 
 class HttpProbeStage(Stage):
@@ -126,7 +161,8 @@ class HttpProbeStage(Stage):
     def run(self) -> StageResult:
         self._check_abort()
         net = self.net_options()
-        targets, over_cap = self._build_targets()
+        plan = self._build_targets()
+        targets = plan.queue
         if not targets:
             return StageResult(counts={"http_assets": 0})
 
@@ -156,7 +192,8 @@ class HttpProbeStage(Stage):
                     yield from stream.records
                 stalled[0] = stalled[0] or stream.timed_out
 
-        count, rejected = self._persist(_chunked(targets))
+        catchall = self._catchall(plan, _chunked)
+        count, rejected = self._persist(_chunked(targets), drop=catchall.matches)
         mention = _Mentions()
         if self._follows_mentions():
             mention = self._follow_mentions(_chunked)
@@ -171,10 +208,16 @@ class HttpProbeStage(Stage):
             f"probed {len(targets)} host and port pairs, {count} answered HTTP"
         )
         warnings = []
-        if over_cap:
+        if plan.over_cap:
             warnings.append(
-                f"{over_cap:,} host and port pairs over the {_MAX_TARGETS:,} cap "
+                f"{plan.over_cap:,} host and port pairs over the {_MAX_TARGETS:,} cap "
                 "not probed."
+            )
+        ports_cut = plan.ports_cut + mention.ports_cut
+        if ports_cut:
+            warnings.append(
+                f"{ports_cut:,} ports on {plan.hosts_cut + mention.hosts_cut:,} hosts "
+                f"not probed. Limit is {MAX_PORTS_PER_HOST} ports per host."
             )
         if stalled[0]:
             warnings.append(
@@ -195,6 +238,7 @@ class HttpProbeStage(Stage):
                 "http_assets": count,
                 "web_services": services,
                 "mentioned_names": mention.added,
+                "wildcard_answers_dropped": len(catchall.dropped),
             },
             warnings=warnings,
             partial=bool(warnings),
@@ -249,13 +293,13 @@ class HttpProbeStage(Stage):
             out.added += len(live)
             if not live:
                 break
-            queue = list(
-                dict.fromkeys(
-                    host_port(name, port)
-                    for name in live
-                    for port in self._ports_for(answers[name]["ips"], port_map)
-                )
-            )
+            pairs: list[str] = []
+            for name in live:
+                ports, cut = self._ports_for(answers[name]["ips"], port_map)
+                pairs.extend(host_port(name, port) for port in ports)
+                out.ports_cut += cut
+                out.hosts_cut += bool(cut)
+            queue = list(dict.fromkeys(pairs))
             self.emit_progress(
                 f"probing {len(live):,} referenced hostnames, "
                 f"{len(queue):,} host and port pairs"
@@ -334,6 +378,7 @@ class HttpProbeStage(Stage):
             for name in sorted(answers)
             if name in fresh
         ]
+        excluded_ips = self.ctx.resolved.excluded_ips or []
         written: set[str] = set()
         for start in range(0, len(rows), _PERSIST_BATCH):
             statement = (
@@ -345,7 +390,11 @@ class HttpProbeStage(Stage):
             written.update(self.session.execute(statement).scalars())
         self.session.commit()
         return [
-            r["name"] for r in rows if r["name"] in written and not r["is_excluded"]
+            r["name"]
+            for r in rows
+            if r["name"] in written
+            and not r["is_excluded"]
+            and not addresses_excluded(r["resolved_ips"], excluded_ips)
         ]
 
     def _port_map(self) -> dict[str, set[int]]:
@@ -367,20 +416,33 @@ class HttpProbeStage(Stage):
             out.setdefault(ip, set()).add(number)
         return out
 
-    def _ports_for(self, ips: list[str], port_map: dict[str, set[int]]) -> list[int]:
+    def _ports_for(
+        self, ips: list[str], port_map: dict[str, set[int]]
+    ) -> tuple[list[int], int]:
+        """The ports to probe on a host, and how many the per-host limit cut."""
         ports = set(DEFAULT_WEB_PORTS)
         for ip in ips or []:
             ports |= port_map.get(ip, set())
         ordered = sorted(ports, key=lambda p: (p not in DEFAULT_WEB_PORTS, p))
-        return ordered[:MAX_PORTS_PER_HOST]
+        return ordered[:MAX_PORTS_PER_HOST], max(0, len(ordered) - MAX_PORTS_PER_HOST)
 
-    def _build_targets(self) -> tuple[list[str], int]:
+    def _build_targets(self) -> _Targets:
         target_type = self.ctx.target_type
         if target_type == TargetType.URL.value:
-            return [self.ctx.target_value.strip()], 0
+            return _Targets(queue=[self.ctx.target_value.strip()])
 
         port_map = self._port_map()
+        excluded = self.ctx.resolved.excluded_ips or []
+        out = _Targets()
         targets: list[str] = []
+
+        def _add(host: str, ips: list[str]) -> list[int]:
+            ports, cut = self._ports_for(ips, port_map)
+            targets.extend(host_port(host, port) for port in ports)
+            out.ports_cut += cut
+            out.hosts_cut += bool(cut)
+            return ports
+
         if target_type == TargetType.DOMAIN.value:
             rows = self.session.execute(
                 select(
@@ -388,33 +450,34 @@ class HttpProbeStage(Stage):
                     Subdomain.is_wildcard,
                     Subdomain.is_active,
                     Subdomain.resolved_ips,
+                    Subdomain.sources,
                 ).where(
                     Subdomain.scan_id == self.ctx.scan_id,
                     Subdomain.is_excluded.is_(False),
                 )
             ).all()
-            for name, is_wildcard, is_active, resolved_ips in rows:
-                if is_wildcard or not is_active:
+            for name, is_wildcard, is_active, resolved_ips, sources in rows:
+                if not is_active or addresses_excluded(resolved_ips or [], excluded):
                     continue
-                targets.extend(
-                    host_port(name, port)
-                    for port in self._ports_for(resolved_ips or [], port_map)
-                )
+                ports = _add(name, resolved_ips or [])
+                if is_wildcard and unobserved(sources):
+                    out.held.add(name)
+                    out.held_ports.update(ports)
         elif target_type in IP_TARGETS:
-            ips = (
-                self.session.execute(
-                    select(IpAddress.ip).where(IpAddress.scan_id == self.ctx.scan_id)
+            rows = self.session.execute(
+                select(IpAddress.ip, IpAddress.is_alive).where(
+                    IpAddress.scan_id == self.ctx.scan_id
                 )
-                .scalars()
-                .all()
-            )
-            for ip in dict.fromkeys(ips):
-                targets.extend(
-                    host_port(ip, port) for port in self._ports_for([ip], port_map)
-                )
+            ).all()
+            for ip, is_alive in rows:
+                if is_alive is False or ip_excluded(ip, excluded):
+                    continue
+                _add(ip, [ip])
         unique = list(dict.fromkeys(targets))
         random.Random(_SHUFFLE_SEED).shuffle(unique)  # noqa: S311
-        return unique[:_MAX_TARGETS], max(0, len(unique) - _MAX_TARGETS)
+        out.queue = unique[:_MAX_TARGETS]
+        out.over_cap = max(0, len(unique) - _MAX_TARGETS)
+        return out
 
     def _record_services(self) -> int:
         """Fold every live HTTP response back onto its port."""
@@ -469,8 +532,26 @@ class HttpProbeStage(Stage):
         ).all()
         return {name: list(ips or []) for name, ips in rows}
 
+    def _catchall(self, plan: _Targets, probe) -> _Catchall:
+        """Probe a random name under the target on the ports of the wildcard names."""
+        out = _Catchall(names=set(plan.held), answers={})
+        if not plan.held:
+            return out
+        canary = f"{uuid.uuid4().hex[:16]}.{self.ctx.target_value.strip().lower()}"
+        pairs = [host_port(canary, port) for port in sorted(plan.held_ports)]
+        for record in probe(pairs):
+            fields = parse_httpx_record(record)
+            if fields.get("host") == canary:
+                key = (fields.get("scheme"), fields.get("port"))
+                out.answers.setdefault(key, _fingerprint(fields))
+        return out
+
     def _persist(
-        self, records: Iterable[dict], *, clear: bool = True
+        self,
+        records: Iterable[dict],
+        *,
+        clear: bool = True,
+        drop: Callable[[dict], bool] | None = None,
     ) -> tuple[int, int]:
         """Store every answer as it lands."""
         now = utc_now()
@@ -511,7 +592,7 @@ class HttpProbeStage(Stage):
         for record in records:
             fields = parse_httpx_record(record)
             url = fields.get("url")
-            if not url or url in seen:
+            if not url or url in seen or (drop is not None and drop(fields)):
                 continue
             seen.add(url)
             if fields.get("asn") is None and fields.get("ip") in ip_asn:
@@ -599,8 +680,8 @@ class HttpProbeStage(Stage):
             asset = primary.get(sub.name)
             if asset is None:
                 continue
-            for column, field in _DENORM_FIELDS.items():
-                value = getattr(asset, field)
+            for column, attr in _DENORM_FIELDS.items():
+                value = getattr(asset, attr)
                 setattr(sub, column, list(value or []) if column == "tech" else value)
             self.session.add(sub)
         self.session.commit()

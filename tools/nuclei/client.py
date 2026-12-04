@@ -9,13 +9,16 @@ import re
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from shared.definitions.oast import EVICTION_SLACK
+from shared.definitions.ports import SCHEME_PORTS
 from shared.logging import get_logger
-from shared.services.scan_resolve import redact_command
+from shared.services.scan_resolve import held_secrets, redact_recorded
+from shared.utils.net import bracketed, host_port, split_host_port, url_port
 from tools.nuclei.parser import Finding, parse_finding
 from tools.runner import CLIToolRunner, ToolNotFoundError
 from tools.runner.abort import StageAbortedError
@@ -115,6 +118,29 @@ def _drop_record(line: str) -> dict | None:
     if reason is None:
         reason = f"unresponsive {dropped.group('count')} times in a row"
     return {"host": dropped.group("host"), "reason": reason.strip()[:200]}
+
+
+def input_keys(targets: Iterable[str]) -> set[str]:
+    """Every name nuclei can give these inputs when it skips or flags one."""
+    keys: set[str] = set()
+    for target in targets:
+        value = target.strip()
+        if "://" in value:
+            try:
+                parts = urlsplit(value)
+            except ValueError:
+                continue
+            host = parts.hostname or ""
+            ports = [url_port(parts) or SCHEME_PORTS.get(parts.scheme)]
+        else:
+            host, port = split_host_port(value)
+            ports = [port] if port else list(SCHEME_PORTS.values())
+        if not host:
+            continue
+        host = host.lower()
+        keys.update({host, bracketed(host)})
+        keys.update(host_port(host, port) for port in ports if port)
+    return keys
 
 
 def _settle_run(run: NucleiRun, outcome, timeout: int, max_minutes: int) -> None:
@@ -376,7 +402,7 @@ class NucleiClient:
             args += ["-store-resp", "-store-resp-dir", opt.store_resp_dir]
         return args
 
-    def scan(
+    def scan(  # noqa: PLR0915
         self,
         targets: list[str],
         *,
@@ -394,6 +420,7 @@ class NucleiClient:
         stats = NucleiStats()
         dropped: list[dict] = []
         seen_drops: set[str] = set()
+        own = input_keys(targets)
 
         def _stderr(line: str) -> None:
             clean = _ANSI.sub("", line).strip()
@@ -407,7 +434,12 @@ class NucleiClient:
             if len(dropped) >= MAX_DROPPED:
                 return
             record = _drop_record(clean)
-            if record is None or record["host"] in seen_drops:
+            # a check that dials its own port names an address outside the input
+            if (
+                record is None
+                or record["host"] in seen_drops
+                or record["host"].lower() not in own
+            ):
                 return
             seen_drops.add(record["host"])
             dropped.append(record)
@@ -461,10 +493,11 @@ class NucleiClient:
         )
 
     def _command(self, targets: list[str]) -> str:
-        return redact_command(
-            " ".join(
-                [NUCLEI_BINARY, "-list", f"<{len(targets)} targets>", *self.args()]
-            )
+        command = " ".join(
+            [NUCLEI_BINARY, "-list", f"<{len(targets)} targets>", *self.args()]
+        )
+        return redact_recorded(
+            command, held_secrets((self.options.headers or {}).values())
         )
 
     @staticmethod

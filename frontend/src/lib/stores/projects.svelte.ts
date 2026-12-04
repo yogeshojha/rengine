@@ -60,7 +60,9 @@ function createProjectsStore() {
 					if (restoredProject) {
 						activeProject = restoredProject;
 					} else {
-						activeProject = projects.length > 0 ? projects[0] : null;
+						forgetStoredSlug();
+						activeProject = null;
+						if (projects.length > 0) this.setActiveProject(projects[0]);
 					}
 				} else if (projects.length > 0) {
 					activeProject = projects[0];

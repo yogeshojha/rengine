@@ -26,6 +26,10 @@ from shared.models.proxy import ProxyEndpoint
 from shared.models.scan_context import AuthHeader, ScanContextUpdate
 from shared.models.scan_engine import ScanEngineCreate, ScanEngineUpdate
 from shared.services.api_key.async_api_key import APIKeyService
+from shared.services.credential_access import (
+    engine_carries_credentials,
+    plain_tool_options,
+)
 from shared.services.issue_tracking.body import mask_secrets
 from shared.services.scan_resolve import (
     MASK,
@@ -198,6 +202,7 @@ def test_tool_options_never_survive_in_the_stored_document():
     "args",
     [
         f"-var apikey={CANARY}",
+        f"-V apikey={CANARY}",
         f"--header=Authorization:{CANARY}",
         f'-header="X-Auth: {CANARY}"',
         f"-auth {CANARY}",
@@ -212,6 +217,19 @@ def test_every_credential_spelling_is_redacted_and_round_trips(args):
     shown = _mask_tool_options(stored, superuser=True)
     assert CANARY not in shown["nuclei"]
     assert _unmask_tool_options(shown, stored) == stored
+
+
+def test_the_short_var_flag_is_a_credential_and_verbose_is_not():
+    args = f"-V api_token={CANARY} -v -tags cve"
+    shown = redact_command(f"nuclei {args}")
+    assert shown == f"nuclei -V api_token={MASK} -v -tags cve"
+    assert CANARY in run_secrets(_config(tool_options={"nuclei": args}))
+    engine = SimpleNamespace(
+        id=uuid.uuid4(), global_headers=[], tool_options={"nuclei": args}
+    )
+    assert engine_carries_credentials(engine)
+    assert plain_tool_options({"nuclei": args, "httpx": "-v"}) == {"httpx": "-v"}
+    assert redact_command("nuclei -v -tags cve") == "nuclei -v -tags cve"
 
 
 @pytest.mark.parametrize(

@@ -31,6 +31,11 @@ export const previousPage = {
 		}
 	},
 
+	/** Whether a navigation from pathname lands on the page that pathname was opened from. */
+	returns(pathname: string, href: string): boolean {
+		return this.of(pathname)?.href === href;
+	},
+
 	of(pathname: string): Crumb | undefined {
 		const crumb = entries[pathname];
 		const href = localPath(crumb?.href);

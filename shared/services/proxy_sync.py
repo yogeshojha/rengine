@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import uuid
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from sqlalchemy import cast, func, select, update
 from sqlalchemy.dialects.postgresql import JSONB
@@ -29,13 +29,27 @@ from shared.utils.text import counted
 from shared.utils.validation import normalize_domain
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from sqlalchemy.orm import Session
     from sqlmodel import SQLModel
 
 _DIMENSION = SurfaceDimension.ENDPOINTS.value
 
 
-def holds(target: Target, host: str) -> bool:
+class Holding(Protocol):
+    @property
+    def id(self) -> uuid.UUID: ...
+    @property
+    def target_value(self) -> str: ...
+    @property
+    def target_type(self) -> TargetType: ...
+
+
+HOLDING_COLUMNS = (Target.id, Target.target_value, Target.target_type)
+
+
+def holds(target: Holding, host: str) -> bool:
     """The host is a name under the target, its URL host or an address it covers."""
     name = (host or "").strip().lower().rstrip(".")
     kind = target.target_type.value
@@ -52,6 +66,24 @@ def holds(target: Target, host: str) -> bool:
         apex = normalize_domain(target.target_value)
         return bool(apex) and (name == apex or name.endswith(f".{apex}"))
     return False
+
+
+def _specificity(target: Holding) -> tuple[int, int]:
+    kind = target.target_type.value
+    if kind in (TargetType.URL.value, TargetType.IP.value):
+        return (2, 0)
+    if kind == TargetType.DOMAIN.value:
+        return (1, len(normalize_domain(target.target_value) or ""))
+    try:
+        return (0, ipaddress.ip_network(target.target_value, strict=False).prefixlen)
+    except ValueError:
+        return (0, 0)
+
+
+def holder[T: Holding](targets: Iterable[T], host: str) -> T | None:
+    """The most specific target that holds the host."""
+    held = [t for t in targets if holds(t, host)]
+    return max(held, key=_specificity) if held else None
 
 
 def _started():

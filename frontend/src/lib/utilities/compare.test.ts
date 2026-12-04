@@ -64,6 +64,12 @@ describe('eligibility', () => {
 		});
 	});
 
+	it('refuses a baseline that ran no stages', () => {
+		const older = scan({ id: 'older', started_at: '2026-09-10T08:00:00Z', staged: false });
+		const newer = scan({ id: 'newer', started_at: '2026-09-10T12:00:00Z', staged: true });
+		expect(eligibility([newer, older])).toMatchObject({ ok: false, reason: REFUSAL.NO_STAGES });
+	});
+
 	it('accepts two finished full runs of one target, oldest as baseline', () => {
 		const older = scan({ id: 'older', started_at: '2026-09-10T08:00:00Z' });
 		const newer = scan({ id: 'newer', started_at: '2026-09-10T12:00:00Z' });

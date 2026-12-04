@@ -15,6 +15,7 @@ from sqlalchemy import (
     and_,
     case,
     cast,
+    exists,
     false,
     func,
     literal,
@@ -62,7 +63,7 @@ from shared.definitions.surface import (
     SURFACE_ORDER,
     SurfaceDimension,
 )
-from shared.definitions.vulnerabilities import SEVERITY_ORDER, Severity
+from shared.definitions.vulnerabilities import SEVERITY_ORDER, Scanner, Severity
 from shared.enums.scan import (
     SCAN_OPEN_STATUSES,
     ScanActivityStatus,
@@ -106,6 +107,30 @@ SIGNAL_BY_RANK: dict[int, str] = {v: k for k, v in SIGNAL_RANK.items()}
 SENSITIVE = tuple(SENSITIVE_PORTS)
 LIST_PREVIEW = 4
 COVERAGE_TOLERANCE = 0.2
+VULNS = SurfaceDimension.VULNERABILITIES.value
+
+
+def _staged():
+    """The run recorded at least one stage."""
+    return exists(select(1).where(ScanActivity.scan_id == Scan.id))
+
+
+@lru_cache(maxsize=64)
+def _deciding(dimension: str, target_type: str | None) -> frozenset[str]:
+    """Covering stages that apply to the target type, else its producers that do."""
+    known = stage_by_name()
+
+    def applying(names: frozenset[str]) -> frozenset[str]:
+        return frozenset(
+            name
+            for name in names
+            if target_type is None
+            or name not in known
+            or target_type in known[name].applies_to
+        )
+
+    covering = applying(covering_stages()[dimension])
+    return covering or applying(producing_stages()[dimension])
 
 
 @dataclass(frozen=True)
@@ -227,6 +252,10 @@ def _list_delta(before, after) -> tuple[str | None, str | None, str]:
     return None, " · ".join(parts), tone
 
 
+def _target_type(scan: Scan) -> str | None:
+    return (scan.execution_config or {}).get("target_type") or None
+
+
 def _started_at(scan: Scan) -> datetime | None:
     return scan.started_at or scan.created_at
 
@@ -269,8 +298,8 @@ def _columns(spec: DimSpec) -> tuple[str, ...]:
         for name in group:
             if name not in names and hasattr(spec.model, name):
                 names.append(name)
-    if spec.dimension == SurfaceDimension.VULNERABILITIES.value:
-        names.extend(f for f in INTEL_FIELDS if f not in names)
+    if spec.dimension == VULNS:
+        names.extend(f for f in (*INTEL_FIELDS, "scanner") if f not in names)
     return tuple(names)
 
 
@@ -756,12 +785,16 @@ class ScanCompareService:
         )
         runs = list(result.scalars().all())
         activities = await self._activities([r.id for r in runs])
-        counts = await self._measured_counts([r.id for r in runs])
+        counts, covering = await self._measured_counts([r.id for r in runs])
         census = scan.scope == ScanScope.FULL.value
 
         return [
             self._comparable_read(
-                run, activities, self._refusal(scan, run, census), counts
+                run,
+                activities,
+                self._refusal(scan, run, census, staged=bool(activities.get(run.id))),
+                counts,
+                covering,
             )
             for run in runs
         ]
@@ -790,8 +823,11 @@ class ScanCompareService:
                 ),
             )
         baseline = await self._scan(baseline_id, project_id)
+        staged = await self.session.scalar(
+            select(exists().where(ScanActivity.scan_id == baseline.id))
+        )
         refusal = self._refusal(
-            current, baseline, current.scope == ScanScope.FULL.value
+            current, baseline, current.scope == ScanScope.FULL.value, staged=staged
         )
         if refusal:
             raise HTTPException(
@@ -812,6 +848,7 @@ class ScanCompareService:
                 Scan.scope == current.scope,
                 Scan.status.not_in(SCAN_OPEN_STATUSES),
                 started < func.coalesce(current.started_at, current.created_at),
+                _staged(),
             )
             .order_by(started.desc())
             .limit(1)
@@ -824,7 +861,9 @@ class ScanCompareService:
             )
         return scan.id
 
-    def _refusal(self, scan: Scan, other: Scan, census: bool) -> str:
+    def _refusal(
+        self, scan: Scan, other: Scan, census: bool, *, staged: bool = True
+    ) -> str:
         if other.target_id != scan.target_id:
             return REFUSAL_REASON[Refusal.DIFFERENT_TARGET.value]
         if other.status in SCAN_OPEN_STATUSES:
@@ -833,6 +872,8 @@ class ScanCompareService:
             return REFUSAL_REASON[Refusal.FOCUSED_AGAINST_FULL.value]
         if not census and other.scope == ScanScope.FULL.value:
             return REFUSAL_REASON[Refusal.FULL_AGAINST_FOCUSED.value]
+        if not staged:
+            return REFUSAL_REASON[Refusal.NO_STAGES.value]
         return ""
 
     # ---------- per-dimension delta ----------
@@ -855,9 +896,13 @@ class ScanCompareService:
         differs = _differs(a, b, watched)
 
         intel = false()
-        if dimension == SurfaceDimension.VULNERABILITIES.value:
+        held_a = or_(both, gone)
+        held_b = or_(both, appeared)
+        if dimension == VULNS:
             names = [f for f in INTEL_FIELDS if hasattr(spec.model, f)]
             intel = _differs(a, b, names)
+            held_a = and_(held_a, a.c.scanner != Scanner.RENGINE.value)
+            held_b = and_(held_b, b.c.scanner != Scanner.RENGINE.value)
 
         row = (
             await self.session.execute(
@@ -867,11 +912,15 @@ class ScanCompareService:
                     func.count().filter(and_(both, differs)),
                     func.count().filter(and_(both, not_(differs))),
                     func.count().filter(and_(both, not_(differs), intel)),
+                    func.count().filter(held_a),
+                    func.count().filter(held_b),
                 ).select_from(joined)
             )
         ).one()
 
-        appeared_n, gone_n, changed_n, unchanged_n, intel_n = (int(v or 0) for v in row)
+        appeared_n, gone_n, changed_n, unchanged_n, intel_n, covering_a, covering_b = (
+            int(v or 0) for v in row
+        )
         rows_baseline = changed_n + unchanged_n + gone_n
         rows_current = changed_n + unchanged_n + appeared_n
         verdict = await self._verdict(
@@ -881,8 +930,8 @@ class ScanCompareService:
             activities,
             settings,
             gone_n,
-            rows_baseline,
-            rows_current,
+            covering_a,
+            covering_b,
         )
         delta = DimensionDelta(
             dimension=dimension,
@@ -923,12 +972,15 @@ class ScanCompareService:
         if not ids:
             return {}
         result = await self.session.execute(
-            select(ScanActivity.scan_id, ScanActivity.name, ScanActivity.status).where(
-                ScanActivity.scan_id.in_(ids)
-            )
+            select(ScanActivity.scan_id, ScanActivity.name, ScanActivity.status)
+            .where(ScanActivity.scan_id.in_(ids))
+            .order_by(ScanActivity.created_at)
         )
+        skipped = ScanActivityStatus.SKIPPED.value
         out: dict[UUID, dict[str, str]] = defaultdict(dict)
         for scan_id, name, state in result.all():
+            if state == skipped and out[scan_id].get(name, skipped) != skipped:
+                continue
             out[scan_id][name] = state
         return out
 
@@ -942,9 +994,14 @@ class ScanCompareService:
     def _clean(
         self, dimension: str, scan: Scan, activities: dict[UUID, dict[str, str]]
     ) -> bool:
-        names = covering_stages()[dimension]
         ran = activities.get(scan.id, {})
-        return any(ran.get(name) == CLEAN for name in names)
+        skipped = ScanActivityStatus.SKIPPED.value
+        states = [
+            ran[name]
+            for name in _deciding(dimension, _target_type(scan))
+            if ran.get(name) not in (None, skipped)
+        ]
+        return bool(states) and all(state == CLEAN for state in states)
 
     def _partial(
         self, dimension: str, scan: Scan, activities: dict[UUID, dict[str, str]]
@@ -952,7 +1009,7 @@ class ScanCompareService:
         ran = activities.get(scan.id, {})
         return sorted(
             name
-            for name in covering_stages()[dimension]
+            for name in _deciding(dimension, _target_type(scan))
             if ran.get(name) == ScanActivityStatus.PARTIAL.value
         )
 
@@ -964,12 +1021,12 @@ class ScanCompareService:
         activities: dict[UUID, dict[str, str]],
         settings: list[SettingDiff],
         gone: int,
-        rows_baseline: int,
-        rows_current: int,
+        covering_baseline: int,
+        covering_current: int,
     ) -> DimensionVerdict:
         # measured rows, not the rollup columns
-        covered_a = self._ran(dimension, baseline, activities) or rows_baseline > 0
-        covered_b = self._ran(dimension, current, activities) or rows_current > 0
+        covered_a = self._ran(dimension, baseline, activities) or covering_baseline > 0
+        covered_b = self._ran(dimension, current, activities) or covering_current > 0
         verdict = DimensionVerdict(
             dimension=dimension,
             covered_baseline=bool(covered_a),
@@ -1152,6 +1209,7 @@ class ScanCompareService:
                 Scan.status.not_in(SCAN_OPEN_STATUSES),
                 started > low,
                 started < high,
+                _staged(),
             )
         )
         return int(counted or 0)
@@ -1176,6 +1234,7 @@ class ScanCompareService:
                 Scan.id.not_in([baseline.id, current.id]),
                 Scan.status == ScanStatus.COMPLETED.value,
                 started < cutoff,
+                _staged(),
             )
             .order_by(started.desc())
             .limit(MAX_COMPARABLE_RUNS)
@@ -1186,8 +1245,8 @@ class ScanCompareService:
             if self._setting_diff(row, current, titles)[0]:
                 continue
             ran = await self._activities([row.id])
-            counts = await self._measured_counts([row.id])
-            return self._comparable_read(row, ran, "", counts)
+            counts, covering = await self._measured_counts([row.id])
+            return self._comparable_read(row, ran, "", counts, covering)
         return None
 
     def _setting_diff(
@@ -1316,26 +1375,34 @@ class ScanCompareService:
 
     async def _measured_counts(
         self, scan_ids: list[UUID]
-    ) -> dict[UUID, dict[str, int]]:
-        """Rows each run wrote, never the rollup columns."""
+    ) -> tuple[dict[UUID, dict[str, int]], set[UUID]]:
+        """Rows each run wrote, and the runs whose findings cover vulnerabilities."""
         out: dict[UUID, dict[str, int]] = {sid: {} for sid in scan_ids}
+        covering: set[UUID] = set()
         if not scan_ids:
-            return out
+            return out, covering
         for dimension, spec in SPECS.items():
             if dimension in scan_deltas.FIRST_SEEN:
                 held = await stored_deltas.held(self.session, dimension, scan_ids)
                 for scan_id, total in held.items():
                     out.setdefault(scan_id, {})[dimension] = total
                 continue
-            query = select(spec.model.scan_id, func.count()).where(
+            scanned = (
+                func.count().filter(spec.model.scanner != Scanner.RENGINE.value)
+                if dimension == VULNS
+                else func.count()
+            )
+            query = select(spec.model.scan_id, func.count(), scanned).where(
                 spec.model.scan_id.in_(scan_ids)
             )
-            if spec.dimension == SurfaceDimension.VULNERABILITIES.value:
+            if dimension == VULNS:
                 query = query.where(not_(vuln_suppressed(scan_ids)))
             rows = await self.session.execute(query.group_by(spec.model.scan_id))
-            for scan_id, total in rows.all():
+            for scan_id, total, found in rows.all():
                 out.setdefault(scan_id, {})[dimension] = int(total)
-        return out
+                if dimension == VULNS and found:
+                    covering.add(scan_id)
+        return out, covering
 
     def _comparable_read(
         self,
@@ -1343,8 +1410,13 @@ class ScanCompareService:
         activities: dict[UUID, dict[str, str]],
         reason: str,
         measured: dict[UUID, dict[str, int]],
+        covering: set[UUID],
     ) -> ComparableRun:
         counts = {key: measured.get(run.id, {}).get(key, 0) for key in SURFACE_ORDER}
+
+        def rows(key: str) -> bool:
+            return run.id in covering if key == VULNS else bool(counts.get(key))
+
         return ComparableRun(
             scan_id=run.id,
             engine_name=run.engine_name,
@@ -1356,7 +1428,7 @@ class ScanCompareService:
             dimensions=[
                 key
                 for key in SURFACE_ORDER
-                if self._ran(key, run, activities) or counts.get(key)
+                if self._ran(key, run, activities) or rows(key)
             ],
             comparable=reason == "",
             reason=reason,

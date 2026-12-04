@@ -4,9 +4,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 from sqlalchemy import select
 
-from shared.definitions.scan_surface import SWEEP_REQUEST_CAP, Tier
-from shared.definitions.vulnerabilities import Protocol
-from shared.models.vuln_template import TemplateSelection, VulnTemplate
+from shared.definitions.scan_surface import Tier
+from shared.models.vuln_template import VulnTemplate
 from shared.services.scan_surface import (
     SurfaceItem,
     SurfacePlan,
@@ -14,9 +13,14 @@ from shared.services.scan_surface import (
     by_origin,
     chunk,
     cost,
+    wants_callback,
 )
-from shared.services.scan_surface.tiers import requests_of
-from shared.services.vuln_templates import dast_predicate, selection_predicate
+from shared.services.vuln_templates import (
+    dast_predicate,
+    exposure_selection,
+    selection_predicate,
+    under_base,
+)
 from stages.vulnerability_scan.scanners.base import ScannerResult
 from stages.vulnerability_scan.scanners.nuclei import (
     WAF_RATE_DIVISOR,
@@ -27,10 +31,9 @@ from stages.vulnerability_scan.scanners.nuclei import (
     _resolve,
 )
 
-_EXPOSURE_SET = "exposure"
 _REQUESTS_PER_INVOCATION = 100
+_CALLBACK_REQUESTS = 2000
 FUZZ_PARAM_FREQUENCY = 10
-_BASE_URL = "{{BaseURL}}"
 
 
 def dast_templates(session, cfg) -> list[VulnTemplate]:
@@ -41,19 +44,11 @@ def dast_templates(session, cfg) -> list[VulnTemplate]:
 
 def exposure_templates(session, cfg) -> list[VulnTemplate]:
     """Exposure checks that probe a path under the input, the ones a directory changes."""
-    selection = TemplateSelection(
-        severities=list(cfg.severities), template_sets=[_EXPOSURE_SET], headless=False
-    )
+    selection = exposure_selection(cfg.severities)
     rows = session.execute(
         select(VulnTemplate).where(selection_predicate(selection))
     ).scalars()
-    return [
-        row
-        for row in rows
-        if row.protocol == Protocol.HTTP.value
-        and requests_of(row) <= SWEEP_REQUEST_CAP
-        and any(p != _BASE_URL and p.startswith(_BASE_URL) for p in row.paths or [])
-    ]
+    return [row for row in rows if under_base(row)]
 
 
 class NucleiDastScanner(NucleiScanner):
@@ -70,26 +65,44 @@ class NucleiDastScanner(NucleiScanner):
         if not (plan.requests or plan.bases):
             return self.skipped("This scan found no request to fuzz.")
 
-        fuzz = _resolve(dast_templates(ctx.session, ctx.cfg))
-        exposure = (
-            _resolve(exposure_templates(ctx.session, ctx.cfg))
-            if plan.bases
-            else _resolve([])
+        fuzz_rows, unheard = self._selectable(dast_templates(ctx.session, ctx.cfg))
+        exposure_rows: list = []
+        if plan.bases:
+            exposure_rows, skipped = self._selectable(
+                exposure_templates(ctx.session, ctx.cfg)
+            )
+            unheard += skipped
+        fuzz = _resolve(fuzz_rows)
+        exposure = _resolve(exposure_rows)
+        lanes = (
+            self._schedule_requests(plan, fuzz, exposure)
+            if fuzz.paths or exposure.paths
+            else {}
         )
-        if not fuzz.paths and not exposure.paths:
-            return self.skipped("No fuzzing check in the library matches this plan.")
-
-        lanes = self._schedule_requests(plan, fuzz, exposure)
         if not any(lanes.values()):
+            if unheard and not fuzz_rows and not exposure_rows:
+                return self.skipped(
+                    f"Every check in the selection needs a callback. {self._off_reason()}"
+                )
+            if not fuzz.paths and not exposure.paths:
+                return self.skipped(
+                    "No fuzzing check in the library matches this plan."
+                )
             return self.skipped("No fuzzing check applies to what this scan found.")
 
         result = ScannerResult()
-        self._deadline = _deadline(ctx.cfg.max_minutes)
+        self._deadline = (
+            ctx.deadline if ctx.deadline is not None else _deadline(ctx.cfg.max_minutes)
+        )
+        self._fuzzing = set(fuzz.files(fuzz.rows))
         library = fuzz if fuzz.paths else exposure
         library.rows = [*fuzz.rows, *exposure.rows]
         library.paths = {**fuzz.paths, **exposure.paths}
         self._run_lanes(lanes, library, result)
         self._replay(plan, library, result)
+        self._note_callbacks(result.coverage)
+        if unheard:
+            result.coverage.append(self._unheard_row(unheard))
         return result
 
     def _schedule_requests(
@@ -104,37 +117,53 @@ class NucleiDastScanner(NucleiScanner):
             job.batch = counter[job.lane]
             lanes.setdefault(job.lane, []).append(job)
 
-        if fuzz.paths and plan.requests:
-            files = fuzz.files(fuzz.rows)
-            for lane, wanted in _by_lane(plan.requests, WAF_RATE_DIVISOR).items():
-                grouped: list[SurfaceItem] = [i for g in by_origin(wanted) for i in g]
-                for items in chunk(grouped, _REQUESTS_PER_INVOCATION):
-                    _push(
-                        Job(
-                            tier=Tier.DAST.value,
-                            lane=lane,
-                            batch=0,
-                            items=items,
-                            templates=files,
-                            rate=rates[lane],
-                            dast=True,
-                        )
+        def _jobs(tier, groups, files, *, dast=False, oast=False) -> None:
+            for lane, items in groups:
+                _push(
+                    Job(
+                        tier=tier,
+                        lane=lane,
+                        batch=0,
+                        items=items,
+                        templates=files,
+                        rate=rates[lane],
+                        dast=dast,
+                        oast=oast,
                     )
-        if exposure.paths and plan.bases:
-            files = exposure.files(exposure.rows)
-            per_host = cost(exposure.rows)
-            for lane, wanted in _by_lane(plan.bases, WAF_RATE_DIVISOR).items():
-                for items in batches(wanted, per_host, rates[lane]):
-                    _push(
-                        Job(
-                            tier=Tier.BASES.value,
-                            lane=lane,
-                            batch=0,
-                            items=items,
-                            templates=files,
-                            rate=rates[lane],
-                        )
-                    )
+                )
+
+        fuzz_plain, fuzz_called = _by_callback(fuzz.rows)
+        exposure_plain, exposure_called = _by_callback(exposure.rows)
+        requests = {
+            lane: [i for g in by_origin(wanted) for i in g]
+            for lane, wanted in _by_lane(plan.requests, WAF_RATE_DIVISOR).items()
+        }
+        bases = _by_lane(plan.bases, WAF_RATE_DIVISOR)
+
+        if files := fuzz.files(fuzz_plain):
+            groups = [
+                (lane, items)
+                for lane, wanted in requests.items()
+                for items in chunk(wanted, _REQUESTS_PER_INVOCATION)
+            ]
+            _jobs(Tier.DAST.value, groups, files, dast=True)
+        if files := exposure.files(exposure_plain):
+            per_host = cost(exposure_plain)
+            groups = [
+                (lane, items)
+                for lane, wanted in bases.items()
+                for items in batches(wanted, per_host, rates[lane])
+            ]
+            _jobs(Tier.BASES.value, groups, files)
+        if files := fuzz.files(fuzz_called):
+            groups = [
+                (lane, items)
+                for lane, wanted in requests.items()
+                for items in chunk(wanted, _CALLBACK_REQUESTS)
+            ]
+            _jobs(Tier.OAST.value, groups, files, dast=True, oast=True)
+        if files := exposure.files(exposure_called):
+            _jobs(Tier.OAST.value, list(bases.items()), files, oast=True)
         return lanes
 
     @staticmethod
@@ -152,6 +181,14 @@ class NucleiDastScanner(NucleiScanner):
             target = urlunsplit((parsed.scheme, netloc, parsed.path, parsed.query, ""))
             out.append((member, target))
         return out
+
+
+def _by_callback(rows: list) -> tuple[list, list]:
+    """The checks that need no callback, then the ones that wait for one."""
+    return (
+        [row for row in rows if not wants_callback(row)],
+        [row for row in rows if wants_callback(row)],
+    )
 
 
 __all__ = ["NucleiDastScanner", "dast_templates", "exposure_templates"]

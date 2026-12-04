@@ -15,6 +15,7 @@ from pathlib import Path
 from shared.logging import get_logger
 from tools.runner import CLIToolRunner, OutputFormat, ToolNotFoundError
 from tools.runner.models import CommandRecorder
+from tools.runner.pacing import Pacer
 
 logger = get_logger(__name__)
 
@@ -32,6 +33,8 @@ def unreadable_headers(headers: dict[str, str] | None) -> list[str]:
 
 DEFAULT_CONCURRENCY = 6
 SHARD_SIZE = 25
+# normal request, combined attack, then the generic checks
+REQUESTS_PER_URL = 7
 
 
 class Wafw00fError(Exception):
@@ -61,10 +64,18 @@ def _extract_json_array(raw: str) -> list:
     return data if isinstance(data, list) else []
 
 
+def shard_size(rate: int | None) -> int:
+    """Web assets per process, about one second of the rate when one is set."""
+    if not rate:
+        return SHARD_SIZE
+    return max(1, min(SHARD_SIZE, rate // REQUESTS_PER_URL))
+
+
 class Wafw00fClient:
     def __init__(
         self,
         *,
+        rate: int | None = None,
         proxy_url: str | None = None,
         headers: dict[str, str] | None = None,
         concurrency: int = DEFAULT_CONCURRENCY,
@@ -75,6 +86,7 @@ class Wafw00fClient:
         self.headers = headers or {}
         self.unreadable_headers = unreadable_headers(self.headers)
         self.concurrency = max(1, concurrency)
+        self.rate = rate
         self.recorder = recorder
         self.extra_args = extra_args or []
 
@@ -90,13 +102,19 @@ class Wafw00fClient:
         scan = WafScan()
         if not urls:
             return scan
-        shards = _shard(urls)
+        shards = _shard(urls, shard_size(self.rate))
+        pacer = Pacer(self.rate)
+
+        def paced(shard: list[str], header_path: str | None):
+            pacer.wait(len(shard) * REQUESTS_PER_URL)
+            return self._detect_one(shard, header_path)
+
         with self._header_file() as header_path:
             runs = (
-                [self._detect_one(shards[0], header_path)]
+                [paced(shards[0], header_path)]
                 if len(shards) == 1
                 else _run_all(
-                    lambda shard: self._detect_one(shard, header_path),
+                    lambda shard: paced(shard, header_path),
                     shards,
                     self.concurrency,
                 )
@@ -162,5 +180,5 @@ def _run_all(fn, shards: list[list[str]], concurrency: int) -> list[tuple[dict, 
         return list(pool.map(fn, shards))
 
 
-def _shard(urls: list[str]) -> list[list[str]]:
-    return [urls[i : i + SHARD_SIZE] for i in range(0, len(urls), SHARD_SIZE)]
+def _shard(urls: list[str], size: int = SHARD_SIZE) -> list[list[str]]:
+    return [urls[i : i + size] for i in range(0, len(urls), size)]

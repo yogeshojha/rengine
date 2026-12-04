@@ -230,6 +230,7 @@
 	// back links
 	beforeNavigate(({ from, to, type }) => {
 		if (!from || !to || type === 'popstate' || from.url.pathname === to.url.pathname) return;
+		if (previousPage.returns(from.url.pathname, to.url.pathname + to.url.search)) return;
 		const here = breadcrumbs.at(-1);
 		if (!here || here.pending) return;
 		previousPage.record(to.url.pathname, {

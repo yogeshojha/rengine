@@ -1,8 +1,23 @@
 from __future__ import annotations
 
+import uuid
+from types import SimpleNamespace
+
 import pytest
 
-from shared.services.scan_resolve import MASK, redact_command, redact_recorded
+from shared.services.orchestrator.tracking import ScanCommandRecorder
+from shared.services.scan_resolve import (
+    MASK,
+    ResolvedScanConfig,
+    holding_secrets,
+    redact_command,
+    redact_credentials,
+    redact_recorded,
+    run_secrets,
+    scrub_error,
+)
+from tools.dalfox.client import DalfoxClient, DalfoxOptions
+from tools.nuclei.client import NucleiClient, NucleiOptions
 
 pytestmark = pytest.mark.pipeline
 
@@ -63,3 +78,123 @@ def test_a_run_secret_is_masked_wherever_it_lands():
 def test_redact_recorded_handles_no_text_and_no_secrets():
     assert redact_recorded(None) == ""
     assert redact_recorded("naabu -top-ports 100") == "naabu -top-ports 100"
+
+
+_QUOTED = "QUOTEDCANARY5e21b7"
+_QUOTED_HEADERS = {
+    "Cookie": f'sid="{_QUOTED}"',
+    "Authorization": f'Digest username="x", response="{_QUOTED}"',
+}
+
+
+@pytest.mark.parametrize("name", list(_QUOTED_HEADERS))
+def test_a_quoted_header_value_is_masked_whole(name: str):
+    value = _QUOTED_HEADERS[name]
+    command = f"httpx -l /tmp/t.txt -header {name}: {value} -threads 150 -silent"
+    assert _QUOTED not in redact_command(command)
+    recorded = redact_recorded(command, secrets=[value])
+    assert _QUOTED not in recorded
+    assert recorded.endswith(f"-header {name}: {MASK} -threads 150 -silent")
+
+
+@pytest.mark.parametrize("name", list(_QUOTED_HEADERS))
+def test_a_failure_keeps_no_quoted_header_value(name: str):
+    value = _QUOTED_HEADERS[name]
+    scrubbed = scrub_error(f"nuclei -header {name}: {value} exited 1", [value])
+    assert _QUOTED not in scrubbed
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        f"curl -X 'GET' -H 'Cookie: sid=\"{_QUOTED}\"' 'https://x/'",
+        f"curl -X 'GET' -H 'Authorization: Digest username=\"x\", "
+        f"response=\"{_QUOTED}\"' 'https://x/'",
+    ],
+)
+def test_a_curl_line_keeps_no_quoted_credential(line: str):
+    shown = redact_credentials(line)
+    assert _QUOTED not in shown
+    assert shown.endswith("'https://x/'")
+
+
+_JSON_HEADER = {"X-Data": f'{{"k" : "{_QUOTED}"}}'}
+
+
+def _bound() -> ResolvedScanConfig:
+    return ResolvedScanConfig(
+        target_value="example.com", target_type="domain", headers=_JSON_HEADER
+    )
+
+
+def test_the_nuclei_coverage_command_keeps_no_header_tail():
+    client = NucleiClient.__new__(NucleiClient)
+    client.options = NucleiOptions(headers=dict(_JSON_HEADER))
+    with holding_secrets(_bound()):
+        command = client._command(["https://example.com"])
+    assert _QUOTED not in command
+    assert f"-header X-Data: {MASK}" in command
+
+
+def test_the_dalfox_coverage_command_keeps_no_header_tail():
+    raw = f"dalfox pipe --headers X-Data: {_JSON_HEADER['X-Data']} --format jsonl"
+    client = DalfoxClient.__new__(DalfoxClient)
+    client.options = DalfoxOptions(headers=dict(_JSON_HEADER))
+    client.extra_args = []
+    client._runner = SimpleNamespace(
+        run=lambda **_: SimpleNamespace(
+            command=raw, exit_code=0, error=None, json_records=[]
+        )
+    )
+    with holding_secrets(_bound()):
+        run = client.scan(["https://example.com/?q=1"])
+    assert _QUOTED not in run.command
+    assert run.command.endswith("--format jsonl")
+
+
+class _Session:
+    def __init__(self, rows: list) -> None:
+        self.rows = rows
+
+    def __enter__(self) -> _Session:
+        return self
+
+    def __exit__(self, *exc) -> bool:
+        return False
+
+    def add(self, row) -> None:
+        self.rows.append(row)
+
+    def commit(self) -> None:
+        pass
+
+    def refresh(self, row) -> None:
+        pass
+
+
+class _Events:
+    def __init__(self) -> None:
+        self.started: list[str] = []
+
+    def command_started(self, **fields) -> None:
+        self.started.append(fields["command"])
+
+
+@pytest.mark.parametrize("name", list(_QUOTED_HEADERS))
+def test_the_recorded_command_and_its_event_keep_no_quoted_header(name: str):
+    value = _QUOTED_HEADERS[name]
+    rows: list = []
+    events = _Events()
+    config = ResolvedScanConfig(
+        target_value="example.com", target_type="domain", headers={name: value}
+    )
+    recorder = ScanCommandRecorder(
+        session_factory=lambda: _Session(rows),
+        scan_id=uuid.uuid4(),
+        project_id=uuid.uuid4(),
+        events=events,
+        secrets=run_secrets(config),
+    )
+    recorder.start("httpx", f"httpx -header {name}: {value} -silent")
+    assert _QUOTED not in rows[0].command
+    assert _QUOTED not in events.started[0]

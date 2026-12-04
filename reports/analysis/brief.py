@@ -72,9 +72,11 @@ class ChangeLine:
     dimension: str
     added: int = 0
     gone: int = 0
+    unconfirmed: int = 0
     baseline: bool = True
     added_sample: list[str] = field(default_factory=list)
     gone_sample: list[str] = field(default_factory=list)
+    unconfirmed_sample: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -158,7 +160,11 @@ class ReportBrief:
             ],
             "changes": [
                 asdict(c)
-                | {"added_sample": c.added_sample[:5], "gone_sample": c.gone_sample[:5]}
+                | {
+                    "added_sample": c.added_sample[:5],
+                    "gone_sample": c.gone_sample[:5],
+                    "unconfirmed_sample": c.unconfirmed_sample[:5],
+                }
                 for c in self.changes
             ],
             "concentration": [asdict(c) for c in self.concentration[:6]],

@@ -23,7 +23,7 @@ from shared.models.subdomain import Subdomain
 from shared.services import ai_services
 from shared.services.scan_resolve import ResolvedScanConfig
 from stages.ai_detection import stage as ai_stage
-from stages.ai_detection.stage import AiDetectionStage, _Pacer
+from stages.ai_detection.stage import AiDetectionStage
 from stages.base import StageContext
 from tools.julius import AiMatch, JuliusOptions, JuliusRun, normalise_target
 from tools.julius.client import STDIN_TARGETS, JuliusClient, parse_record
@@ -154,16 +154,6 @@ def test_model_lists_are_capped_deduplicated_and_scrubbed():
     assert found.endpoint == "/"
 
 
-def test_the_pacer_spaces_starts_by_cost_over_rate():
-    pacer = _Pacer(rate=100)
-    assert pacer.wait_seconds() == 0
-    pacer.spend(200)
-    assert 1.5 < pacer.wait_seconds() <= 2.0
-    free = _Pacer(rate=None)
-    free.spend(10_000)
-    assert free.wait_seconds() == 0
-
-
 # ---------- the stage ----------
 
 
@@ -184,6 +174,17 @@ class _FakeJulius:
                 ]
             if target == "https://agent.example.com:443/mcp":
                 run.matches[target] = [AiMatch(target, "mcp-server", "mcp", 90, "")]
+            if target == "https://www.example.com:443":
+                run.matches[target] = [
+                    AiMatch(
+                        target,
+                        "deepspeed-mii",
+                        "self-hosted",
+                        90,
+                        "/mii/deepspeed-mii",
+                        error="invalid JSON: invalid character '<'",
+                    )
+                ]
             if target == "https://www.example.com:443/api/mcp":
                 run.matches[target] = [
                     AiMatch(target, "ollama", "self-hosted", 100, "")
