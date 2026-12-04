@@ -60,8 +60,7 @@ DRIVERS: dict[str, ModuleType] = {ChannelKind.TELEGRAM.value: telegram_driver}
 PAIRED_MESSAGE = "Paired. Send /help for the command list."
 REVOKED_MESSAGE = "Chat access revoked."
 NOT_A_MEMBER = (
-    "The account is not a member of the project. Add it under Settings, Users, "
-    "Project access."
+    "The account is not a member of the project. Add it under Settings, Users, Access."
 )
 
 
