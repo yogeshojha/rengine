@@ -143,6 +143,23 @@ async def test_a_run_whose_probe_did_not_finish_is_not_observed(estate, now):
     assert a.transitions == 0
 
 
+async def test_a_run_that_covers_no_web_assets_is_not_observed(estate, now):
+    stamps = [now - timedelta(days=1), now]
+    for i, at in enumerate(stamps):
+        await estate.scan("203.0.113.5", f"ip{i}", at=at)
+        await estate.activity(f"ip{i}", {"http_probe": "success"})
+    probed = await estate.scan("example.com", "probed", at=now)
+    await estate.activity("probed", {"http_probe": "success"})
+    await estate.hosts("probed", [A], at=now, ips=IPS, status=200)
+
+    bare = await _search(estate, "ip1")
+    assert [c.observation for c in bare.scans] == [Observation.UNOBSERVED.value] * 2
+
+    rows = await _search(estate, "probed")
+    assert probed in {c.id for c in rows.scans}
+    assert rows.scans[-1].observation == Observation.OBSERVED.value
+
+
 async def test_an_unobserved_run_before_the_first_sighting_stays_unseen(estate, now):
     stamps = await _runs(estate, now, 3)
     await estate.activity("run0", CANCELLED_WEB)

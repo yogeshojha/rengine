@@ -201,6 +201,9 @@ class FindingTimelineService(TimelineService):
     def _required(self) -> frozenset[str]:
         return frozenset()
 
+    def _covering(self) -> frozenset[str]:
+        return frozenset()
+
     # ---------- read ----------
 
     async def search(

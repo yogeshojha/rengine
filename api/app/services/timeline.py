@@ -65,7 +65,11 @@ from shared.services.asset_query import (
     syntax_error,
 )
 from shared.services.asset_query import predicates as preds
-from shared.services.scan_scope import census_only, observing_stages
+from shared.services.scan_scope import (
+    census_only,
+    covering_stages,
+    observing_stages,
+)
 from shared.services.surface_query import web_assets as surface_hosts
 from shared.utils.datetime import utc_now
 
@@ -200,6 +204,22 @@ class TimelineService:
     def _required(self) -> frozenset[str]:
         return _required_stages()
 
+    def _covering(self) -> frozenset[str]:
+        """Stages whose run covers this timeline's rows without writing one."""
+        return covering_stages()[WEB]
+
+    async def _rowless(self, scan_ids: list[UUID]) -> set[UUID]:
+        """The runs among these that wrote no web asset row."""
+        if not scan_ids:
+            return set()
+        wrote = await self.session.execute(
+            select(Scan.id).where(
+                Scan.id.in_(scan_ids),
+                exists(select(1).where(Subdomain.scan_id == Scan.id)),
+            )
+        )
+        return set(scan_ids) - set(wrote.scalars())
+
     # ---------- window ----------
 
     async def _scan(self, scan_id: UUID, project_id: UUID) -> Scan:
@@ -267,9 +287,18 @@ class TimelineService:
         for scan_id, name, state in result.all():
             statuses[scan_id][name] = state
         required = self._required()
+        covering = self._covering()
+        uncovered = await self._rowless(
+            [s.id for s in scans if covering and not covering & set(statuses[s.id])]
+        )
         return [
             TimelineColumn(
-                scan, i, observation_of(statuses[scan.id], required), statuses[scan.id]
+                scan,
+                i,
+                Observation.UNOBSERVED.value
+                if scan.id in uncovered
+                else observation_of(statuses[scan.id], required),
+                statuses[scan.id],
             )
             for i, scan in enumerate(scans)
         ]

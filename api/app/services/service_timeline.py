@@ -116,6 +116,9 @@ class ServiceTimelineService(TimelineService):
     def _required(self) -> frozenset[str]:
         return frozenset({SERVICE_STAGE})
 
+    def _covering(self) -> frozenset[str]:
+        return frozenset()
+
     # ---------- statements ----------
 
     def _rows(self, w, scope: QueryScope, f: ServiceTimelineFilter, now: datetime):
