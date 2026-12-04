@@ -22,7 +22,7 @@
 		{/if}
 	</div>
 	{#if canAdmin}
-		<ol class="flex flex-col gap-4 text-sm">
+		<ol class="flex max-w-xl flex-col gap-4 text-sm">
 			<li class="flex gap-3">
 				<span
 					class="grid size-5 shrink-0 place-items-center rounded-full border font-mono text-2xs text-muted-foreground"

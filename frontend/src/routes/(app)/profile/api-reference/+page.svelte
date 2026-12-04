@@ -64,7 +64,7 @@
 
 <svelte:head><title>{pageTitle(routeLabels['api-reference'])}</title></svelte:head>
 
-<div class="flex w-full max-w-5xl flex-col gap-6">
+<div class="flex w-full flex-col gap-6">
 	<PageHeader title={routeLabels['api-reference']} description="Endpoints an access key calls">
 		{#snippet titleAside()}
 			{#if version}

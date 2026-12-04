@@ -57,7 +57,7 @@
 
 <svelte:head><title>{pageTitle(routeLabels.profile)}</title></svelte:head>
 
-<div class="flex w-full max-w-5xl flex-col gap-6">
+<div class="flex w-full flex-col gap-6">
 	<PageHeader title={routeLabels.profile} />
 
 	<div class="flex flex-wrap items-center justify-between gap-3 border-b">
