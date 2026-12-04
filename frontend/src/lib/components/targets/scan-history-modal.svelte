@@ -17,7 +17,8 @@
 
 <Dialog.Root {open} {onOpenChange}>
 	<Dialog.Content
-		class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"
+		size="2xl"
+		class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0"
 		onOpenAutoFocus={(e) => e.preventDefault()}
 	>
 		{#if target}

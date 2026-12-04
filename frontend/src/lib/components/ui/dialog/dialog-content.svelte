@@ -1,3 +1,16 @@
+<script lang="ts" module>
+	export const dialogSizes = {
+		sm: 'sm:max-w-[min(28rem,calc(100%-2rem))]',
+		md: 'sm:max-w-[min(32rem,calc(100%-2rem))]',
+		lg: 'sm:max-w-[min(42rem,calc(100%-2rem))]',
+		xl: 'sm:max-w-[min(56rem,calc(100%-2rem))]',
+		'2xl': 'sm:max-w-[min(72rem,calc(100%-2rem))]',
+		full: 'sm:max-w-[min(80rem,calc(100%-2rem))]'
+	} as const;
+
+	export type DialogSize = keyof typeof dialogSizes;
+</script>
+
 <script lang="ts">
 	import { Dialog as DialogPrimitive } from 'bits-ui';
 	import DialogPortal from './dialog-portal.svelte';
@@ -13,11 +26,13 @@
 		portalProps,
 		children,
 		showCloseButton = true,
+		size,
 		...restProps
 	}: WithoutChildrenOrChild<DialogPrimitive.ContentProps> & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DialogPortal>>;
 		children: Snippet;
 		showCloseButton?: boolean;
+		size?: DialogSize;
 	} = $props();
 </script>
 
@@ -28,6 +43,7 @@
 		data-slot="dialog-content"
 		class={cn(
 			'bg-card text-card-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 sm:max-w-lg',
+			size && dialogSizes[size],
 			className
 		)}
 		{...restProps}

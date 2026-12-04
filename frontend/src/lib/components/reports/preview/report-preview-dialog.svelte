@@ -138,8 +138,9 @@
 
 <Dialog.Root bind:open>
 	<Dialog.Content
+		size="full"
 		bind:ref={content}
-		class="flex h-[90vh] w-[min(78rem,96vw)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+		class="flex h-[90vh] flex-col gap-0 overflow-hidden p-0"
 		onOpenAutoFocus={(event) => {
 			event.preventDefault();
 			content?.focus();

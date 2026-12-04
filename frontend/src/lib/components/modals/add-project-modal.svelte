@@ -8,7 +8,7 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content size="sm">
 		<Dialog.Header>
 			<Dialog.Title>Create project</Dialog.Title>
 		</Dialog.Header>

@@ -117,7 +117,7 @@
 </script>
 
 <Dialog.Root {open} {onOpenChange}>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content size="md">
 		<Dialog.Header>
 			<Dialog.Title>{PLURAL[kind]}</Dialog.Title>
 		</Dialog.Header>

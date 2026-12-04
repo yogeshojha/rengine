@@ -444,7 +444,7 @@
 <Dialog.Root
 	bind:open={() => dialogOpen, (next) => (next ? (dialogOpen = true) : !saving && guard.close())}
 >
-	<Dialog.Content class="grid-cols-[minmax(0,1fr)] gap-0 p-0 sm:max-w-md">
+	<Dialog.Content size="sm" class="grid-cols-[minmax(0,1fr)] gap-0 p-0">
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>
 				{editing ? `${replacing ? 'Replace' : 'Add'} ${editing.name} key` : 'API key'}

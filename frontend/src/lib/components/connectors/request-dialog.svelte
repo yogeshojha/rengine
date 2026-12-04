@@ -49,7 +49,8 @@
 	}}
 >
 	<Dialog.Content
-		class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+		size="lg"
+		class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0"
 		onOpenAutoFocus={(e) => e.preventDefault()}
 	>
 		{#if row}

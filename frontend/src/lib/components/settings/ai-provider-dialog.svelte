@@ -167,7 +167,7 @@
 <Dialog.Root
 	bind:open={() => open, (next) => (next ? (open = true) : !ai.isSaving && guard.close())}
 >
-	<Dialog.Content class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+	<Dialog.Content size="md" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>{editing ? 'Edit provider' : 'Add provider'}</Dialog.Title>
 			<Dialog.Description>The model AI features call.</Dialog.Description>

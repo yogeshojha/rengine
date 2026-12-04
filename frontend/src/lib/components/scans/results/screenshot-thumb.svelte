@@ -55,9 +55,7 @@
 {/snippet}
 
 {#snippet lightbox(src: string)}
-	<Dialog.Content
-		class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl md:max-w-5xl"
-	>
+	<Dialog.Content size="2xl" class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0">
 		<Dialog.Header class="border-b px-6 py-4 pr-8">
 			<Dialog.Title class="font-mono break-all">{alt}</Dialog.Title>
 		</Dialog.Header>

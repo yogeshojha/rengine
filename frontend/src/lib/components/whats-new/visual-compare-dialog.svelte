@@ -101,7 +101,7 @@
 <svelte:window onkeydown={onKey} onkeyup={onKeyUp} onpointerup={up} onpointermove={move} />
 
 <Dialog.Root {open} {onOpenChange}>
-	<Dialog.Content class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-7xl">
+	<Dialog.Content size="full" class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0">
 		{#if pair}
 			<Dialog.Header class="gap-2 border-b px-6 py-4 pr-12">
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">

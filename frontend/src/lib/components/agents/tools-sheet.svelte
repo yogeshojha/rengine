@@ -75,7 +75,7 @@
 		if (!v) selected = null;
 	}}
 >
-	<Sheet.Content side="right" class="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
+	<Sheet.Content size="lg" side="right" class="flex flex-col gap-0 p-0">
 		{#if tool}
 			<Sheet.Header class="gap-2 border-b px-5 py-4">
 				<div class="flex flex-wrap items-center gap-2 pr-6">

@@ -1223,7 +1223,7 @@
 </SelectionActionBar>
 
 <Dialog.Root bind:open={shortcutsOpen}>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content size="sm">
 		<Dialog.Header><Dialog.Title>Keyboard shortcuts</Dialog.Title></Dialog.Header>
 		<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
 			{#each tab === NewTab.VISUAL ? VISUAL_KEYS : NEW_KEYS as [k, label] (k)}

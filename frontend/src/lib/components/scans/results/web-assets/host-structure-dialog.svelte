@@ -33,7 +33,7 @@
 </script>
 
 <Dialog.Root {open} {onOpenChange}>
-	<Dialog.Content class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
+	<Dialog.Content size="2xl" class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0">
 		{#if host}
 			<Dialog.Header class="gap-1 border-b px-6 py-4 pr-8">
 				<div class="flex items-center gap-2.5">

@@ -170,7 +170,7 @@
 {/snippet}
 
 <Dialog.Root bind:open {onOpenChange}>
-	<Dialog.Content class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+	<Dialog.Content size="md" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
 		<Dialog.Header class="border-b px-6 py-4 pr-12">
 			<div class="flex items-center gap-3">
 				<div

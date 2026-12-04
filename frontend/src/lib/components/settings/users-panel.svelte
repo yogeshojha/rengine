@@ -317,7 +317,7 @@
 <Dialog.Root
 	bind:open={() => dialogOpen, (next) => (next ? (dialogOpen = true) : !saving && guard.close())}
 >
-	<Dialog.Content class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+	<Dialog.Content size="md" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Add user</Dialog.Title>
 			<Dialog.Description>The user signs in with this username and password.</Dialog.Description>

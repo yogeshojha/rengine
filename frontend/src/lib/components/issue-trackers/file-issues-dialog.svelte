@@ -164,7 +164,7 @@
 </script>
 
 <Dialog.Root bind:open={() => open, (next) => (next ? (open = true) : !filing && guard.close())}>
-	<Dialog.Content class="flex max-h-[85vh] flex-col gap-4 sm:max-w-2xl">
+	<Dialog.Content size="lg" class="flex max-h-[85vh] flex-col gap-4">
 		<Dialog.Header>
 			<Dialog.Title>{several ? 'File issues' : 'File issue'}</Dialog.Title>
 		</Dialog.Header>

@@ -16,8 +16,9 @@
 
 <Sheet.Root {open} {onOpenChange}>
 	<Sheet.Content
+		size="lg"
 		side="right"
-		class="flex w-full flex-col gap-0 p-0 sm:max-w-2xl"
+		class="flex flex-col gap-0 p-0"
 		onOpenAutoFocus={(e) => e.preventDefault()}
 	>
 		<Sheet.Header class="border-b px-5 py-4">

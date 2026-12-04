@@ -74,8 +74,9 @@
 
 <Sheet.Root {open} onOpenChange={(v) => onOpenChange(v)}>
 	<Sheet.Content
+		size="lg"
 		side="right"
-		class="flex w-full flex-col gap-0 p-0 sm:max-w-2xl"
+		class="flex flex-col gap-0 p-0"
 		aria-describedby={undefined}
 	>
 		{#if row && signal && verb}

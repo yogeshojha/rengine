@@ -91,7 +91,7 @@ css: |
 </script>
 
 <Dialog.Root bind:open={() => open, requestOpen}>
-	<Dialog.Content class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+	<Dialog.Content size="xl" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Upload a theme</Dialog.Title>
 			<Dialog.Description>

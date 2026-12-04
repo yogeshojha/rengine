@@ -93,7 +93,7 @@
 </script>
 
 <Dialog.Root bind:open={() => open, (next) => (next ? (open = true) : !saving && guard.close())}>
-	<Dialog.Content class="gap-0 p-0 sm:max-w-lg">
+	<Dialog.Content size="md" class="gap-0 p-0">
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>{spec.title} settings</Dialog.Title>
 		</Dialog.Header>

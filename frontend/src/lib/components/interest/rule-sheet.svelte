@@ -130,7 +130,7 @@
 </script>
 
 <Sheet.Root bind:open={() => open, (next) => (next ? onOpenChange(true) : close())}>
-	<Sheet.Content side="right" class="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+	<Sheet.Content size="md" side="right" class="flex flex-col gap-0 p-0">
 		<Sheet.Header class="border-b px-5 py-4 pr-12">
 			<Sheet.Title>{isEdit ? rule?.name : 'New rule'}</Sheet.Title>
 			<Sheet.Description>

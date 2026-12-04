@@ -116,7 +116,7 @@
 </script>
 
 <Dialog.Root bind:open={() => open, (next) => (next ? (open = true) : !saving && guard.close())}>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content size="sm">
 		<Dialog.Header>
 			<Dialog.Title>{editing ? 'Edit route' : 'Add route'}</Dialog.Title>
 		</Dialog.Header>

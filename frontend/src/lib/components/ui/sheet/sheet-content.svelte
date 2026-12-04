@@ -18,6 +18,15 @@
 	});
 
 	export type Side = VariantProps<typeof sheetVariants>['side'];
+
+	export const sheetSizes = {
+		sm: 'w-full sm:max-w-md',
+		md: 'w-full sm:max-w-lg',
+		lg: 'w-full sm:max-w-2xl',
+		xl: 'w-full sm:max-w-2xl xl:max-w-4xl'
+	} as const;
+
+	export type SheetSize = keyof typeof sheetSizes;
 </script>
 
 <script lang="ts">
@@ -33,12 +42,14 @@
 		ref = $bindable(null),
 		class: className,
 		side = 'right',
+		size,
 		portalProps,
 		children,
 		...restProps
 	}: WithoutChildrenOrChild<SheetPrimitive.ContentProps> & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof SheetPortal>>;
 		side?: Side;
+		size?: SheetSize;
 		children: Snippet;
 	} = $props();
 </script>
@@ -48,7 +59,7 @@
 	<SheetPrimitive.Content
 		bind:ref
 		data-slot="sheet-content"
-		class={cn(sheetVariants({ side }), className)}
+		class={cn(sheetVariants({ side }), size && sheetSizes[size], className)}
 		{...restProps}
 	>
 		{@render children?.()}

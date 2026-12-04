@@ -53,7 +53,7 @@
 </script>
 
 <Sheet.Root open={!!wordlist} {onOpenChange}>
-	<Sheet.Content class="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
+	<Sheet.Content size="lg" class="flex flex-col gap-0 p-0">
 		{#if wordlist}
 			<Sheet.Header class="gap-2 border-b px-5 py-4 pr-12">
 				<Sheet.Title class="wrap-anywhere">{wordlist.name}</Sheet.Title>

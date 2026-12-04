@@ -66,7 +66,7 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="grid-cols-[minmax(0,1fr)] gap-0 p-0 sm:max-w-xl">
+	<Dialog.Content size="lg" class="grid-cols-[minmax(0,1fr)] gap-0 p-0">
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>About reNgine</Dialog.Title>
 			<Dialog.Description class="sr-only"

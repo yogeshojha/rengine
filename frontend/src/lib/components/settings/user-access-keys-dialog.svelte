@@ -16,7 +16,7 @@
 </script>
 
 <Dialog.Root open={user !== null} onOpenChange={(next) => !next && onclose()}>
-	<Dialog.Content class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+	<Dialog.Content size="xl" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>{PROFILE_TAB_LABELS['access-keys']}</Dialog.Title>
 			<Dialog.Description class="wrap-anywhere">{user?.username}</Dialog.Description>

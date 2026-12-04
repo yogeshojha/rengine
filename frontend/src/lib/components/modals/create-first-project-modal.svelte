@@ -13,6 +13,7 @@
 
 <Dialog.Root {open} onOpenChange={() => {}}>
 	<Dialog.Content
+		size="sm"
 		showCloseButton={false}
 		interactOutsideBehavior="ignore"
 		escapeKeydownBehavior="ignore"
@@ -20,7 +21,6 @@
 			e.preventDefault();
 			nameInput?.focus();
 		}}
-		class="sm:max-w-md"
 	>
 		<Dialog.Header class="text-center sm:text-left">
 			<div class="flex items-center gap-3">

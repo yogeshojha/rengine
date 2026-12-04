@@ -86,7 +86,8 @@
 
 <Dialog.Root bind:open={() => open, (next) => (next ? (open = true) : guard.close())}>
 	<Dialog.Content
-		class="grid max-h-[85vh] grid-rows-[auto_auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-xl"
+		size="lg"
+		class="grid max-h-[85vh] grid-rows-[auto_auto_minmax(0,1fr)] gap-0 overflow-hidden p-0"
 		onOpenAutoFocus={(e) => {
 			e.preventDefault();
 			requestAnimationFrame(() => composer?.focus());

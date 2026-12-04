@@ -304,11 +304,12 @@
 
 <Dialog.Root bind:open={() => open, (next) => (next ? (open = true) : guard.close())}>
 	<Dialog.Content
+		size="md"
 		onOpenAutoFocus={(e) => {
 			e.preventDefault();
 			targetInput?.focus();
 		}}
-		class="grid h-[min(90vh,52rem)] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-lg"
+		class="grid h-[min(90vh,52rem)] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0"
 	>
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Add target</Dialog.Title>

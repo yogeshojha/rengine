@@ -152,10 +152,11 @@ http:
 
 <Sheet.Root bind:open={() => open, (next) => requestClose(next)}>
 	<Sheet.Content
+		size="xl"
 		bind:ref={contentEl}
 		side="right"
 		tabindex={-1}
-		class="flex w-full flex-col gap-0 p-0 outline-none sm:max-w-3xl"
+		class="flex flex-col gap-0 p-0 outline-none"
 		onOpenAutoFocus={(e) => {
 			e.preventDefault();
 			contentEl?.focus();

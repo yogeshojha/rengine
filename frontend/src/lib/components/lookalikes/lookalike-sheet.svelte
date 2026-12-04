@@ -111,7 +111,7 @@
 </script>
 
 <Sheet.Root {open} {onOpenChange}>
-	<Sheet.Content side="right" class="flex w-full flex-col gap-0 p-0 sm:max-w-2xl">
+	<Sheet.Content size="lg" side="right" class="flex flex-col gap-0 p-0">
 		<Sheet.Header class="gap-1 border-b px-5 pt-4 pb-0 pr-12">
 			<Sheet.Title class="text-base">
 				Lookalikes of <span class="font-mono">{summary.apex}</span>

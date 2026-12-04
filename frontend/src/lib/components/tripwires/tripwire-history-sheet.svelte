@@ -191,7 +191,7 @@
 </script>
 
 <Sheet.Root open={tripwire !== null} {onOpenChange}>
-	<Sheet.Content side="right" class="flex w-full flex-col gap-0 p-0 sm:max-w-2xl">
+	<Sheet.Content size="lg" side="right" class="flex flex-col gap-0 p-0">
 		{#if tripwire && spec}
 			<Sheet.Header class="gap-2 border-b px-5 py-4">
 				<div class="flex items-center gap-3 pr-8">

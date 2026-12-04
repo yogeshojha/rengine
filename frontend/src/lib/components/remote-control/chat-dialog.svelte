@@ -61,7 +61,7 @@
 		}
 	}
 >
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content size="sm">
 		<Dialog.Header>
 			<Dialog.Title>Edit chat</Dialog.Title>
 			{#if chat}

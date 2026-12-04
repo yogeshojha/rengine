@@ -80,7 +80,8 @@
 	}
 >
 	<Dialog.Content
-		class="gap-0 p-0 sm:max-w-md"
+		size="sm"
+		class="gap-0 p-0"
 		onkeydown={(e) => e.key === 'Enter' && e.stopPropagation()}
 	>
 		<Dialog.Header class="border-b px-6 py-4">

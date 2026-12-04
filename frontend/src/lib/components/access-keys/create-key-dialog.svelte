@@ -108,7 +108,7 @@
 </script>
 
 <Dialog.Root bind:open={() => open, (next) => (next ? (open = true) : !saving && guard.close())}>
-	<Dialog.Content class="grid-cols-[minmax(0,1fr)] gap-0 p-0 sm:max-w-lg">
+	<Dialog.Content size="md" class="grid-cols-[minmax(0,1fr)] gap-0 p-0">
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>{created ? 'Access key created' : 'New access key'}</Dialog.Title>
 			{#if created}

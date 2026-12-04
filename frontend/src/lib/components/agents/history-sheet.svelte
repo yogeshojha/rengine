@@ -18,7 +18,7 @@
 </script>
 
 <Sheet.Root open={token !== null} {onOpenChange}>
-	<Sheet.Content side="right" class="flex w-full flex-col gap-0 p-0 sm:max-w-2xl">
+	<Sheet.Content size="lg" side="right" class="flex flex-col gap-0 p-0">
 		{#if token}
 			<Sheet.Header class="border-b px-5 py-4 pr-12">
 				<Sheet.Title class="wrap-anywhere">{token.name}</Sheet.Title>

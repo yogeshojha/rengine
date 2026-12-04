@@ -88,7 +88,7 @@
 		}
 	}
 >
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content size="md">
 		<Dialog.Header>
 			<Dialog.Title>Add {plural(count, 'target')}</Dialog.Title>
 			<Dialog.Description>

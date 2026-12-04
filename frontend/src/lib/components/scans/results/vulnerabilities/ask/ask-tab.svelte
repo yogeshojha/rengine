@@ -585,7 +585,7 @@
 		}
 	}
 >
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content size="md">
 		<Dialog.Header>
 			<Dialog.Title>Save to notes</Dialog.Title>
 		</Dialog.Header>

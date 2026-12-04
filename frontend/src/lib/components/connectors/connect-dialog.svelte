@@ -60,7 +60,7 @@
 </script>
 
 <Dialog.Root bind:open={() => open, (next) => (next ? (open = true) : guard.close())}>
-	<Dialog.Content class="grid-cols-[minmax(0,1fr)] gap-0 p-0 sm:max-w-xl">
+	<Dialog.Content size="lg" class="grid-cols-[minmax(0,1fr)] gap-0 p-0">
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Connect {spec.title}</Dialog.Title>
 			{#if secret}

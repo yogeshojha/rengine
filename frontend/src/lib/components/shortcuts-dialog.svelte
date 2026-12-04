@@ -35,7 +35,7 @@
 {/snippet}
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content size="sm">
 		<Dialog.Header><Dialog.Title>Keyboard shortcuts</Dialog.Title></Dialog.Header>
 		<div class="flex flex-col gap-5">
 			{@render list(title, [...shortcuts, ['?', 'Show these shortcuts']])}

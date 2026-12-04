@@ -180,7 +180,7 @@
 </Cell>
 
 <Dialog.Root bind:open={() => open, (next) => (next ? (open = true) : !adding && guard.close())}>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content size="md">
 		<Dialog.Header>
 			<Dialog.Title>Add seed assets</Dialog.Title>
 			<Dialog.Description>One host name, address or URL per line.</Dialog.Description>

@@ -64,7 +64,7 @@ stages:
 </script>
 
 <Dialog.Root bind:open={() => open, requestOpen}>
-	<Dialog.Content class="grid-cols-[minmax(0,1fr)] gap-0 p-0 sm:max-w-2xl">
+	<Dialog.Content size="lg" class="grid-cols-[minmax(0,1fr)] gap-0 p-0">
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Import engine</Dialog.Title>
 			<Dialog.Description>Paste or drop an engine YAML document.</Dialog.Description>

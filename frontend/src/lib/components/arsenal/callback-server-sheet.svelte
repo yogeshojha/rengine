@@ -161,7 +161,7 @@
 		}
 	}
 >
-	<Sheet.Content side="right" class="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+	<Sheet.Content size="sm" side="right" class="flex flex-col gap-0 p-0">
 		<Sheet.Header class="border-b px-5 py-4">
 			<Sheet.Title>{CALLBACK_SERVER}</Sheet.Title>
 			{#if settings}

@@ -392,7 +392,7 @@
 </Popover.Root>
 
 <Dialog.Root bind:open={modalOpen}>
-	<Dialog.Content class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+	<Dialog.Content size="xl" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
 		<Dialog.Header class="border-b px-6 py-4 pr-12">
 			<div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
 				<div class="min-w-0">

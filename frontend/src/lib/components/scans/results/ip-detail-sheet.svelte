@@ -83,10 +83,11 @@
 
 <Sheet.Root {open} {onOpenChange}>
 	<Sheet.Content
+		size="lg"
 		bind:ref={contentEl}
 		side="right"
 		tabindex={-1}
-		class="flex w-full flex-col gap-0 p-0 outline-none sm:max-w-xl"
+		class="flex flex-col gap-0 p-0 outline-none"
 		onOpenAutoFocus={(e) => {
 			e.preventDefault();
 			contentEl?.focus();

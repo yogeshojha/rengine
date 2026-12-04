@@ -147,7 +147,7 @@
 />
 
 <Dialog.Root bind:open={saveOpen}>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content size="sm">
 		<Dialog.Header>
 			<Dialog.Title>Save view</Dialog.Title>
 		</Dialog.Header>
