@@ -7,7 +7,9 @@ import pytest
 from app.services.dashboard_overview import DashboardOverviewService
 from app.services.surface_scope import SurfaceScopeService
 from shared.definitions.surface import SurfaceDimension
+from shared.definitions.threat_intel import FeedKind
 from shared.definitions.vulnerabilities import Scanner
+from shared.models.threat_intel import ThreatFeed
 from shared.services.scan_scope import covering_stages
 
 pytestmark = pytest.mark.api
@@ -68,7 +70,25 @@ def test_the_probe_covers_software():
     assert "http_probe" in covering_stages()[SOFTWARE]
 
 
+async def _corpus(estate, rows: int) -> None:
+    await estate.session.merge(ThreatFeed(kind=FeedKind.NVD.value, rows=rows))
+    await estate.session.flush()
+
+
+async def test_a_probe_does_not_cover_software_while_the_corpus_is_empty(estate, now):
+    await _corpus(estate, 0)
+    await estate.scan("example.com", "probe", at=now)
+    await estate.activity("probe", {"http_probe": "success"})
+
+    picks = await SurfaceScopeService(estate.session).scans_by_target(
+        estate.project_id, SOFTWARE
+    )
+
+    assert estate.targets["example.com"] not in picks
+
+
 async def test_a_probe_without_matches_is_the_software_pick(estate, now):
+    await _corpus(estate, 10)
     old = now - timedelta(days=1)
     await estate.scan("example.com", "ports", at=old)
     await estate.activity("ports", {"port_scan": "success"})

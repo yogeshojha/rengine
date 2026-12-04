@@ -7,10 +7,12 @@ from functools import lru_cache
 from sqlalchemy import and_, exists, select
 
 from shared.definitions.surface import SURFACE_KINDS, SURFACE_ORDER, SurfaceDimension
+from shared.definitions.threat_intel import FeedKind
 from shared.definitions.vulnerabilities import Scanner
 from shared.enums.scan import ScanActivityStatus, ScanScope, ScanStatus, StageRole
 from shared.models.scan import Scan
 from shared.models.scan_activity import ScanActivity
+from shared.models.threat_intel import ThreatFeed
 
 
 def census_only(model=Scan):
@@ -110,18 +112,28 @@ def finished_clean(
     return bool(states) and all(s == ScanActivityStatus.SUCCESS.value for s in states)
 
 
+def corpus_loaded():
+    """The NVD corpus holds rows to match software against."""
+    return exists(
+        select(1).where(ThreatFeed.kind == FeedKind.NVD.value, ThreatFeed.rows > 0)
+    )
+
+
 def covers(model, dimension: str):
     """The scan wrote covering rows for the dimension, or a covering stage succeeded."""
     rows = select(1).where(model.scan_id == Scan.id)
     if dimension == SurfaceDimension.VULNERABILITIES.value:
         rows = rows.where(model.scanner != Scanner.RENGINE.value)
-    return exists(rows) | exists(
+    staged = exists(
         select(1).where(
             ScanActivity.scan_id == Scan.id,
             ScanActivity.status == ScanActivityStatus.SUCCESS.value,
             ScanActivity.name.in_(covering_stages()[dimension]),
         )
     )
+    if dimension == SurfaceDimension.SOFTWARE.value:
+        staged = and_(staged, corpus_loaded())
+    return exists(rows) | staged
 
 
 @lru_cache(maxsize=1)
