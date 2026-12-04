@@ -7,6 +7,7 @@ from shared.services.orchestrator.epoch import (
     halt_record,
     resumed_at,
     stage_halted,
+    stage_opens,
     superseded,
 )
 
@@ -16,6 +17,7 @@ __all__ = [
     "halt_record",
     "resumed_at",
     "stage_halted",
+    "stage_opens",
     "stages_done",
     "superseded",
 ]

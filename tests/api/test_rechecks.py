@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
+from app.services.rescan import RescanService
 from shared.definitions.new_checks import NEW_CHECKS_KEY
 from shared.definitions.rescan import SeedKind
 from shared.definitions.scan_surface import ROOT_TIERS, SurfaceState
@@ -74,6 +75,16 @@ async def test_a_finding_the_rescan_did_not_test_is_not_gone(estate, now):
     [findings] = [c for c in row.changes if c["field"] == "findings"]
     assert findings["after"] == "1 not tested"
     assert row.changed is False
+
+
+async def test_the_api_marks_a_finding_the_rescan_did_not_test(estate, now):
+    await _rescan(estate, now, scanned=False)
+    [read] = await RescanService(estate.session).rechecks(
+        estate.scans["census"], estate.project_id
+    )
+    [findings] = [c for c in read.changes if c.field == "findings"]
+    assert findings.untested is True
+    assert read.changed is False
 
 
 async def test_a_finding_the_rescan_tested_and_missed_is_gone(estate, now):

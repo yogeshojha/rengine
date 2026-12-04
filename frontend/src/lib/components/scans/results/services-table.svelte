@@ -867,7 +867,7 @@
 	async function run(sel: SeedSelection) {
 		if (rescanBusy) return;
 		rescanBusy = true;
-		const ok = await startRescan(projectId, sel, IP.noun, IP.nounPlural);
+		const ok = await startRescan(projectId, sel);
 		if (ok) selection.clear();
 		rescanBusy = false;
 	}

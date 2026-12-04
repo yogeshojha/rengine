@@ -15,7 +15,7 @@ from shared.logging import get_logger
 from shared.models.scan import Scan
 from shared.models.scan_activity import ScanActivity
 from shared.services.orchestrator.aggregate import derived_counts
-from shared.services.orchestrator.epoch import halt_record, stage_halted
+from shared.services.orchestrator.epoch import halt_record, stage_halted, stage_opens
 from shared.services.orchestrator.events import ScanEventPublisher
 from shared.services.orchestrator.tracking import (
     MAX_STAGE_DELIVERIES,
@@ -43,6 +43,7 @@ _UNSETTLED_ACTIVITY_STATUSES = (
     ScanActivityStatus.PAUSED.value,
 )
 _WORKER_LOST = "The worker stopped twice during this stage. Stage not run again."
+_SUPERSEDED = "Superseded by a stage retry."
 
 
 def _throttled_abort(scan_id: uuid.UUID, epoch: int | None) -> Callable[[], bool]:
@@ -117,11 +118,10 @@ def _supersede_orphan_activities(session: Session, scan: Scan, name: str) -> Non
         )
         .values(
             status=ScanActivityStatus.SKIPPED.value,
-            error="Superseded by a stage retry.",
+            error=_SUPERSEDED,
             completed_at=utc_now(),
         )
     )
-    session.commit()
 
 
 def apply_counts(session: Session, scan: Scan) -> None:
@@ -137,12 +137,20 @@ def _open_activity(
     scan: Scan,
     spec: StageSpec,
     celery_task_id: str | None,
+    epoch: int | None,
 ) -> ScanActivity | None:
     """The activity row of this run, or None when the stage does not start."""
-    _supersede_orphan_activities(activity_svc.session, scan, spec.name)
+    session = activity_svc.session
+    locked = session.get(Scan, scan.id, with_for_update=True, populate_existing=True)
+    if locked is None or not stage_opens(locked.status, locked.run_epoch, epoch):
+        session.commit()
+        logger.info("stage %s of scan %s not opened", spec.name, scan.id)
+        return None
+    _supersede_orphan_activities(session, scan, spec.name)
 
     done = activity_svc.finished(scan.id, spec.name)
     if done is not None:
+        session.commit()
         logger.info(
             "stage already finished, not run again",
             scan_id=str(scan.id),
@@ -193,7 +201,7 @@ def run_stage(
     activity_svc = ScanActivityService(session)
     _register_task_id(session, scan, celery_task_id)
 
-    activity = _open_activity(activity_svc, events, scan, spec, celery_task_id)
+    activity = _open_activity(activity_svc, events, scan, spec, celery_task_id, epoch)
     if activity is None:
         return
 
@@ -253,9 +261,9 @@ def run_stage(
     except StageAbortedError:
         halted = _halt_decision(scan.id, epoch)
         if halted is None:
-            session.rollback()
+            _settle_superseded(activity_svc, activity.id)
             logger.info(
-                "stage %s of scan %s stopped, its canvas was superseded",
+                "stage %s of scan %s belongs to a superseded canvas",
                 spec.name,
                 scan.id,
             )
@@ -297,6 +305,25 @@ def run_stage(
         )
         session.rollback()
     _emit_stage_done(events, spec, activity, status.value, counts=result.counts)
+
+
+def _settle_superseded(
+    activity_svc: ScanActivityService, activity_id: uuid.UUID
+) -> None:
+    """Close this task's own row when it is still running."""
+    session = activity_svc.session
+    session.rollback()
+    try:
+        activity = session.get(ScanActivity, activity_id)
+        if activity is not None:
+            activity_svc.finish(
+                activity, status=ScanActivityStatus.SKIPPED, error=_SUPERSEDED
+            )
+    except Exception:
+        logger.warning(
+            "superseded stage activity %s not closed", activity_id, exc_info=True
+        )
+        session.rollback()
 
 
 def _fail_stage(

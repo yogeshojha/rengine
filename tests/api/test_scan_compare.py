@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 from fastapi import HTTPException
 
+from app.services.scan import ScanService
 from app.services.scan_compare import ScanCompareService
 from shared.definitions.compare import (
     REFUSAL_REASON,
@@ -479,6 +480,8 @@ async def test_a_holding_run_is_never_the_baseline(estate, now):
     runs = {r.scan_id: r for r in await service.comparable(b, estate.project_id)}
     assert runs[census].comparable is True
     assert runs[browsing].comparable is False
+    staged = await ScanService(estate.session).staged_ids([census, browsing])
+    assert staged == {census}
 
 
 async def test_a_target_with_one_run_has_nothing_to_compare(estate, now):

@@ -564,3 +564,34 @@ async def test_a_finding_reaches_replay_only_once_it_is_stored(monkeypatch):
     assert [(s.tier, s.fingerprint) for s in scanner._seen] == [
         (Tier.BLIND.value, finding.fingerprint)
     ]
+
+
+def test_confirmation_reads_what_the_last_lane_handed_over_before_it():
+    inbox: list[str] = []
+    seen: list[str] = []
+
+    class _Late:
+        def settle(self, futures, seconds):
+            del futures, seconds
+            return set()
+
+        def due(self):
+            inbox.append("last core batch")
+            return STANDARD
+
+        def release(self):
+            pass
+
+    def drain():
+        seen.extend(inbox)
+        inbox.clear()
+
+    confirmed: list[list[str]] = []
+
+    def confirm(held, between):
+        del held, between
+        confirmed.append(list(seen))
+
+    _scanner()._await_lanes([object()], _Late(), drain, confirm)
+
+    assert confirmed == [["last core batch"]]

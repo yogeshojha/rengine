@@ -188,21 +188,13 @@ class _Differ:
         """Fingerprints whose check this run sent to their host and finished."""
         from shared.models.scan import Scan  # noqa: PLC0415
         from shared.services.issue_tracking.sync import (  # noqa: PLC0415
-            _checked_again,
-            _scanned_hosts,
-            _selected_checks,
-            _stages_ran,
+            retested_fingerprints,
         )
 
         scan = self.session.get(Scan, self.scan_id)
         if not vulns or scan is None:
             return set()
-        ran = _stages_ran(self.session, scan)
-        if ran is None:
-            return set()
-        hosts = _scanned_hosts(self.session, scan, vulns)
-        selected = _selected_checks(self.session, scan, ran, vulns)
-        return {v.fingerprint for v in vulns if _checked_again(v, hosts, selected)}
+        return retested_fingerprints(self.session, scan, vulns)
 
     def endpoints(self, hosts: list[str]) -> dict[str, dict[str, int]]:
         if not hosts:

@@ -34,6 +34,7 @@ class RecheckChange(BaseModel):
     before: str | None = None
     after: str | None = None
     tone: str = Tone.NEUTRAL.value
+    untested: bool = False
 
 
 class RecheckRead(BaseModel):

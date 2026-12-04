@@ -6,7 +6,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import and_, exists, func, not_, or_, select, text
+from sqlalchemy import exists, func, not_, or_, select, text
 from sqlalchemy.orm import Session, aliased
 
 from shared.definitions.new_checks import (
@@ -39,7 +39,7 @@ from shared.services.launch_plan import AdHocEngine
 from shared.services.proxy_resolve import scan_proxy_url
 from shared.services.scan_factory import build_scan_row
 from shared.services.scan_resolve import merge_engine_context
-from shared.services.scan_scope import census_only, ran_stages
+from shared.services.scan_scope import basis_run
 from shared.services.scan_surface import split
 from shared.services.vuln_templates import selected_templates
 from shared.utils.datetime import utc_now
@@ -101,14 +101,6 @@ def window_end(rows: list[tuple[str, datetime]], until: datetime) -> datetime:
     return until
 
 
-def _completed_census(model=Scan):
-    return and_(
-        model.status == ScanStatus.COMPLETED.value,
-        census_only(model),
-        ran_stages(model),
-    )
-
-
 def _in_flight(target_id):
     other = aliased(Scan)
     return exists(
@@ -123,7 +115,7 @@ def covering_scans(session: Session) -> list[Scan]:
     stmt = (
         select(Scan)
         .join(Target, Target.id == Scan.target_id)
-        .where(Target.new_checks, _completed_census(), not_(_in_flight(Scan.target_id)))
+        .where(Target.new_checks, basis_run(), not_(_in_flight(Scan.target_id)))
         .distinct(Scan.target_id)
         .order_by(
             Scan.target_id, func.coalesce(Scan.started_at, Scan.created_at).desc()
@@ -143,9 +135,7 @@ def waiting_targets(session: Session) -> int:
             Target.new_checks,
             not_(
                 exists(
-                    select(1).where(
-                        census.target_id == Target.id, _completed_census(census)
-                    )
+                    select(1).where(census.target_id == Target.id, basis_run(census))
                 )
             ),
             not_(_in_flight(Target.id)),

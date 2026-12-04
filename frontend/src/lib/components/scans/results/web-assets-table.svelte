@@ -1141,7 +1141,7 @@
 		if (rescanBusy) return;
 		rescanBusy = true;
 		try {
-			if (await startRescan(projectId, sel, WEB.noun, WEB.nounPlural)) selection.clear();
+			if (await startRescan(projectId, sel)) selection.clear();
 		} finally {
 			rescanBusy = false;
 		}

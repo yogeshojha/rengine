@@ -602,6 +602,24 @@ def mark(
     return updated
 
 
+def plan_tiers(
+    session: Session, item_ids: Iterable[uuid.UUID], tiers: list[str]
+) -> int:
+    """Replace the planned tiers of the items with the tiers a scanner scheduled."""
+    ids = list(item_ids)
+    if not ids:
+        return 0
+    updated = 0
+    for start in range(0, len(ids), _INSERT_CHUNK):
+        updated += session.execute(
+            update(ScanSurfaceItem)
+            .where(ScanSurfaceItem.id.in_(ids[start : start + _INSERT_CHUNK]))
+            .values(tiers_planned=list(tiers))
+        ).rowcount
+    session.commit()
+    return updated
+
+
 def split_members(session: Session, item_ids: Iterable[uuid.UUID], note: str) -> int:
     """A member that did not reproduce its origin's finding stands on its own."""
     ids = list(item_ids)
@@ -669,6 +687,7 @@ __all__ = [
     "covered_before",
     "library_tags",
     "mark",
+    "plan_tiers",
     "settle",
     "split_members",
     "write",

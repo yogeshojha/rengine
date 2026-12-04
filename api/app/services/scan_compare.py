@@ -15,7 +15,6 @@ from sqlalchemy import (
     and_,
     case,
     cast,
-    exists,
     false,
     func,
     literal,
@@ -96,41 +95,25 @@ from shared.models.target import Target
 from shared.models.vulnerability import Vulnerability, VulnerabilityCoverage
 from shared.services import scan_deltas
 from shared.services.asset_query import NO_JIT, vuln_suppressed
-from shared.services.scan_scope import covering_stages, producing_stages
+from shared.services.scan_scope import (
+    covering_stages,
+    deciding_stages,
+    finished_clean,
+    latest_statuses,
+    producing_stages,
+    ran_stages,
+    run_target_type,
+)
 from shared.utils.datetime import utc_now
 from shared.utils.net import host_port
 from stages.registry import stage_by_name
 
 RAN = (ScanActivityStatus.SUCCESS.value, ScanActivityStatus.PARTIAL.value)
-CLEAN = ScanActivityStatus.SUCCESS.value
 SIGNAL_BY_RANK: dict[int, str] = {v: k for k, v in SIGNAL_RANK.items()}
 SENSITIVE = tuple(SENSITIVE_PORTS)
 LIST_PREVIEW = 4
 COVERAGE_TOLERANCE = 0.2
 VULNS = SurfaceDimension.VULNERABILITIES.value
-
-
-def _staged():
-    """The run recorded at least one stage."""
-    return exists(select(1).where(ScanActivity.scan_id == Scan.id))
-
-
-@lru_cache(maxsize=64)
-def _deciding(dimension: str, target_type: str | None) -> frozenset[str]:
-    """Covering stages that apply to the target type, else its producers that do."""
-    known = stage_by_name()
-
-    def applying(names: frozenset[str]) -> frozenset[str]:
-        return frozenset(
-            name
-            for name in names
-            if target_type is None
-            or name not in known
-            or target_type in known[name].applies_to
-        )
-
-    covering = applying(covering_stages()[dimension])
-    return covering or applying(producing_stages()[dimension])
 
 
 @dataclass(frozen=True)
@@ -250,10 +233,6 @@ def _list_delta(before, after) -> tuple[str | None, str | None, str]:
         else Tone.NEUTRAL.value
     )
     return None, " · ".join(parts), tone
-
-
-def _target_type(scan: Scan) -> str | None:
-    return (scan.execution_config or {}).get("target_type") or None
 
 
 def _started_at(scan: Scan) -> datetime | None:
@@ -823,8 +802,11 @@ class ScanCompareService:
                 ),
             )
         baseline = await self._scan(baseline_id, project_id)
-        staged = await self.session.scalar(
-            select(exists().where(ScanActivity.scan_id == baseline.id))
+        staged = (
+            await self.session.scalar(
+                select(Scan.id).where(Scan.id == baseline.id, ran_stages())
+            )
+            is not None
         )
         refusal = self._refusal(
             current, baseline, current.scope == ScanScope.FULL.value, staged=staged
@@ -848,7 +830,7 @@ class ScanCompareService:
                 Scan.scope == current.scope,
                 Scan.status.not_in(SCAN_OPEN_STATUSES),
                 started < func.coalesce(current.started_at, current.created_at),
-                _staged(),
+                ran_stages(),
             )
             .order_by(started.desc())
             .limit(1)
@@ -976,13 +958,10 @@ class ScanCompareService:
             .where(ScanActivity.scan_id.in_(ids))
             .order_by(ScanActivity.created_at)
         )
-        skipped = ScanActivityStatus.SKIPPED.value
-        out: dict[UUID, dict[str, str]] = defaultdict(dict)
+        grouped: dict[UUID, list[tuple[str, str]]] = defaultdict(list)
         for scan_id, name, state in result.all():
-            if state == skipped and out[scan_id].get(name, skipped) != skipped:
-                continue
-            out[scan_id][name] = state
-        return out
+            grouped[scan_id].append((name, state))
+        return {sid: latest_statuses(rows) for sid, rows in grouped.items()}
 
     def _ran(
         self, dimension: str, scan: Scan, activities: dict[UUID, dict[str, str]]
@@ -994,14 +973,9 @@ class ScanCompareService:
     def _clean(
         self, dimension: str, scan: Scan, activities: dict[UUID, dict[str, str]]
     ) -> bool:
-        ran = activities.get(scan.id, {})
-        skipped = ScanActivityStatus.SKIPPED.value
-        states = [
-            ran[name]
-            for name in _deciding(dimension, _target_type(scan))
-            if ran.get(name) not in (None, skipped)
-        ]
-        return bool(states) and all(state == CLEAN for state in states)
+        return finished_clean(
+            activities.get(scan.id, {}), dimension, run_target_type(scan)
+        )
 
     def _partial(
         self, dimension: str, scan: Scan, activities: dict[UUID, dict[str, str]]
@@ -1009,7 +983,7 @@ class ScanCompareService:
         ran = activities.get(scan.id, {})
         return sorted(
             name
-            for name in _deciding(dimension, _target_type(scan))
+            for name in deciding_stages(dimension, run_target_type(scan))
             if ran.get(name) == ScanActivityStatus.PARTIAL.value
         )
 
@@ -1209,7 +1183,7 @@ class ScanCompareService:
                 Scan.status.not_in(SCAN_OPEN_STATUSES),
                 started > low,
                 started < high,
-                _staged(),
+                ran_stages(),
             )
         )
         return int(counted or 0)
@@ -1234,7 +1208,7 @@ class ScanCompareService:
                 Scan.id.not_in([baseline.id, current.id]),
                 Scan.status == ScanStatus.COMPLETED.value,
                 started < cutoff,
-                _staged(),
+                ran_stages(),
             )
             .order_by(started.desc())
             .limit(MAX_COMPARABLE_RUNS)

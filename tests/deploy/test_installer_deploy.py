@@ -91,6 +91,7 @@ DEPLOY = (
     "copy_release",
     "pull_failed",
     "quiesce",
+    "start_failed",
     "deploy",
     "recreate_caddy",
 )
@@ -99,6 +100,7 @@ DOCKER_LOG = """echo "$* RENGINE_TAG=$RENGINE_TAG" >>"$LOG"
 case "$*" in
   *" pull") exit "$PULL" ;;
   "manifest inspect"*) exit 0 ;;
+  "compose up -d --remove-orphans") exit "$UP" ;;
 esac
 """
 
@@ -113,9 +115,17 @@ def _release(root: Path, label: str) -> Path:
     return root
 
 
-def _upgrade(tmp_path: Path, pull: int) -> tuple[subprocess.CompletedProcess, Path]:
+def _upgrade(
+    tmp_path: Path, pull: int, up: int = 0, backup: bool = False, build: bool = False
+) -> tuple[subprocess.CompletedProcess, Path]:
     home = tmp_path / "home"
     _release(home, "3.0.0")
+    if backup:
+        (home / "backups").mkdir()
+        (home / "scripts/backup.sh").write_text(
+            '#!/bin/sh\ntouch "$2/rengine-20261123T000000Z-db.tar"\n'
+        )
+        (home / "scripts/backup.sh").chmod(0o755)
     (home / "bin").mkdir()
     shutil.copy(home / "deploy/rengine", home / "bin/rengine")
     (home / ".env").write_text(
@@ -126,9 +136,10 @@ def _upgrade(tmp_path: Path, pull: int) -> tuple[subprocess.CompletedProcess, Pa
     shim = _shim(tmp_path, "docker", DOCKER_LOG)
     done = _sandbox(
         home,
-        f'export PATH="{shim}:$PATH" LOG="{tmp_path}/docker.log" PULL={pull}\n'
-        f'CHECKOUT=0 GIT_TAG=v3.0.1 SRC_DIR="{src}" IMAGE_FLAGGED=0 '
-        "IMAGE_PREFIX=yogeshojha/rengine BUILD=0 NO_BACKUP=1 KEEP_SETTINGS=1 "
+        f'export PATH="{shim}:$PATH" LOG="{tmp_path}/docker.log" PULL={pull} UP={up}\n'
+        f'CHECKOUT=0 GIT_TAG=v3.0.1 SRC_DIR="{src}" SCRIPT_DIR="{src}" IMAGE_FLAGGED=0 '
+        f"IMAGE_PREFIX=yogeshojha/rengine BUILD={int(build)} BUILT_SERVICES=(api) "
+        f"NO_BACKUP={int(not backup)} KEEP_SETTINGS=1 "
         "RECONFIGURE=0 UPGRADE=0 CLI=rengine STAGED=0 NEXT_COMPOSE=docker-compose.prod.yml\n"
         "refresh_keep\ndeploy",
         *DEPLOY,
@@ -162,6 +173,28 @@ def test_a_pulled_release_replaces_the_files_before_the_start(tmp_path):
     log = (tmp_path / "docker.log").read_text()
     assert log.index(" pull ") < log.index("compose stop")
     assert log.index("compose stop") < log.index("compose up -d --remove-orphans")
+
+
+def test_a_failed_start_after_an_upgrade_names_the_way_back(tmp_path):
+    done, home = _upgrade(tmp_path, pull=0, up=1, backup=True)
+    assert done.returncode == 1
+    assert "To return to 3.0.0: rengine update v3.0.0 --no-backup" in done.stderr
+    snapshot = home / "backups/rengine-20261123T000000Z-db.tar"
+    assert f"The database before the update: rengine restore {snapshot}" in (
+        done.stderr
+    )
+    assert "the update to 3.0.1 did not complete" in done.stderr
+
+
+def test_a_failed_start_after_a_source_build_names_the_checkout(tmp_path):
+    done, _ = _upgrade(tmp_path, pull=0, up=1, build=True)
+    assert done.returncode == 1
+    assert (
+        "To return to 3.0.0: check out v3.0.0, then run install.sh --build --no-backup"
+        in done.stderr
+    )
+    assert "rengine restore" not in done.stderr
+    assert "the update to 3.0.1 did not complete" in done.stderr
 
 
 # ---------- port flags on an existing install ----------

@@ -6,6 +6,7 @@ from shared.definitions.intensity import TransportTool
 from shared.definitions.scan_surface import (
     BASE_MAX_DEPTH,
     BUDGET_NOTE,
+    BUDGET_STOP_NOTE,
     MAX_BASES_PER_ORIGIN,
     SurfaceClass,
 )
@@ -92,6 +93,9 @@ class DastScanStage(Stage):
         def _split(item_ids: list[uuid.UUID], note: str) -> None:
             scan_surface.split_members(self.session, item_ids, note)
 
+        def _plan(item_ids: list[uuid.UUID], tiers: list[str]) -> None:
+            scan_surface.plan_tiers(self.session, item_ids, tiers)
+
         context = ScannerContext(
             session=self.session,
             scan_id=self.ctx.scan_id,
@@ -107,6 +111,7 @@ class DastScanStage(Stage):
             on_findings=store,
             on_marks=_mark,
             on_split=_split,
+            on_plan=_plan,
             on_progress=self.emit_progress,
             is_aborted=self.ctx.is_aborted,
             deadline=_deadline(cfg.max_minutes),
@@ -132,7 +137,10 @@ class DastScanStage(Stage):
 def _budget_warnings(coverage: list[VulnerabilityCoverage]) -> list[str]:
     """A warning when the time budget cut fuzzing short."""
     cut = any(
-        row.status == CoverageStatus.SKIPPED.value and row.error == BUDGET_NOTE
+        (row.status == CoverageStatus.SKIPPED.value and row.error == BUDGET_NOTE)
+        or (
+            row.status == CoverageStatus.PARTIAL.value and row.error == BUDGET_STOP_NOTE
+        )
         for row in coverage
     )
     return ["Fuzzing did not finish within the time budget."] if cut else []

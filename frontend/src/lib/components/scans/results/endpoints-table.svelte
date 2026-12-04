@@ -552,7 +552,7 @@
 	async function rescanAllMatching() {
 		if (rescanBusy) return;
 		rescanBusy = true;
-		await startRescan(projectId, querySelection(), WEB.noun, WEB.nounPlural);
+		await startRescan(projectId, querySelection());
 		rescanBusy = false;
 	}
 

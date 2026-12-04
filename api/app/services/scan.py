@@ -122,7 +122,12 @@ from shared.services.scan_resolve import (
     merge_engine_context,
     redact_command,
 )
-from shared.services.scan_scope import census_only, covering_stages, covers
+from shared.services.scan_scope import (
+    census_only,
+    covering_stages,
+    covers,
+    ran_stages,
+)
 from shared.utils.datetime import duration_text, utc_now
 from shared.utils.text import counted
 from shared.utils.validation import unrecognised_target, validate_target
@@ -1012,9 +1017,7 @@ class ScanService:
         if not scan_ids:
             return set()
         rows = await self.session.execute(
-            select(ScanActivity.scan_id)
-            .where(ScanActivity.scan_id.in_(scan_ids))
-            .distinct()
+            select(Scan.id).where(Scan.id.in_(scan_ids), ran_stages())
         )
         return set(rows.scalars().all())
 
@@ -1720,8 +1723,6 @@ class ScanService:
             if m.status in SCAN_OPEN_STATUSES
             for task in m.celery_task_ids or []
         ]
-        if queued:
-            await asyncio.to_thread(revoke_scan_tasks, queued)
         exports = list(
             (
                 await self.session.execute(
@@ -1734,6 +1735,8 @@ class ScanService:
         )
         await self.session.delete(scan)
         await self.session.commit()
+        if queued:
+            await asyncio.to_thread(revoke_scan_tasks, queued)
         await asyncio.to_thread(purge_files, tree, exports)
         if held:
             await self._admit_waiting()

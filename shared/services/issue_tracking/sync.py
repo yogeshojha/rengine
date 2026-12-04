@@ -757,6 +757,19 @@ def _checked_again(
     return vuln is not None and retest.retested(vuln, surface, selected)
 
 
+def retested_fingerprints(
+    session: Session, scan: Scan, vulns: Iterable[Vulnerability]
+) -> set[str]:
+    """Fingerprints of the findings whose check this run sent to their host and finished."""
+    listed = list(vulns)
+    ran = _stages_ran(session, scan) if listed else None
+    if ran is None:
+        return set()
+    hosts = _scanned_hosts(session, scan, listed)
+    selected = _selected_checks(session, scan, ran, listed)
+    return {v.fingerprint for v in listed if _checked_again(v, hosts, selected)}
+
+
 def _superseded(session: Session, scan: Scan) -> bool:
     later = select(Scan.id).where(
         Scan.target_id == scan.target_id,

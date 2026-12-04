@@ -51,6 +51,7 @@ DROP_REASON_LABELS: dict[str, str] = {
 }
 
 BUDGET_NOTE = f"{DROP_REASON_LABELS[DropReason.BUDGET.value]}."
+BUDGET_STOP_NOTE = "Stopped at the time budget. Remaining checks did not run."
 
 
 class ClusterSignal(StrEnum):
@@ -704,6 +705,7 @@ __all__ = [
     "BLIND_SWEEP_REQUESTS",
     "BODY_IDENTITY_BYTES",
     "BUDGET_NOTE",
+    "BUDGET_STOP_NOTE",
     "CLUSTER_SIGNAL_LABELS",
     "DEEP_BATCH_SECONDS",
     "DROP_REASON_LABELS",

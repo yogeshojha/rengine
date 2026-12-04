@@ -5,7 +5,12 @@
 	import { rechecks } from '$lib/stores/rechecks.svelte';
 	import type { Recheck } from '$lib/types/recheck';
 	import { relativeTime } from '$lib/utilities/dates';
-	import { isRecheckLive, recheckFailed, recheckPaused } from '$lib/utilities/rechecks';
+	import {
+		isRecheckLive,
+		realChanges,
+		recheckFailed,
+		recheckPaused
+	} from '$lib/utilities/rechecks';
 	import { formatSeconds } from '$lib/utilities/format';
 
 	interface Props {
@@ -50,8 +55,8 @@
 						<span
 							class="rounded-full border border-primary/40 bg-primary/10 px-1.5 text-2xs font-semibold text-primary"
 						>
-							{entry.changes.length}
-							{entry.changes.length === 1 ? 'change' : 'changes'}
+							{realChanges(entry).length}
+							{realChanges(entry).length === 1 ? 'change' : 'changes'}
 						</span>
 					{:else}
 						<span class="text-xs text-muted-foreground">no change</span>

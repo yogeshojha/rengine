@@ -74,6 +74,7 @@ from shared.services.scan_scope import (
     covers,
     finished_clean,
     latest_statuses,
+    run_target_type,
 )
 from shared.services.surface_query import vulnerabilities as surface_vulns
 from shared.utils.datetime import utc_now
@@ -1118,7 +1119,64 @@ class ReportSource:
             .where(ScanActivity.scan_id == scan_id)
             .order_by(ScanActivity.created_at)
         ).all()
-        return finished_clean(latest_statuses(rows), dimension, self.subject_type)
+        return finished_clean(
+            latest_statuses(rows), dimension, run_target_type(run) or self.subject_type
+        )
+
+    def vuln_changes(
+        self, limit: int = 40
+    ) -> tuple[list[str], list[str], list[str], int, int, int]:
+        """Findings added, retested away and unconfirmed against the previous run."""
+        from shared.services.issue_tracking.sync import (  # noqa: PLC0415
+            retested_fingerprints,
+        )
+
+        dimension = _DIM.VULNERABILITIES.value
+        previous = self.previous_scan
+        scan_id = self.scan_for(dimension)
+        if previous is None or scan_id is None:
+            return ([], [], [], 0, 0, 0)
+
+        def lacking(present: UUID, absent: UUID) -> list[Vulnerability]:
+            other = aliased(Vulnerability)
+            return list(
+                self.session.execute(
+                    select(Vulnerability)
+                    .options(*(defer(c, raiseload=True) for c in _BODIES))
+                    .where(
+                        Vulnerability.scan_id == present,
+                        ~exists().where(
+                            other.scan_id == absent,
+                            other.fingerprint == Vulnerability.fingerprint,
+                        ),
+                        self._not_suppressed(present),
+                    )
+                    .order_by(Vulnerability.fingerprint)
+                ).scalars()
+            )
+
+        added = lacking(scan_id, previous.id)
+        lacked = lacking(previous.id, scan_id)
+        run = self.session.get(Scan, scan_id)
+        settled = run is not None and run.status not in SCAN_OPEN_STATUSES
+        tested = retested_fingerprints(self.session, run, lacked) if settled else set()
+        gone = [row for row in lacked if row.fingerprint in tested]
+        unconfirmed = [row for row in lacked if row.fingerprint not in tested]
+
+        def sample(found: list[Vulnerability]) -> list[str]:
+            return sorted(
+                _change_label(dimension, (row.fingerprint,), (row.matched_at,))
+                for row in found[:limit]
+            )
+
+        return (
+            sample(added),
+            sample(gone),
+            sample(unconfirmed),
+            len(added),
+            len(gone),
+            len(unconfirmed),
+        )
 
     def added_and_gone(
         self, dimension: str, limit: int = 40

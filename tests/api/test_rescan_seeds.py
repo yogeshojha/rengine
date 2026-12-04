@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from app.services.rescan import RescanService
 from app.services.vulnerability import VulnerabilityService, seed_value
+from shared.definitions.rescan import ASSET_NOUN, SEED_KIND_NOUN, SeedKind, seed_noun
 from shared.definitions.surface import SurfaceDimension
 from shared.enums.target import TargetType
 from shared.models.scan import RescanCreate
@@ -85,3 +86,42 @@ async def test_a_seed_the_launch_refuses_is_refused_by_the_preview(estate, now):
     )
     preview = await service.preview(accepted, estate.project_id)
     assert preview.matched == 1
+
+
+async def test_two_origins_of_one_host_count_as_one_web_asset(estate, now):
+    await estate.target("example.com")
+    await estate.scan("example.com", "web", at=now)
+    await estate.hosts("web", ["a.example.com"], at=now)
+    service = RescanService(estate.session)
+    both = RescanCreate(
+        parent_scan_id=estate.scans["web"],
+        dimension=VULNS,
+        assets=["http://a.example.com", "https://a.example.com"],
+    )
+
+    preview = await service.preview(both, estate.project_id)
+
+    assert preview.asset_count == 1
+    assert preview.matched is None
+    assert (preview.noun, preview.noun_plural) == ("web asset", "web assets")
+    assert [t.count for t in preview.targets] == [1]
+
+
+async def test_an_address_origin_is_counted_as_an_address(estate, now):
+    await _finding_on_a_port(estate, now)
+    preview = await RescanService(estate.session).preview(
+        RescanCreate(
+            parent_scan_id=estate.scans["census"],
+            dimension=VULNS,
+            assets=[f"http://{ADDRESS}:3000"],
+        ),
+        estate.project_id,
+    )
+
+    assert preview.asset_count == 1
+    assert preview.noun == SEED_KIND_NOUN[SeedKind.ADDRESS.value][0]
+
+
+def test_mixed_seed_kinds_take_the_generic_noun():
+    kinds = {SeedKind.HOST.value, SeedKind.ADDRESS.value}
+    assert seed_noun(kinds) == ASSET_NOUN

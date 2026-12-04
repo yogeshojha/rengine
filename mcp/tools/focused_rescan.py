@@ -105,9 +105,10 @@ class FocusedRescan(Tool):
             raise ToolError(msg)
 
         scan = run.scans[0]
+        noun = run.noun if run.asset_count == 1 else run.noun_plural
         return ToolResult(
             summary=(
-                f"Rescanning {run.asset_count} {spec.noun_plural} on "
+                f"Rescanning {run.asset_count} {noun} on "
                 f"{scope.target.target_value} with {', '.join(run.stage_titles or stages)}"
             ),
             data={

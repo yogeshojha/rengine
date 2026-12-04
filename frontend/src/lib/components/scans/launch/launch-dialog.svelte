@@ -418,7 +418,7 @@
 		if (!body) return;
 		try {
 			const run = await rechecks.rescan(projectId, body);
-			toast.success(runStarted(run, 'asset', 'assets'), { description: runDescription(run) });
+			toast.success(runStarted(run), { description: runDescription(run) });
 			close();
 		} catch (e) {
 			toast.error(e instanceof Error ? e.message : 'Rescan not started');

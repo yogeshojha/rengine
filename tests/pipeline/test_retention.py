@@ -7,7 +7,6 @@ from datetime import timedelta
 import pytest
 import sqlalchemy as sa
 
-from shared.definitions.retention import ORPHAN_GRACE_SECONDS
 from shared.enums.activity import ActivityEvent
 from shared.enums.scan import ScanScope, ScanStatus
 from shared.models.activity_log import ActivityLog
@@ -17,10 +16,14 @@ from shared.models.instance_settings import InstanceSettings
 from shared.models.scan import Scan
 from shared.models.subdomain import Subdomain
 from shared.services import retention
+from shared.services.tripwires.actions import basis_scan
 
 pytestmark = pytest.mark.pipeline
 
 FOCUSED = ScanScope.FOCUSED.value
+DAY = 86400
+BROWSING = {"manual": True, "connector": "c"}
+WATCHING = {"manual": True, "watch": "w"}
 
 
 @pytest.fixture(autouse=True)
@@ -62,9 +65,9 @@ async def _nest(estate, child: str, parent: str) -> None:
     await estate.session.flush()
 
 
-def _aged(path) -> None:
+def _aged(path, days: int = 91) -> None:
     path.mkdir(parents=True)
-    stamp = path.stat().st_mtime - ORPHAN_GRACE_SECONDS - 60
+    stamp = path.stat().st_mtime - days * DAY
     os.utime(path, (stamp, stamp))
 
 
@@ -219,7 +222,9 @@ async def test_the_identity_survives_the_evidence(durable_estate, now):
 async def test_the_newest_completed_census_outlives_a_cancelled_one(
     durable_estate, now
 ):
-    await durable_estate.scan("example.com", "covering", at=now - timedelta(days=40))
+    covered = now - timedelta(days=40)
+    await durable_estate.scan("example.com", "covering", at=covered)
+    await durable_estate.activity("covering", {"http_probe": "success"}, at=covered)
     await durable_estate.scan(
         "example.com",
         "cancelled",
@@ -306,18 +311,108 @@ async def test_files_of_deleted_runs_and_exports_are_swept(durable_estate, now, 
     _aged(media / "toolbox")
     orphan = media / str(uuid.uuid4())
     _aged(orphan)
+    recent = await durable_estate.scan("example.com", "recent", at=now)
+    (media / str(recent)).mkdir()
     fresh = media / str(uuid.uuid4())
     fresh.mkdir()
+    export = Export(
+        project_id=durable_estate.project_id, dimension="subdomains", scan_id=live
+    )
+    durable_estate.session.add(export)
+    await durable_estate.session.flush()
+    _aged(exports / str(export.id))
     dropped = exports / str(uuid.uuid4())
     _aged(dropped)
 
-    result = await _run(durable_estate, scans=0, shots=0)
+    result = await _run(durable_estate, scans=90, shots=0)
 
     assert result.orphans_removed == 2
     assert sorted(p.name for p in media.iterdir()) == sorted(
-        [str(live), "toolbox", fresh.name]
+        [str(live), str(recent), "toolbox", fresh.name]
     )
     assert not dropped.exists()
+    assert (exports / str(export.id)).exists()
+
+
+async def test_keep_forever_sweeps_no_files(durable_estate, now, roots):
+    media, _ = roots
+    live = await durable_estate.scan("example.com", "live", at=now)
+    _aged(media / str(live), days=4000)
+    orphan = media / str(uuid.uuid4())
+    _aged(orphan, days=4000)
+
+    result = await _run(durable_estate, scans=0, shots=0)
+
+    assert result.orphans_removed == 0
+    assert orphan.exists()
+
+
+async def test_an_orphan_inside_the_window_is_kept(durable_estate, now, roots):
+    media, _ = roots
+    live = await durable_estate.scan("example.com", "live", at=now)
+    _aged(media / str(live))
+    recent = media / str(uuid.uuid4())
+    _aged(recent, days=10)
+
+    result = await _run(durable_estate, scans=90, shots=0)
+
+    assert result.orphans_removed == 0
+    assert recent.exists()
+
+
+async def test_media_of_runs_missing_from_a_restored_database_is_kept(
+    durable_estate, now, roots
+):
+    media, _ = roots
+    live = await durable_estate.scan("example.com", "live", at=now)
+    _aged(media / str(live))
+    old = media / str(uuid.uuid4())
+    _aged(old)
+    for _ in range(2):
+        (media / str(uuid.uuid4())).mkdir()
+
+    result = await _run(durable_estate, scans=90, shots=0)
+
+    assert result.orphans_removed == 0
+    assert old.exists()
+
+
+async def test_an_aged_orphan_beside_recent_runs_is_swept(durable_estate, now, roots):
+    media, _ = roots
+    for name in ("first", "second", "third"):
+        run = await durable_estate.scan("example.com", name, at=now)
+        (media / str(run)).mkdir()
+    orphan = media / str(uuid.uuid4())
+    _aged(orphan)
+
+    result = await _run(durable_estate, scans=90, shots=0)
+
+    assert result.orphans_removed == 1
+    assert not orphan.exists()
+    assert len(list(media.iterdir())) == 3
+
+
+@pytest.mark.parametrize("holding", [BROWSING, WATCHING])
+async def test_a_newer_holding_run_leaves_the_census_run_protected(
+    durable_estate, now, holding
+):
+    census_at = now - timedelta(days=200)
+    await durable_estate.scan("example.com", "census", at=census_at)
+    await durable_estate.activity("census", {"http_probe": "success"}, at=census_at)
+    await durable_estate.scan(
+        "example.com", "holding", at=now - timedelta(days=150), config=holding
+    )
+    await durable_estate.scan("example.com", "follow-up", at=now, scope=FOCUSED)
+
+    result = await _run(durable_estate, scans=90, shots=0)
+
+    assert result.scans_removed == 0
+    remaining = await _scan_ids(durable_estate.session)
+    assert durable_estate.scans["census"] in remaining
+    assert durable_estate.scans["holding"] in remaining
+    tid = durable_estate.targets["example.com"]
+    basis = await durable_estate.session.run_sync(lambda s: basis_scan(s, tid))
+    assert basis.id == durable_estate.scans["census"]
 
 
 async def test_a_run_nested_after_the_listing_holds_its_parent(

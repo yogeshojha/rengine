@@ -59,7 +59,7 @@ from shared.services.notification_sync import SyncNotificationPublisher
 from shared.services.proxy_resolve import scan_proxy_url
 from shared.services.scan_factory import build_scan_row
 from shared.services.scan_resolve import merge_engine_context
-from shared.services.scan_scope import census_only, ran_stages
+from shared.services.scan_scope import basis_run
 from shared.services.target_seeds import in_target_sync
 from shared.services.tripwires.identity import identity, seed_kind_of
 from shared.utils.datetime import utc_now
@@ -556,9 +556,7 @@ def basis_scan(session: Session, target_id: uuid.UUID) -> Scan | None:
             select(Scan)
             .where(
                 Scan.target_id == target_id,
-                census_only(),
-                Scan.status == ScanStatus.COMPLETED.value,
-                ran_stages(),
+                basis_run(),
             )
             .order_by(func.coalesce(Scan.started_at, Scan.created_at).desc())
             .limit(1)

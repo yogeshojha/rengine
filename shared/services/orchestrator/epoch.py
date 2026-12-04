@@ -7,7 +7,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from shared.enums.activity import ActivityEvent
-from shared.enums.scan import SCAN_HALTED_STATUSES, ScanActivityStatus, ScanStatus
+from shared.enums.scan import (
+    SCAN_HALTED_STATUSES,
+    SCAN_SETTLED_OR_PAUSED,
+    ScanActivityStatus,
+    ScanStatus,
+)
 from shared.models.activity_log import ActivityLog
 
 
@@ -26,6 +31,15 @@ def stage_halted(
         status is None
         or status in SCAN_HALTED_STATUSES
         or superseded(scan_epoch, task_epoch)
+    )
+
+
+def stage_opens(
+    status: str | None, scan_epoch: int | None, task_epoch: int | None
+) -> bool:
+    """True when a stage task may open its activity row."""
+    return status not in SCAN_SETTLED_OR_PAUSED and not superseded(
+        scan_epoch, task_epoch
     )
 
 

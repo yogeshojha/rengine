@@ -8,7 +8,7 @@ from sqlalchemy import and_, exists, select
 
 from shared.definitions.surface import SURFACE_KINDS, SURFACE_ORDER, SurfaceDimension
 from shared.definitions.vulnerabilities import Scanner
-from shared.enums.scan import ScanActivityStatus, ScanScope, StageRole
+from shared.enums.scan import ScanActivityStatus, ScanScope, ScanStatus, StageRole
 from shared.models.scan import Scan
 from shared.models.scan_activity import ScanActivity
 
@@ -19,8 +19,18 @@ def census_only(model=Scan):
 
 
 def ran_stages(model=Scan):
-    """Runs that started a stage. A holding run started none."""
+    """Runs that started a stage."""
     return exists(select(1).where(ScanActivity.scan_id == model.id))
+
+
+def staged_census(model=Scan):
+    """Census runs that started a stage."""
+    return and_(census_only(model), ran_stages(model))
+
+
+def basis_run(model=Scan):
+    """Completed census runs that started a stage."""
+    return and_(model.status == ScanStatus.COMPLETED.value, staged_census(model))
 
 
 @lru_cache(maxsize=1)
@@ -48,6 +58,11 @@ def covering_stages() -> dict[str, frozenset[str]]:
     software = SurfaceDimension.SOFTWARE.value
     out[software] = producing[software] & (capability | always)
     return out
+
+
+def run_target_type(scan: Scan) -> str | None:
+    """The target type the run was launched with."""
+    return (scan.execution_config or {}).get("target_type") or None
 
 
 def latest_statuses(rows) -> dict[str, str]:

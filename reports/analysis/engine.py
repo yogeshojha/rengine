@@ -134,22 +134,31 @@ def _changes(source: ReportSource) -> list[ChangeLine]:
             continue
         if dimension not in source.previous_dimensions:
             continue
-        added, gone, added_total, gone_total = source.added_and_gone(
-            dimension, limit=MAX_CHANGE_ITEMS
-        )
-        if not added_total and not gone_total:
+        unconfirmed: list[str] = []
+        unconfirmed_total = 0
+        if dimension == _DIM.VULNERABILITIES.value:
+            (added, gone, unconfirmed, added_total, gone_total, unconfirmed_total) = (
+                source.vuln_changes(MAX_CHANGE_ITEMS)
+            )
+        else:
+            added, gone, added_total, gone_total = source.added_and_gone(
+                dimension, limit=MAX_CHANGE_ITEMS
+            )
+            if gone_total and not source.absence_confirmed(dimension):
+                unconfirmed, unconfirmed_total = gone, gone_total
+                gone, gone_total = [], 0
+        if not (added_total or gone_total or unconfirmed_total):
             continue
-        confirmed = source.absence_confirmed(dimension)
         lines.append(
             ChangeLine(
                 dimension=dimension,
                 added=added_total,
-                gone=gone_total if confirmed else 0,
-                unconfirmed=0 if confirmed else gone_total,
+                gone=gone_total,
+                unconfirmed=unconfirmed_total,
                 baseline=source.has_baseline(dimension),
                 added_sample=added,
-                gone_sample=gone if confirmed else [],
-                unconfirmed_sample=[] if confirmed else gone,
+                gone_sample=gone,
+                unconfirmed_sample=unconfirmed,
             )
         )
     return lines

@@ -8,6 +8,7 @@ export interface RecheckChange {
 	before: string | null;
 	after: string | null;
 	tone: RecheckTone;
+	untested?: boolean;
 }
 
 export interface Recheck {
@@ -93,6 +94,8 @@ export interface RunPreview {
 export interface FocusedRun {
 	run_group_id: string;
 	scans: ScanRead[];
+	noun: string;
+	noun_plural: string;
 	asset_count: number;
 	matched: number | null;
 	target_count: number;

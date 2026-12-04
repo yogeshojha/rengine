@@ -71,6 +71,14 @@ SEED_KIND_NOUN: dict[str, tuple[str, str]] = {
     SeedKind.ADDRESS.value: SURFACE_NOUN[SurfaceDimension.IPS.value],
     SeedKind.URL.value: ("URL", "URLs"),
 }
+ASSET_NOUN: tuple[str, str] = ("asset", "assets")
+
+
+def seed_noun(kinds: set[str]) -> tuple[str, str]:
+    """The noun for rechecked assets of these kinds."""
+    if len(kinds) == 1:
+        return SEED_KIND_NOUN.get(next(iter(kinds)), ASSET_NOUN)
+    return ASSET_NOUN
 
 
 def seed_kind_for(dimension: str) -> str:
@@ -82,6 +90,6 @@ def stages_for(dimension: str) -> tuple[str, ...]:
 
 
 def rescan_label(dimension: str, count: int) -> str:
-    singular, plural = SURFACE_NOUN.get(dimension, ("asset", "assets"))
+    singular, plural = SURFACE_NOUN.get(dimension, ASSET_NOUN)
     noun = singular if count == 1 else plural
     return f"{RESCAN_LABEL} · {count} {noun}"

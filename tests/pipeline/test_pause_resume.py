@@ -8,6 +8,7 @@ from shared.services.orchestrator import (
     aggregate_status,
     halt_record,
     stage_halted,
+    stage_opens,
     stages_done,
     superseded,
 )
@@ -130,6 +131,29 @@ def test_a_stage_stops_on_a_run_that_is_not_running(status):
 
 def test_a_stage_with_no_epoch_follows_the_status_alone():
     assert stage_halted(ScanStatus.RUNNING.value, 4, None) is False
+
+
+# ---------- a stage task opening its row ----------
+
+
+def test_a_stage_task_of_the_current_canvas_opens_its_row():
+    assert stage_opens(ScanStatus.RUNNING.value, 2, 2) is True
+
+
+def test_a_stage_task_queued_before_a_resume_opens_no_row():
+    assert stage_opens(ScanStatus.RUNNING.value, 3, 2) is False
+
+
+@pytest.mark.parametrize(
+    "status",
+    [ScanStatus.PAUSED.value, ScanStatus.COMPLETED.value, ScanStatus.FAILED.value],
+)
+def test_a_stage_task_opens_no_row_on_a_paused_or_settled_run(status):
+    assert stage_opens(status, 1, 1) is False
+
+
+def test_a_cancelled_run_opens_the_row_that_records_the_abort():
+    assert stage_opens(ScanStatus.CANCELLED.value, 1, 1) is True
 
 
 # ---------- what a halted stage records ----------

@@ -389,12 +389,16 @@ def _lane(finding) -> str | None:
 
 def _lane_sent(finding, lane: str, host: str, surface: Surface, picked) -> bool:
     locus = _locus(finding.url)
-    if locus is None or finding.template_id not in picked:
+    checks = picked.get(finding.template_id)
+    if locus is None or not checks:
         return False
-    tier = _TIER_OF_CLASS[lane]
+    tiers = {
+        Tier.OAST.value if wants_callback(check) else _TIER_OF_CLASS[lane]
+        for check in checks
+    }
     return any(
         item.state == SurfaceState.SCANNED.value
-        and _done(item, tier)
+        and all(_done(item, tier) for tier in tiers)
         and _locus(item.value) == locus
         for item in surface.items.get((lane, host), ())
     )

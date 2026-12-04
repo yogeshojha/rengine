@@ -124,6 +124,8 @@ class FocusedRunRead(BaseModel):
 
     run_group_id: uuid.UUID
     scans: list["ScanRead"] = Field(default_factory=list)
+    noun: str = ""
+    noun_plural: str = ""
     asset_count: int = 0
     matched: int | None = None
     target_count: int = 0

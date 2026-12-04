@@ -1354,9 +1354,7 @@
 			return;
 		}
 		rescanBusy = true;
-		const ok = await startRescan(projectId, sel, VULN.noun, VULN.nounPlural, {
-			template_ids: templates
-		});
+		const ok = await startRescan(projectId, sel, { template_ids: templates });
 		if (ok) checkedIds.clear();
 		rescanBusy = false;
 	}

@@ -18,9 +18,9 @@ from shared.definitions.rescan import (
     MAX_RUN_ASSETS,
     MAX_RUN_SCANS,
     RESCANNABLE_STAGES,
-    SEED_KIND_NOUN,
     SeedKind,
     seed_kind_for,
+    seed_noun,
     stages_for,
 )
 from shared.definitions.surface import SURFACE_LABELS, SURFACE_NOUN, SURFACE_ORDER
@@ -58,6 +58,18 @@ def _seed_kind(value: str, default: str) -> str:
 
 def _seeds(values: list[str], kind: str) -> list[SeedAsset]:
     return [SeedAsset(kind=_seed_kind(value, kind), value=value) for value in values]
+
+
+def _keys(values: list[str], kind: str) -> list[tuple[str, str]]:
+    """The assets the seeds are rechecked as."""
+    return seed_keys([seed.model_dump() for seed in _seeds(values, kind)])
+
+
+def _counted(groups, kind: str) -> tuple[list[int], tuple[str, str]]:
+    """Rechecked assets per group and the noun that names them."""
+    keyed = [_keys(group.values, kind) for group in groups]
+    noun = seed_noun({asset_kind for keys in keyed for asset_kind, _ in keys})
+    return [len(keys) for keys in keyed], noun
 
 
 _MAX_RUNS = 50
@@ -121,11 +133,14 @@ class RescanService:
                     reused_context=context_id == parent.context_id,
                 )
             )
+        counts, (noun, noun_plural) = _counted(resolved.groups, kind)
         return FocusedRunRead(
             run_group_id=run_group_id,
             scans=scans,
-            asset_count=resolved.total,
-            matched=resolved.matched,
+            noun=noun,
+            noun_plural=noun_plural,
+            asset_count=sum(counts),
+            matched=resolved.matched if sum(counts) == resolved.total else None,
             target_count=len(resolved.groups),
             capped=resolved.capped,
             stage_titles=sorted(known[name].title for name in picked if name in known),
@@ -138,14 +153,14 @@ class RescanService:
         known = stage_by_name()
         kind = seed_kind_for(data.dimension)
         await self._accepted(resolved.groups, kind)
-        noun, noun_plural = SEED_KIND_NOUN[kind]
+        counts, (noun, noun_plural) = _counted(resolved.groups, kind)
         return RunPreview(
             dimension=data.dimension,
             seed_kind=kind,
             noun=noun,
             noun_plural=noun_plural,
-            asset_count=resolved.total,
-            matched=resolved.matched,
+            asset_count=sum(counts),
+            matched=resolved.matched if sum(counts) == resolved.total else None,
             target_count=len(resolved.groups),
             capped=resolved.capped,
             targets=[
@@ -153,9 +168,9 @@ class RescanService:
                     target_id=group.target_id,
                     target_value=group.target_value,
                     scan_id=group.scan_id,
-                    count=len(group.values),
+                    count=count,
                 )
-                for group in resolved.groups
+                for group, count in zip(resolved.groups, counts, strict=True)
             ],
             stage_titles=sorted(known[name].title for name in picked if name in known),
         )

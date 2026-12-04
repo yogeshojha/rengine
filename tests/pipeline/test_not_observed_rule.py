@@ -202,6 +202,61 @@ def test_a_directory_finding_needs_the_check_in_the_directory_selection():
     assert not retested(finding, _surface(_item(), _base()), unscoped)
 
 
+# ---------- callback checks on request and directory items ----------
+
+
+def _lane_item(
+    class_: str,
+    value: str,
+    own: str,
+    oast: str,
+    state: str = SurfaceState.SCANNED.value,
+) -> Item:
+    tier = Tier.DAST.value if class_ == SurfaceClass.REQUEST.value else Tier.BASES.value
+    done = {tier: own, Tier.OAST.value: oast}
+    return _item(class_, state=state, done=done, value=value)
+
+
+@pytest.mark.parametrize("oast", [f"{CUT}@2026-11-01", "partial@2026-11-01", "failed"])
+def test_a_callback_fuzzing_check_needs_the_out_of_band_tier(oast):
+    url = f"https://{HOST}/search?q=1"
+    finding = _finding(tags=["dast"], url=url)
+    selection = _selection(_check(oast=True))
+    cut = _lane_item(SurfaceClass.REQUEST.value, url, DONE, oast)
+    assert not retested(finding, _surface(_item(), cut), selection)
+    done = _lane_item(SurfaceClass.REQUEST.value, url, DONE, DONE)
+    assert retested(finding, _surface(_item(), done), selection)
+
+
+def test_a_request_the_plain_fuzzing_tier_left_partial_is_not_retested():
+    url = f"https://{HOST}/search?q=1"
+    finding = _finding(tags=["dast"], url=url)
+    partial = SurfaceState.PARTIAL.value
+    item = _lane_item(SurfaceClass.REQUEST.value, url, CUT, DONE, state=partial)
+    surface = _surface(_item(), item)
+    assert not retested(finding, surface, _selection(_check(oast=True)))
+    assert not retested(finding, surface, _selection(_check()))
+
+
+def test_a_request_only_callback_checks_carried_is_retested_on_the_callback_tier():
+    url = f"https://{HOST}/search?q=1"
+    finding = _finding(tags=["dast"], url=url)
+    item = _item(SurfaceClass.REQUEST.value, done={Tier.OAST.value: DONE}, value=url)
+    assert retested(finding, _surface(_item(), item), _selection(_check(oast=True)))
+    assert not retested(finding, _surface(_item(), item), _selection(_check()))
+
+
+@pytest.mark.parametrize("oast", [f"{CUT}@2026-11-01", "partial@2026-11-01", "failed"])
+def test_a_callback_directory_check_needs_the_out_of_band_tier(oast):
+    finding = _finding(url=BASE_URL)
+    called = _check(tags=["exposure"], paths=["{{BaseURL}}/.git/config"], oast=True)
+    selection = _selection(bases=[called])
+    cut = _lane_item(SurfaceClass.BASE.value, BASE_URL, DONE, oast)
+    assert not retested(finding, _surface(_item(), cut), selection)
+    done = _lane_item(SurfaceClass.BASE.value, BASE_URL, DONE, DONE)
+    assert retested(finding, _surface(_item(), done), selection)
+
+
 def test_a_root_on_another_port_does_not_count():
     assert not retested(
         _finding(port=8443), _surface(_item(port=443)), _selection(_check())

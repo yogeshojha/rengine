@@ -93,6 +93,64 @@ async def test_deleting_a_run_stops_its_open_nested_runs(
     assert admitted == [True]
 
 
+async def _open_child(estate, now, parent) -> None:
+    child = await estate.scan(
+        "example.com",
+        "running",
+        at=now,
+        status=ScanStatus.RUNNING.value,
+        scope=ScanScope.FOCUSED.value,
+    )
+    await estate.session.execute(
+        update(Scan)
+        .where(Scan.id == child)
+        .values(parent_scan_id=parent, celery_task_ids=["run-1"])
+    )
+
+
+async def test_deleting_a_run_revokes_after_the_commit(estate, now, roots, monkeypatch):
+    events: list[str] = []
+    flush = estate.session.flush
+
+    async def commit():
+        await flush()
+        events.append("commit")
+
+    monkeypatch.setattr(estate.session, "commit", commit)
+    monkeypatch.setattr(
+        scan_service, "revoke_scan_tasks", lambda _ids: events.append("revoke")
+    )
+    monkeypatch.setattr(scan_service, "dispatch_scan_admission", lambda: None)
+    parent = await estate.scan("example.com", "parent", at=now)
+    await _open_child(estate, now, parent)
+
+    await ScanService(estate.session).delete(parent, estate.project_id)
+
+    assert events == ["commit", "revoke"]
+
+
+async def test_a_failed_delete_leaves_the_queue_alone(estate, now, roots, monkeypatch):
+    revoked: list[list[str]] = []
+    admitted: list[bool] = []
+
+    async def commit():
+        raise TimeoutError
+
+    monkeypatch.setattr(estate.session, "commit", commit)
+    monkeypatch.setattr(scan_service, "revoke_scan_tasks", revoked.append)
+    monkeypatch.setattr(
+        scan_service, "dispatch_scan_admission", lambda: admitted.append(True)
+    )
+    parent = await estate.scan("example.com", "parent", at=now)
+    await _open_child(estate, now, parent)
+
+    with pytest.raises(TimeoutError):
+        await ScanService(estate.session).delete(parent, estate.project_id)
+
+    assert revoked == []
+    assert admitted == []
+
+
 async def test_deleting_a_target_removes_its_files(estate, now, roots):
     media, exports = roots
     gone = await estate.scan("gone.example", "gone", at=now)

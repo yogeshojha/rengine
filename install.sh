@@ -380,7 +380,7 @@ resolve_tag() {
   [ -n "$GIT_TAG" ] || die "GitHub did not answer with the latest release. Pass --tag."
   valid_tag "$GIT_TAG" || die "not a release tag: $GIT_TAG"
   case "$GIT_TAG" in
-    v[0-2].*) die "the latest release on GitHub is $GIT_TAG, which this installer does not install. Pass --tag with a 3.x release." ;;
+    v[0-2].*) die "the latest release on GitHub is $GIT_TAG. This installer installs 3.x releases only. Pass --tag with a 3.x release." ;;
   esac
   IMAGE_TAG="${GIT_TAG#v}"
 }
@@ -431,7 +431,7 @@ cidr_int() {
   IP_MASK=$(((0xFFFFFFFF << (32 - bits)) & 0xFFFFFFFF))
 }
 
-# the preferred subnet, else the first /24 in 172.29-172.31 clear of docker networks, routes only steering
+# the preferred subnet, else the first /24 in 172.29-172.31 clear of docker networks and host routes, else of docker networks alone
 pick_subnet() {
   local prefer="${1:-}" kind net bits scope x y kinds=() starts=() masks=() scopes=(all docker)
   [ "$FORCE" -eq 0 ] || scopes=(docker)
@@ -1242,6 +1242,7 @@ pull_failed() {
   die "no images for release $IMAGE_TAG at $IMAGE_PREFIX.$stays Check the tag and the network, or pass --tag with an earlier release."
 }
 
+SNAPSHOT=""
 # database snapshot, then every service that holds a database connection stopped
 quiesce() {
   if [ "$NO_BACKUP" -eq 0 ] && docker volume inspect rengine3_postgres_data >/dev/null 2>&1; then
@@ -1250,9 +1251,25 @@ quiesce() {
     step "Saving a database snapshot"
     scripts/backup.sh snapshot "$RENGINE_HOME/backups" \
       || { discard_release; die "the database snapshot was not written. Free disk space, or pass --no-backup."; }
+    SNAPSHOT="$(find "$RENGINE_HOME/backups" -maxdepth 1 -name 'rengine-*-db.tar*' -printf '%T@ %p\n' \
+      | sort -rn | head -1 | cut -d' ' -f2-)"
   fi
   docker compose stop api worker-default worker-scans worker-control worker-beat channels ct-stream \
     >/dev/null 2>&1 || true
+}
+
+# the way back from an upgrade whose start failed
+start_failed() {
+  [ "$UPGRADE" -eq 1 ] || die "the stack did not start. Check the output above and the logs: $CLI logs"
+  if [ -n "$KEPT_TAG" ] && [ "$KEPT_TAG" != "$IMAGE_TAG" ]; then
+    if [ -n "$NEXT_SRC" ]; then
+      printf 'To return to %s: check out v%s, then run install.sh --build --no-backup\n' "$KEPT_TAG" "$KEPT_TAG" >&2
+    else
+      printf 'To return to %s: %s update v%s --no-backup\n' "$KEPT_TAG" "$CLI" "$KEPT_TAG" >&2
+    fi
+  fi
+  [ -z "$SNAPSHOT" ] || printf 'The database before the update: %s restore %s\n' "$CLI" "$SNAPSHOT" >&2
+  die "the update to $IMAGE_TAG did not complete. Check the logs: $CLI logs migrate"
 }
 
 deploy() {
@@ -1270,7 +1287,7 @@ deploy() {
   [ "$UPGRADE" -eq 1 ] && quiesce
   apply_release
   step "Starting"
-  docker compose up -d --remove-orphans || die "the stack did not start. Check the output above and the logs: $CLI logs"
+  docker compose up -d --remove-orphans || start_failed
   if [ "$KEEP_SETTINGS" -eq 1 ] || [ "$RECONFIGURE" -eq 1 ]; then recreate_caddy; fi
 }
 

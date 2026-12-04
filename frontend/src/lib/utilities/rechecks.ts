@@ -36,6 +36,8 @@ export const recheckFailed = (r: Recheck): boolean => r.status === 'failed';
 
 export const recheckPaused = (r: Recheck): boolean => r.status === 'paused';
 
+export const realChanges = (r: Recheck): RecheckChange[] => r.changes.filter((c) => !c.untested);
+
 function phrase(c: RecheckChange): string {
 	const label = c.label.toLowerCase();
 	if (c.before && c.after) return `${label} ${c.before} → ${c.after}`;
@@ -48,10 +50,11 @@ export function recheckLabel(r: Recheck): string {
 	if (recheckFailed(r)) return 'recheck failed';
 	if (recheckPaused(r)) return 'recheck paused';
 	if (!r.changed) return 'unchanged';
-	const status = r.changes.find((c) => c.field === 'http_status');
+	const changes = realChanges(r);
+	const status = changes.find((c) => c.field === 'http_status');
 	if (status) return status.after ? `now ${status.after}` : 'no answer';
-	if (r.changes.length === 1) return phrase(r.changes[0]);
-	return `${r.changes.length} changes`;
+	if (changes.length === 1) return phrase(changes[0]);
+	return `${changes.length} changes`;
 }
 
 export function recheckTone(r: Recheck): 'live' | 'changed' | 'quiet' | 'failed' {
@@ -66,9 +69,9 @@ export function selectionLabel(search: string, filters: string[]): string {
 	return parts.length ? parts.join(' · ') : 'No filter';
 }
 
-export function runStarted(run: FocusedRun, noun: string, nounPlural: string): string {
+export function runStarted(run: FocusedRun): string {
 	const n = run.asset_count;
-	return `Rechecking ${n.toLocaleString()} ${n === 1 ? noun : nounPlural}`;
+	return `Rechecking ${n.toLocaleString()} ${n === 1 ? run.noun : run.noun_plural}`;
 }
 
 export function cappedLabel(run: { asset_count: number; matched: number | null }): string {
@@ -89,15 +92,13 @@ export const MAX_RUN_TEMPLATES = 50;
 export async function startRescan(
 	projectId: string,
 	selection: SeedSelection,
-	noun: string,
-	nounPlural: string,
 	body: Omit<RescanCreate, 'selection'> = {}
 ): Promise<boolean> {
 	const { rechecks } = await import('$lib/stores/rechecks.svelte');
 	const { toast } = await import('svelte-sonner');
 	try {
 		const run = await rechecks.rescan(projectId, { ...body, selection });
-		toast.success(runStarted(run, noun, nounPlural), { description: runDescription(run) });
+		toast.success(runStarted(run), { description: runDescription(run) });
 		return true;
 	} catch (e) {
 		toast.error(e instanceof Error ? e.message : 'Rescan not started');

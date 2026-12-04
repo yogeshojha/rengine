@@ -17,10 +17,10 @@ from shared.definitions.exports import EXPORT_ROOT
 from shared.definitions.retention import (
     MAX_SCANS_PER_RUN,
     MEDIA_ROOT,
-    ORPHAN_GRACE_SECONDS,
+    ORPHAN_MAX_SHARE,
     window_active,
 )
-from shared.enums.scan import SCAN_TERMINAL_STATUSES, ScanStatus
+from shared.enums.scan import SCAN_TERMINAL_STATUSES
 from shared.logging import get_logger
 from shared.models.activity_log import ActivityLog
 from shared.models.endpoint import EndpointResponse
@@ -29,7 +29,7 @@ from shared.models.http_asset import HttpAsset
 from shared.models.instance_settings import InstanceSettings
 from shared.models.scan import Scan
 from shared.models.subdomain import Subdomain
-from shared.services.scan_scope import census_only
+from shared.services.scan_scope import basis_run, census_only, staged_census
 from shared.utils.datetime import utc_now
 
 logger = get_logger(__name__)
@@ -71,34 +71,28 @@ def _started(model):
     return func.coalesce(model.started_at, model.created_at)
 
 
-def _has_newer(model, *, census: bool, completed: bool = False):
+def _has_newer(model, run=None, *, by_start: bool = False):
     newer = aliased(Scan)
     conds = [newer.target_id == model.target_id]
-    if completed:
-        conds += [
-            _started(newer) > _started(model),
-            newer.status == ScanStatus.COMPLETED.value,
-        ]
+    if by_start:
+        conds.append(_started(newer) > _started(model))
     else:
         conds += [
             newer.created_at > model.created_at,
             newer.status.in_(SCAN_TERMINAL_STATUSES),
         ]
-    if census:
-        conds.append(census_only(newer))
+    if run is not None:
+        conds.append(run(newer))
     return exists(select(1).where(*conds))
 
 
 def _protected(model=Scan):
-    """Each target's newest run, newest census run and newest completed census run."""
+    """Each target's newest run, census run, staged census run and basis run."""
     return (
-        ~_has_newer(model, census=False)
-        | (census_only(model) & ~_has_newer(model, census=True))
-        | (
-            census_only(model)
-            & (model.status == ScanStatus.COMPLETED.value)
-            & ~_has_newer(model, census=True, completed=True)
-        )
+        ~_has_newer(model)
+        | (census_only(model) & ~_has_newer(model, census_only))
+        | (staged_census(model) & ~_has_newer(model, staged_census))
+        | (basis_run(model) & ~_has_newer(model, basis_run, by_start=True))
     )
 
 
@@ -199,23 +193,38 @@ def _aged(entries: dict[UUID, Path], cutoff: float) -> dict[UUID, Path]:
     return out
 
 
-def sweep_orphans(session: Session) -> int:
-    """Remove media and export directories whose run or export row is gone."""
-    cutoff = time.time() - ORPHAN_GRACE_SECONDS
+def _known(session: Session, model, ids: list[UUID]) -> set[UUID]:
+    known: set[UUID] = set()
+    for start in range(0, len(ids), ORPHAN_BATCH):
+        chunk = ids[start : start + ORPHAN_BATCH]
+        known.update(
+            session.execute(select(model.id).where(model.id.in_(chunk))).scalars()
+        )
+    return known
+
+
+def sweep_orphans(session: Session, days: int) -> int:
+    """Remove media and export directories older than the window whose row is gone."""
+    if not window_active(days):
+        return 0
+    cutoff = time.time() - days * 86400
     removed = 0
     for root, model in ((MEDIA_ROOT, Scan), (Path(EXPORT_ROOT), Export)):
-        aged = _aged(_uuid_dirs(root), cutoff)
-        ids = list(aged)
-        known: set[UUID] = set()
-        for start in range(0, len(ids), ORPHAN_BATCH):
-            chunk = ids[start : start + ORPHAN_BATCH]
-            known.update(
-                session.execute(select(model.id).where(model.id.in_(chunk))).scalars()
+        entries = _uuid_dirs(root)
+        known = _known(session, model, list(entries))
+        unknown = [key for key in entries if key not in known]
+        if len(unknown) > len(entries) * ORPHAN_MAX_SHARE:
+            logger.warning(
+                "orphan sweep skipped",
+                root=str(root),
+                unknown=len(unknown),
+                entries=len(entries),
             )
-        for key, path in aged.items():
-            if key not in known:
-                shutil.rmtree(path, ignore_errors=True)
-                removed += 1
+            continue
+        aged = _aged({key: entries[key] for key in unknown}, cutoff)
+        for path in aged.values():
+            shutil.rmtree(path, ignore_errors=True)
+            removed += 1
     return removed
 
 
@@ -359,7 +368,7 @@ def enforce(session: Session) -> RetentionResult:
     result.scans_kept_newest = pruned.kept_newest
     result.activity_removed = pruned.activity_removed
     result.capped = pruned.capped
-    result.orphans_removed = sweep_orphans(session)
+    result.orphans_removed = sweep_orphans(session, scan_days)
 
     if (
         result.scans_removed

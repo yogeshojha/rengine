@@ -4,7 +4,7 @@
 	import { cn } from '$lib/utils';
 	import type { Recheck } from '$lib/types/recheck';
 	import { relativeTime } from '$lib/utilities/dates';
-	import { isRecheckLive, recheckLabel, recheckTone } from '$lib/utilities/rechecks';
+	import { isRecheckLive, realChanges, recheckLabel, recheckTone } from '$lib/utilities/rechecks';
 
 	interface Props {
 		recheck: Recheck | null;
@@ -20,7 +20,9 @@
 		if (!recheck) return '';
 		if (live) return 'Rechecking now';
 		const stages = recheck.stage_titles.join(' · ');
-		const changed = recheck.changes.map((c) => c.label).join(', ');
+		const changed = realChanges(recheck)
+			.map((c) => c.label)
+			.join(', ');
 		return [stages, changed && `changed: ${changed}`].filter(Boolean).join(' · ');
 	});
 

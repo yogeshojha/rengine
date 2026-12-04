@@ -9,9 +9,11 @@ import pytest
 
 from shared.definitions.intensity import Transport
 from shared.definitions.oast import OAST_COVERAGE_GROUP, OastConfig, OastMode
-from shared.definitions.scan_surface import Tier
+from shared.definitions.scan_surface import BUDGET_STOP_NOTE, Tier
+from shared.definitions.vulnerabilities import CoverageStatus
 from shared.services.scan_surface import SurfaceItem, SurfacePlan, by_origin
 from shared.services.scan_surface.requests import _better, _rewrite
+from stages.dast_scan import stage as dast_stage
 from stages.dast_scan.config import DastScanConfig
 from stages.dast_scan.scanners import nuclei as dast_nuclei
 from stages.dast_scan.scanners import scanners
@@ -323,3 +325,93 @@ def test_a_fuzzing_callback_finding_is_replayed_with_the_wait(monkeypatch):
     scanner._replay(plan, library, ScannerResult())
 
     assert [(job.dast, job.oast) for job in replayed] == [(True, True)]
+
+
+def _planned_items(origin: uuid.UUID) -> tuple[list[SurfaceItem], SurfaceItem]:
+    requests = [_item(f"https://a/p?id={i}", origin) for i in range(3)]
+    for item in requests:
+        item.tiers_planned = [Tier.DAST.value]
+    base = _item("https://a/app/", origin, cls="base")
+    base.tiers_planned = [Tier.BASES.value]
+    return requests, base
+
+
+def _recording(scanner) -> list[tuple[set[uuid.UUID], list[str]]]:
+    planned: list[tuple[set[uuid.UUID], list[str]]] = []
+    scanner.ctx.on_plan = lambda ids, tiers: planned.append((set(ids), tiers))
+    return planned
+
+
+def _exposure(*, called: bool) -> _Templates:
+    env = _check("env", callback=called)
+    env.tags, env.paths = ["exposure"], ["{{BaseURL}}/.env"]
+    return _Templates(rows=[env], paths={"env": "/t/env.yaml"})
+
+
+def test_each_item_plans_the_tiers_of_the_jobs_that_carry_it():
+    scanner = _scanner(waf_rate_divisor=1, directories=True)
+    planned = _recording(scanner)
+    requests, base = _planned_items(uuid.uuid4())
+    fuzz = _Templates(
+        rows=[_check("sqli"), _check("ssrf", callback=True)],
+        paths={"sqli": "/t/sqli.yaml", "ssrf": "/t/ssrf.yaml"},
+    )
+
+    scanner._schedule_requests(
+        SurfacePlan(requests=requests, bases=[base]), fuzz, _exposure(called=True)
+    )
+
+    assert planned == [
+        ({item.id for item in requests}, [Tier.DAST.value, Tier.OAST.value]),
+        ({base.id}, [Tier.OAST.value]),
+    ]
+    assert all(
+        item.tiers_planned == [Tier.DAST.value, Tier.OAST.value] for item in requests
+    )
+    assert base.tiers_planned == [Tier.OAST.value]
+
+
+def test_callback_fuzzing_checks_alone_plan_the_out_of_band_tier_alone():
+    scanner = _scanner(waf_rate_divisor=1)
+    planned = _recording(scanner)
+    requests, _ = _planned_items(uuid.uuid4())
+    fuzz = _Templates(
+        rows=[_check("ssrf", callback=True)], paths={"ssrf": "/t/ssrf.yaml"}
+    )
+
+    lanes = scanner._schedule_requests(
+        SurfacePlan(requests=requests), fuzz, _Templates(rows=[], paths={})
+    )
+
+    assert {job.tier for jobs in lanes.values() for job in jobs} == {Tier.OAST.value}
+    assert planned == [({item.id for item in requests}, [Tier.OAST.value])]
+    assert all(item.tiers_planned == [Tier.OAST.value] for item in requests)
+
+
+def test_plain_jobs_leave_the_plan_as_written():
+    scanner = _scanner(waf_rate_divisor=1, directories=True)
+    planned = _recording(scanner)
+    requests, base = _planned_items(uuid.uuid4())
+    fuzz = _Templates(rows=[_check("sqli")], paths={"sqli": "/t/sqli.yaml"})
+
+    scanner._schedule_requests(
+        SurfacePlan(requests=requests, bases=[base]), fuzz, _exposure(called=False)
+    )
+
+    assert planned == []
+    assert requests[0].tiers_planned == [Tier.DAST.value]
+    assert base.tiers_planned == [Tier.BASES.value]
+
+
+def test_a_batch_stopped_at_the_budget_marks_fuzzing_partial():
+    stopped = Coverage(group="Standard rate", tier=Tier.OAST.value)
+    stopped.status = CoverageStatus.PARTIAL.value
+    stopped.error = BUDGET_STOP_NOTE
+    dropped = Coverage(group="Standard rate", tier=Tier.DAST.value)
+    dropped.status = CoverageStatus.PARTIAL.value
+    dropped.error = "2 hosts skipped."
+
+    assert dast_stage._budget_warnings([stopped]) == [
+        "Fuzzing did not finish within the time budget."
+    ]
+    assert dast_stage._budget_warnings([dropped]) == []

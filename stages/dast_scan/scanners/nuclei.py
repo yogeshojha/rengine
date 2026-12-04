@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from urllib.parse import urlsplit, urlunsplit
 
 from sqlalchemy import select
@@ -164,7 +165,26 @@ class NucleiDastScanner(NucleiScanner):
             _jobs(Tier.OAST.value, groups, files, dast=True, oast=True)
         if files := exposure.files(exposure_called):
             _jobs(Tier.OAST.value, list(bases.items()), files, oast=True)
+        self._plan_scheduled(plan, lanes)
         return lanes
+
+    def _plan_scheduled(self, plan: SurfacePlan, lanes: dict[str, list[Job]]) -> None:
+        """Each request and directory plans the tiers of the jobs that carry it."""
+        carried: dict[uuid.UUID, list[str]] = {}
+        for jobs in lanes.values():
+            for job in jobs:
+                for item in job.items:
+                    tiers = carried.setdefault(item.id, [])
+                    if job.tier not in tiers:
+                        tiers.append(job.tier)
+        changed: dict[tuple[str, ...], list[uuid.UUID]] = {}
+        for item in [*plan.requests, *plan.bases]:
+            tiers = carried.get(item.id)
+            if tiers and tiers != item.tiers_planned:
+                item.tiers_planned = list(tiers)
+                changed.setdefault(tuple(tiers), []).append(item.id)
+        for tiers, ids in changed.items():
+            self.ctx.plan(ids, list(tiers))
 
     @staticmethod
     def _replay_targets(
