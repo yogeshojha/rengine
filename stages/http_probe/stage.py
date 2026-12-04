@@ -9,6 +9,7 @@ from sqlalchemy import bindparam, delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import defer
 
+from shared.definitions.endpoints import parse_url
 from shared.definitions.intensity import TransportTool
 from shared.definitions.ports import (
     DEFAULT_WEB_PORTS,
@@ -16,6 +17,7 @@ from shared.definitions.ports import (
     ServiceClass,
     service_class,
 )
+from shared.definitions.rescan import SeedKind
 from shared.definitions.surface import SurfaceDimension
 from shared.enums.scan import AssetKind, Phase, StageGroup, StageRole
 from shared.enums.target import TargetType
@@ -30,6 +32,7 @@ from shared.services.scope_filter import addresses_excluded, ip_excluded, matche
 from shared.utils.datetime import utc_now
 from shared.utils.net import host_port
 from shared.utils.software import parse_banner
+from shared.utils.validation import validate_ip
 from stages.base import IP_TARGETS, Stage, StageResult
 from stages.http_probe.config import (
     FOLLOW_REDIRECTS,
@@ -463,6 +466,7 @@ class HttpProbeStage(Stage):
                 if is_wildcard and unobserved(sources):
                     out.held.add(name)
                     out.held_ports.update(ports)
+            targets.extend(self._seeded_roots(excluded))
         elif target_type in IP_TARGETS:
             rows = self.session.execute(
                 select(IpAddress.ip, IpAddress.is_alive).where(
@@ -477,6 +481,19 @@ class HttpProbeStage(Stage):
         random.Random(_SHUFFLE_SEED).shuffle(unique)  # noqa: S311
         out.queue = unique[:_MAX_TARGETS]
         out.over_cap = max(0, len(unique) - _MAX_TARGETS)
+        return out
+
+    def _seeded_roots(self, excluded: list[str]) -> list[str]:
+        """The host:port of every URL seed whose host is an address."""
+        out: list[str] = []
+        for seed in self.ctx.resolved.seed_assets or []:
+            if seed.get("kind") != SeedKind.URL.value:
+                continue
+            parsed = parse_url((seed.get("value") or "").strip())
+            if parsed is None or not validate_ip(parsed.host):
+                continue
+            if not ip_excluded(parsed.host, excluded):
+                out.append(host_port(parsed.host, parsed.port))
         return out
 
     def _record_services(self) -> int:

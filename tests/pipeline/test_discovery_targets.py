@@ -38,13 +38,15 @@ class _Session:
         )
 
 
-def _probe(target_type: str, rows, *, excluded_ips=(), port_map=None):
+def _probe(target_type: str, rows, *, excluded_ips=(), port_map=None, seeds=()):
     stage = HttpProbeStage.__new__(HttpProbeStage)
     stage.ctx = SimpleNamespace(
         scan_id=uuid.uuid4(),
         target_type=target_type,
         target_value="example.com",
-        resolved=SimpleNamespace(excluded_ips=list(excluded_ips), stages={}),
+        resolved=SimpleNamespace(
+            excluded_ips=list(excluded_ips), stages={}, seed_assets=list(seeds)
+        ),
     )
     stage.session = _Session(rows)
     stage._port_map = lambda: dict(port_map or {})
@@ -165,6 +167,25 @@ def test_dead_and_excluded_addresses_are_not_probed():
         TargetType.IP_RANGE.value, rows, excluded_ips=["10.9.0.0/16"]
     )._build_targets()
     assert _hosts(plan.queue) == {"10.0.0.1", "10.0.0.3"}
+
+
+def test_a_url_seed_on_an_address_is_probed_for_a_domain_target():
+    stage = _probe(
+        TargetType.DOMAIN.value,
+        [],
+        excluded_ips=["198.51.100.7"],
+        seeds=[
+            {"kind": "url", "value": "https://203.0.113.5:8443"},
+            {"kind": "url", "value": "http://203.0.113.6"},
+            {"kind": "url", "value": "https://198.51.100.7"},
+            {"kind": "url", "value": "https://app.example.com:8443"},
+            {"kind": "address", "value": "203.0.113.9"},
+        ],
+    )
+    assert sorted(stage._build_targets().queue) == [
+        "203.0.113.5:8443",
+        "203.0.113.6:80",
+    ]
 
 
 def test_ports_over_the_per_host_limit_are_counted():
