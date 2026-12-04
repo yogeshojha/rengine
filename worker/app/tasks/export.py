@@ -22,6 +22,7 @@ from shared.definitions.exports import (
     STALE_AFTER_SECONDS,
     ExportStatus,
 )
+from shared.definitions.features import Feature
 from shared.definitions.surface import (
     EXPORTABLE_DIMENSIONS,
     SURFACE_LABELS,
@@ -33,6 +34,8 @@ from shared.logging import get_logger
 from shared.models.export import Export
 from shared.services.asset_export import runner, writer
 from shared.services.asset_query import QueryScope
+from shared.services.asset_query.withheld import withholding
+from shared.services.features import refusal_sync
 from shared.services.notification_sync import SyncNotificationPublisher
 from shared.services.surface_scope_sync import project_scope, target_scope
 from shared.utils.datetime import utc_now
@@ -78,29 +81,14 @@ def run_export(self, export_id: str) -> None:
         scope = _scope(session, row)
         now = utc_now()
         directory = _root(row.id)
-        if row.dimension == BUNDLE:
-            filename, written, total, capped = _write_bundle(
-                session, row, scope, now, directory, progress
+        withheld = _withheld(session, row)
+        with withholding(withheld):
+            filename, written, total, capped = _render(
+                session, row, scope, now, directory, progress, withheld
             )
-        else:
-            extension = FORMAT_EXTENSIONS.get(row.export_format, "csv")
-            path = directory / f"{_stem(row)}.{extension}"
-            result = runner.run(
-                session,
-                dimension=row.dimension,
-                scope=scope,
-                filters=row.filters or {},
-                now=now,
-                export_format=row.export_format,
-                path=path,
-                project_id=row.project_id,
-                include_evidence=row.include_evidence,
-                on_progress=progress,
-            )
-            filename = path.name
-            written, total, capped = result.rows, result.total, result.capped
 
         row.filename = filename
+        row.masked = withheld
         row.bytes_written = (directory / filename).stat().st_size
         row.row_count = written
         row.total_rows = total
@@ -118,6 +106,27 @@ def run_export(self, export_id: str) -> None:
         session.close()
 
 
+def _render(session, row, scope, now, directory: Path, progress, withheld) -> tuple:
+    if row.dimension == BUNDLE:
+        return _write_bundle(session, row, scope, now, directory, progress, withheld)
+    extension = FORMAT_EXTENSIONS.get(row.export_format, "csv")
+    path = directory / f"{_stem(row)}.{extension}"
+    result = runner.run(
+        session,
+        dimension=row.dimension,
+        scope=scope,
+        filters=row.filters or {},
+        now=now,
+        export_format=row.export_format,
+        path=path,
+        project_id=row.project_id,
+        include_evidence=row.include_evidence,
+        withheld=withheld,
+        on_progress=progress,
+    )
+    return path.name, result.rows, result.total, result.capped
+
+
 def _scope(session, row: Export) -> QueryScope:
     """Resolve the scope against today's scans."""
     dimension = (
@@ -130,7 +139,14 @@ def _scope(session, row: Export) -> QueryScope:
     return project_scope(session, row.project_id, dimension)
 
 
-def _write_bundle(session, row, scope, now, directory: Path, progress) -> tuple:
+def _withheld(session, row: Export) -> bool:
+    """True when the requester does not hold Secret values at render time."""
+    return refusal_sync(session, row.created_by, Feature.SECRETS) is not None
+
+
+def _write_bundle(
+    session, row, scope, now, directory: Path, progress, withheld: bool
+) -> tuple:
     """One file per dimension the scan produced, in one archive."""
     stem = _stem(row)
     archive = directory / f"{stem}.{BUNDLE_EXTENSION}"
@@ -156,6 +172,7 @@ def _write_bundle(session, row, scope, now, directory: Path, progress) -> tuple:
                 export_format=row.export_format,
                 path=part,
                 project_id=row.project_id,
+                withheld=withheld,
             )
             written += result.rows
             total += result.total

@@ -65,6 +65,7 @@ from shared.definitions.ask import (
     StreamEvent,
     TraceStatus,
 )
+from shared.definitions.features import Feature
 from shared.enums.scan import ScanStatus
 from shared.logging import get_logger
 from shared.models.ask import (
@@ -90,6 +91,7 @@ from shared.models.user import User
 from shared.services.ai import AIError, ledger, load_config_async
 from shared.services.ai.agent import CALL, DONE, RESULT, TEXT, AgentEvent, converse
 from shared.services.ai.config import AIConfig
+from shared.services.features import instance_mode, refusal
 from shared.services.project_access import ProjectSet, may_open, member_projects
 from shared.utils.datetime import utc_now
 from shared.utils.text import strip_control
@@ -144,8 +146,13 @@ def _estate(
     return row if row.subject == AskSubject.ESTATE.value else None
 
 
-def identity(user: User, project_id: uuid.UUID, resolved: scope.Resolved):
-    return tools.identity_for(user, project_id, targets=resolved.targets)
+def identity(
+    user: User,
+    project_id: uuid.UUID,
+    resolved: scope.Resolved,
+    mode: str | None = None,
+):
+    return tools.identity_for(user, project_id, targets=resolved.targets, mode=mode)
 
 
 async def _reread(
@@ -471,6 +478,7 @@ class _Turn:
     intelligent: bool
     asked: AskMessage
     pinned: PinnedQuery | None = None
+    mode: str | None = None
     steps: list[TraceStep] = field(default_factory=list)
     parts: list[str] = field(default_factory=list)
     said: list[str] = field(default_factory=list)
@@ -485,6 +493,9 @@ async def _open(
     thread = await service.get(user.id, thread_id, await member_projects(session, user))
     if thread is None:
         return THREAD_NOT_FOUND
+    mode = await instance_mode(session)
+    if refused := refusal(user, Feature.AI, mode):
+        return refused
     cfg = await load_config_async(session)
     reason = availability(cfg)
     if reason or cfg is None:
@@ -519,6 +530,7 @@ async def _open(
         intelligent=question.intelligent,
         asked=asked,
         pinned=question.pinned,
+        mode=mode,
     )
 
 
@@ -619,7 +631,7 @@ def _block_frame(block: AnswerBlock, data: BlockData) -> str:
 async def _run(session: AsyncSession, user: User, turn: _Turn) -> AsyncIterator[str]:
     tctx = ToolContext(
         session=session,
-        token=identity(user, turn.project_id, turn.board.resolved),
+        token=identity(user, turn.project_id, turn.board.resolved, turn.mode),
         ui_base_url=settings.ui_base_url,
         client=ASK_CLIENT,
     )
@@ -694,7 +706,7 @@ async def _run(session: AsyncSession, user: User, turn: _Turn) -> AsyncIterator[
         turn.cfg,
         system=prompt.system(),
         messages=[*turn.earlier, {"role": MessageRole.USER.value, "content": message}],
-        tools=agent_tools(one_scan=one_scan),
+        tools=agent_tools(one_scan=one_scan, features=tctx.token.features),
         call_tool=call_tool,
         task=AITask.ASK_DEEP.value if turn.intelligent else AITask.ASK.value,
         max_rounds=INTELLIGENT_TOOL_ROUNDS if turn.intelligent else ESTATE_TOOL_ROUNDS,
@@ -755,9 +767,12 @@ def _withheld(name: str, *, one_scan: bool) -> str | None:
     return None
 
 
-def agent_tools(*, one_scan: bool = False) -> list:
+def agent_tools(
+    *, one_scan: bool = False, features: frozenset[str] | None = None
+) -> list:
     held = show.REPLACED | (ACROSS_RUNS if one_scan else frozenset())
-    return [*show.AGENT_TOOLS, *(t for t in tools.agent_tools() if t.name not in held)]
+    offered = tools.agent_tools(features)
+    return [*show.AGENT_TOOLS, *(t for t in offered if t.name not in held)]
 
 
 async def _follow(session: AsyncSession, turn: _Turn) -> list[FollowUp]:

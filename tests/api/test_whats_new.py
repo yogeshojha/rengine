@@ -488,6 +488,7 @@ async def test_the_mark_moves_and_unseen_reads_it(estate, now):
 async def test_the_route_rejects_a_bad_window(estate):
     with pytest.raises(HTTPException) as bad_window:
         await whats_new(
+            request=None,
             current_user=None,
             service=None,
             session=None,

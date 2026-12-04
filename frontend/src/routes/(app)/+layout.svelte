@@ -33,7 +33,7 @@
 		ROUTES,
 		UUID_REGEX
 	} from '$lib/config/routes';
-	import { PROJECT_LOST_EVENT } from '$lib/api/client';
+	import { FEATURE_REFUSED_EVENT, PROJECT_LOST_EVENT } from '$lib/api/client';
 	import { mayCreateProjects, NO_PROJECT_ACCESS } from '$lib/config/users';
 	import { breadcrumbStore } from '$lib/stores/breadcrumbs.svelte';
 	import { previousPage } from '$lib/stores/previous-page.svelte';
@@ -49,6 +49,12 @@
 		const reconcile = () => void projectsStore.reconcile();
 		window.addEventListener(PROJECT_LOST_EVENT, reconcile);
 		return () => window.removeEventListener(PROJECT_LOST_EVENT, reconcile);
+	});
+
+	onMount(() => {
+		const reload = (e: Event) => auth.featureRefused(String((e as CustomEvent).detail ?? ''));
+		window.addEventListener(FEATURE_REFUSED_EVENT, reload);
+		return () => window.removeEventListener(FEATURE_REFUSED_EVENT, reload);
 	});
 
 	onMount(() => {

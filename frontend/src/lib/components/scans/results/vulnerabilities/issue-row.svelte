@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { toast } from 'svelte-sonner';
 	import NewBadge from '$lib/components/new-badge.svelte';
 	import Bug from '@lucide/svelte/icons/bug';
@@ -502,22 +504,24 @@
 							{/snippet}
 						</DropdownMenu.Item>
 					{/if}
-					<DropdownMenu.Separator />
-					<DropdownMenu.Label
-						>Review all {plural(it.findings, 'finding', 'findings')}</DropdownMenu.Label
-					>
-					<DropdownMenu.RadioGroup
-						value={allReviewed && Object.keys(it.states).length === 1
-							? Object.keys(it.states)[0]
-							: reviewed === 0
-								? VulnState.OPEN
-								: ''}
-						onValueChange={(state) => onTriage(it, state)}
-					>
-						{#each Object.entries(VULN_STATE_LABELS) as [value, label] (value)}
-							<DropdownMenu.RadioItem {value}>{label}</DropdownMenu.RadioItem>
-						{/each}
-					</DropdownMenu.RadioGroup>
+					{#if may(Feature.TRIAGE)}
+						<DropdownMenu.Separator />
+						<DropdownMenu.Label
+							>Review all {plural(it.findings, 'finding', 'findings')}</DropdownMenu.Label
+						>
+						<DropdownMenu.RadioGroup
+							value={allReviewed && Object.keys(it.states).length === 1
+								? Object.keys(it.states)[0]
+								: reviewed === 0
+									? VulnState.OPEN
+									: ''}
+							onValueChange={(state) => onTriage(it, state)}
+						>
+							{#each Object.entries(VULN_STATE_LABELS) as [value, label] (value)}
+								<DropdownMenu.RadioItem {value}>{label}</DropdownMenu.RadioItem>
+							{/each}
+						</DropdownMenu.RadioGroup>
+					{/if}
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>
 		</div>

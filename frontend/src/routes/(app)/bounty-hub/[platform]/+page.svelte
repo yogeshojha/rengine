@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { plural } from '$lib/utilities/strings';
 	import SevCountChip from '$lib/components/sev-count-chip.svelte';
 	import { pageTitle } from '$lib/utilities/page-title';
@@ -43,7 +45,6 @@
 	import { bountyReportsApi } from '$lib/api/bounty-reports';
 	import { bountyProgramsApi } from '$lib/api/bounty-programs';
 	import { bountyVocabulary } from '$lib/stores/bounty-vocabulary.svelte';
-	import { auth } from '$lib/stores/auth.svelte';
 	import { breadcrumbStore } from '$lib/stores/breadcrumbs.svelte';
 	import { ROUTES, routeLabels } from '$lib/config/routes';
 	import { REFRESH_POLLS, REFRESH_POLL_MS } from '$lib/config/bounty-programs';
@@ -91,7 +92,7 @@
 	let countSeq = 0;
 	let refreshingFor = $state<string | null>(null);
 	const refreshing = $derived(refreshingFor === platform);
-	const isAdmin = $derived(auth.user?.is_superuser ?? false);
+	const granted = $derived(may(Feature.BOUNTY_HUB));
 	let compact = $state(false);
 	let searchEl = $state<HTMLInputElement | null>(null);
 	let focusId = $state<string | null>(null);
@@ -244,10 +245,10 @@
 
 	$effect(() => {
 		const p = platform;
-		const admin = isAdmin;
+		const held = granted;
 		untrack(() => {
 			void bountyVocabulary.load();
-			if (admin) void loadAccount(p);
+			if (held) void loadAccount(p);
 		});
 	});
 
@@ -444,20 +445,7 @@
 <div class="flex flex-col gap-4">
 	<h1 class="sr-only">{label}</h1>
 
-	{#if !isAdmin}
-		<Card.Root class="gap-0 overflow-hidden py-0">
-			<EmptyState
-				icon={FileText}
-				title="Reports are managed by administrators"
-				compact
-				class="rounded-none border-0 bg-transparent py-16"
-			>
-				<Button variant="outline" size="sm" href={ROUTES.bountyHub()}>
-					{routeLabels['bounty-hub']}
-				</Button>
-			</EmptyState>
-		</Card.Root>
-	{:else if spec && !spec.tracks_reports}
+	{#if spec && !spec.tracks_reports}
 		<Card.Root class="gap-0 overflow-hidden py-0">
 			<EmptyState
 				title="{label} has no report API"

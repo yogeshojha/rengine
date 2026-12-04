@@ -95,6 +95,7 @@ from shared.models.target import Target
 from shared.models.vulnerability import Vulnerability, VulnerabilityCoverage
 from shared.services import scan_deltas
 from shared.services.asset_query import NO_JIT, vuln_suppressed
+from shared.services.scan_resolve import MASK
 from shared.services.scan_scope import (
     covering_stages,
     deciding_stages,
@@ -104,6 +105,7 @@ from shared.services.scan_scope import (
     ran_stages,
     run_target_type,
 )
+from shared.services.tool_output import EXTRACTED_FIELD
 from shared.utils.datetime import utc_now
 from shared.utils.net import host_port
 from stages.registry import stage_by_name
@@ -494,8 +496,9 @@ def _known(dimension: str) -> None:
 
 
 class ScanCompareService:
-    def __init__(self, session: AsyncSession):
+    def __init__(self, session: AsyncSession, *, secrets_masked: bool = False):
         self.session = session
+        self.secrets_masked = secrets_masked
 
     # ---------- entry points ----------
 
@@ -1475,6 +1478,8 @@ class ScanCompareService:
         return "|".join(str(values.get(k) or "") for k in spec.keys)
 
     def _title(self, spec: DimSpec, values: dict) -> str:
+        if spec.dimension == SurfaceDimension.SECRETS.value and self.secrets_masked:
+            return MASK
         if spec.dimension == SurfaceDimension.SERVICES.value:
             return host_port(str(values.get("ip") or ""), values.get("number") or "")
         return str(values.get(spec.title) or self._key(spec, values))
@@ -1494,6 +1499,17 @@ class ScanCompareService:
         return ScreenshotPair(baseline=left, current=right)
 
     def _fields(self, spec: DimSpec, before: dict, after: dict) -> list[ChangeField]:
+        out = self._changed_fields(spec, before, after)
+        if self.secrets_masked:
+            for change in out:
+                if change.field == EXTRACTED_FIELD:
+                    change.before = change.before and MASK
+                    change.after = change.after and MASK
+        return out
+
+    def _changed_fields(
+        self, spec: DimSpec, before: dict, after: dict
+    ) -> list[ChangeField]:
         out: list[ChangeField] = []
         for field in WATCHED_FIELDS[spec.dimension]:
             if not hasattr(spec.model, field.name):

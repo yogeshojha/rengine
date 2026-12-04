@@ -20,6 +20,7 @@ from shared.models.subdomain import Subdomain
 from .ast import Node, positive_compares, positive_terms
 from .scope import QueryScope, ScopeLike
 from .values import like
+from .withheld import searchable
 
 MAX_PROBES = 4
 _WHITESPACE = re.compile(r"\s+")
@@ -143,7 +144,8 @@ async def _asset_evidence(
     found: list[Probe],
     buckets: dict[UUID, dict[str, MatchEvidence]],
 ) -> None:
-    wanted = [p for p in found if p.field is None or p.field in _ASSET_COLUMNS]
+    columns = searchable(HOST_QUERY, _ASSET_COLUMNS)
+    wanted = [p for p in found if p.field is None or p.field in columns]
     if not wanted:
         return
     by_host: dict[str, list[Subdomain]] = {}
@@ -164,7 +166,7 @@ async def _asset_evidence(
             },
         )
         for record in result.mappings():
-            for field in _ASSET_COLUMNS:
+            for field in columns:
                 if probe.field is not None and probe.field != field:
                     continue
                 value = record[field]

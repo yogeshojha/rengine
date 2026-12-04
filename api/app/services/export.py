@@ -19,11 +19,13 @@ from shared.definitions.exports import (
     ExportScope,
     ExportStatus,
 )
+from shared.definitions.features import SECRETS_MASKED
 from shared.definitions.surface import EXPORTABLE_DIMENSIONS, SURFACE_LABELS
 from shared.models.export import Export, ExportCreate, ExportRead
 from shared.models.project import Project
 from shared.models.scan import Scan
 from shared.models.target import Target
+from shared.services.asset_export.columns import holds_secret_values
 from shared.services.asset_query import QueryScope, QuerySyntaxError
 from shared.services.celery_dispatch import dispatch_export
 from shared.services.surface_query import for_dimension
@@ -170,8 +172,19 @@ class ExportService:
         await self.session.delete(row)
         await self.session.commit()
 
-    async def file_path(self, export_id: UUID, project_id: UUID) -> tuple[Path, str]:
+    async def file_path(
+        self, export_id: UUID, project_id: UUID, *, withheld: bool = False
+    ) -> tuple[Path, str]:
+        """The file, refused to a viewer without Secret values when it holds them unmasked."""
         row = await self._get(export_id, project_id)
+        if (
+            withheld
+            and not row.masked
+            and holds_secret_values(row.dimension, evidence=row.include_evidence)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail=SECRETS_MASKED
+            )
         if row.status != ExportStatus.COMPLETED.value or not row.filename:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

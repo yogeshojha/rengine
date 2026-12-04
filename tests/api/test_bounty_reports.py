@@ -8,12 +8,13 @@ import httpx
 import pytest
 from fastapi import HTTPException
 
-from app.api.deps import get_current_superuser, get_current_user
+from app.api.capability import ModeFeatureGate
+from app.api.deps import get_current_user
 from app.api.v1.bounty_reports import router
 from app.config import API_V1_PREFIX
 from app.core.database import get_session
 from app.main import app
-from app.services.bounty_program import ACCOUNT_SORTS, BountyProgramService
+from app.services.bounty_program import BountyProgramService
 from app.services.bounty_report import tracked_platform
 from app.services.instance_settings import InstanceSettingsService
 from shared.definitions.bounty_programs import (
@@ -23,6 +24,8 @@ from shared.definitions.bounty_programs import (
     SubmissionState,
 )
 from shared.definitions.bounty_reports import SETTLED_STATES, ReportStage, report_state
+from shared.definitions.features import DEFAULT_FEATURES, Feature
+from shared.enums.instance import InstanceMode
 from shared.models.bounty_program import BountyProgram
 from shared.models.user import User
 from shared.services.bounty_providers import PROVIDERS_BY_PLATFORM, BountyProvider
@@ -31,6 +34,7 @@ from shared.services.bounty_providers.hackerone import (
     _award_row,
     _report_row,
 )
+from tests.api.route_table import calls
 
 pytestmark = pytest.mark.api
 
@@ -170,14 +174,16 @@ def test_the_open_filter_matches_what_the_badge_calls_open():
         )
 
 
-def test_every_report_route_is_superuser_only():
+def test_every_report_route_needs_bounty_hub():
     for route in router.routes:
-        calls = {d.call for d in route.dependant.dependencies}
-        assert get_current_superuser in calls, route.path
+        gates = [c for c in calls(route.dependant) if isinstance(c, ModeFeatureGate)]
+        assert [g.features for g in gates] == [(Feature.BOUNTY_HUB,)], route.path
 
 
 ADMIN_ONLY = {"detail": "Administrator access is required."}
+NO_BOUNTY_HUB = {"detail": "Bounty Hub is not granted to this account."}
 HACKERONE = BountyPlatform.HACKERONE.value
+WITH_BOUNTY_HUB = (*DEFAULT_FEATURES, Feature.BOUNTY_HUB)
 
 
 @contextlib.asynccontextmanager
@@ -197,25 +203,46 @@ async def _client(session, user: User):
         app.dependency_overrides.clear()
 
 
-async def test_a_standard_user_is_refused_the_account(estate):
+async def test_the_account_needs_bounty_hub(estate):
     member = await estate.member(estate.project_id)
+    holder = await estate.member(estate.project_id, features=WITH_BOUNTY_HUB)
     admin = await estate.session.get(User, estate.user_id)
     base = f"/bounty-reports/{HACKERONE}"
+    reads = (f"{base}/summary", f"{base}/programs", f"{base}/counts", base)
     async with _client(estate.session, member) as client:
-        for path in (f"{base}/summary", f"{base}/programs", f"{base}/counts", base):
+        for path in reads:
             refused = await client.get(path)
-            assert (refused.status_code, refused.json()) == (403, ADMIN_ONLY), path
+            assert (refused.status_code, refused.json()) == (403, NO_BOUNTY_HUB), path
         refused = await client.post(f"{base}/sync")
-        assert (refused.status_code, refused.json()) == (403, ADMIN_ONLY)
+        assert (refused.status_code, refused.json()) == (403, NO_BOUNTY_HUB)
+    for user in (holder, admin):
+        async with _client(estate.session, user) as client:
+            for path in reads:
+                assert (await client.get(path)).status_code == 200, path
+
+
+async def test_the_account_answers_the_mode_first(estate):
+    settings = await InstanceSettingsService(estate.session).get_or_create()
+    settings.mode = InstanceMode.CORPORATE.value
+    await estate.session.flush()
+    admin = await estate.session.get(User, estate.user_id)
     async with _client(estate.session, admin) as client:
-        assert (await client.get(f"{base}/summary")).status_code == 200
+        refused = await client.get(f"/bounty-reports/{HACKERONE}/summary")
+    assert (refused.status_code, refused.json()["detail"]) == (
+        403,
+        "Bug bounty programs require bug bounty mode.",
+    )
 
 
 async def test_only_an_administrator_marks_the_updates_seen(estate):
     settings = await InstanceSettingsService(estate.session).get_or_create()
     member = await estate.member(estate.project_id)
+    holder = await estate.member(estate.project_id, features=WITH_BOUNTY_HUB)
     admin = await estate.session.get(User, estate.user_id)
     async with _client(estate.session, member) as client:
+        refused = await client.post("/bounty-programs/events/seen")
+    assert (refused.status_code, refused.json()) == (403, NO_BOUNTY_HUB)
+    async with _client(estate.session, holder) as client:
         refused = await client.post("/bounty-programs/events/seen")
     assert (refused.status_code, refused.json()) == (403, ADMIN_ONLY)
     await estate.session.refresh(settings)
@@ -226,7 +253,7 @@ async def test_only_an_administrator_marks_the_updates_seen(estate):
     assert settings.bounty_events_seen_at is not None
 
 
-async def test_the_account_totals_on_a_program_are_an_administrators(estate):
+async def test_the_account_totals_on_a_program_need_bounty_hub(estate):
     handle = f"qz{uuid.uuid4().hex[:8]}"
     estate.session.add(
         BountyProgram(
@@ -241,20 +268,21 @@ async def test_the_account_totals_on_a_program_are_an_administrators(estate):
     )
     await estate.session.flush()
     member = await estate.member(estate.project_id)
+    holder = await estate.member(estate.project_id, features=WITH_BOUNTY_HUB)
     admin = await estate.session.get(User, estate.user_id)
-    seen = {}
-    for user in (admin, member):
+    for user in (admin, holder):
         async with _client(estate.session, user) as client:
             listed = await client.get("/bounty-programs", params={"q": handle})
             detail = await client.get(f"/bounty-programs/{HACKERONE}/{handle}")
         rows = [*listed.json()["items"], detail.json()]
-        seen[user.is_superuser] = [
-            (r["reports_for_user"], r["earnings_for_user"]) for r in rows
-        ]
-    assert seen == {True: [(3, 150.0)] * 2, False: [(None, None)] * 2}
+        totals = [(r["reports_for_user"], r["earnings_for_user"]) for r in rows]
+        assert totals == [(3, 150.0)] * 2
+    async with _client(estate.session, member) as client:
+        listed = await client.get("/bounty-programs", params={"q": handle})
+    assert (listed.status_code, listed.json()) == (403, NO_BOUNTY_HUB)
 
 
-def test_a_standard_user_cannot_sort_by_the_accounts_reports():
+def test_the_reports_sort_orders_by_the_accounts_reports():
     service = BountyProgramService(MagicMock())
     filters = dict.fromkeys(
         (
@@ -270,15 +298,11 @@ def test_a_standard_user_cannot_sort_by_the_accounts_reports():
         )
     )
 
-    def order(sort: str, *, account: bool) -> str:
-        return str(service.list_query(None, sort=sort, account=account, **filters))
+    def order(sort: str) -> str:
+        return str(service.list_query(None, sort=sort, **filters)).split("ORDER BY")[1]
 
-    assert order("reports", account=False) == order("age", account=False)
-    assert order("reports", account=True) != order("age", account=True)
-
-
-def test_the_account_sorts_are_the_sorts_on_account_totals():
-    assert {"reports"} == ACCOUNT_SORTS
+    assert "reports_for_user DESC" in order("reports")
+    assert "reports_for_user" not in order("age")
 
 
 @pytest.mark.parametrize("platform", ["not-a-platform", "a" * 300])

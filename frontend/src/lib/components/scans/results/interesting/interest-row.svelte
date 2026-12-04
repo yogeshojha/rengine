@@ -24,7 +24,7 @@
 		onCheck?: (row: InterestRow) => void;
 		onOpen: (row: InterestRow) => void;
 		onKind: (kind: string) => void;
-		onDismiss: (row: InterestRow) => void;
+		onDismiss?: (row: InterestRow) => void;
 	}
 
 	let {
@@ -140,22 +140,24 @@
 	<span
 		class="flex shrink-0 items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100"
 	>
-		<Hint text="Dismiss from this and later scans of this target">
-			{#snippet child(props)}
-				<Button
-					{...props}
-					variant="ghost"
-					size="icon"
-					class="size-7"
-					onclick={(e) => {
-						e.stopPropagation();
-						onDismiss(row);
-					}}
-				>
-					<X class="size-3.5" />
-					<span class="sr-only">Dismiss {row.host}</span>
-				</Button>
-			{/snippet}
-		</Hint>
+		{#if onDismiss}
+			<Hint text="Dismiss from this and later scans of this target">
+				{#snippet child(props)}
+					<Button
+						{...props}
+						variant="ghost"
+						size="icon"
+						class="size-7"
+						onclick={(e) => {
+							e.stopPropagation();
+							onDismiss?.(row);
+						}}
+					>
+						<X class="size-3.5" />
+						<span class="sr-only">Dismiss {row.host}</span>
+					</Button>
+				{/snippet}
+			</Hint>
+		{/if}
 	</span>
 </div>

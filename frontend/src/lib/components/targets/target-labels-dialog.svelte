@@ -13,6 +13,8 @@
 	import Hint from '$lib/components/hint.svelte';
 	import LoadingButton from '$lib/components/loading-button.svelte';
 	import { TAG_COLORS } from '$lib/config/tags';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { targetsStore } from '$lib/stores/targets.svelte';
 
 	type LabelKind = 'tag' | 'organization';
@@ -196,34 +198,38 @@
 									<span class="shrink-0 text-xs text-muted-foreground tabular-nums">
 										{targetsLabel(row.count)}
 									</span>
-									<Hint text="Edit">
-										{#snippet child(props)}
-											<Button
-												{...props}
-												variant="ghost"
-												size="icon"
-												class="size-7"
-												aria-label="Edit {row.name}"
-												onclick={() => startEdit(row)}
-											>
-												<Pencil class="size-3.5" />
-											</Button>
-										{/snippet}
-									</Hint>
-									<Hint text="Delete">
-										{#snippet child(props)}
-											<Button
-												{...props}
-												variant="ghost"
-												size="icon"
-												class="size-7 text-muted-foreground hover:text-destructive"
-												aria-label="Delete {row.name}"
-												onclick={() => (pendingDelete = row)}
-											>
-												<Trash2 class="size-3.5" />
-											</Button>
-										{/snippet}
-									</Hint>
+									{#if may(Feature.TARGETS)}
+										<Hint text="Edit">
+											{#snippet child(props)}
+												<Button
+													{...props}
+													variant="ghost"
+													size="icon"
+													class="size-7"
+													aria-label="Edit {row.name}"
+													onclick={() => startEdit(row)}
+												>
+													<Pencil class="size-3.5" />
+												</Button>
+											{/snippet}
+										</Hint>
+									{/if}
+									{#if may(Feature.DELETE)}
+										<Hint text="Delete">
+											{#snippet child(props)}
+												<Button
+													{...props}
+													variant="ghost"
+													size="icon"
+													class="size-7 text-muted-foreground hover:text-destructive"
+													aria-label="Delete {row.name}"
+													onclick={() => (pendingDelete = row)}
+												>
+													<Trash2 class="size-3.5" />
+												</Button>
+											{/snippet}
+										</Hint>
+									{/if}
 								</div>
 							{/if}
 						</li>

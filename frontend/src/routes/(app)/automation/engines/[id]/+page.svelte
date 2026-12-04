@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { plural } from '$lib/utilities/strings';
+	import { Feature } from '$lib/config/features';
+	import { refusal } from '$lib/utilities/features';
 	import { TargetType } from '$lib/types/target';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -384,7 +386,7 @@
 	}
 
 	async function handleSave() {
-		if (!draft || isSaving) return;
+		if (!draft || isSaving || refusal(Feature.SCAN_SETUP)) return;
 		const project = projectsStore.activeProject;
 		if (!project) {
 			toast.error('No active project');

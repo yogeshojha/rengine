@@ -594,6 +594,19 @@ class TargetService:
 
         return self._to_target_read(target, stored)
 
+    async def missing_targets(self, values: list[str], project_id: UUID) -> list[str]:
+        """The values among these that name no target of the project."""
+        wanted = {v for v in (normalize_target_value(raw) for raw in values) if v}
+        if not wanted:
+            return []
+        rows = await self.session.execute(
+            select(Target.target_value).where(
+                Target.project_id == project_id,
+                col(Target.target_value).in_(sorted(wanted)),
+            )
+        )
+        return sorted(wanted - set(rows.scalars().all()))
+
     async def ensure_targets(
         self, values: list[str], project_id: UUID, user_id, *, attach: bool = True
     ) -> list[Target]:
@@ -938,7 +951,7 @@ class TargetService:
         if target_in.seed_scans is not None:
             target.seed_scans = target_in.seed_scans
         if target_in.new_checks is not None:
-            target.new_checks = target_in.new_checks
+            target.follow_new_checks(target_in.new_checks, UUID(str(user_id)))
 
         target.updated_at = utc_now()
         await self.session.commit()

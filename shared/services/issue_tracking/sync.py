@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, defer
 from sqlalchemy.orm.exc import StaleDataError
 
 from shared.definitions.activity import issues_filed, issues_not_filed
+from shared.definitions.features import Feature
 from shared.definitions.issue_trackers import (
     CREATE_MARK_SECONDS,
     MAX_COMMENT_ATTEMPTS,
@@ -49,6 +50,7 @@ from shared.redis import sync_client
 from shared.services import locks
 from shared.services.activity_log import ActivityLogService
 from shared.services.asset_query.lead_cache import bump_sync
+from shared.services.features import refusal_sync
 from shared.services.issue_trackers import (
     RateLimitedError,
     RemoteNotFoundError,
@@ -79,6 +81,7 @@ _EVIDENCE_COLUMNS = (
     Vulnerability.interaction,
 )
 _UNRECORDED = "Filed as {key}. Link not saved."
+FILER = "the account that filed it"
 _NOT_FOUND = (
     "{label} did not find {destination}. Check the {noun} and the token's access."
 )
@@ -324,6 +327,11 @@ def _file_claimed(
     issue.attempts += 1
     if tracker is None or not tracker.is_active:
         _fail(issue, "Tracker is disabled.")
+        session.commit()
+        return FAILED
+    refused = refusal_sync(session, issue.created_by, Feature.ISSUES, FILER)
+    if refused:
+        _fail(issue, refused)
         session.commit()
         return FAILED
     _serialize(session, tracker)

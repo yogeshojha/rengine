@@ -49,6 +49,9 @@ from shared.definitions.secrets import (
     STATE_ORDER as SECRET_STATE_KEYS,
 )
 from shared.definitions.secrets import (
+    VALUE_GROUPING as SECRET_VALUE_GROUPING,
+)
+from shared.definitions.secrets import (
     SecretSource as _SecretSource,
 )
 from shared.definitions.software import (
@@ -161,6 +164,8 @@ class QueryField:
     unit: str | None = None
     dynamic_sub: str | None = None
     future: bool = False
+    # stored response text a secret value is read from
+    secret_corpus: bool = False
 
 
 GROUPS: tuple[str, ...] = (
@@ -394,6 +399,7 @@ FIELDS: tuple[QueryField, ...] = (
         aliases=("response",),
         free_text=True,
         evidence="body",
+        secret_corpus=True,
     ),
     QueryField(
         name="header",
@@ -408,6 +414,7 @@ FIELDS: tuple[QueryField, ...] = (
         free_text=True,
         evidence="header",
         dynamic_sub="header name",
+        secret_corpus=True,
     ),
     QueryField(
         name="ip",
@@ -2022,6 +2029,7 @@ VULN_FIELDS: tuple[QueryField, ...] = (
         description="Value the check pulled out of the response.",
         example="extracted:admin",
         free_text=True,
+        secret_corpus=True,
     ),
     QueryField(
         name="author",
@@ -3316,7 +3324,7 @@ SECRET_FIELDS: tuple[QueryField, ...] = (
 
 SECRET_GROUP_DIMENSIONS: tuple[GroupDimension, ...] = (
     GroupDimension(
-        key="value",
+        key=SECRET_VALUE_GROUPING,
         label="Value",
         description="One row per distinct value, however many places carry it",
     ),

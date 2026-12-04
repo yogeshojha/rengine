@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import Hint from '$lib/components/hint.svelte';
+	import GrantedControl from '$lib/components/granted-control.svelte';
 	import Play from '@lucide/svelte/icons/play';
 	import Ban from '@lucide/svelte/icons/ban';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
@@ -175,19 +178,45 @@
 
 	<div class="flex items-center gap-2">
 		{#if live && onCancel}
-			<Button variant="outline" size="sm" class="gap-1.5" onclick={onCancel}>
-				<Ban class="size-3.5" />
-				Cancel scan
-			</Button>
+			<GrantedControl feature={Feature.SCANS}>
+				{#snippet children({ denied, props })}
+					<Button
+						{...props}
+						variant="outline"
+						size="sm"
+						class="gap-1.5"
+						disabled={denied}
+						onclick={onCancel}
+					>
+						<Ban class="size-3.5" />
+						Cancel scan
+					</Button>
+				{/snippet}
+			</GrantedControl>
 		{:else}
-			<Button variant="outline" size="sm" class="gap-1.5" onclick={onReport}>
-				<FileText class="size-3.5" />
-				Report
-			</Button>
-			<Button size="sm" class="gap-1.5" onclick={onScan}>
-				<Play class="size-3.5" />
-				Start scan
-			</Button>
+			<GrantedControl feature={Feature.REPORTING}>
+				{#snippet children({ denied, props })}
+					<Button
+						{...props}
+						variant="outline"
+						size="sm"
+						class="gap-1.5"
+						disabled={denied}
+						onclick={onReport}
+					>
+						<FileText class="size-3.5" />
+						Report
+					</Button>
+				{/snippet}
+			</GrantedControl>
+			<GrantedControl feature={Feature.SCANS}>
+				{#snippet children({ denied, props })}
+					<Button {...props} size="sm" class="gap-1.5" disabled={denied} onclick={onScan}>
+						<Play class="size-3.5" />
+						Start scan
+					</Button>
+				{/snippet}
+			</GrantedControl>
 		{/if}
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
@@ -198,7 +227,7 @@
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end" class="w-56">
-				{#if target.target_type === TargetType.DOMAIN}
+				{#if target.target_type === TargetType.DOMAIN && may(Feature.TOOLBOX)}
 					<DropdownMenu.Item
 						onclick={() =>
 							toolbox.open({ value: target.target_value, tool: ORG_DOMAINS_TOOL, run: true })}
@@ -208,10 +237,12 @@
 					</DropdownMenu.Item>
 					<DropdownMenu.Separator />
 				{/if}
-				<DropdownMenu.Item onclick={onRefreshEnrichment} disabled={pendingSources.length > 0}>
-					<RefreshCw class="size-4" />
-					Refresh enrichment
-				</DropdownMenu.Item>
+				{#if may(Feature.TARGETS)}
+					<DropdownMenu.Item onclick={onRefreshEnrichment} disabled={pendingSources.length > 0}>
+						<RefreshCw class="size-4" />
+						Refresh enrichment
+					</DropdownMenu.Item>
+				{/if}
 				<DropdownMenu.Item onclick={copyValue}>
 					<Copy class="size-4" />
 					Copy target
@@ -220,14 +251,16 @@
 					<Copy class="size-4" />
 					Copy target ID
 				</DropdownMenu.Item>
-				<DropdownMenu.Item>
-					{#snippet child({ props })}
-						<a {...props} href={ROUTES.reportsForTarget(target.id)}>
-							<FileText class="size-4" />
-							Reports for this target
-						</a>
-					{/snippet}
-				</DropdownMenu.Item>
+				{#if may(Feature.REPORTING)}
+					<DropdownMenu.Item>
+						{#snippet child({ props })}
+							<a {...props} href={ROUTES.reportsForTarget(target.id)}>
+								<FileText class="size-4" />
+								Reports for this target
+							</a>
+						{/snippet}
+					</DropdownMenu.Item>
+				{/if}
 				<DropdownMenu.Separator />
 				<DropdownMenu.Label>Export</DropdownMenu.Label>
 				<DropdownMenu.Item onclick={onExportJson}>
@@ -257,11 +290,13 @@
 						</DropdownMenu.Item>
 					{/each}
 				{/if}
-				<DropdownMenu.Separator />
-				<DropdownMenu.Item variant="destructive" onclick={onDelete}>
-					<Trash2 class="size-4" />
-					Delete target
-				</DropdownMenu.Item>
+				{#if may(Feature.DELETE)}
+					<DropdownMenu.Separator />
+					<DropdownMenu.Item variant="destructive" onclick={onDelete}>
+						<Trash2 class="size-4" />
+						Delete target
+					</DropdownMenu.Item>
+				{/if}
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
 	</div>

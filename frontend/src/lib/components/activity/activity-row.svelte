@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import {
 		ACTIVITY_EVENT,
@@ -47,7 +49,9 @@
 	let mono = $derived(kind.byTarget && !!row.target_value);
 	let status = $derived(kind.run ? SCAN_STATUS_LABEL[kind.run] : (kind.status ?? null));
 	let fact = $derived(row.event_type === ACTIVITY_EVENT.SCAN_COMPLETED ? row.title : null);
-	let rescan = $derived(RESCAN.has(row.event_type) && !!row.target_id && !!onRescan);
+	let rescan = $derived(
+		RESCAN.has(row.event_type) && !!row.target_id && !!onRescan && may(Feature.SCANS)
+	);
 	let href = $derived.by(() => {
 		if (row.scan_id) return ROUTES.scan(row.scan_id);
 		if (row.event_type === ACTIVITY_EVENT.ISSUE_FAILED) return ROUTES.issueTrackers('issues');

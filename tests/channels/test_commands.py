@@ -3,7 +3,14 @@ from __future__ import annotations
 import pytest
 
 from channels import commands
-from channels.commands import BUILTIN, CommandError, _coerce, bind, parse
+from channels.commands import (
+    BUILTIN,
+    UNGATED_COMMANDS,
+    CommandError,
+    _coerce,
+    bind,
+    parse,
+)
 from channels.dispatch import said
 from mcp import registry as mcp_registry
 from mcp.capabilities import Capability
@@ -14,6 +21,7 @@ from shared.definitions.channels import (
     ChatGroup,
     CommandSource,
 )
+from shared.definitions.features import Feature, not_granted
 from toolbox import registry as toolbox_registry
 
 EXPECTED = {
@@ -224,3 +232,115 @@ def test_parse_keeps_an_apostrophe_inside_a_word():
 def test_said_strips_control_and_caps_length():
     assert said(parse("/scan acme.com\x07")) == "/scan acme.com"
     assert len(said(parse("/scan " + "a" * 400))) == COMMAND_TEXT_MAX
+
+
+# ---------- features ----------
+
+FEATURE_PINNED: dict[str, tuple[Feature, ...]] = {
+    "targets": (),
+    "target": (),
+    "add": (Feature.TARGETS,),
+    "scan": (Feature.SCANS,),
+    "scans": (),
+    "progress": (),
+    "pause": (Feature.SCANS,),
+    "resume": (Feature.SCANS,),
+    "cancel": (Feature.SCANS,),
+    "vulns": (),
+    "changes": (),
+    "whois": (Feature.TOOLBOX,),
+    "dns": (Feature.TOOLBOX, Feature.SCANS),
+    "ip": (Feature.TOOLBOX,),
+    "cve": (Feature.TOOLBOX,),
+    "http": (Feature.TOOLBOX, Feature.SCANS),
+    "subs": (Feature.TOOLBOX,),
+    "org": (Feature.TOOLBOX,),
+    "help": (),
+    "start": (),
+    "project": (),
+    "projects": (),
+    "whoami": (),
+    "unpair": (),
+}
+
+
+def test_every_command_is_pinned_to_its_features():
+    assert set(FEATURE_PINNED) == set(commands.catalog())
+    for name, spec in commands.catalog().items():
+        assert spec.features == tuple(f.value for f in FEATURE_PINNED[name]), name
+
+
+def test_every_command_declares_a_feature_or_is_read_only():
+    for name, spec in commands.catalog().items():
+        if spec.capability != Capability.READ.value or spec.touches_target:
+            assert spec.features, name
+        if spec.source == CommandSource.TOOLBOX.value:
+            assert Feature.TOOLBOX.value in spec.features, name
+
+
+def test_a_command_inherits_the_feature_of_its_tool():
+    for spec in commands.catalog().values():
+        if spec.source != CommandSource.MCP.value:
+            continue
+        tool = mcp_registry.get(spec.tool)
+        assert spec.features == ((tool.feature,) if tool.feature else ()), spec.name
+
+
+def _held(*features: Feature) -> frozenset[str]:
+    return frozenset(f.value for f in features)
+
+
+def test_without_remote_control_only_the_ungated_commands_answer():
+    held = _held(*(f for f in Feature if f is not Feature.REMOTE_CONTROL))
+    refused = not_granted(Feature.REMOTE_CONTROL)
+    assert refused == "Remote control is not granted to this account."
+    for name, spec in commands.catalog().items():
+        if name in UNGATED_COMMANDS:
+            assert commands.refusal(spec, held) is None, name
+        else:
+            assert commands.refusal(spec, held) == refused, name
+
+
+def test_a_missing_feature_names_the_command_and_the_feature():
+    held = _held(Feature.REMOTE_CONTROL, Feature.TOOLBOX)
+    assert (
+        commands.refusal(commands.get("scan"), held)
+        == "/scan is not available. Scanning is not granted to this account."
+    )
+    assert (
+        commands.refusal(commands.get("http"), held)
+        == "/http is not available. Scanning is not granted to this account."
+    )
+    assert (
+        commands.refusal(commands.get("add"), held)
+        == "/add is not available. Target editing is not granted to this account."
+    )
+    assert commands.refusal(commands.get("whois"), held) is None
+    assert commands.refusal(commands.get("vulns"), held) is None
+    assert (
+        commands.refusal(commands.get("whois"), _held(Feature.REMOTE_CONTROL))
+        == "/whois is not available. Toolbox is not granted to this account."
+    )
+
+
+def test_an_identity_with_every_feature_runs_every_command():
+    for spec in commands.catalog().values():
+        assert commands.refusal(spec, None) is None
+        assert commands.refusal(spec, _held(*Feature)) is None
+
+
+def test_help_groups_only_the_commands_the_account_may_run():
+    listed = {
+        spec.name
+        for _group, specs in commands.by_group(_held(Feature.API_ACCESS))
+        for spec in specs
+    }
+    assert listed == set(UNGATED_COMMANDS)
+    listed = {
+        spec.name
+        for _group, specs in commands.by_group(_held(Feature.REMOTE_CONTROL))
+        for spec in specs
+    }
+    assert "scan" not in listed
+    assert "whois" not in listed
+    assert {"targets", "vulns", "progress", "project"} <= listed

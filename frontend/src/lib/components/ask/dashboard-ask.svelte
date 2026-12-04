@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { goto } from '$app/navigation';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { estateApi } from '$lib/api/ask';
@@ -16,6 +18,10 @@
 	let available = $state(false);
 
 	$effect(() => {
+		if (!may(Feature.AI)) {
+			available = false;
+			return;
+		}
 		void estateApi
 			.status()
 			.then((s) => (available = s.available))

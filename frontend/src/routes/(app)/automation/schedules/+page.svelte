@@ -1,4 +1,7 @@
 <script lang="ts">
+	import GrantedControl from '$lib/components/granted-control.svelte';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { plural } from '$lib/utilities/strings';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { routeLabels } from '$lib/config/routes';
@@ -26,6 +29,7 @@
 	import type { ScanScheduleRead } from '$lib/types/scan-schedule';
 
 	const picked = new SvelteSet<string>();
+	const setup = $derived(may(Feature.SCAN_SETUP));
 
 	function toggleCheck(id: string) {
 		if (picked.has(id)) picked.delete(id);
@@ -155,10 +159,14 @@
 				{/snippet}
 			</Hint>
 			{#if !empty}
-				<Button size="sm" onclick={handleNew}>
-					<Plus class="size-4" />
-					New schedule
-				</Button>
+				<GrantedControl feature={Feature.SCAN_SETUP}>
+					{#snippet children({ denied, props })}
+						<Button {...props} size="sm" disabled={denied} onclick={handleNew}>
+							<Plus class="size-4" />
+							New schedule
+						</Button>
+					{/snippet}
+				</GrantedControl>
 			{/if}
 		{/snippet}
 	</PageHeader>
@@ -193,10 +201,14 @@
 			title="No schedules"
 			description="One-off, hourly, daily or cron."
 		>
-			<Button size="sm" onclick={handleNew}>
-				<Plus class="size-4" />
-				New schedule
-			</Button>
+			<GrantedControl feature={Feature.SCAN_SETUP}>
+				{#snippet children({ denied, props })}
+					<Button {...props} size="sm" disabled={denied} onclick={handleNew}>
+						<Plus class="size-4" />
+						New schedule
+					</Button>
+				{/snippet}
+			</GrantedControl>
 		</EmptyState>
 	{:else}
 		<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -204,7 +216,7 @@
 				<ScheduleListCard
 					{schedule}
 					checked={picked.has(schedule.id)}
-					onCheck={toggleCheck}
+					onCheck={setup ? toggleCheck : undefined}
 					onEdit={() => handleEdit(schedule)}
 					onRunNow={() => handleRunNow(schedule)}
 					onTogglePause={() => handleTogglePause(schedule)}
@@ -238,14 +250,16 @@
 	/>
 {/if}
 
-<SelectionDeleteBar
-	ids={[...picked]}
-	noun="schedule"
-	remove={(id) => scanSchedulesApi.remove(id, projectsStore.activeProject?.id ?? '')}
-	onDone={() => {
-		picked.clear();
-		const project = projectsStore.activeProject;
-		if (project) void scanSchedulesStore.fetchSchedules(project.id);
-	}}
-	onClear={() => picked.clear()}
-/>
+{#if setup}
+	<SelectionDeleteBar
+		ids={[...picked]}
+		noun="schedule"
+		remove={(id) => scanSchedulesApi.remove(id, projectsStore.activeProject?.id ?? '')}
+		onDone={() => {
+			picked.clear();
+			const project = projectsStore.activeProject;
+			if (project) void scanSchedulesStore.fetchSchedules(project.id);
+		}}
+		onClear={() => picked.clear()}
+	/>
+{/if}

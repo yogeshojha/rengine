@@ -14,6 +14,7 @@
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import SectionHead from '$lib/components/section-head.svelte';
 	import CodeBlock from '$lib/components/code-block.svelte';
+	import Hint from '$lib/components/hint.svelte';
 	import { SHEET_HEAD } from '../sheet';
 	import SheetTop from '../sheet-top.svelte';
 	import SheetBar from '../sheet-bar.svelte';
@@ -24,6 +25,7 @@
 	import { ROUTES } from '$lib/config/routes';
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import { STATE_BADGE, STATE_LABELS, SOURCE_LABELS } from '$lib/config/secrets';
+	import { SECRETS_MASKED } from '$lib/config/features';
 	import type { SecretDetail } from '$lib/types/secret';
 
 	interface Props {
@@ -56,13 +58,17 @@
 	let contentEl = $state<HTMLElement | null>(null);
 	let revealedId = $state<string | null>(null);
 
-	let revealed = $derived(!!row && revealedId === row.id);
+	let withheld = $derived(!!row?.values_masked);
+	let revealed = $derived(!!row && !withheld && revealedId === row.id);
 	let masked = $derived.by(() => {
+		if (withheld) return MASK;
 		const line = (row?.value ?? '').split('\n')[0];
 		return `${line.slice(0, Math.min(MASK_PREFIX, Math.floor(line.length / 4)))}${MASK}`;
 	});
 	let shownContext = $derived(
-		row?.context && !revealed ? row.context.split(row.value).join(masked) : (row?.context ?? '')
+		row?.context && !revealed && !withheld
+			? row.context.split(row.value).join(masked)
+			: (row?.context ?? '')
 	);
 
 	let lang = $derived(contextLang(row?.context));
@@ -127,18 +133,38 @@
 					<section class="flex flex-col gap-2.5">
 						<div class="flex items-center justify-between gap-2">
 							<SectionHead icon={KeyRound} title="Value" />
-							<Button
-								variant="outline"
-								size="sm"
-								onclick={() => (revealedId = revealed ? null : (row?.id ?? null))}
-							>
-								{#if revealed}
-									<EyeOff class="size-3.5" /> Hide
-								{:else}
-									<Eye class="size-3.5" /> Reveal
-								{/if}
-							</Button>
+							{#if withheld}
+								<Hint text={SECRETS_MASKED}>
+									{#snippet child(props)}
+										<span {...props} class="inline-flex">
+											<Button
+												variant="outline"
+												size="sm"
+												disabled
+												aria-label="Reveal. {SECRETS_MASKED}"
+											>
+												<Eye class="size-3.5" /> Reveal
+											</Button>
+										</span>
+									{/snippet}
+								</Hint>
+							{:else}
+								<Button
+									variant="outline"
+									size="sm"
+									onclick={() => (revealedId = revealed ? null : (row?.id ?? null))}
+								>
+									{#if revealed}
+										<EyeOff class="size-3.5" /> Hide
+									{:else}
+										<Eye class="size-3.5" /> Reveal
+									{/if}
+								</Button>
+							{/if}
 						</div>
+						{#if withheld}
+							<p class="text-xs text-muted-foreground">{SECRETS_MASKED}</p>
+						{/if}
 						{#if revealed}
 							<CodeBlock
 								code={row.value}

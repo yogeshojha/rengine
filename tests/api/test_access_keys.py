@@ -38,6 +38,7 @@ from shared.definitions.access_keys import (
     AccessKeyLevel,
 )
 from shared.definitions.api_reference import first_request
+from shared.definitions.features import DEFAULT_FEATURES, stored
 from shared.enums.scan_context import AuthType
 from shared.enums.target import TargetType
 from shared.models.access_key import AccessKey, AccessKeyCreate
@@ -146,6 +147,7 @@ async def api(flush_only, redis):
 
 async def _user(session, *, superuser: bool = False, **fields) -> User:
     tag = uuid.uuid4().hex[:8]
+    fields.setdefault("features", stored(DEFAULT_FEATURES))
     user = User(
         username=f"key{tag}",
         email=f"key{tag}@test.local",
@@ -660,6 +662,47 @@ async def test_a_reenabled_owner_does_not_get_the_key_back(api, flush_only):
     response = await api.get(_url("/auth/me"), headers=_bearer(secret))
     assert (response.status_code, response.json()["detail"]) == (401, INVALID_DETAIL)
     assert await _live(flush_only, user) == 0
+
+
+async def test_a_key_needs_its_owners_api_access(api, flush_only):
+    user = await _user(flush_only, features=[])
+    secret = await _key(flush_only, user)
+    refused = await api.get(_url("/auth/me"), headers=_bearer(secret))
+    assert (refused.status_code, refused.json()["detail"]) == (
+        403,
+        "API access is not granted to this account.",
+    )
+    assert await _live(flush_only, user) == 1
+
+    user.features = stored(DEFAULT_FEATURES)
+    await flush_only.flush()
+    me = await api.get(_url("/auth/me"), headers=_bearer(secret))
+    assert me.status_code == 200, me.text
+    assert "api_access" in me.json()["effective_features"]
+
+
+async def test_an_administrators_key_holds_api_access(api, flush_only):
+    admin = await _user(flush_only, superuser=True, features=[])
+    secret = await _key(flush_only, admin)
+    me = await api.get(_url("/auth/me"), headers=_bearer(secret))
+    assert me.status_code == 200, me.text
+    assert "api_access" in me.json()["effective_features"]
+
+
+async def test_the_key_level_is_judged_before_api_access(api, estate):
+    member = await estate.member(estate.project_id, features=[])
+    reader = _bearer(await _key(estate.session, member, AccessKeyLevel.READ))
+    refused = await api.patch(
+        _url(f"/targets/{uuid.uuid4()}"), json={"display_name": "x"}, headers=reader
+    )
+    assert (refused.status_code, refused.json()["detail"]) == (403, READ_ONLY_DETAIL)
+    listed = await api.get(
+        _url("/targets"), params={"project_id": str(estate.project_id)}, headers=reader
+    )
+    assert (listed.status_code, listed.json()["detail"]) == (
+        403,
+        "API access is not granted to this account.",
+    )
 
 
 @pytest.mark.parametrize(

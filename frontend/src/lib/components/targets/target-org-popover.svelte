@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Check from '@lucide/svelte/icons/check';
 	import Building2 from '@lucide/svelte/icons/building-2';
@@ -147,73 +149,75 @@
 		{/if}
 	{/if}
 
-	<Popover.Root {open} onOpenChange={handleOpenChange}>
-		<Popover.Trigger>
-			{#snippet child({ props })}
-				{#if currentOrgs.length === 0}
-					<button
-						{...props}
-						class="inline-flex items-center gap-1 text-xs text-muted-foreground/60 hover:text-muted-foreground border border-dashed border-border/60 hover:border-border rounded-md px-2 py-0.5 transition-colors cursor-pointer"
-					>
-						<Plus class="h-3 w-3" />
-						Org
-					</button>
-				{:else}
-					<button
-						{...props}
-						aria-label="Manage organizations"
-						class="inline-flex items-center justify-center h-5 w-5 rounded-full text-muted-foreground/50 hover:text-muted-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
-					>
-						<Plus class="h-3 w-3" />
-					</button>
-				{/if}
-			{/snippet}
-		</Popover.Trigger>
-		<Popover.Content class="w-[240px] p-0" align="start">
-			<Command.Root shouldFilter={false}>
-				<Command.Input placeholder="Search or create organizations" bind:value={searchValue} />
-				<Command.List class="max-h-80">
-					<Command.Empty>
-						{#if !showCreateOption}
-							<div class="flex flex-col items-center gap-1 py-2">
-								<Building2 class="h-4 w-4 text-muted-foreground" />
-								<span class="text-sm text-muted-foreground">No organizations</span>
-							</div>
-						{/if}
-					</Command.Empty>
-					<Command.Group>
-						{#each filteredOrgs as org (org.id)}
-							{@const isApplied = appliedIds.has(org.id)}
-							<Command.Item
-								value={org.id}
-								onSelect={() => toggleOrg(org)}
-								class="flex items-center gap-2"
-								disabled={isUpdating}
-							>
-								<Building2 class="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-								<span class="flex-1 truncate">{org.name}</span>
-								{#if isApplied}
-									<Check class="h-4 w-4 text-primary shrink-0" />
-								{/if}
-							</Command.Item>
-						{/each}
-					</Command.Group>
-
-					{#if showCreateOption}
-						<Command.Group>
-							<Command.Item
-								value="__create__"
-								onSelect={handleCreate}
-								class="flex items-center gap-2 text-primary"
-								disabled={isUpdating}
-							>
-								<Plus class="h-4 w-4" />
-								<span>Create "<span class="font-medium">{searchValue}</span>"</span>
-							</Command.Item>
-						</Command.Group>
+	{#if may(Feature.TARGETS)}
+		<Popover.Root {open} onOpenChange={handleOpenChange}>
+			<Popover.Trigger>
+				{#snippet child({ props })}
+					{#if currentOrgs.length === 0}
+						<button
+							{...props}
+							class="inline-flex items-center gap-1 text-xs text-muted-foreground/60 hover:text-muted-foreground border border-dashed border-border/60 hover:border-border rounded-md px-2 py-0.5 transition-colors cursor-pointer"
+						>
+							<Plus class="h-3 w-3" />
+							Org
+						</button>
+					{:else}
+						<button
+							{...props}
+							aria-label="Manage organizations"
+							class="inline-flex items-center justify-center h-5 w-5 rounded-full text-muted-foreground/50 hover:text-muted-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
+						>
+							<Plus class="h-3 w-3" />
+						</button>
 					{/if}
-				</Command.List>
-			</Command.Root>
-		</Popover.Content>
-	</Popover.Root>
+				{/snippet}
+			</Popover.Trigger>
+			<Popover.Content class="w-[240px] p-0" align="start">
+				<Command.Root shouldFilter={false}>
+					<Command.Input placeholder="Search or create organizations" bind:value={searchValue} />
+					<Command.List class="max-h-80">
+						<Command.Empty>
+							{#if !showCreateOption}
+								<div class="flex flex-col items-center gap-1 py-2">
+									<Building2 class="h-4 w-4 text-muted-foreground" />
+									<span class="text-sm text-muted-foreground">No organizations</span>
+								</div>
+							{/if}
+						</Command.Empty>
+						<Command.Group>
+							{#each filteredOrgs as org (org.id)}
+								{@const isApplied = appliedIds.has(org.id)}
+								<Command.Item
+									value={org.id}
+									onSelect={() => toggleOrg(org)}
+									class="flex items-center gap-2"
+									disabled={isUpdating}
+								>
+									<Building2 class="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+									<span class="flex-1 truncate">{org.name}</span>
+									{#if isApplied}
+										<Check class="h-4 w-4 text-primary shrink-0" />
+									{/if}
+								</Command.Item>
+							{/each}
+						</Command.Group>
+
+						{#if showCreateOption}
+							<Command.Group>
+								<Command.Item
+									value="__create__"
+									onSelect={handleCreate}
+									class="flex items-center gap-2 text-primary"
+									disabled={isUpdating}
+								>
+									<Plus class="h-4 w-4" />
+									<span>Create "<span class="font-medium">{searchValue}</span>"</span>
+								</Command.Item>
+							</Command.Group>
+						{/if}
+					</Command.List>
+				</Command.Root>
+			</Popover.Content>
+		</Popover.Root>
+	{/if}
 </div>

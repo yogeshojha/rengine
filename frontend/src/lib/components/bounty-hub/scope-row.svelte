@@ -10,7 +10,7 @@
 		scope: BountyScope;
 		selected: boolean;
 		allowOutOfScope: boolean;
-		onToggle: (id: string) => void;
+		onToggle?: (id: string) => void;
 	}
 
 	let { scope, selected, allowOutOfScope, onToggle }: Props = $props();
@@ -18,7 +18,7 @@
 	const Icon = $derived(assetIcon(scope.icon));
 	const outOfScope = $derived(scope.scope_state === ScopeState.OutOfScope);
 	const selectable = $derived(
-		scope.importable && !scope.already_target && (!outOfScope || allowOutOfScope)
+		!!onToggle && scope.importable && !scope.already_target && (!outOfScope || allowOutOfScope)
 	);
 </script>
 
@@ -30,7 +30,7 @@
 		{#if selectable}
 			<Checkbox
 				checked={selected}
-				onCheckedChange={() => onToggle(scope.id)}
+				onCheckedChange={() => onToggle?.(scope.id)}
 				aria-label={`Select ${scope.asset_identifier}`}
 			/>
 		{:else if scope.already_target}

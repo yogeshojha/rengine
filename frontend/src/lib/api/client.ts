@@ -1,5 +1,8 @@
+import { isFeatureRefusal } from '$lib/utilities/feature-access';
+
 const SESSION_EXPIRED_EVENT = 'auth:session-expired';
 export const PROJECT_LOST_EVENT = 'projects:lost';
+export const FEATURE_REFUSED_EVENT = 'auth:feature-refused';
 export const PROJECT_NOT_FOUND = 'Project not found.';
 
 export const API_PREFIX = '/api/v1';
@@ -107,6 +110,9 @@ async function responseError(response: Response): Promise<ApiError> {
 		typeof window !== 'undefined'
 	) {
 		window.dispatchEvent(new CustomEvent(PROJECT_LOST_EVENT));
+	}
+	if (isFeatureRefusal(error.status, error.message) && typeof window !== 'undefined') {
+		window.dispatchEvent(new CustomEvent(FEATURE_REFUSED_EVENT, { detail: error.message }));
 	}
 	return error;
 }

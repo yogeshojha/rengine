@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict
 from mcp.capabilities import Capability
 from mcp.context import ToolContext
 from mcp.result import ToolResult
+from shared.definitions.features import Feature
 
 
 class ToolInput(BaseModel):
@@ -37,6 +38,8 @@ class Tool(ABC):
     title: ClassVar[str]
     description: ClassVar[str]
     capability: ClassVar[str] = Capability.READ.value
+    # the account feature a writing or launching tool needs
+    feature: ClassVar[Feature | None] = None
     group: ClassVar[str] = ToolGroup.INTERROGATE.value
     # the call destroys data a user cannot get back
     destructive: ClassVar[bool] = False

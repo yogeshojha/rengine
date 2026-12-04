@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Download from '@lucide/svelte/icons/download';
@@ -203,28 +205,34 @@
 		<Tooltip.Content>Export, tripwire, refresh</Tooltip.Content>
 	</Tooltip.Root>
 	<DropdownMenu.Content align="end" class="w-52">
-		<DropdownMenu.Sub>
-			<DropdownMenu.SubTrigger disabled={!projectId}>
-				<Download class="size-4" />
-				Export
-			</DropdownMenu.SubTrigger>
-			<DropdownMenu.SubContent class="w-48">
-				<ExportMenuItems
-					{dimension}
-					{projectId}
-					{scanId}
-					filters={exportFilters}
-					onHistory={() => (historyOpen = true)}
-					onPending={(value) => (pending = value)}
-					bind:withEvidence
-				/>
-			</DropdownMenu.SubContent>
-		</DropdownMenu.Sub>
-		<DropdownMenu.Item onSelect={() => setTimeout(() => (tripwireOpen = true), 0)}>
-			<Zap class="size-4" />
-			Tripwire on this query
-		</DropdownMenu.Item>
-		<DropdownMenu.Separator />
+		{#if may(Feature.REPORTING)}
+			<DropdownMenu.Sub>
+				<DropdownMenu.SubTrigger disabled={!projectId}>
+					<Download class="size-4" />
+					Export
+				</DropdownMenu.SubTrigger>
+				<DropdownMenu.SubContent class="w-48">
+					<ExportMenuItems
+						{dimension}
+						{projectId}
+						{scanId}
+						filters={exportFilters}
+						onHistory={() => (historyOpen = true)}
+						onPending={(value) => (pending = value)}
+						bind:withEvidence
+					/>
+				</DropdownMenu.SubContent>
+			</DropdownMenu.Sub>
+		{/if}
+		{#if may(Feature.TRIPWIRES)}
+			<DropdownMenu.Item onSelect={() => setTimeout(() => (tripwireOpen = true), 0)}>
+				<Zap class="size-4" />
+				Tripwire on this query
+			</DropdownMenu.Item>
+		{/if}
+		{#if may(Feature.REPORTING) || may(Feature.TRIPWIRES)}
+			<DropdownMenu.Separator />
+		{/if}
 		<DropdownMenu.Item onSelect={() => onRefresh()} disabled={refreshing}>
 			<RefreshCw class="size-4" />
 			Refresh

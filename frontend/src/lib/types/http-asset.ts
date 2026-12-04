@@ -95,4 +95,5 @@ export interface HttpAssetDetail extends HttpAssetRead {
 	response_headers: Record<string, string | string[]>;
 	hygiene: HygieneVerdict[];
 	surface: AssetSurface | null;
+	values_masked?: boolean;
 }

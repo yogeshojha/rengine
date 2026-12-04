@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { toast } from 'svelte-sonner';
 	import { SvelteSet } from 'svelte/reactivity';
 	import Cell from './cell.svelte';
@@ -84,14 +86,16 @@
 				key: d.domain,
 				primary: d.domain,
 				secondary: why ? `${why} · ${on}` : on,
-				action: {
-					label: 'Add target',
-					loadingLabel: 'Adding',
-					doneLabel: 'Added',
-					done: added.has(d.domain),
-					pending: pending === d.domain,
-					onClick: () => addTarget(d.domain)
-				}
+				action: may(Feature.TARGETS)
+					? {
+							label: 'Add target',
+							loadingLabel: 'Adding',
+							doneLabel: 'Added',
+							done: added.has(d.domain),
+							pending: pending === d.domain,
+							onClick: () => addTarget(d.domain)
+						}
+					: undefined
 			};
 		})
 	);

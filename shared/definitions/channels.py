@@ -107,6 +107,9 @@ COMMAND_GROUPS: dict[str, tuple[str, ...]] = {
     ChatGroup.CHAT.value: ("help", "start", "project", "projects", "whoami", "unpair"),
 }
 
+# answered to an account without Remote control
+UNGATED_COMMANDS: frozenset[str] = frozenset({"help", "start", "whoami", "unpair"})
+
 # ---------- pairing ----------
 
 PAIRING_CODE_TTL = 600

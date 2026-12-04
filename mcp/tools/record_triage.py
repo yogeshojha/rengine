@@ -12,6 +12,7 @@ from mcp.errors import ToolError
 from mcp.result import ToolResult
 from mcp.tools._scope import operator, resolve
 from mcp.tools.base import Tool, ToolGroup, ToolInput
+from shared.definitions.features import Feature
 from shared.definitions.notes import MAX_NOTE_BODY
 from shared.definitions.surface import SurfaceDimension
 from shared.definitions.vulnerabilities import VULN_STATES
@@ -37,6 +38,7 @@ class RecordTriage(Tool):
     name = "record_triage"
     title = "Record triage"
     capability = Capability.WRITE.value
+    feature = Feature.TRIAGE
     group = ToolGroup.ACT.value
     description = (
         "Record a review decision against a finding: confirmed, false positive or "

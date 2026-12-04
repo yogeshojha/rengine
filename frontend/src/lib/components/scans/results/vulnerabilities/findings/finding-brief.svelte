@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Flame from '@lucide/svelte/icons/flame';
 	import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
@@ -384,20 +386,24 @@
 	<Button size="sm" class="h-8 gap-1.5" onclick={() => onOpen(v)}>
 		<PanelRightOpen class="size-3.5" /> Open finding
 	</Button>
-	{#each [VulnState.CONFIRMED, VulnState.FALSE_POSITIVE, VulnState.ACCEPTED] as s (s)}
-		<Button
-			size="sm"
-			variant={v.state === s ? 'secondary' : 'outline'}
-			class="h-8"
-			onclick={() => onTriage(v, v.state === s ? VulnState.OPEN : s)}
-			aria-pressed={v.state === s}
-		>
-			{VULN_STATE_LABELS[s]}
+	{#if may(Feature.TRIAGE)}
+		{#each [VulnState.CONFIRMED, VulnState.FALSE_POSITIVE, VulnState.ACCEPTED] as s (s)}
+			<Button
+				size="sm"
+				variant={v.state === s ? 'secondary' : 'outline'}
+				class="h-8"
+				onclick={() => onTriage(v, v.state === s ? VulnState.OPEN : s)}
+				aria-pressed={v.state === s}
+			>
+				{VULN_STATE_LABELS[s]}
+			</Button>
+		{/each}
+	{/if}
+	{#if may(Feature.SCANS)}
+		<Button size="sm" variant="outline" class="h-8 gap-1.5" onclick={() => onRescan(v)}>
+			<RefreshCw class="size-3.5" /> Rescan
 		</Button>
-	{/each}
-	<Button size="sm" variant="outline" class="h-8 gap-1.5" onclick={() => onRescan(v)}>
-		<RefreshCw class="size-3.5" /> Rescan
-	</Button>
+	{/if}
 	{#if v.url}
 		<Button
 			size="sm"

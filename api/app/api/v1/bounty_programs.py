@@ -9,8 +9,9 @@ from pydantic import AfterValidator, BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import Access, ProjectId, check_open
-from app.api.capability import require_capability
+from app.api.capability import BountyHub, require_capability
 from app.api.deps import CurrentSuperuser, CurrentUser
+from app.api.features import FeatureGate
 from app.api.pagination import Page
 from app.core.database import get_session
 from app.services.bounty_program import BountyProgramService
@@ -28,6 +29,7 @@ from shared.definitions.bounty_programs import (
     SyncInterval,
 )
 from shared.definitions.bounty_reports import REPORT_STAGE_LABELS, REPORT_STATES
+from shared.definitions.features import Feature
 from shared.definitions.mode_features import CAP_BOUNTY_PROGRAMS, CAP_PROGRAM_WATCHES
 from shared.definitions.watch import MAX_ALERT_QUERY
 from shared.models.bounty_program import (
@@ -58,6 +60,9 @@ from shared.services.celery_dispatch import (
 from shared.utils.datetime import normalize_datetime
 
 router = APIRouter(prefix="/bounty-programs", tags=["bounty programs"])
+
+Importing = Annotated[None, Depends(FeatureGate(Feature.TARGETS))]
+Watching = Annotated[None, Depends(FeatureGate(Feature.SCANS, Feature.TARGETS))]
 
 
 def get_service(
@@ -94,7 +99,7 @@ Since = Annotated[datetime | None, AfterValidator(_utc)]
 
 
 @router.get("/vocabulary")
-async def vocabulary(_current_user: CurrentUser) -> dict:
+async def vocabulary(_current_user: CurrentUser, _bounty_hub: BountyHub) -> dict:
     """Bounty program vocabulary."""
     return {
         "platforms": [
@@ -155,6 +160,7 @@ async def list_events(
     session: SessionDep,
     service: ServiceDep,
     _current_user: CurrentUser,
+    _bounty_hub: BountyHub,
     kind: str | None = Query(None),
 ) -> Page[BountyEventRead]:
     """Program library events, newest first."""
@@ -169,6 +175,7 @@ async def list_events(
 async def mark_events_seen(
     session: SessionDep,
     service: ServiceDep,
+    _bounty_hub: BountyHub,
     _current_user: CurrentSuperuser,
 ) -> dict:
     """Mark every event seen."""
@@ -182,6 +189,7 @@ async def read_settings(
     session: SessionDep,
     service: ServiceDep,
     _current_user: CurrentUser,
+    _bounty_hub: BountyHub,
 ) -> BountySettingsRead:
     """Sync interval and alert settings."""
     await require_capability(session, CAP_BOUNTY_PROGRAMS)
@@ -194,6 +202,7 @@ async def write_settings(
     service: ServiceDep,
     _current_user: CurrentSuperuser,
     data: BountySettingsUpdate,
+    _bounty_hub: BountyHub,
 ) -> BountySettingsRead:
     await require_capability(session, CAP_BOUNTY_PROGRAMS)
     return await service.write_settings(data)
@@ -204,6 +213,7 @@ async def get_status(
     session: SessionDep,
     service: ServiceDep,
     _current_user: CurrentUser,
+    _bounty_hub: BountyHub,
 ) -> BountyStatus:
     await require_capability(session, CAP_BOUNTY_PROGRAMS)
     return await service.status()
@@ -227,6 +237,7 @@ async def sync(
     session: SessionDep,
     service: ServiceDep,
     _current_user: CurrentSuperuser,
+    _bounty_hub: BountyHub,
     platform: str | None = Query(
         None, description="One platform, or every connected one"
     ),
@@ -256,6 +267,7 @@ async def sync(
 async def sync_feed(
     session: SessionDep,
     _current_user: CurrentSuperuser,
+    _bounty_hub: BountyHub,
 ) -> dict:
     """Queue a refresh of the public program feed."""
     await require_capability(session, CAP_BOUNTY_PROGRAMS)
@@ -267,7 +279,8 @@ async def list_programs(
     session: SessionDep,
     service: ServiceDep,
     access: Access,
-    current_user: CurrentUser,
+    _current_user: CurrentUser,
+    _bounty_hub: BountyHub,
     platform: str | None = Query(None, description="Platform key"),
     platforms: Annotated[list[str] | None, Query()] = None,
     sources: Annotated[list[str] | None, Query()] = None,
@@ -289,7 +302,6 @@ async def list_programs(
     query = service.list_query(
         platform,
         sort=sort,
-        account=current_user.is_superuser,
         platforms=platforms,
         sources=sources,
         q=q,
@@ -301,9 +313,7 @@ async def list_programs(
         scope=scope,
     )
     page = await apaginate(session, query)
-    page.items = await service.to_read(
-        list(page.items), project_id, account=current_user.is_superuser
-    )
+    page.items = await service.to_read(list(page.items), project_id)
     return page
 
 
@@ -316,7 +326,10 @@ class AlertQueryCheck(BaseModel):
 
 @router.post("/watches/validate-query")
 async def validate_query(
-    body: AlertQueryCheck, _current_user: CurrentUser, session: SessionDep
+    body: AlertQueryCheck,
+    _current_user: CurrentUser,
+    session: SessionDep,
+    _bounty_hub: BountyHub,
 ) -> dict:
     await require_capability(session, CAP_PROGRAM_WATCHES)
     return {"error": validate_alert_query(body.query)}
@@ -324,7 +337,10 @@ async def validate_query(
 
 @router.get("/watches/stream", response_model=StreamStatus)
 async def stream_status(
-    _current_user: CurrentUser, access: Access, session: SessionDep
+    _current_user: CurrentUser,
+    access: Access,
+    session: SessionDep,
+    _bounty_hub: BountyHub,
 ) -> StreamStatus:
     await require_capability(session, CAP_PROGRAM_WATCHES)
     return await WatchService(session).stream_status_for(access)
@@ -336,6 +352,7 @@ async def list_watches(
     current_user: CurrentUser,
     watches: WatchDep,
     session: SessionDep,
+    _bounty_hub: BountyHub,
 ) -> list[WatchRead]:
     await require_capability(session, CAP_PROGRAM_WATCHES)
     return await watches.list(project_id, current_user.id)
@@ -348,6 +365,7 @@ async def get_watch(
     current_user: CurrentUser,
     watches: WatchDep,
     session: SessionDep,
+    _bounty_hub: BountyHub,
 ) -> WatchRead:
     await require_capability(session, CAP_PROGRAM_WATCHES)
     return await watches.get(watch_id, project_id, current_user.id)
@@ -359,8 +377,10 @@ async def update_watch(
     project_id: ProjectId,
     data: WatchUpdate,
     current_user: CurrentUser,
+    _watching: Watching,
     watches: WatchDep,
     session: SessionDep,
+    _bounty_hub: BountyHub,
 ) -> WatchRead:
     await require_capability(session, CAP_PROGRAM_WATCHES)
     return await watches.update(watch_id, project_id, data, current_user.id)
@@ -373,6 +393,7 @@ async def delete_watch(
     _current_user: CurrentUser,
     watches: WatchDep,
     session: SessionDep,
+    _bounty_hub: BountyHub,
 ) -> None:
     await require_capability(session, CAP_PROGRAM_WATCHES)
     await watches.delete(watch_id, project_id)
@@ -385,6 +406,7 @@ async def mark_watch_seen(
     current_user: CurrentUser,
     watches: WatchDep,
     session: SessionDep,
+    _bounty_hub: BountyHub,
 ) -> dict:
     await require_capability(session, CAP_PROGRAM_WATCHES)
     at = await watches.mark_seen(watch_id, project_id, current_user.id)
@@ -398,6 +420,7 @@ async def list_watch_hosts(
     _current_user: CurrentUser,
     watches: WatchDep,
     session: SessionDep,
+    _bounty_hub: BountyHub,
     state: Annotated[str | None, Query(max_length=32)] = None,
     since: Since = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
@@ -418,6 +441,7 @@ async def watch_host_counts(
     _current_user: CurrentUser,
     watches: WatchDep,
     session: SessionDep,
+    _bounty_hub: BountyHub,
     since: Since = None,
 ) -> WatchHostCounts:
     await require_capability(session, CAP_PROGRAM_WATCHES)
@@ -432,6 +456,7 @@ async def mute_watch_host(
     _current_user: CurrentUser,
     watches: WatchDep,
     session: SessionDep,
+    _bounty_hub: BountyHub,
 ) -> WatchHostRead:
     await require_capability(session, CAP_PROGRAM_WATCHES)
     return await watches.mute_host(watch_id, host_id, project_id)
@@ -444,6 +469,7 @@ async def list_watch_events(
     _current_user: CurrentUser,
     watches: WatchDep,
     session: SessionDep,
+    _bounty_hub: BountyHub,
     kind: Annotated[str | None, Query(max_length=32)] = None,
     since: Since = None,
 ) -> Page[WatchEventRead]:
@@ -464,6 +490,7 @@ async def watch_preview(
     _current_user: CurrentUser,
     watches: WatchDep,
     session: SessionDep,
+    _bounty_hub: BountyHub,
 ) -> WatchPreview:
     await require_capability(session, CAP_PROGRAM_WATCHES)
     return await watches.preview(
@@ -478,8 +505,10 @@ async def create_watch(
     data: WatchCreate,
     current_user: CurrentUser,
     access: Access,
+    _watching: Watching,
     watches: WatchDep,
     session: SessionDep,
+    _bounty_hub: BountyHub,
 ) -> WatchRead:
     await require_capability(session, CAP_PROGRAM_WATCHES)
     check_open(access, data.project_id)
@@ -493,18 +522,17 @@ async def program_detail(
     session: SessionDep,
     service: ServiceDep,
     access: Access,
-    current_user: CurrentUser,
+    _current_user: CurrentUser,
     platform: PlatformPath,
     handle: str,
+    _bounty_hub: BountyHub,
     project_id: Annotated[UUID | None, Query()] = None,
 ) -> BountyProgramDetail:
     await require_capability(session, CAP_BOUNTY_PROGRAMS)
     if project_id is not None:
         check_open(access, project_id)
     BountyProgramService.require_platform(platform)
-    return await service.detail(
-        platform, handle, project_id=project_id, account=current_user.is_superuser
-    )
+    return await service.detail(platform, handle, project_id=project_id)
 
 
 @router.post("/{platform}/{handle}/sync")
@@ -514,6 +542,7 @@ async def sync_program(
     _current_user: CurrentSuperuser,
     platform: PlatformPath,
     handle: str,
+    _bounty_hub: BountyHub,
 ) -> dict:
     """Refresh one program's scope."""
     await require_capability(session, CAP_BOUNTY_PROGRAMS)
@@ -532,9 +561,11 @@ async def import_program(
     service: ServiceDep,
     current_user: CurrentUser,
     access: Access,
+    _importing: Importing,
     platform: PlatformPath,
     handle: str,
     request: BountyImportRequest,
+    _bounty_hub: BountyHub,
 ) -> BountyImportResult:
     """Add the program's scannable assets to a project as targets."""
     await require_capability(session, CAP_BOUNTY_PROGRAMS)

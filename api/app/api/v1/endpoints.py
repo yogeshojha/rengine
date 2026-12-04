@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import Access, require_owned
 from app.api.deps import CurrentUser
+from app.api.features import Scanning
 from app.api.scope import EndpointScope
 from app.core.database import get_session
 from app.services.endpoint import EndpointService
@@ -169,6 +170,7 @@ async def endpoint_verify_branch(
     service: Annotated[EndpointService, Depends(get_service)],
     scan_id: ScanId,
     body: VerifyBranchRequest,
+    _granted: Scanning,
 ):
     return await service.verify_branch(scan_id, body)
 

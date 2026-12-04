@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import ProjectId
 from app.api.deps import CurrentUser
+from app.api.features import ScanSetup
 from app.core.database import get_session
 from app.services.scan_context import ScanContextService
 from shared.models.scan_context import (
@@ -41,6 +42,7 @@ async def create_context(
     current_user: CurrentUser,
     service: Annotated[ScanContextService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: ScanSetup,
 ):
     return await service.create(
         project_id=project_id,
@@ -67,6 +69,7 @@ async def update_context(
     current_user: CurrentUser,
     service: Annotated[ScanContextService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: ScanSetup,
 ):
     return await service.update(
         id=id, project_id=project_id, data=data, actor=current_user
@@ -79,6 +82,7 @@ async def delete_context(
     current_user: CurrentUser,
     service: Annotated[ScanContextService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: ScanSetup,
 ):
     await service.delete(id=id, project_id=project_id, actor=current_user)
     return {"deleted": True}
@@ -94,6 +98,7 @@ async def duplicate_context(
     current_user: CurrentUser,
     service: Annotated[ScanContextService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: ScanSetup,
 ):
     return await service.duplicate(
         id=id, project_id=project_id, created_by=current_user.id, actor=current_user

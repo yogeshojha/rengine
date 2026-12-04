@@ -1,6 +1,7 @@
 import TargetIcon from '@lucide/svelte/icons/target';
 import RadarIcon from '@lucide/svelte/icons/radar';
 import type { IconComponent } from '$lib/config/icons';
+import { Feature, holdsFeature } from '$lib/config/features';
 import { ROUTES } from '$lib/config/routes';
 import { SurfaceDimension, surfaceSpec } from '$lib/config/surface';
 import { formatShortDate } from '$lib/utilities/dates';
@@ -73,7 +74,8 @@ export function noteHref(note: Note): string | null {
 /** The author or an administrator edits and deletes a note. */
 export function canChangeNote(
 	note: Pick<Note, 'created_by'>,
-	user: Pick<User, 'id' | 'is_superuser'> | null
+	user: Pick<User, 'id' | 'is_superuser' | 'effective_features'> | null
 ): boolean {
-	return !!user && (user.is_superuser || user.id === note.created_by);
+	if (!user || !holdsFeature(user, Feature.TRIAGE)) return false;
+	return user.is_superuser || user.id === note.created_by;
 }

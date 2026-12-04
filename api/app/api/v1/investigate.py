@@ -9,9 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import ProjectId, StreamAccess, check_open, not_found, project_of
 from app.api.deps import CurrentUser, StreamUser
+from app.api.features import FeatureGate
 from app.api.v1.events import STREAM_HEADERS
 from app.core.database import async_db_session, get_session
 from app.services.investigate.service import InvestigateService, stream_run
+from shared.definitions.features import Feature
 from shared.models.investigate import (
     InvestigateBrief,
     InvestigateRequest,
@@ -29,6 +31,9 @@ def get_service(session: Session) -> InvestigateService:
 
 
 Service = Annotated[InvestigateService, Depends(get_service)]
+Ai = Annotated[None, Depends(FeatureGate(Feature.AI))]
+AiStream = Annotated[None, Depends(FeatureGate(Feature.AI, stream=True))]
+AiAndScans = Annotated[None, Depends(FeatureGate(Feature.AI, Feature.SCANS))]
 
 
 @router.get("/brief", response_model=InvestigateBrief)
@@ -36,6 +41,7 @@ async def brief(
     _user: CurrentUser,
     service: Service,
     project_id: ProjectId,
+    _ai: Ai,
     scan_id: Annotated[UUID, Query(description="Scan ID")],
     fingerprint: Annotated[str, Query(min_length=1, max_length=500)],
 ):
@@ -48,6 +54,7 @@ async def run(
     user: StreamUser,
     access: StreamAccess,
     project_id: Annotated[UUID, Query(description="Project ID")],
+    _ai: AiStream,
 ):
     check_open(access, project_id)
     async with async_db_session() as session:
@@ -64,13 +71,21 @@ async def run(
     "/approve", response_model=InvestigationRead, status_code=status.HTTP_200_OK
 )
 async def approve(
-    data: PlanDecision, user: CurrentUser, service: Service, project_id: ProjectId
+    data: PlanDecision,
+    user: CurrentUser,
+    service: Service,
+    project_id: ProjectId,
+    _ai: AiAndScans,
 ):
     return await service.approve(user, project_id, data.plan_ids)
 
 
 @router.post("/decline", response_model=InvestigationRead)
 async def decline(
-    data: PlanDecision, _user: CurrentUser, service: Service, project_id: ProjectId
+    data: PlanDecision,
+    _user: CurrentUser,
+    service: Service,
+    project_id: ProjectId,
+    _ai: Ai,
 ):
     return await service.decline(project_id, data.plan_ids)

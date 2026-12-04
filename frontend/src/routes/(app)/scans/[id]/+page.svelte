@@ -47,6 +47,9 @@
 	import ScanStatusBadge from '$lib/components/scan-status-badge.svelte';
 	import { queueLabel } from '$lib/config/scan-admission';
 	import Hint from '$lib/components/hint.svelte';
+	import GrantedControl from '$lib/components/granted-control.svelte';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import LoadingButton from '$lib/components/loading-button.svelte';
@@ -942,20 +945,26 @@
 						{/if}
 					</MetaLine>
 					<div class="mt-2">
-						<ScanTagList tags={tagNames} onToggle={toggleTag} disabled={tagging} linked />
+						<ScanTagList
+							tags={tagNames}
+							onToggle={toggleTag}
+							disabled={tagging || !may(Feature.TARGETS)}
+							linked
+						/>
 					</div>
 				</div>
 			</div>
 			<div class="flex flex-wrap items-center gap-2">
 				{#if live}
 					{#if scan.status === 'running'}
-						<Hint text={pauseNote}>
-							{#snippet child(props)}
+						<GrantedControl feature={Feature.SCANS} hint={pauseNote}>
+							{#snippet children({ denied, props })}
 								<LoadingButton
 									{...props}
 									variant="outline"
 									size="sm"
 									class="gap-1.5"
+									disabled={denied}
 									loading={pausing}
 									loadingLabel="Pausing"
 									onclick={() => pause()}
@@ -964,27 +973,27 @@
 									Pause
 								</LoadingButton>
 							{/snippet}
-						</Hint>
+						</GrantedControl>
 					{/if}
-					<Button variant="outline" size="sm" class="gap-1.5" onclick={() => (cancelOpen = true)}>
-						<Ban class="size-3.5" />
-						Cancel
-					</Button>
+					{@render cancelButton()}
 				{:else if paused}
-					<LoadingButton
-						size="sm"
-						class="gap-1.5"
-						loading={resuming}
-						loadingLabel="Resuming"
-						onclick={() => resume()}
-					>
-						<Play class="size-3.5" />
-						Resume
-					</LoadingButton>
-					<Button variant="outline" size="sm" class="gap-1.5" onclick={() => (cancelOpen = true)}>
-						<Ban class="size-3.5" />
-						Cancel
-					</Button>
+					<GrantedControl feature={Feature.SCANS}>
+						{#snippet children({ denied, props })}
+							<LoadingButton
+								{...props}
+								size="sm"
+								class="gap-1.5"
+								disabled={denied}
+								loading={resuming}
+								loadingLabel="Resuming"
+								onclick={() => resume()}
+							>
+								<Play class="size-3.5" />
+								Resume
+							</LoadingButton>
+						{/snippet}
+					</GrantedControl>
+					{@render cancelButton()}
 				{:else}
 					{#if comparable}
 						<Button
@@ -1014,15 +1023,53 @@
 							{/snippet}
 						</Hint>
 					{/if}
-					<Button variant="outline" size="sm" class="gap-1.5" onclick={() => (reportOpen = true)}>
-						<FileText class="size-3.5" />
-						Report
-					</Button>
-					<Button size="sm" class="gap-1.5" onclick={() => (showRescan = true)}>
-						<Play class="size-3.5" />
-						Rescan
-					</Button>
+					<GrantedControl feature={Feature.REPORTING}>
+						{#snippet children({ denied, props })}
+							<Button
+								{...props}
+								variant="outline"
+								size="sm"
+								class="gap-1.5"
+								disabled={denied}
+								onclick={() => (reportOpen = true)}
+							>
+								<FileText class="size-3.5" />
+								Report
+							</Button>
+						{/snippet}
+					</GrantedControl>
+					<GrantedControl feature={Feature.SCANS}>
+						{#snippet children({ denied, props })}
+							<Button
+								{...props}
+								size="sm"
+								class="gap-1.5"
+								disabled={denied}
+								onclick={() => (showRescan = true)}
+							>
+								<Play class="size-3.5" />
+								Rescan
+							</Button>
+						{/snippet}
+					</GrantedControl>
 				{/if}
+				{#snippet cancelButton()}
+					<GrantedControl feature={Feature.SCANS}>
+						{#snippet children({ denied, props })}
+							<Button
+								{...props}
+								variant="outline"
+								size="sm"
+								class="gap-1.5"
+								disabled={denied}
+								onclick={() => (cancelOpen = true)}
+							>
+								<Ban class="size-3.5" />
+								Cancel
+							</Button>
+						{/snippet}
+					</GrantedControl>
+				{/snippet}
 				<DropdownMenu.Root>
 					<DropdownMenu.Trigger>
 						{#snippet child({ props })}
@@ -1040,18 +1087,20 @@
 							<Copy class="size-4" />
 							Copy target
 						</DropdownMenu.Item>
-						<DropdownMenu.Item disabled={bundling} onclick={exportEverything}>
-							<FileDown class="size-4" />
-							Export all dimensions
-						</DropdownMenu.Item>
-						<DropdownMenu.Item>
-							{#snippet child({ props })}
-								<a {...props} href={reportsHref}>
-									<FileText class="size-4" />
-									Reports for this run
-								</a>
-							{/snippet}
-						</DropdownMenu.Item>
+						{#if may(Feature.REPORTING)}
+							<DropdownMenu.Item disabled={bundling} onclick={exportEverything}>
+								<FileDown class="size-4" />
+								Export all dimensions
+							</DropdownMenu.Item>
+							<DropdownMenu.Item>
+								{#snippet child({ props })}
+									<a {...props} href={reportsHref}>
+										<FileText class="size-4" />
+										Reports for this run
+									</a>
+								{/snippet}
+							</DropdownMenu.Item>
+						{/if}
 						<DropdownMenu.Item>
 							{#snippet child({ props })}
 								<a {...props} href={targetHref}>
@@ -1121,14 +1170,16 @@
 										· {elapsedText(stripElapsed)}{/if}
 								</span>
 							{:else if !isOpenStatus(scan.status)}
-								<Button
-									variant="ghost"
-									size="sm"
-									class="h-7 gap-1.5 text-xs"
-									onclick={() => (showRescan = true)}
-								>
-									<Play class="size-3.5" /> Rescan
-								</Button>
+								{#if may(Feature.SCANS)}
+									<Button
+										variant="ghost"
+										size="sm"
+										class="h-7 gap-1.5 text-xs"
+										onclick={() => (showRescan = true)}
+									>
+										<Play class="size-3.5" /> Rescan
+									</Button>
+								{/if}
 								{#if comparable}
 									<Button
 										variant="ghost"
@@ -1224,7 +1275,7 @@
 							revision={liveTick}
 							onFilter={applyFilter}
 							onTab={openTab}
-							onRescan={() => (showRescan = true)}
+							onRescan={may(Feature.SCANS) ? () => (showRescan = true) : undefined}
 						/>
 					{/key}
 				</svelte:boundary>

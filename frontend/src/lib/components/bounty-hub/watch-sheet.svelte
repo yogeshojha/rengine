@@ -18,6 +18,8 @@
 	import CountTabs from '$lib/components/count-tabs.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import LoadingButton from '$lib/components/loading-button.svelte';
+	import GrantedControl from '$lib/components/granted-control.svelte';
+	import { WATCH_FEATURES } from '$lib/config/features';
 	import ResultsPagination from '$lib/components/scans/results/table/results-pagination.svelte';
 	import RowSkeleton from '$lib/components/skeleton/row-skeleton.svelte';
 	import WatchDialog from './watch-dialog.svelte';
@@ -302,33 +304,51 @@
 					<p class="text-xs text-destructive">{watch.last_error}</p>
 				{/if}
 				<div class="flex flex-wrap items-center gap-2 pt-1">
-					{#if paused}
-						<LoadingButton
-							loading={busy}
-							loadingLabel="Resuming"
-							size="sm"
-							variant="outline"
-							onclick={() => setStatus(WatchStatus.Active)}
-						>
-							<PlayIcon class="size-3.5" />
-							Resume
-						</LoadingButton>
-					{:else}
-						<LoadingButton
-							loading={busy}
-							loadingLabel="Pausing"
-							size="sm"
-							variant="outline"
-							onclick={() => setStatus(WatchStatus.Paused)}
-						>
-							<PauseIcon class="size-3.5" />
-							Pause
-						</LoadingButton>
-					{/if}
-					<Button size="sm" variant="outline" onclick={() => (settingsOpen = true)}>
-						<SettingsIcon class="size-3.5" />
-						Settings
-					</Button>
+					<GrantedControl feature={WATCH_FEATURES}>
+						{#snippet children({ denied, props })}
+							{#if paused}
+								<LoadingButton
+									{...props}
+									loading={busy}
+									loadingLabel="Resuming"
+									size="sm"
+									variant="outline"
+									disabled={denied}
+									onclick={() => setStatus(WatchStatus.Active)}
+								>
+									<PlayIcon class="size-3.5" />
+									Resume
+								</LoadingButton>
+							{:else}
+								<LoadingButton
+									{...props}
+									loading={busy}
+									loadingLabel="Pausing"
+									size="sm"
+									variant="outline"
+									disabled={denied}
+									onclick={() => setStatus(WatchStatus.Paused)}
+								>
+									<PauseIcon class="size-3.5" />
+									Pause
+								</LoadingButton>
+							{/if}
+						{/snippet}
+					</GrantedControl>
+					<GrantedControl feature={WATCH_FEATURES}>
+						{#snippet children({ denied, props })}
+							<Button
+								{...props}
+								size="sm"
+								variant="outline"
+								disabled={denied}
+								onclick={() => (settingsOpen = true)}
+							>
+								<SettingsIcon class="size-3.5" />
+								Settings
+							</Button>
+						{/snippet}
+					</GrantedControl>
 					<Button
 						size="sm"
 						variant="ghost"

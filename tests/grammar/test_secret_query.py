@@ -157,6 +157,7 @@ async def test_a_secret_detail_is_not_cached(estate, now) -> None:
         _current_user=None,
         service=SecretService(estate.session),
         scope=estate.scans["run"],
+        masked=False,
         secret_id=secret_id,
         response=response,
     )

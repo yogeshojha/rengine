@@ -2,6 +2,7 @@
 	import { BODY_ROW, HEAD_ROW } from '$lib/components/settings/columns';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { Button } from '$lib/components/ui/button';
+	import { Badge } from '$lib/components/ui/badge';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import MessageSquareIcon from '@lucide/svelte/icons/message-square';
 	import EmptyState from '$lib/components/empty-state.svelte';
@@ -11,6 +12,7 @@
 	import { remoteControl } from '$lib/stores/remote-control.svelte';
 	import { relativeTime } from '$lib/utilities/dates';
 	import { CHAT_STATE_LABELS, ChatState } from '$lib/config/channels';
+	import { REMOTE_CONTROL_NOT_GRANTED } from '$lib/config/features';
 	import { chatUsable, type ChannelChat, type ChannelStatus } from '$lib/types/remote-control';
 	import { CHAT_COL } from './columns';
 
@@ -77,6 +79,11 @@
 					<div class="text-sm leading-5 wrap-anywhere">{chat.username ?? 'No account'}</div>
 					{#if usable && chat.username && !chat.totp_enabled}
 						<div class="text-2xs text-warning">No authenticator</div>
+					{/if}
+					{#if usable && chat.username && !chat.remote_control}
+						<Badge variant="outline" class="mt-1 h-5 px-1.5 text-2xs text-muted-foreground">
+							{REMOTE_CONTROL_NOT_GRANTED}
+						</Badge>
 					{/if}
 				</div>
 				<div class="{CHAT_COL.project} text-sm leading-5 wrap-anywhere" role="cell">

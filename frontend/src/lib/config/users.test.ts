@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accessSummary, mayCreateProjects, projectAccess } from './users';
+import { mayCreateProjects, projectAccess } from './users';
 
 const projects = [
 	{ id: 'a', name: 'Acme Retail' },
@@ -36,13 +36,5 @@ describe('mayCreateProjects', () => {
 		expect(mayCreateProjects({ is_superuser: false, can_create_projects: false })).toBe(false);
 		expect(mayCreateProjects({ is_superuser: false })).toBe(false);
 		expect(mayCreateProjects(null)).toBe(false);
-	});
-});
-
-describe('accessSummary', () => {
-	it('counts the selection and names the user', () => {
-		expect(accessSummary(2, 4, 'priya.n')).toBe(
-			'2 of 4 projects. Open sessions of priya.n are signed out on save.'
-		);
 	});
 });

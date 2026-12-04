@@ -8,12 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import Access, ProjectId, check_open, not_found, owned
 from app.api.deps import CurrentUser
+from app.api.features import FeatureGate
+from app.api.result_gates import Triage
 from app.api.scope import TargetFilterDep
 from app.core.database import get_session
 from app.services.interest import InterestError, InterestReadService, catalog
 from app.services.surface_scope import SurfaceScopeService
 from app.services.target_scope import resolve_targets
 from shared.definitions.asset_query import MAX_QUERY_LENGTH
+from shared.definitions.features import Feature
 from shared.definitions.surface import SurfaceDimension
 from shared.models.interest import (
     BulkDismissRequest,
@@ -40,6 +43,7 @@ from shared.services.project_access import ProjectSet, project_clause
 router = APIRouter(prefix="/interest", tags=["interest"])
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
+Ai = Annotated[None, Depends(FeatureGate(Feature.AI))]
 
 
 async def _scan(session: AsyncSession, access: ProjectSet, scan_id: UUID) -> Scan:
@@ -68,6 +72,7 @@ async def create_rule(
     user: CurrentUser,
     payload: InterestRuleCreate,
     project_id: ProjectId,
+    _triage: Triage,
 ) -> InterestRuleRead:
     try:
         rule = await InterestReadService(session).create(payload, project_id, user.id)
@@ -84,6 +89,7 @@ async def update_rule(
     rule_id: Annotated[UUID, Path()],
     payload: InterestRuleUpdate,
     project_id: ProjectId,
+    _triage: Triage,
 ) -> InterestRuleRead:
     try:
         rule = await InterestReadService(session).update(
@@ -103,6 +109,7 @@ async def delete_rule(
     _user: CurrentUser,
     rule_id: Annotated[UUID, Path()],
     project_id: ProjectId,
+    _triage: Triage,
 ) -> None:
     if not await InterestReadService(session).delete(rule_id, project_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Rule not found or read-only.")
@@ -170,6 +177,7 @@ async def judge_scan(
     session: SessionDep,
     _user: CurrentUser,
     access: Access,
+    _ai: Ai,
     scan_id: Annotated[UUID, Path()],
 ) -> dict:
     await _scan(session, access, scan_id)
@@ -182,6 +190,7 @@ async def rule_suggestions(
     session: SessionDep,
     _user: CurrentUser,
     access: Access,
+    _ai: Ai,
     scan_id: Annotated[UUID, Path()],
 ) -> list[RuleSuggestion]:
     scan = await _scan(session, access, scan_id)
@@ -193,6 +202,7 @@ async def dismiss(
     session: SessionDep,
     user: CurrentUser,
     access: Access,
+    _triage: Triage,
     payload: DismissRequest,
 ) -> None:
     target = await owned(session, access, Target, payload.target_id, "Target")
@@ -211,6 +221,7 @@ async def dismiss_many(
     session: SessionDep,
     user: CurrentUser,
     access: Access,
+    _triage: Triage,
     payload: BulkDismissRequest,
 ) -> BulkDismissResult:
     wanted = {row.target_id for row in payload.rows}
@@ -261,6 +272,7 @@ async def restore_dismissal(
     _user: CurrentUser,
     dismissal_id: Annotated[UUID, Path()],
     project_id: ProjectId,
+    _triage: Triage,
 ) -> None:
     if not await InterestReadService(session).restore(dismissal_id, project_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Dismissal not found.")

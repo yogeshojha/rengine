@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from sqlalchemy import exists, func, not_, or_, select, text
@@ -34,6 +34,7 @@ from shared.models.vulnerability import Vulnerability
 from shared.services import locks
 from shared.services.asset_query import vuln_suppressed
 from shared.services.celery_dispatch import dispatch_scan_run
+from shared.services.features import launch_refusal_sync
 from shared.services.focused import focused_overrides
 from shared.services.launch_plan import AdHocEngine
 from shared.services.proxy_resolve import scan_proxy_url
@@ -47,6 +48,8 @@ from shared.utils.datetime import utc_now
 logger = get_logger(__name__)
 
 _VULN_STAGE = FOLLOW_UP_STAGES[-1]
+
+MONITORING_OWNER = "the account that switched on new checks"
 
 _BUSY_TARGETS = """
 SELECT count(*)
@@ -67,6 +70,8 @@ class SweepResult:
     waiting: int = 0
     skipped: int = 0
     failed: int = 0
+    refused: int = 0
+    refused_targets: list[str] = field(default_factory=list)
 
     @property
     def targets(self) -> int:
@@ -177,6 +182,70 @@ def seeds_of(session: Session, target_id: uuid.UUID) -> list[dict]:
 # ---------- build ----------
 
 
+def _setup_of(
+    session: Session, target: Target, covering: Scan
+) -> tuple[ScanEngine | None, ScanContext | None]:
+    """The covering run's engine and context, while they still belong to the project."""
+    engine = session.get(ScanEngine, covering.engine_id) if covering.engine_id else None
+    if engine is not None and engine.project_id != target.project_id:
+        engine = None
+    context = (
+        session.get(ScanContext, covering.context_id) if covering.context_id else None
+    )
+    if context is not None and context.project_id != target.project_id:
+        context = None
+    return engine, context
+
+
+def owner_of(target: Target, covering: Scan | None) -> uuid.UUID | None:
+    """Who a follow-up runs as."""
+    if target.new_checks_by is not None or covering is None:
+        return target.new_checks_by
+    return covering.created_by
+
+
+def owner_refusal(
+    session: Session, target: Target, covering: Scan | None
+) -> str | None:
+    """Why the follow-up's owner may not start it, or None."""
+    owner = owner_of(target, covering)
+    if owner is None and covering is None:
+        return None
+    engine, context = (
+        _setup_of(session, target, covering) if covering is not None else (None, None)
+    )
+    return launch_refusal_sync(
+        session,
+        owner,
+        target.project_id,
+        MONITORING_OWNER,
+        engine=engine,
+        context=context,
+    )
+
+
+def latest_basis(session: Session, target_id: uuid.UUID) -> Scan | None:
+    """The target's newest completed census run."""
+    return (
+        session.execute(
+            select(Scan)
+            .where(Scan.target_id == target_id, basis_run())
+            .order_by(func.coalesce(Scan.started_at, Scan.created_at).desc())
+            .limit(1)
+        )
+        .scalars()
+        .first()
+    )
+
+
+def monitoring_refusal(session: Session, target_id: uuid.UUID) -> str | None:
+    """Why the target's follow-ups are refused, or None while they run or are off."""
+    target = session.get(Target, target_id)
+    if target is None or not target.new_checks:
+        return None
+    return owner_refusal(session, target, latest_basis(session, target_id))
+
+
 def build_run(
     session: Session,
     *,
@@ -187,14 +256,7 @@ def build_run(
     """A focused run over the target's known web assets with the new checks only."""
     from stages.vulnerability_scan import config as vuln  # noqa: PLC0415
 
-    engine = session.get(ScanEngine, covering.engine_id) if covering.engine_id else None
-    if engine is not None and engine.project_id != target.project_id:
-        engine = None
-    context = (
-        session.get(ScanContext, covering.context_id) if covering.context_id else None
-    )
-    if context is not None and context.project_id != target.project_id:
-        context = None
+    engine, context = _setup_of(session, target, covering)
     proxy_url = scan_proxy_url(session, context)
 
     overrides = focused_overrides(FOLLOW_UP_STAGES)
@@ -236,7 +298,7 @@ def build_run(
         context=context,
         target=target,
         project_id=target.project_id,
-        created_by=covering.created_by,
+        created_by=owner_of(target, covering),
         parent_scan_id=covering.id,
         dimension=SurfaceDimension.WEB_ASSETS.value,
     )
@@ -305,6 +367,17 @@ def _follow(
         target.new_checks_swept_at = end
         session.commit()
         return
+    refused = owner_refusal(session, target, covering)
+    if refused:
+        result.refused += 1
+        result.refused_targets.append(target.target_value)
+        logger.warning(
+            "new checks run refused",
+            target=target.target_value,
+            user_id=str(owner_of(target, covering)),
+            reason=refused,
+        )
+        return
     try:
         scan = build_run(
             session,
@@ -371,7 +444,11 @@ __all__ = [
     "busy_targets",
     "covering_scans",
     "is_follow_up",
+    "latest_basis",
+    "monitoring_refusal",
     "new_templates",
+    "owner_of",
+    "owner_refusal",
     "result_of",
     "seeds_of",
     "sweep",

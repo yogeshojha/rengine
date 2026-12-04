@@ -18,6 +18,9 @@
 	import Hint from '$lib/components/hint.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import PanelHead from '$lib/components/panel-head.svelte';
+	import GrantedControl from '$lib/components/granted-control.svelte';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { interestApi } from '$lib/api/interest';
 	import SelectionDeleteBar from '$lib/components/selection-delete-bar.svelte';
 	import { Checkbox } from '$lib/components/ui/checkbox';
@@ -42,7 +45,8 @@
 
 	let projectId = $derived(projectsStore.activeProject?.id ?? '');
 	let isAdmin = $derived(auth.user?.is_superuser ?? false);
-	const fixed = (rule: InterestRule): boolean => rule.builtin && !isAdmin;
+	const triage = $derived(may(Feature.TRIAGE));
+	const fixed = (rule: InterestRule): boolean => !triage || (rule.builtin && !isAdmin);
 	let keywordRule = $derived(rules.find((r) => r.mode === RULE_MODE.KEYWORD && r.builtin) ?? null);
 	let queryRules = $derived(
 		rules
@@ -205,10 +209,20 @@
 					class="h-8 pl-8 text-sm"
 				/>
 			</div>
-			<Button size="sm" class="h-8" onclick={() => (creating = true)}>
-				<Plus class="size-3.5" />
-				New rule
-			</Button>
+			<GrantedControl feature={Feature.TRIAGE}>
+				{#snippet children({ denied, props })}
+					<Button
+						{...props}
+						size="sm"
+						class="h-8"
+						disabled={denied}
+						onclick={() => (creating = true)}
+					>
+						<Plus class="size-3.5" />
+						New rule
+					</Button>
+				{/snippet}
+			</GrantedControl>
 		</div>
 
 		{#if loading}
@@ -228,9 +242,9 @@
 				{#each queryRules as rule (rule.id)}
 					{@const Icon = kindIcon(rule.kind)}
 					<div class="group flex items-center gap-3 px-5 py-3 hover:bg-accent/40">
-						{#if rule.builtin}
+						{#if triage && rule.builtin}
 							<span class="w-4 shrink-0"></span>
-						{:else}
+						{:else if triage}
 							<Checkbox
 								checked={picked.has(rule.id)}
 								onCheckedChange={() => toggleCheck(rule.id)}
@@ -262,16 +276,18 @@
 								: 'text-muted-foreground'}">{(rule.matches ?? 0).toLocaleString()}</span
 						>
 						<span class="flex shrink-0 items-center gap-1">
-							<Button
-								variant="ghost"
-								size="icon"
-								class="size-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-								onclick={() => (editing = rule)}
-								aria-label="Edit {rule.name}"
-							>
-								<Pencil class="size-3.5" />
-							</Button>
-							{#if !rule.builtin}
+							{#if triage}
+								<Button
+									variant="ghost"
+									size="icon"
+									class="size-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+									onclick={() => (editing = rule)}
+									aria-label="Edit {rule.name}"
+								>
+									<Pencil class="size-3.5" />
+								</Button>
+							{/if}
+							{#if !rule.builtin && triage}
 								<Button
 									variant="ghost"
 									size="icon"
@@ -323,14 +339,16 @@
 	onConfirm={remove}
 />
 
-<SelectionDeleteBar
-	ids={[...picked]}
-	noun="rule"
-	removes="labels on flagged assets"
-	remove={(id) => interestApi.deleteRule(projectId, id)}
-	onDone={async () => {
-		picked.clear();
-		await load(projectId);
-	}}
-	onClear={() => picked.clear()}
-/>
+{#if triage}
+	<SelectionDeleteBar
+		ids={[...picked]}
+		noun="rule"
+		removes="labels on flagged assets"
+		remove={(id) => interestApi.deleteRule(projectId, id)}
+		onDone={async () => {
+			picked.clear();
+			await load(projectId);
+		}}
+		onClear={() => picked.clear()}
+	/>
+{/if}

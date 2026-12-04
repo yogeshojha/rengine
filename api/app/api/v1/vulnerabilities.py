@@ -6,11 +6,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import ProjectId, check_open, project_of
 from app.api.deps import CurrentUser
+from app.api.result_gates import SecretsMasked, Triage
 from app.api.scope import VulnScope
 from app.core.database import get_session
 from app.core.validation_errors import validation_detail
 from app.services.finding_timeline import FindingTimelineService
-from app.services.vulnerability import VulnerabilityService
+from app.services.vulnerability import VulnerabilityService, withhold_findings
 from shared.definitions.vulnerabilities import VULN_STATES
 from shared.models.asset_query import (
     QueryCountRequest,
@@ -61,9 +62,10 @@ async def search_vulnerabilities(
     _current_user: CurrentUser,
     service: Annotated[VulnerabilityService, Depends(get_service)],
     scope: VulnScope,
+    masked: SecretsMasked,
     body: VulnerabilityFilter,
 ):
-    return await lead_cache.cached(
+    page = await lead_cache.cached(
         service.session,
         name="search:vulnerabilities",
         scans=scope.ids,
@@ -73,6 +75,9 @@ async def search_vulnerabilities(
         ttl=lead_cache.SEARCH_TTL_SECONDS,
         live_ttl=None,
     )
+    if masked:
+        await withhold_findings(service.session, page.items)
+    return page
 
 
 @router.post(
@@ -146,13 +151,14 @@ async def finding_timeline(
     session: Annotated[AsyncSession, Depends(get_session)],
     body: FindingTimelineFilter,
     project_id: ProjectId,
+    masked: SecretsMasked,
     scan_id: Annotated[UUID, Query(description="Scan ID")],
 ):
     check_open(
         frozenset({project_id}), await project_of(session, Scan, scan_id), "Scan"
     )
     service = FindingTimelineService(session)
-    return await lead_cache.cached(
+    result = await lead_cache.cached(
         session,
         name="timeline:findings",
         scans=(scan_id,),
@@ -162,6 +168,9 @@ async def finding_timeline(
         ttl=lead_cache.SEARCH_TTL_SECONDS,
         live_ttl=None,
     )
+    if masked:
+        await withhold_findings(session, [item.finding for item in result.items])
+    return result
 
 
 @router.get(
@@ -227,12 +236,15 @@ async def get_vulnerability(
     service: Annotated[VulnerabilityService, Depends(get_service)],
     vulnerability_id: Annotated[UUID, Path(description="Vulnerability ID")],
     scope: VulnScope,
+    masked: SecretsMasked,
 ):
     found = await service.get(scope, vulnerability_id)
     if found is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Finding not found."
         )
+    if masked:
+        await withhold_findings(service.session, [found])
     return found
 
 
@@ -245,6 +257,7 @@ async def triage_many(
     current_user: CurrentUser,
     service: Annotated[VulnerabilityService, Depends(get_service)],
     scope: VulnScope,
+    _triage: Triage,
     body: BulkTriageUpdate,
 ):
     _check_state(body.state)
@@ -261,6 +274,7 @@ async def triage_vulnerability(
     service: Annotated[VulnerabilityService, Depends(get_service)],
     fingerprint: Annotated[str, Path(description="Finding fingerprint", max_length=64)],
     scope: VulnScope,
+    _triage: Triage,
     body: TriageUpdate,
 ):
     _check_state(body.state)

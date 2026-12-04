@@ -13,7 +13,7 @@ from sqlmodel import select
 
 from channels import commands, pairing, settings, status, stepup
 from channels.base import DriverError
-from channels.identity import effective_capabilities
+from channels.identity import effective_capabilities, remote_control_refusal
 from channels.models import (
     BotInfo,
     ChannelChat,
@@ -43,11 +43,13 @@ from shared.definitions.channels import (
     ChannelKind,
     ChatState,
 )
+from shared.definitions.features import Feature
 from shared.logging import get_logger
 from shared.models.api_key import APIKey
 from shared.models.notification_channel import NotificationChannel
 from shared.models.project import Project
 from shared.models.user import User
+from shared.services.features import holds, instance_mode
 from shared.services.project_access import may_open, member_projects
 from shared.utils.crypto import encrypt_secret, try_decrypt
 from shared.utils.datetime import utc_now
@@ -369,6 +371,8 @@ class ChannelService:
             msg = "The account does not exist or is inactive."
             raise ChannelConfigError(msg)
         project = await self._opened_by(user, data.project_id)
+        if refused := await remote_control_refusal(self.session, user):
+            raise ChannelConfigError(refused)
 
         cfg = settings.read(await self.row())
         granted = _granted(data.capabilities, cfg.ceiling)
@@ -527,6 +531,9 @@ class ChannelService:
             project_name=project.name if project else None,
             capabilities=list(row.capabilities or []),
             effective_capabilities=effective_capabilities(row, user, cfg.ceiling),
+            remote_control=holds(
+                user, Feature.REMOTE_CONTROL, await instance_mode(self.session)
+            ),
             state=row.state,
             approved_at=row.approved_at,
             revoked_at=row.revoked_at,
@@ -563,6 +570,7 @@ class ChannelService:
                     touches_target=spec.touches_target,
                     steps_up=spec.steps_up,
                     usage=spec.usage,
+                    features=list(spec.features),
                 )
             )
         return out

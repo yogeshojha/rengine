@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import * as Dialog from '$lib/components/ui/dialog';
@@ -98,11 +100,13 @@
 			{/if}
 		</Dialog.Header>
 
-		<div class="shrink-0 px-6 py-4">
-			{#key assetKey}
-				<NoteComposer bind:this={composer} {anchor} autofocus />
-			{/key}
-		</div>
+		{#if may(Feature.TRIAGE)}
+			<div class="shrink-0 px-6 py-4">
+				{#key assetKey}
+					<NoteComposer bind:this={composer} {anchor} autofocus />
+				{/key}
+			</div>
+		{/if}
 
 		{#if showThread}
 			<div class="flex min-h-0 flex-col border-t">

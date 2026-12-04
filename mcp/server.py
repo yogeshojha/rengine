@@ -12,6 +12,8 @@ from mcp.context import ToolContext
 from mcp.errors import (
     INTERNAL_ERROR,
     METHOD_NOT_FOUND,
+    CapabilityError,
+    FeatureError,
     InvalidParamsError,
     McpError,
     ToolError,
@@ -88,7 +90,8 @@ async def _list(_request: Request, ctx: ToolContext) -> dict:
 
 
 def _tools(ctx: ToolContext) -> list[dict]:
-    return [spec.descriptor() for spec in registry.specs_for(ctx.token.capabilities)]
+    specs = registry.specs_for(ctx.token.capabilities, ctx.token.features)
+    return [spec.descriptor() for spec in specs]
 
 
 async def _call(request: Request, ctx: ToolContext) -> dict:
@@ -122,6 +125,7 @@ async def invoke(ctx: ToolContext, name: str, raw: dict) -> ToolResult:
     phrased = telemetry.phrase_args(raw)
     try:
         ctx.require(spec.capability)
+        ctx.require_feature(spec.feature)
     except McpError as exc:
         await _observe(
             ctx,
@@ -167,6 +171,7 @@ async def invoke(ctx: ToolContext, name: str, raw: dict) -> ToolResult:
     try:
         result = await spec.tool_cls().run(ctx, args)
     except McpError as exc:
+        refused = isinstance(exc, (CapabilityError, FeatureError))
         await _observe(
             ctx,
             name,
@@ -175,7 +180,10 @@ async def invoke(ctx: ToolContext, name: str, raw: dict) -> ToolResult:
             detail=exc.message,
             capability=spec.capability,
             args=phrased,
+            refused=refused,
         )
+        if refused:
+            raise
         raise ToolError(exc.message, exc.data) from exc
     except Exception as exc:
         logger.exception("mcp tool failed", tool=name)

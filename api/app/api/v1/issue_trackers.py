@@ -6,9 +6,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import Access, ProjectId
 from app.api.deps import CurrentSuperuser, CurrentUser
+from app.api.features import FeatureGate
 from app.api.scope import VulnScope
 from app.core.database import get_session
 from app.services.issue_tracking import IssueFilingService, IssueTrackerService
+from shared.definitions.features import Feature
 from shared.models.issue_tracker import (
     FileSelection,
     FilingPlan,
@@ -39,6 +41,7 @@ def filing(session: Session, user: CurrentUser, access: Access) -> IssueFilingSe
 
 Trackers = Annotated[IssueTrackerService, Depends(trackers)]
 Filing = Annotated[IssueFilingService, Depends(filing)]
+IssueFiling = Annotated[None, Depends(FeatureGate(Feature.ISSUES))]
 
 
 @router.get("", response_model=list[IssueTrackerRead])
@@ -96,7 +99,11 @@ async def list_issues(
 
 @router.post("/issues/plan", response_model=FilingPlan)
 async def plan_issues(
-    body: FileSelection, _user: CurrentUser, scope: VulnScope, service: Filing
+    body: FileSelection,
+    _user: CurrentUser,
+    scope: VulnScope,
+    _filing: IssueFiling,
+    service: Filing,
 ):
     return await service.plan(scope, body)
 
@@ -105,14 +112,20 @@ async def plan_issues(
     "/issues", response_model=FilingResult, status_code=status.HTTP_202_ACCEPTED
 )
 async def file_issues(
-    body: FileSelection, user: CurrentUser, scope: VulnScope, service: Filing
+    body: FileSelection,
+    user: CurrentUser,
+    scope: VulnScope,
+    _filing: IssueFiling,
+    service: Filing,
 ):
     return await service.file(scope, body, user.id)
 
 
 @router.post("/issues/{issue_id}/retry", response_model=TrackedIssueRead)
-async def retry_issue(issue_id: UUID, _user: CurrentUser, service: Filing):
-    return await service.retry(issue_id)
+async def retry_issue(
+    issue_id: UUID, user: CurrentUser, _filing: IssueFiling, service: Filing
+):
+    return await service.retry(issue_id, user.id)
 
 
 @router.post("/issues/{issue_id}/refresh", response_model=TrackedIssueRead)
@@ -121,7 +134,9 @@ async def refresh_issue(issue_id: UUID, _user: CurrentUser, service: Filing):
 
 
 @router.delete("/issues/{issue_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def unlink_issue(issue_id: UUID, _user: CurrentUser, service: Filing):
+async def unlink_issue(
+    issue_id: UUID, _user: CurrentUser, _filing: IssueFiling, service: Filing
+):
     await service.unlink(issue_id)
 
 

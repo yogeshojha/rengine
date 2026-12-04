@@ -54,7 +54,7 @@
 		revision?: number;
 		onFilter: (search: string) => void;
 		onTab: (tab: ResultTab, filter?: string) => void;
-		onRescan: () => void;
+		onRescan?: () => void;
 	}
 
 	let {
@@ -240,7 +240,9 @@
 	{#if empty}
 		{#if !live}
 			<EmptyState compact icon={SearchX} title="No {nounPlural} found" description={emptyReason}>
-				<Button variant="outline" size="sm" onclick={onRescan}>Rescan</Button>
+				{#if onRescan}
+					<Button variant="outline" size="sm" onclick={onRescan}>Rescan</Button>
+				{/if}
 			</EmptyState>
 		{/if}
 	{:else}

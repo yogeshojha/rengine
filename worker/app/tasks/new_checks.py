@@ -16,4 +16,6 @@ def sweep() -> dict:
         "waiting": result.waiting,
         "skipped": result.skipped,
         "failed": result.failed,
+        "refused": result.refused,
+        "refused_targets": result.refused_targets,
     }

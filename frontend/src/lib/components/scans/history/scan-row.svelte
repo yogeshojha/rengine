@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { REVEAL_SM, rowPadding, rowTone } from '$lib/components/scans/results/table/columns';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -73,7 +75,7 @@
 		onSelect,
 		onOpen,
 		onCompare,
-		onRescan,
+		onRescan: rescanProp,
 		onPause,
 		onResume,
 		onCancel,
@@ -89,6 +91,10 @@
 	let started = $derived(scan.started_at ?? scan.created_at);
 	const PAUSE_COST = 'Running stages restart on resume.';
 	let compareRefusal = $derived(scan.is_first_scan ? REFUSAL.NO_EARLIER_RUN : null);
+	const scans = $derived(may(Feature.SCANS));
+	const deletes = $derived(may(Feature.DELETE));
+	const onRescan = $derived(scans ? rescanProp : undefined);
+	const controls = $derived(scans && open);
 </script>
 
 <div
@@ -212,10 +218,12 @@
 							</div>
 						{/snippet}
 					</Hint>
-					<DropdownMenu.Separator />
-					{#if scan.status === 'paused'}
+					{#if controls || onRescan || deletes}
+						<DropdownMenu.Separator />
+					{/if}
+					{#if scans && scan.status === 'paused'}
 						<DropdownMenu.Item onSelect={onResume}><Play /> Resume</DropdownMenu.Item>
-					{:else if scan.status === 'running'}
+					{:else if scans && scan.status === 'running'}
 						<Hint text={PAUSE_COST} side="left">
 							{#snippet child(props)}
 								<div {...props}>
@@ -224,17 +232,19 @@
 							{/snippet}
 						</Hint>
 					{/if}
-					{#if open}
+					{#if controls}
 						<DropdownMenu.Item onSelect={onCancel}><Ban /> Cancel</DropdownMenu.Item>
-					{:else if onRescan}
+					{:else if !open && onRescan}
 						<DropdownMenu.Item onSelect={onRescan}><Play /> Rescan</DropdownMenu.Item>
 					{/if}
-					{#if open || onRescan}
+					{#if (controls || onRescan) && deletes}
 						<DropdownMenu.Separator />
 					{/if}
-					<DropdownMenu.Item variant="destructive" onSelect={onDelete}
-						><Trash2 /> Delete</DropdownMenu.Item
-					>
+					{#if deletes}
+						<DropdownMenu.Item variant="destructive" onSelect={onDelete}
+							><Trash2 /> Delete</DropdownMenu.Item
+						>
+					{/if}
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>
 		</div>
@@ -262,7 +272,7 @@
 							</span>
 						{/snippet}
 					</Hint>
-					{#if scan.status === 'running'}
+					{#if scans && scan.status === 'running'}
 						<Hint text={PAUSE_COST}>
 							{#snippet child(props)}
 								<Button
@@ -276,16 +286,16 @@
 								</Button>
 							{/snippet}
 						</Hint>
-					{:else if scan.status === 'paused'}
+					{:else if scans && scan.status === 'paused'}
 						<Button size="sm" variant="outline" class="h-8 gap-1.5" onclick={onResume}>
 							<Play class="size-3.5" /> Resume
 						</Button>
 					{/if}
-					{#if open}
+					{#if controls}
 						<Button size="sm" variant="outline" class="h-8 gap-1.5" onclick={onCancel}>
 							<Ban class="size-3.5" /> Cancel
 						</Button>
-					{:else if onRescan}
+					{:else if !open && onRescan}
 						<Button size="sm" variant="outline" class="h-8 gap-1.5" onclick={onRescan}>
 							<Play class="size-3.5" /> Rescan
 						</Button>

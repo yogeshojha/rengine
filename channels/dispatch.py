@@ -29,6 +29,8 @@ from shared.definitions.channels import (
     ChatState,
     CommandSource,
 )
+from shared.definitions.features import in_order
+from shared.definitions.features import label as feature_label
 from shared.definitions.toolbox import TERMINAL_STATUSES, RunStatus
 from shared.logging import get_logger
 from shared.models.project import Project
@@ -36,6 +38,7 @@ from shared.models.scan import Scan
 from shared.models.target import Target
 from shared.models.user import User
 from shared.services.celery_dispatch import dispatch_toolbox_run
+from shared.services.features import effective, instance_mode
 from shared.services.project_access import (
     ProjectSet,
     may_open,
@@ -224,11 +227,21 @@ class Dispatcher:
             await stepup.take(kind, external_id)
 
         access = await member_projects(session, user)
-        if spec.builtin:
-            await self._builtin(session, cfg, chat, user, parsed, spec, access)
+        identity = identity_for(
+            chat, user, cfg.ceiling, access, await instance_mode(session)
+        )
+        if refused := commands.refusal(spec, identity.features):
+            if not spec.builtin:
+                await self._refused(identity, spec, refused, parsed)
+            await self._say(external_id, refused)
             return
 
-        identity = identity_for(chat, user, cfg.ceiling, access)
+        if spec.builtin:
+            await self._builtin(
+                session, cfg, chat, user, parsed, spec, access, identity
+            )
+            return
+
         if spec.capability not in identity.capabilities:
             await self._refused(identity, spec, "Capability not granted.", parsed)
             await self.channel.reply(
@@ -504,11 +517,12 @@ class Dispatcher:
         parsed: Parsed,
         spec: CommandSpec,
         access: ProjectSet,
+        identity: TokenIdentity,
     ) -> None:
         external_id = chat.external_id
         if spec.name == "help":
             target = parsed.bare[0] if parsed.bare else None
-            await self.channel.reply(external_id, self._help(target))
+            await self.channel.reply(external_id, self._help(target, identity.features))
         elif spec.name in {"start", "whoami"}:
             await self.channel.reply(
                 external_id, await self._whoami(session, cfg, chat, user, access)
@@ -528,7 +542,7 @@ class Dispatcher:
             await stepup.clear_grace(self.channel.kind, external_id)
             await self._say(external_id, "Chat unpaired.")
 
-    def _help(self, name: str | None) -> list[Line]:
+    def _help(self, name: str | None, held: frozenset[str] | None) -> list[Line]:
         if name:
             spec = commands.get(name)
             if spec is None:
@@ -537,10 +551,12 @@ class Dispatcher:
                         f"Unknown command /{commands.normalise_name(name)}. {HELP_HINT}"
                     )
                 ]
+            if refused := commands.refusal(spec, held):
+                return [line(refused)]
             return self._usage(spec)
 
         out: list[Line] = [line(bold("reNgine commands"))]
-        for group, specs in commands.by_group():
+        for group, specs in commands.by_group(held):
             out.append(line(""))
             out.append(line(bold(CHAT_GROUP_LABELS[group])))
             for spec in specs:
@@ -589,6 +605,10 @@ class Dispatcher:
         selected = selected_project(chat, access)
         project = await session.get(Project, selected) if selected else None
         granted = effective_capabilities(chat, user, cfg.ceiling)
+        held = [
+            feature_label(f)
+            for f in in_order(effective(user, await instance_mode(session)))
+        ]
         remaining = await stepup.grace_remaining(self.channel.kind, chat.external_id)
         out = [
             line(bold(chat.display or chat.external_id), f" · account {user.username}"),
@@ -597,6 +617,7 @@ class Dispatcher:
                 "Capabilities: "
                 + ", ".join(CAPABILITY_LABELS[c].lower() for c in granted)
             ),
+            line(f"Features: {', '.join(held) if held else 'None'}"),
         ]
         if user.totp_enabled:
             window = f"{max(1, remaining // 60)} min remaining" if remaining else "none"

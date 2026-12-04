@@ -17,6 +17,7 @@ from shared.definitions.surface import SurfaceDimension
 from shared.services.asset_export import columns as cols
 from shared.services.asset_export import enrich, writer
 from shared.services.asset_query.errors import NO_JIT
+from shared.services.secret_values import by_host, finding_host, on_hosts, values_for
 from shared.services.surface_query import for_dimension
 
 if TYPE_CHECKING:
@@ -76,6 +77,18 @@ def _fill_joined(
             row["hosts"] = sorted({h for ip in ips for h in hosts.get(ip, ())})
 
 
+def _withhold(
+    session: Session, scope: QueryScope, dimension: str, chunk: list[dict]
+) -> None:
+    found: dict[str, set[str]] = {}
+    if any(name in chunk[0] for name in cols.EVIDENCE.get(dimension, ())):
+        hosts = {finding_host(row.get("host"), row.get("matched_at")) for row in chunk}
+        found = by_host(session.execute(on_hosts(scope.match, hosts)).all())
+    for row in chunk:
+        host = finding_host(row.get("host"), row.get("matched_at"))
+        cols.withhold(dimension, row, values_for(found, host))
+
+
 def run(
     session: Session,
     *,
@@ -87,6 +100,7 @@ def run(
     path: Path,
     project_id: UUID | None = None,
     include_evidence: bool = False,
+    withheld: bool = False,
     on_progress: Callable[[int, str], None] | None = None,
 ) -> ExportResult:
     query = for_dimension(dimension)
@@ -124,6 +138,8 @@ def run(
                 if len(chunk) < EXPORT_CHUNK:
                     continue
                 _fill_joined(session, scope, dimension, chunk)
+                if withheld:
+                    _withhold(session, scope, dimension, chunk)
                 yield from chunk
                 seen += len(chunk)
                 chunk = []
@@ -132,6 +148,8 @@ def run(
                     on_progress(share, f"Wrote {seen} rows")
             if chunk:
                 _fill_joined(session, scope, dimension, chunk)
+                if withheld:
+                    _withhold(session, scope, dimension, chunk)
                 yield from chunk
 
     if export_format == ExportFormat.TXT.value:

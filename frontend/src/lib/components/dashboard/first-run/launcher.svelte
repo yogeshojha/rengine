@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import GrantedControl from '$lib/components/granted-control.svelte';
+	import { Feature } from '$lib/config/features';
+	import { refusal } from '$lib/utilities/features';
 	import Play from '@lucide/svelte/icons/play';
 	import Search from '@lucide/svelte/icons/search';
 	import { Input } from '$lib/components/ui/input';
@@ -64,7 +67,7 @@
 	async function start() {
 		const raw = value.trim();
 		const pid = project?.id;
-		if (!raw || !pid || !selection) return;
+		if (!raw || !pid || !selection || refusal([Feature.TARGETS, Feature.SCANS])) return;
 		starting = true;
 		problem = null;
 		try {
@@ -159,16 +162,21 @@
 			<Skeleton class="h-11 w-full rounded-md sm:w-44" />
 		{/if}
 
-		<LoadingButton
-			class="h-11 px-5"
-			loading={starting}
-			loadingLabel="Starting"
-			disabled={!value.trim() || !selection}
-			onclick={start}
-		>
-			<Play class="size-4" />
-			Start scan
-		</LoadingButton>
+		<GrantedControl feature={[Feature.TARGETS, Feature.SCANS]}>
+			{#snippet children({ denied, props })}
+				<LoadingButton
+					{...props}
+					class="h-11 px-5"
+					loading={starting}
+					loadingLabel="Starting"
+					disabled={denied || !value.trim() || !selection}
+					onclick={start}
+				>
+					<Play class="size-4" />
+					Start scan
+				</LoadingButton>
+			{/snippet}
+		</GrantedControl>
 	</div>
 
 	{#if problem}

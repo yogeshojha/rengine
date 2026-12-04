@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import ProjectId
 from app.api.deps import CurrentUser
+from app.api.features import FeatureGate
+from app.api.result_gates import SecretsMasked
 from app.core.database import get_session
 from app.services.export import ExportService
 from shared.definitions.exports import (
@@ -14,9 +16,12 @@ from shared.definitions.exports import (
     BUNDLE_MEDIA_TYPE,
     FORMAT_MEDIA_TYPES,
 )
+from shared.definitions.features import Feature
 from shared.models.export import ExportCreate, ExportRead
 
 router = APIRouter(prefix="/exports", tags=["exports"])
+
+Reporting = Annotated[None, Depends(FeatureGate(Feature.REPORTING))]
 
 
 def get_service(
@@ -36,6 +41,7 @@ async def create_export(
     current_user: CurrentUser,
     service: Annotated[ExportService, Depends(get_service)],
     project_id: ProjectId,
+    _reporting: Reporting,
 ):
     return await service.create(data, project_id, current_user.id)
 
@@ -45,6 +51,7 @@ async def list_exports(
     _current_user: CurrentUser,
     service: Annotated[ExportService, Depends(get_service)],
     project_id: ProjectId,
+    _reporting: Reporting,
     scan_id: Annotated[UUID | None, Query(description="One run")] = None,
     target_id: Annotated[UUID | None, Query(description="One target")] = None,
 ):
@@ -59,6 +66,7 @@ async def get_export(
     _current_user: CurrentUser,
     service: Annotated[ExportService, Depends(get_service)],
     project_id: ProjectId,
+    _reporting: Reporting,
 ):
     return await service.get(export_id, project_id)
 
@@ -73,6 +81,7 @@ async def rerun_export(
     _current_user: CurrentUser,
     service: Annotated[ExportService, Depends(get_service)],
     project_id: ProjectId,
+    _reporting: Reporting,
 ):
     return await service.rerun(export_id, project_id)
 
@@ -83,8 +92,10 @@ async def download_export(
     _current_user: CurrentUser,
     service: Annotated[ExportService, Depends(get_service)],
     project_id: ProjectId,
+    masked: SecretsMasked,
+    _reporting: Reporting,
 ):
-    path, filename = await service.file_path(export_id, project_id)
+    path, filename = await service.file_path(export_id, project_id, withheld=masked)
     media = (
         BUNDLE_MEDIA_TYPE
         if filename.endswith(BUNDLE_EXTENSION)
@@ -99,5 +110,6 @@ async def delete_export(
     _current_user: CurrentUser,
     service: Annotated[ExportService, Depends(get_service)],
     project_id: ProjectId,
+    _reporting: Reporting,
 ):
     await service.delete(export_id, project_id)

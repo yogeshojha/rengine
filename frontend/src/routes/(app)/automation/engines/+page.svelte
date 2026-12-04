@@ -1,4 +1,7 @@
 <script lang="ts">
+	import GrantedControl from '$lib/components/granted-control.svelte';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { plural } from '$lib/utilities/strings';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { untrack } from 'svelte';
@@ -49,6 +52,7 @@
 	let showDeleteDialog = $state(false);
 	let isDeleting = $state(false);
 	const selectedIds = new SvelteSet<string>();
+	const setup = $derived(may(Feature.SCAN_SETUP));
 	let showNewDialog = $state(page.url.searchParams.has(NEW_PARAM));
 	let isCreating = $state(false);
 	let showImportDialog = $state(false);
@@ -273,14 +277,28 @@
 					</Button>
 				{/snippet}
 			</Hint>
-			<Button variant="outline" size="sm" onclick={() => (showImportDialog = true)}>
-				<Upload class="size-4" />
-				Import
-			</Button>
-			<Button size="sm" onclick={() => (showNewDialog = true)}>
-				<Plus class="size-4" />
-				New engine
-			</Button>
+			<GrantedControl feature={Feature.SCAN_SETUP}>
+				{#snippet children({ denied, props })}
+					<Button
+						{...props}
+						variant="outline"
+						size="sm"
+						disabled={denied}
+						onclick={() => (showImportDialog = true)}
+					>
+						<Upload class="size-4" />
+						Import
+					</Button>
+				{/snippet}
+			</GrantedControl>
+			<GrantedControl feature={Feature.SCAN_SETUP}>
+				{#snippet children({ denied, props })}
+					<Button {...props} size="sm" disabled={denied} onclick={() => (showNewDialog = true)}>
+						<Plus class="size-4" />
+						New engine
+					</Button>
+				{/snippet}
+			</GrantedControl>
 		{/snippet}
 	</PageHeader>
 
@@ -358,7 +376,7 @@
 						{engine}
 						{stages}
 						isSelected={selectedIds.has(engine.id)}
-						onSelect={() => toggleSelect(engine.id)}
+						onSelect={setup ? () => toggleSelect(engine.id) : undefined}
 						onEdit={() => goto(ROUTES.engine(engine.id))}
 						onRun={() => {
 							launchEngineId = engine.id;
@@ -396,22 +414,24 @@
 	onCreate={handleCreate}
 />
 
-<SelectionDeleteBar
-	ids={[...selectedIds]}
-	noun="engine"
-	remove={(id) => scanEnginesApi.delete(id, projectsStore.activeProject?.id ?? '')}
-	onDone={() => {
-		selectedIds.clear();
-		const project = projectsStore.activeProject;
-		if (project) void scanEnginesStore.fetchEngines(project.id);
-	}}
-	onClear={clearSelection}
->
-	<Button variant="ghost" size="sm" class="font-medium" onclick={toggleSelectAll}>
-		<ListChecks class="h-3.5 w-3.5 text-muted-foreground" />
-		{selectedIds.size >= selectable ? 'Deselect all' : 'Select all'}
-	</Button>
-</SelectionDeleteBar>
+{#if setup}
+	<SelectionDeleteBar
+		ids={[...selectedIds]}
+		noun="engine"
+		remove={(id) => scanEnginesApi.delete(id, projectsStore.activeProject?.id ?? '')}
+		onDone={() => {
+			selectedIds.clear();
+			const project = projectsStore.activeProject;
+			if (project) void scanEnginesStore.fetchEngines(project.id);
+		}}
+		onClear={clearSelection}
+	>
+		<Button variant="ghost" size="sm" class="font-medium" onclick={toggleSelectAll}>
+			<ListChecks class="h-3.5 w-3.5 text-muted-foreground" />
+			{selectedIds.size >= selectable ? 'Deselect all' : 'Select all'}
+		</Button>
+	</SelectionDeleteBar>
+{/if}
 
 <ConfirmDialog
 	destructive

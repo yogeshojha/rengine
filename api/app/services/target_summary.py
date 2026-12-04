@@ -37,7 +37,7 @@ from shared.models.target_summary import (
     TargetSummaryRead,
 )
 from shared.models.vulnerability import SeverityCount, Vulnerability
-from shared.services import scan_deltas
+from shared.services import new_checks, scan_deltas
 from shared.services.asset_query import lead_cache, vuln_suppressed
 from shared.services.project_access import ProjectSet
 from shared.services.scan_scope import census_only, covering_stages, covers
@@ -64,7 +64,7 @@ class TargetSummaryService:
         recent = await self._runs(target_id, project_id)
         summary = TargetSummaryRead(target_id=target_id)
         if not recent:
-            summary.monitoring = await self._monitoring(target_id, project_id)
+            await self._monitored(summary, target_id, project_id)
             return summary
 
         await self._totals(summary, target_id, project_id)
@@ -83,7 +83,7 @@ class TargetSummaryService:
             summary.sensitive_services = await self._sensitive(service_scan.id)
 
         summary.inventory_total = await self._inventory(target_id, recent)
-        summary.monitoring = await self._monitoring(target_id, project_id)
+        await self._monitored(summary, target_id, project_id)
         return summary
 
     @staticmethod
@@ -283,6 +283,14 @@ class TargetSummaryService:
             build=build,
         )
         return cached.total
+
+    async def _monitored(
+        self, summary: TargetSummaryRead, target_id: UUID, project_id: UUID
+    ) -> None:
+        summary.monitoring = await self._monitoring(target_id, project_id)
+        summary.new_checks_refused = await self.session.run_sync(
+            lambda s: new_checks.monitoring_refusal(s, target_id)
+        )
 
     async def _monitoring(
         self, target_id: UUID, project_id: UUID

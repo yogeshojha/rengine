@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may, refusal } from '$lib/utilities/features';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
@@ -122,8 +124,14 @@
 		return `Custom scan · ${n} ${n === 1 ? 'stage' : 'stages'}`;
 	});
 	let canSaveEngine = $derived(
-		!launch.rescan && launch.mode === 'quick' && !!launch.catalog && launch.runningStages.length > 0
+		!launch.rescan &&
+			launch.mode === 'quick' &&
+			!!launch.catalog &&
+			launch.runningStages.length > 0 &&
+			may(Feature.SCAN_SETUP)
 	);
+	const refused = $derived(refusal(Feature.SCANS));
+	const ready = $derived(launch.canLaunch && !refused);
 	let enginePipeline = $derived(
 		(preview?.phases ?? enginePhases).map((phase) => ({
 			...phase,
@@ -381,7 +389,7 @@
 
 	async function handleLaunch() {
 		const p = project;
-		if (!p || !launch.canLaunch || busy) return;
+		if (!p || !ready || busy) return;
 		launching = true;
 		try {
 			if (launch.rescan) {
@@ -435,7 +443,7 @@
 		const el = e.target as HTMLElement | null;
 		if (el?.closest('button, textarea, [role="option"], [role="menuitem"], [role="listbox"]'))
 			return;
-		if (!launch.canLaunch || busy) return;
+		if (!ready || busy) return;
 		e.preventDefault();
 		handleLaunch();
 	}
@@ -525,7 +533,7 @@
 									newChecksTouched = true;
 									launch.newChecks = on;
 								}}
-								disabled={launching}
+								disabled={launching || !may(Feature.TARGETS)}
 							/>
 							<Label for="launch-new-checks" class="font-normal">{NEW_CHECKS_TITLE}</Label>
 							<Hint text={NEW_CHECKS_HELP}>
@@ -554,23 +562,23 @@
 					</Button>
 				{/if}
 				<span class="flex-1"></span>
-				{#if launch.blockReason && launch.catalog}
+				{#if refused || (launch.blockReason && launch.catalog)}
 					<span
 						class="order-first basis-full text-xs text-muted-foreground sm:order-none sm:basis-auto"
-						>{launch.blockReason}</span
+						>{refused ?? launch.blockReason}</span
 					>
 				{/if}
 				<Button variant="outline" onclick={() => guard.close()} disabled={launching}>Cancel</Button>
 				<LoadingButton
 					onclick={handleLaunch}
-					disabled={!launch.canLaunch || busy}
+					disabled={!ready || busy}
 					loading={launching}
 					loadingLabel="Starting"
 					class="min-w-0"
 				>
 					<Play class="size-4" />
 					<span>{launchLabel}</span>
-					{#if launch.canLaunch}
+					{#if ready}
 						<Kbd.Root class="bg-primary-foreground/20 text-primary-foreground">
 							<CornerDownLeft class="size-3" />
 						</Kbd.Root>

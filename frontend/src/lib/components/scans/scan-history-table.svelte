@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may, refusal } from '$lib/utilities/features';
 	import SevCountChip from '$lib/components/sev-count-chip.svelte';
 	import { untrack, tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -26,6 +28,7 @@
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import { Button } from '$lib/components/ui/button';
 	import { Checkbox } from '$lib/components/ui/checkbox';
+	import GrantedControl from '$lib/components/granted-control.svelte';
 	import { Kbd } from '$lib/components/ui/kbd';
 	import { Badge } from '$lib/components/ui/badge';
 	import * as InputGroup from '$lib/components/ui/input-group';
@@ -842,12 +845,12 @@
 						</Button>
 					{/snippet}
 				</Hint>
-				<Hint text={canCancelAll ? null : 'No unfinished scans.'}>
+				<Hint text={refusal(Feature.SCANS) ?? (canCancelAll ? null : 'No unfinished scans.')}>
 					{#snippet child(props)}
 						<span {...props} class="inline-flex">
 							<LoadingButton
 								variant="outline"
-								disabled={!canCancelAll}
+								disabled={!canCancelAll || !may(Feature.SCANS)}
 								loading={cancellingAll}
 								loadingLabel="Cancelling"
 								onclick={() => (cancelAllOpen = true)}
@@ -858,7 +861,13 @@
 					{/snippet}
 				</Hint>
 				{#if onLaunch}
-					<Button onclick={onLaunch}><Plus class="size-4" /> New scan</Button>
+					<GrantedControl feature={Feature.SCANS}>
+						{#snippet children({ denied, props })}
+							<Button {...props} disabled={denied} onclick={onLaunch}>
+								<Plus class="size-4" /> New scan
+							</Button>
+						{/snippet}
+					</GrantedControl>
 				{/if}
 			</div>
 		</div>
@@ -932,7 +941,7 @@
 		</EmptyState>
 	{:else if scans.length === 0}
 		<EmptyState compact icon={History} title="No scans" class="border-0 bg-transparent py-16">
-			{#if onLaunch}
+			{#if onLaunch && may(Feature.SCANS)}
 				<Button size="sm" onclick={onLaunch}><Plus class="size-4" /> New scan</Button>
 			{/if}
 		</EmptyState>

@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import Access, ProjectId
 from app.api.deps import CurrentUser
+from app.api.result_gates import Deletion
 from app.api.scope import resolve_scope
 from app.core.database import get_session
 from app.services.surface_delete import SurfaceDeleteService
@@ -46,6 +47,7 @@ async def surface_overview(
 async def delete_rows(
     _current_user: CurrentUser,
     access: Access,
+    _deletion: Deletion,
     session: Annotated[AsyncSession, Depends(get_session)],
     body: SurfaceDelete,
     scan_id: Annotated[UUID | None, Query(description="Scan ID")] = None,

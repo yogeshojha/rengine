@@ -25,6 +25,7 @@ from shared.definitions.ai import (
     AIFeatureKey,
     Usage,
 )
+from shared.definitions.features import Feature, not_granted
 from shared.definitions.report_fonts import (
     FONT_ROLE_HELP,
     FONT_ROLE_LABELS,
@@ -88,7 +89,7 @@ from shared.models.report import (
 )
 from shared.models.scan import Scan
 from shared.models.target import Target
-from shared.services.ai.config import load_config_async
+from shared.services.ai.config import AIConfig, load_config_async
 from shared.services.celery_dispatch import dispatch_report
 from shared.services.report_fonts import (
     FontError,
@@ -104,6 +105,17 @@ from shared.utils.slug import generate_slug
 
 _MAX_LIST = 200
 _GENERATING = frozenset(GENERATING_STATUSES)
+
+
+def _narrates(cfg: AIConfig | None, narrative: NarrativeOptions) -> bool:
+    return bool(
+        narrative.ai_enabled and cfg and cfg.allows(AIFeatureKey.REPORT_NARRATIVE.value)
+    )
+
+
+def _require_narration(narrate: bool) -> None:
+    if not narrate:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, not_granted(Feature.AI))
 
 
 class ReportService:
@@ -626,9 +638,8 @@ class ReportService:
         narrative = data.narrative or NarrativeOptions.model_validate(
             (template.narrative if template else {}) or {}
         )
-        cfg = await load_config_async(self.session)
-        if narrative.ai_enabled and not (
-            cfg and cfg.allows(AIFeatureKey.REPORT_NARRATIVE.value)
+        if narrative.ai_enabled and not _narrates(
+            await load_config_async(self.session), narrative
         ):
             narrative.ai_enabled = False
 
@@ -662,10 +673,17 @@ class ReportService:
         )
 
     async def create(
-        self, data: ReportCreate, project_id: UUID, user_id: UUID
+        self,
+        data: ReportCreate,
+        project_id: UUID,
+        user_id: UUID,
+        *,
+        narrate: bool,
     ) -> ReportRead:
         scan, target = await self._subject(data, project_id)
         spec, template = await self.build_spec(data, project_id)
+        if spec.narrative.ai_enabled:
+            _require_narration(narrate)
 
         report = Report(
             project_id=project_id,
@@ -843,8 +861,15 @@ class ReportService:
         await self.session.delete(row)
         await self.session.commit()
 
-    async def retry(self, report_id: UUID, project_id: UUID) -> ReportRead:
+    async def retry(
+        self, report_id: UUID, project_id: UUID, *, narrate: bool
+    ) -> ReportRead:
         row = await self.get(report_id, project_id)
+        narrative = NarrativeOptions.model_validate(
+            (row.spec or {}).get("narrative") or {}
+        )
+        if _narrates(await load_config_async(self.session), narrative):
+            _require_narration(narrate)
         if (
             row.status in _GENERATING
             and utc_now() - (row.started_at or row.created_at) < stranded_after()

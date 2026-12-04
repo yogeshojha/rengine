@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { RowCursor } from './table/row-cursor.svelte';
 	import ShortcutsDialog, { type Shortcut } from '$lib/components/shortcuts-dialog.svelte';
 	import { page as appPage } from '$app/state';
@@ -1232,7 +1234,7 @@
 		const cursor = rowCursor.index;
 		const state = TRIAGE_KEYS[e.key];
 		const target = drawerOpen ? selected : isIssues ? null : (items[cursor] ?? null);
-		if (state && target) {
+		if (state && target && may(Feature.TRIAGE)) {
 			e.preventDefault();
 			void triage(target, state);
 			return;
@@ -1963,26 +1965,30 @@
 	onClear={() => checkedIds.clear()}
 >
 	{#snippet actions()}
-		<DropdownMenu.Root>
-			<DropdownMenu.Trigger>
-				{#snippet child({ props })}
-					<Button {...props} variant="ghost" size="sm" disabled={bulkBusy}>
-						<Tags class="h-3.5 w-3.5 text-muted-foreground" />
-						Mark as
-					</Button>
-				{/snippet}
-			</DropdownMenu.Trigger>
-			<DropdownMenu.Content align="center" class="w-48">
-				{#each Object.entries(VULN_STATE_LABELS) as [value, label] (value)}
-					<DropdownMenu.Item onclick={() => triageChecked(value)}>{label}</DropdownMenu.Item>
-				{/each}
-			</DropdownMenu.Content>
-		</DropdownMenu.Root>
-		<Button variant="ghost" size="sm" onclick={fileChecked}>
-			<SquareKanban class="h-3.5 w-3.5 text-muted-foreground" />
-			File issues
-		</Button>
-		{#if !isIssues && proxies.length}
+		{#if may(Feature.TRIAGE)}
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>
+					{#snippet child({ props })}
+						<Button {...props} variant="ghost" size="sm" disabled={bulkBusy}>
+							<Tags class="h-3.5 w-3.5 text-muted-foreground" />
+							Mark as
+						</Button>
+					{/snippet}
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content align="center" class="w-48">
+					{#each Object.entries(VULN_STATE_LABELS) as [value, label] (value)}
+						<DropdownMenu.Item onclick={() => triageChecked(value)}>{label}</DropdownMenu.Item>
+					{/each}
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
+		{/if}
+		{#if may(Feature.ISSUES)}
+			<Button variant="ghost" size="sm" onclick={fileChecked}>
+				<SquareKanban class="h-3.5 w-3.5 text-muted-foreground" />
+				File issues
+			</Button>
+		{/if}
+		{#if !isIssues && proxies.length && may(Feature.BURP)}
 			<ProxySend
 				connectors={proxies}
 				catalog={proxyCatalog}
@@ -1991,18 +1997,20 @@
 				onSend={sendChecked}
 			/>
 		{/if}
-		<RescanAction
-			count={checkedCount}
-			dimension={SurfaceDimension.VULNERABILITIES}
-			{noun}
-			{nounPlural}
-			busy={rescanBusy}
-			onRescan={rescanSelection}
-		/>
-		<Button variant="ghost" size="sm" onclick={openRescanOptions}>
-			<Settings2 class="h-3.5 w-3.5 text-muted-foreground" />
-			Options
-		</Button>
+		{#if may(Feature.SCANS)}
+			<RescanAction
+				count={checkedCount}
+				dimension={SurfaceDimension.VULNERABILITIES}
+				{noun}
+				{nounPlural}
+				busy={rescanBusy}
+				onRescan={rescanSelection}
+			/>
+			<Button variant="ghost" size="sm" onclick={openRescanOptions}>
+				<Settings2 class="h-3.5 w-3.5 text-muted-foreground" />
+				Options
+			</Button>
+		{/if}
 	{/snippet}
 </RowSelectionBar>
 

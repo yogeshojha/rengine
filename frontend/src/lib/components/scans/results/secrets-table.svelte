@@ -50,6 +50,9 @@
 	import { LiveRefresh } from '$lib/utilities/live-results';
 	import { ALL_TAB, TabCounts, countTabs, withTab } from '$lib/utilities/tab-counts.svelte';
 	import { STATE_TABS } from '$lib/config/secrets';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
+	import { secretGroupFrom, secretGroupings } from '$lib/utilities/secrets';
 	import type { QueryError, QueryGroups } from '$lib/types/asset-query';
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import type {
@@ -102,7 +105,10 @@
 	const initialSort = initial.get('sec_sort')?.split(':') ?? [];
 
 	let search = $state(initial.get('sec_q') ?? '');
-	let groupBy = $state<string>(initial.get('sec_group') ?? '');
+	let groupBy = $state<string>(secretGroupFrom(initial.get('sec_group'), may(Feature.SECRETS)));
+	let groupDimensions = $derived(
+		secretGroupings(secretQuerySchema.schema.group_dimensions, may(Feature.SECRETS))
+	);
 	let queryBar = $state<ReturnType<typeof QueryBar> | null>(null);
 	let sideLoaded = $state(false);
 	let sideFailed = $state(false);
@@ -349,7 +355,7 @@
 		const searchChanged = nextSearch !== search;
 		const before = `${sort.key}:${sort.dir}:${pageIndex}`;
 		search = nextSearch;
-		const group = sp.get('sec_group') ?? '';
+		const group = secretGroupFrom(sp.get('sec_group'), may(Feature.SECRETS));
 		if (group !== groupBy) groupBy = group;
 		const [sortKey, sortDir] = sp.get('sec_sort')?.split(':') ?? [];
 		const nextSort = sortKey
@@ -549,7 +555,7 @@
 		{#snippet tools()}
 			<ViewControls
 				dimension={SurfaceDimension.SECRETS}
-				dimensions={secretQuerySchema.schema.group_dimensions}
+				dimensions={groupDimensions}
 				{groupBy}
 				onGroupBy={(key) => (groupBy = key)}
 				sorts={SECRET_SORTS}
@@ -582,7 +588,7 @@
 				set={groupSet}
 				failed={groupFailed}
 				onRetry={loadGroups}
-				dimensions={secretQuerySchema.schema.group_dimensions}
+				dimensions={groupDimensions}
 				noun={SEC.noun}
 				nounPlural={SEC.nounPlural}
 				loading={groupLoading}

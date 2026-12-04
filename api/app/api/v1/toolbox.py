@@ -2,12 +2,14 @@ import asyncio
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import Access, check_open
 from app.api.deps import CurrentUser
+from app.api.features import FeatureGate, held_features, require_held
 from app.core.database import get_session
+from shared.definitions.features import Feature
 from shared.definitions.toolbox import (
     RunStatus,
     ToolboxCatalog,
@@ -35,9 +37,14 @@ UNEXPECTED_FAILURE = (
 )
 
 
+Session = Annotated[AsyncSession, Depends(get_session)]
+
+
 @router.get("/catalog", response_model=ToolboxCatalog)
-async def toolbox_catalog(_current_user: CurrentUser):
-    return registry.catalog()
+async def toolbox_catalog(
+    request: Request, current_user: CurrentUser, session: Session
+):
+    return registry.catalog(await held_features(request, session, current_user))
 
 
 def _opens(access: ProjectSet, run: ToolRunRead) -> bool:
@@ -79,10 +86,12 @@ async def clear_toolbox_runs(current_user: CurrentUser):
 
 @router.post("/run", response_model=ToolRunRead)
 async def run_tool(
+    request: Request,
     body: ToolRunRequest,
     current_user: CurrentUser,
     access: Access,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Session,
+    _toolbox: Annotated[None, Depends(FeatureGate(Feature.TOOLBOX))],
 ):
     project_id = _project_id(body.project_id)
     if project_id is not None:
@@ -93,6 +102,7 @@ async def run_tool(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"No tool called {body.tool!r}.",
         )
+    require_held(await held_features(request, session, current_user), *spec.features)
     await _check_rate(current_user)
     ctx = ToolContext(session=session, project_id=project_id)
     return await _start(spec, body.input, ctx, current_user)

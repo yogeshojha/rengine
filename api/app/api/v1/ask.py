@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import Access, ProjectId, StreamAccess, require_owned
 from app.api.deps import CurrentUser, StreamUser
+from app.api.features import FeatureGate
 from app.api.scope import TargetFilterDep, VulnScope
 from app.api.v1.events import STREAM_HEADERS
 from app.core.database import async_db_session, get_session
@@ -17,6 +18,7 @@ from app.services.ask.estate import service as estate
 from app.services.ask.estate.service import EstateService
 from app.services.ask.service import AskService, stream_reply
 from shared.definitions.ask import ASK_DIMENSIONS, BLOCK_ID
+from shared.definitions.features import Feature
 from shared.definitions.notes import MAX_ASSET_KEY
 from shared.definitions.surface import SurfaceDimension
 from shared.models.ask import (
@@ -53,6 +55,8 @@ def get_estate(session: Session) -> EstateService:
 
 
 Estate = Annotated[EstateService, Depends(get_estate)]
+Ai = Annotated[None, Depends(FeatureGate(Feature.AI))]
+AiStream = Annotated[None, Depends(FeatureGate(Feature.AI, stream=True))]
 ThreadId = Annotated[UUID, Path(description="Thread ID")]
 BlockId = Annotated[
     str, Path(pattern=BLOCK_ID.pattern, max_length=4, description="Block ID")
@@ -127,6 +131,7 @@ async def create_thread(
     user: CurrentUser,
     service: Service,
     project_id: ProjectId,
+    _ai: Ai,
 ):
     return await service.create(user.id, project_id, data)
 
@@ -135,6 +140,7 @@ async def create_thread(
 async def delete_threads(
     user: CurrentUser,
     access: Access,
+    _ai: Ai,
     service: Service,
     target_id: Annotated[UUID, Query(description="Target ID")],
     asset_key: AssetKey,
@@ -165,6 +171,7 @@ async def get_thread(
 async def delete_thread(
     user: CurrentUser,
     access: Access,
+    _ai: Ai,
     service: Service,
     thread_id: Annotated[UUID, Path(description="Thread ID")],
 ):
@@ -177,6 +184,7 @@ async def ask(
     data: AskQuestion,
     user: StreamUser,
     access: StreamAccess,
+    _ai: AiStream,
     thread_id: Annotated[UUID, Path(description="Thread ID")],
 ):
     async with async_db_session() as session:
@@ -237,7 +245,11 @@ async def estate_threads(user: CurrentUser, service: Estate, project_id: Project
     status_code=status.HTTP_201_CREATED,
 )
 async def create_estate_thread(
-    data: EstateThreadCreate, user: CurrentUser, service: Estate, project_id: ProjectId
+    data: EstateThreadCreate,
+    user: CurrentUser,
+    service: Estate,
+    project_id: ProjectId,
+    _ai: Ai,
 ):
     return await service.create(user.id, project_id, data)
 
@@ -281,6 +293,7 @@ async def edit_estate_block(
     data: BlockQueryEdit,
     user: CurrentUser,
     access: Access,
+    _ai: Ai,
     service: Estate,
     thread_id: ThreadId,
     block_id: BlockId,
@@ -290,7 +303,7 @@ async def edit_estate_block(
 
 @router.delete("/estate/threads/{thread_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_estate_thread(
-    user: CurrentUser, access: Access, service: Estate, thread_id: ThreadId
+    user: CurrentUser, access: Access, _ai: Ai, service: Estate, thread_id: ThreadId
 ):
     if not await service.delete(user.id, thread_id, access):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Thread not found.")
@@ -298,7 +311,11 @@ async def delete_estate_thread(
 
 @router.post("/estate/threads/{thread_id}/messages")
 async def ask_estate(
-    data: EstateQuestion, user: StreamUser, access: StreamAccess, thread_id: ThreadId
+    data: EstateQuestion,
+    user: StreamUser,
+    access: StreamAccess,
+    _ai: AiStream,
+    thread_id: ThreadId,
 ):
     async with async_db_session() as session:
         owned = await EstateService(session).get(user.id, thread_id, access) is not None

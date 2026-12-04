@@ -49,4 +49,5 @@ export interface TargetSummaryRead {
 	sensitive_services: number | null;
 	inventory_total: number;
 	monitoring: TargetMonitoring | null;
+	new_checks_refused: string | null;
 }

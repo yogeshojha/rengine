@@ -5,6 +5,7 @@
 	import AccessKeysPanel from '$lib/components/access-keys/access-keys-panel.svelte';
 	import type { UserAccount } from '$lib/api/users';
 	import { PROFILE_TAB_LABELS } from '$lib/config/routes';
+	import { Feature, grants, keysRefused } from '$lib/config/features';
 
 	interface Props {
 		user: UserAccount | null;
@@ -23,7 +24,12 @@
 		<ScrollArea
 			class="min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]]:max-h-[calc(85vh-10rem)]"
 		>
-			<div class="px-6 py-5">
+			<div class="flex flex-col gap-4 px-6 py-5">
+				{#if user && !grants(user, Feature.API_ACCESS)}
+					<p class="rounded-lg border px-3 py-2.5 text-sm text-muted-foreground">
+						{keysRefused(user.username)}
+					</p>
+				{/if}
 				{#if user}
 					{#key user.id}
 						<AccessKeysPanel userId={user.id} />

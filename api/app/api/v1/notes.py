@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.access import ProjectId
 from app.api.deps import CurrentUser
 from app.api.pagination import Page
+from app.api.result_gates import Triage
 from app.core.database import get_session
 from app.services.note import NoteService
 from shared.definitions.notes import (
@@ -202,6 +203,7 @@ async def create_note(
     current_user: CurrentUser,
     service: Annotated[NoteService, Depends(get_service)],
     project_id: ProjectId,
+    _triage: Triage,
 ):
     return await service.create(
         data=data, project_id=project_id, created_by=current_user.id
@@ -215,6 +217,7 @@ async def update_note(
     current_user: CurrentUser,
     service: Annotated[NoteService, Depends(get_service)],
     project_id: ProjectId,
+    _triage: Triage,
 ):
     return await service.update(
         note_id=note_id, data=data, project_id=project_id, actor=current_user
@@ -229,5 +232,6 @@ async def delete_note(
     current_user: CurrentUser,
     service: Annotated[NoteService, Depends(get_service)],
     project_id: ProjectId,
+    _triage: Triage,
 ):
     await service.delete(note_id=note_id, project_id=project_id, actor=current_user)

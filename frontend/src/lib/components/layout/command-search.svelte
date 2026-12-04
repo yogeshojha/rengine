@@ -43,6 +43,8 @@
 	import { plural } from '$lib/utilities/strings';
 	import { SEARCH_DEBOUNCE_MS } from '$lib/utilities/scan-status';
 	import { estateApi } from '$lib/api/ask';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { targetsApi } from '$lib/api/targets';
 	import { scansApi } from '$lib/api/scans';
 	import { auth } from '$lib/stores/auth.svelte';
@@ -140,6 +142,10 @@
 		if (!commandOpen) return;
 		untrack(() => {
 			void loadAllSchemas();
+			if (!may(Feature.AI)) {
+				askReady = false;
+				return;
+			}
 			void estateApi
 				.status()
 				.then((s) => (askReady = s.available))
@@ -163,7 +169,7 @@
 			try {
 				const [results, check] = await Promise.all([
 					targetsApi.searchByValue(value, slug),
-					/\s/.test(value)
+					/\s/.test(value) || !may(Feature.TARGETS)
 						? Promise.resolve(null)
 						: targetsApi.validate({ target_value: value }).catch(() => null)
 				]);
@@ -272,6 +278,7 @@
 			projects: projectsStore.projects,
 			activeProjectId: projectId,
 			has: (capability) => capabilitiesStore.has(capability),
+			may,
 			isAdmin: auth.user?.is_superuser ?? false,
 			actions: {
 				go: (href) => void goto(href),
@@ -314,6 +321,8 @@
 
 	const visits = $derived(projectId ? recent.opened(projectId).slice(0, MAX_RECENTS) : []);
 	const searches = $derived(commandOpen ? recent.searches() : []);
+
+	const runnable = $derived(!!validValue && (may(Feature.SCANS) || may(Feature.TOOLBOX)));
 
 	const showRecents = $derived(!commandMode && !term);
 	const starters = $derived(
@@ -499,24 +508,28 @@
 				</Command.Group>
 			{/if}
 
-			{#if validValue}
+			{#if runnable}
 				<Command.Group heading="Run">
-					<Command.Item
-						value="scan:{validValue}"
-						onSelect={() => run(() => onScan(validValue ?? undefined))}
-					>
-						<Play class="h-4 w-4 shrink-0" />
-						<span class="truncate">Start scan</span>
-						<Command.Shortcut class="truncate font-mono">{validValue}</Command.Shortcut>
-					</Command.Item>
-					<Command.Item
-						value="toolbox:{validValue}"
-						onSelect={() => run(() => onToolbox(validValue ?? ''))}
-					>
-						<TOOLBOX_ICON class="h-4 w-4 shrink-0" />
-						<span class="truncate">Open in Toolbox</span>
-						<Command.Shortcut class="truncate font-mono">{validValue}</Command.Shortcut>
-					</Command.Item>
+					{#if may(Feature.SCANS)}
+						<Command.Item
+							value="scan:{validValue}"
+							onSelect={() => run(() => onScan(validValue ?? undefined))}
+						>
+							<Play class="h-4 w-4 shrink-0" />
+							<span class="truncate">Start scan</span>
+							<Command.Shortcut class="truncate font-mono">{validValue}</Command.Shortcut>
+						</Command.Item>
+					{/if}
+					{#if may(Feature.TOOLBOX)}
+						<Command.Item
+							value="toolbox:{validValue}"
+							onSelect={() => run(() => onToolbox(validValue ?? ''))}
+						>
+							<TOOLBOX_ICON class="h-4 w-4 shrink-0" />
+							<span class="truncate">Open in Toolbox</span>
+							<Command.Shortcut class="truncate font-mono">{validValue}</Command.Shortcut>
+						</Command.Item>
+					{/if}
 				</Command.Group>
 			{/if}
 
@@ -534,7 +547,7 @@
 				</Command.Group>
 			{/if}
 
-			{#if !searching && !searchResults.length && !lookups.length && !queryMatches.length && !matched.length && !validValue}
+			{#if !searching && !searchResults.length && !lookups.length && !queryMatches.length && !matched.length && !runnable}
 				<div class="py-6 text-center text-sm text-muted-foreground">Nothing matches</div>
 			{/if}
 		{/if}

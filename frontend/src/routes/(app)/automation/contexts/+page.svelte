@@ -1,4 +1,7 @@
 <script lang="ts">
+	import GrantedControl from '$lib/components/granted-control.svelte';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { plural } from '$lib/utilities/strings';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { untrack } from 'svelte';
@@ -49,6 +52,7 @@
 	let showDeleteDialog = $state(false);
 	let isDeleting = $state(false);
 	const selectedIds = new SvelteSet<string>();
+	const setup = $derived(may(Feature.SCAN_SETUP));
 	let query = $state('');
 	let sortKey = $state<SortKey>('recent');
 
@@ -200,10 +204,14 @@
 					</Button>
 				{/snippet}
 			</Hint>
-			<Button size="sm" onclick={() => handleNewContext()}>
-				<Plus class="size-4" />
-				New context
-			</Button>
+			<GrantedControl feature={Feature.SCAN_SETUP}>
+				{#snippet children({ denied, props })}
+					<Button {...props} size="sm" disabled={denied} onclick={() => handleNewContext()}>
+						<Plus class="size-4" />
+						New context
+					</Button>
+				{/snippet}
+			</GrantedControl>
 		{/snippet}
 	</PageHeader>
 
@@ -303,7 +311,7 @@
 						{context}
 						proxyName={proxyName(context)}
 						isSelected={selectedIds.has(context.id)}
-						onSelect={() => toggleSelect(context.id)}
+						onSelect={setup ? () => toggleSelect(context.id) : undefined}
 						onEdit={() => goto(ROUTES.context(context.id))}
 						onRun={() => {
 							launchContextId = context.id;
@@ -321,22 +329,24 @@
 	{/if}
 </div>
 
-<SelectionDeleteBar
-	ids={[...selectedIds]}
-	noun="context"
-	remove={(id) => scanContextsApi.remove(id, projectsStore.activeProject?.id ?? '')}
-	onDone={() => {
-		selectedIds.clear();
-		const project = projectsStore.activeProject;
-		if (project) void scanContextsStore.fetchContexts(project.id);
-	}}
-	onClear={clearSelection}
->
-	<Button variant="ghost" size="sm" class="font-medium" onclick={toggleSelectAll}>
-		<ListChecks class="h-3.5 w-3.5 text-muted-foreground" />
-		{selectedIds.size >= total ? 'Deselect all' : 'Select all'}
-	</Button>
-</SelectionDeleteBar>
+{#if setup}
+	<SelectionDeleteBar
+		ids={[...selectedIds]}
+		noun="context"
+		remove={(id) => scanContextsApi.remove(id, projectsStore.activeProject?.id ?? '')}
+		onDone={() => {
+			selectedIds.clear();
+			const project = projectsStore.activeProject;
+			if (project) void scanContextsStore.fetchContexts(project.id);
+		}}
+		onClear={clearSelection}
+	>
+		<Button variant="ghost" size="sm" class="font-medium" onclick={toggleSelectAll}>
+			<ListChecks class="h-3.5 w-3.5 text-muted-foreground" />
+			{selectedIds.size >= total ? 'Deselect all' : 'Select all'}
+		</Button>
+	</SelectionDeleteBar>
+{/if}
 
 <ConfirmDialog
 	destructive

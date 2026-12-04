@@ -19,6 +19,7 @@ from shared.models.user import User
 from shared.services.ai.agent import AgentTool
 from shared.services.asset_query import QuerySyntaxError
 from shared.services.asset_query.parser import tokenize
+from shared.services.features import effective
 from shared.services.tool_output import hide_extracted as _hide_extracted
 from shared.services.tool_output import reads_secret_values, scrub
 
@@ -40,6 +41,7 @@ def identity_for(
     target_id: uuid.UUID | None = None,
     *,
     targets: frozenset[uuid.UUID] | None = None,
+    mode: str | None = None,
 ) -> TokenIdentity:
     if targets is None and target_id:
         targets = frozenset({target_id})
@@ -50,19 +52,23 @@ def identity_for(
         capabilities=frozenset({Capability.READ.value}),
         issued_by=user.id,
         targets=targets,
+        features=frozenset(f.value for f in effective(user, mode)),
     )
 
 
-def offered() -> list[registry.ToolSpec]:
+def offered(features: frozenset[str] | None = None) -> list[registry.ToolSpec]:
     return [
         spec
-        for spec in registry.specs_for({Capability.READ.value})
+        for spec in registry.specs_for({Capability.READ.value}, features)
         if spec.name not in EXCLUDED
     ]
 
 
-def agent_tools() -> list[AgentTool]:
-    return [AgentTool(spec.name, spec.description, spec.schema) for spec in offered()]
+def agent_tools(features: frozenset[str] | None = None) -> list[AgentTool]:
+    return [
+        AgentTool(spec.name, spec.description, spec.schema)
+        for spec in offered(features)
+    ]
 
 
 def label(name: str) -> str:

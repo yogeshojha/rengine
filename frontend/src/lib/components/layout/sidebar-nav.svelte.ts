@@ -17,7 +17,8 @@ import type { NavChild, NavGroup, NavItem } from './nav-main.svelte';
 import { ASSET_DIMENSIONS, FINDINGS_ROOT, SURFACE } from '$lib/config/surface';
 import { FINDINGS_PATHS, ROUTES, routeLabels } from '$lib/config/routes';
 import { Capability } from '$lib/config/capabilities';
-import { auth } from '$lib/stores/auth.svelte';
+import { Feature } from '$lib/config/features';
+import { may } from '$lib/utilities/features';
 import { capabilitiesStore } from '$lib/stores/capabilities.svelte';
 import { liveScans } from '$lib/stores/live-scans.svelte';
 import { projectsStore } from '$lib/stores/projects.svelte';
@@ -28,6 +29,17 @@ import { sidebarLayout } from '$lib/stores/sidebar-layout.svelte';
 import { compactCount, COMPACT_FROM_SHORT } from '$lib/utilities/numbers';
 
 export const LOCKED_NAV_ITEMS: readonly string[] = ['dashboard', 'settings'];
+
+const held = (item: NavChild) => !item.feature || may(item.feature);
+
+function granted(groups: NavGroup[]): NavGroup[] {
+	return groups.map((group) => ({
+		...group,
+		items: group.items
+			.filter(held)
+			.map((item) => (item.items ? { ...item, items: item.items.filter(held) } : item))
+	}));
+}
 
 function visible(groups: NavGroup[]): NavGroup[] {
 	const out: NavGroup[] = [];
@@ -92,7 +104,7 @@ export function navTrail(groups: NavGroup[], path: string): NavTrail | null {
 export function useSidebarNav() {
 	const bountyOn = $derived(capabilitiesStore.has(Capability.BOUNTY_PROGRAMS));
 	const reportPlatforms = $derived(
-		auth.user?.is_superuser ? bountyVocabulary.platforms.filter((p) => p.tracks_reports) : []
+		may(Feature.BOUNTY_HUB) ? bountyVocabulary.platforms.filter((p) => p.tracks_reports) : []
 	);
 	const findings = SURFACE[FINDINGS_ROOT];
 	const liveReports = $derived(
@@ -109,7 +121,13 @@ export function useSidebarNav() {
 					url: ROUTES.dashboard,
 					icon: LayoutDashboardIcon
 				},
-				{ id: 'ask', title: routeLabels.ask, url: ROUTES.ask(), icon: SparklesIcon },
+				{
+					id: 'ask',
+					title: routeLabels.ask,
+					url: ROUTES.ask(),
+					icon: SparklesIcon,
+					feature: Feature.AI
+				},
 				{
 					id: 'whats-new',
 					title: routeLabels['whats-new'],
@@ -179,6 +197,7 @@ export function useSidebarNav() {
 					title: routeLabels.reports,
 					url: ROUTES.reports(),
 					icon: FileTextIcon,
+					feature: Feature.REPORTING,
 					badge: liveReports ? { label: String(liveReports), live: true } : null
 				},
 				...(bountyOn
@@ -188,6 +207,7 @@ export function useSidebarNav() {
 								title: routeLabels['bounty-hub'],
 								url: ROUTES.bountyHub(),
 								icon: NinjaIcon,
+								feature: Feature.BOUNTY_HUB,
 								items: reportPlatforms.length
 									? [
 											{
@@ -245,15 +265,17 @@ export function useSidebarNav() {
 		}
 	]);
 
-	const shownMain = $derived(visible(main));
-	const shownFooter = $derived(visible(footer));
+	const grantedMain = $derived(granted(main));
+	const grantedFooter = $derived(granted(footer));
+	const shownMain = $derived(visible(grantedMain));
+	const shownFooter = $derived(visible(grantedFooter));
 
 	return {
 		get bountyOn() {
 			return bountyOn;
 		},
 		get all(): NavGroup[] {
-			return [...main, ...footer];
+			return [...grantedMain, ...grantedFooter];
 		},
 		get main() {
 			return shownMain;

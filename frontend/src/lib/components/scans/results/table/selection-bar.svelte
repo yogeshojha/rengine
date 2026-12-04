@@ -1,6 +1,8 @@
 <script lang="ts">
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 
 	interface Props {
 		noun: string;
@@ -36,7 +38,7 @@
 			? `Rescan first ${willRun.toLocaleString()} of ${matched}`
 			: `Rescan all ${willRun.toLocaleString()} ${willRun === 1 ? noun : nounPlural}`
 	);
-	let offerAll = $derived(Boolean(onRescanAll) && queryActive && total > 0);
+	let offerAll = $derived(Boolean(onRescanAll) && queryActive && total > 0 && may(Feature.SCANS));
 
 	let confirming = $state(false);
 	let confirmTitle = $derived(

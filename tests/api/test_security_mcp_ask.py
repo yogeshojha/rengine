@@ -16,7 +16,7 @@ from mcp import auth, server, telemetry
 from mcp import settings as server_settings
 from mcp.capabilities import Capability
 from mcp.context import TokenIdentity, ToolContext, Transport
-from mcp.errors import UNAUTHORIZED, AuthError, ToolError
+from mcp.errors import UNAUTHORIZED, AuthError, CapabilityError, ToolError
 from mcp.models import McpToken
 from mcp.protocol import Request as RpcRequest
 from mcp.registry import get as tool_spec
@@ -482,7 +482,7 @@ async def test_start_scan_refuses_a_new_target_without_write(estate, quiet):
         issued_by=estate.user_id,
     )
     ctx = ToolContext(session=estate.session, token=token, ui_base_url="")
-    with pytest.raises(ToolError, match="needs the write capability"):
+    with pytest.raises(CapabilityError, match="needs the write capability"):
         await server.invoke(ctx, "start_scan", {"target": "brand-new.example"})
 
 

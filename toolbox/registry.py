@@ -6,6 +6,7 @@ import inspect
 from dataclasses import dataclass
 from functools import lru_cache
 
+from shared.definitions.features import Feature
 from shared.definitions.toolbox import (
     GROUP_LABELS,
     GROUP_ORDER,
@@ -41,6 +42,16 @@ class ToolSpec:
     @property
     def queued(self) -> bool:
         return self.execution == ToolExecution.QUEUED.value
+
+    @property
+    def features(self) -> tuple[Feature, ...]:
+        """Every feature a caller holds to run the tool."""
+        if self.touches_target:
+            return (Feature.TOOLBOX, Feature.SCANS)
+        return (Feature.TOOLBOX,)
+
+    def runnable(self, held: frozenset[Feature]) -> bool:
+        return all(feature in held for feature in self.features)
 
     def read(self) -> ToolSpecRead:
         return ToolSpecRead(
@@ -147,9 +158,9 @@ def get(name: str) -> ToolSpec | None:
     return registry().get(name)
 
 
-def catalog() -> ToolboxCatalog:
+def catalog(held: frozenset[Feature] | None = None) -> ToolboxCatalog:
     specs = sorted(
-        registry().values(),
+        (s for s in registry().values() if held is None or s.runnable(held)),
         key=lambda s: (GROUP_ORDER.index(s.group), s.order, s.title),
     )
     present = [g for g in GROUP_ORDER if any(s.group == g for s in specs)]

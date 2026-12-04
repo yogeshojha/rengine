@@ -26,9 +26,12 @@ from shared.definitions.access_keys import (
     allows,
     key_rule,
 )
+from shared.definitions.features import Feature, not_granted
 from shared.models.access_key import AccessKey
 from shared.models.user import User
+from shared.services.asset_query.withheld import withhold_values
 from shared.services.credential_access import hold_as_key
+from shared.services.features import holds, instance_mode
 
 security = HTTPBearer(auto_error=False, bearerFormat="JWT")
 
@@ -137,6 +140,7 @@ def ensure_active(user: User) -> User:
 
 _KEY_STATE = "access_key"
 _ROUTES_STATE = "key_routes"
+MODE_STATE = "instance_mode"
 
 
 def presented_key(request: Request) -> str | None:
@@ -231,6 +235,27 @@ def _check_key(request: Request, key: AccessKey) -> None:
         )
 
 
+async def request_mode(request: Request, session: AsyncSession) -> str | None:
+    """The instance mode, read once per request."""
+    if not hasattr(request.state, MODE_STATE):
+        setattr(request.state, MODE_STATE, await instance_mode(session))
+    return getattr(request.state, MODE_STATE)
+
+
+async def _held_key(
+    request: Request, secret: str, session: AsyncSession
+) -> tuple[AccessKey, User]:
+    """The key and its owner, held to the key level and the owner's API access."""
+    key, owner = await _key_holder(request, secret, session)
+    _check_key(request, key)
+    if not holds(owner, Feature.API_ACCESS, await request_mode(request, session)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=not_granted(Feature.API_ACCESS),
+        )
+    return key, owner
+
+
 async def access_key_gate(
     request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
@@ -240,8 +265,7 @@ async def access_key_gate(
     if secret is None:
         hold_as_key(session, None)
         return
-    key, _ = await _key_holder(request, secret, session)
-    _check_key(request, key)
+    await _held_key(request, secret, session)
 
 
 def key_owner(request: Request) -> User | None:
@@ -262,8 +286,7 @@ async def get_current_user(
 ) -> User:
     secret = presented_key(request)
     if secret is not None:
-        key, user = await _key_holder(request, secret, session)
-        _check_key(request, key)
+        _, user = await _held_key(request, secret, session)
         return _as_key_holder(user)
     return await resolve_user(token, session)
 
@@ -278,13 +301,19 @@ async def get_stream_user(
         )
     async with async_db_session() as session:
         user = await resolve_user(token, session)
-    return ensure_active(user)
+    return _withholding_for(request, ensure_active(user))
+
+
+def _withholding_for(request: Request, user: User) -> User:
+    withhold_values(not holds(key_owner(request) or user, Feature.SECRETS, None))
+    return user
 
 
 async def get_current_active_user(
+    request: Request,
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> User:
-    return ensure_active(current_user)
+    return _withholding_for(request, ensure_active(current_user))
 
 
 async def get_current_superuser(

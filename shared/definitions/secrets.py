@@ -55,6 +55,9 @@ class SecretState(StrEnum):
 
 STATE_ORDER: tuple[str, ...] = tuple(s.value for s in SecretState)
 
+# the grouping that collects rows by their value
+VALUE_GROUPING = "value"
+
 STATE_LABELS: dict[str, str] = {
     SecretState.EXPOSED.value: "Exposed",
     SecretState.PUBLIC.value: "Public",

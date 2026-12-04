@@ -12,6 +12,7 @@ from mcp.errors import ToolError
 from mcp.result import ToolResult
 from mcp.tools._scope import find_target, operator, parse_id, project_for, resolve
 from mcp.tools.base import Tool, ToolGroup, ToolInput
+from shared.definitions.features import Feature
 from shared.models.project import Project
 from shared.models.target import Target
 from shared.utils.text import counted
@@ -51,6 +52,7 @@ class AddTarget(Tool):
     value_field = "targets"
     title = "Add targets"
     capability = Capability.WRITE.value
+    feature = Feature.TARGETS
     group = ToolGroup.ACT.value
     description = (
         "Add targets to a project. Records each target and queues WHOIS, DNS and "
@@ -163,6 +165,7 @@ class UpdateTarget(Tool):
     name = "update_target"
     title = "Update a target"
     capability = Capability.WRITE.value
+    feature = Feature.TARGETS
     group = ToolGroup.ACT.value
     description = (
         "Change a target's display name, tags or organizations. Tags and "
@@ -221,6 +224,7 @@ class DeleteTarget(Tool):
     name = "delete_target"
     title = "Delete a target"
     capability = Capability.WRITE.value
+    feature = Feature.DELETE
     group = ToolGroup.ACT.value
     destructive = True
     description = (

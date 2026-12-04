@@ -8,6 +8,8 @@ export interface User {
 	is_superuser: boolean;
 	can_create_projects: boolean;
 	project_ids: string[];
+	features: string[];
+	effective_features: string[];
 	created_at: string;
 	updated_at: string | null;
 }

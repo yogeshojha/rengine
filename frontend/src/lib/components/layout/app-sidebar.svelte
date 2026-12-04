@@ -10,6 +10,8 @@
 	import { whatsNewStore } from '$lib/stores/whats-new.svelte';
 	import { bountyVocabulary } from '$lib/stores/bounty-vocabulary.svelte';
 	import { sidebarLayout } from '$lib/stores/sidebar-layout.svelte';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { useSidebarNav } from './sidebar-nav.svelte';
 	import { useSidebar } from '$lib/components/ui/sidebar/index.js';
 	import { page } from '$app/state';
@@ -35,7 +37,7 @@
 	});
 
 	$effect(() => {
-		if (nav.bountyOn) untrack(() => void bountyVocabulary.load());
+		if (nav.bountyOn && may(Feature.BOUNTY_HUB)) untrack(() => void bountyVocabulary.load());
 	});
 
 	$effect(() => {

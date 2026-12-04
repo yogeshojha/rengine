@@ -11,6 +11,9 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import LoadingButton from '$lib/components/loading-button.svelte';
+	import GrantedControl from '$lib/components/granted-control.svelte';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import UnsavedChangesDialog from '$lib/components/unsaved-changes-dialog.svelte';
 	import { targetsApi } from '$lib/api/targets';
@@ -118,10 +121,21 @@
 	class={className}
 >
 	{#snippet tools()}
-		<Button variant="outline" size="sm" class="h-7 px-2 text-xs" onclick={() => (open = true)}>
-			<Plus class="size-3.5" />
-			Add
-		</Button>
+		<GrantedControl feature={Feature.TARGETS}>
+			{#snippet children({ denied, props })}
+				<Button
+					{...props}
+					variant="outline"
+					size="sm"
+					class="h-7 px-2 text-xs"
+					disabled={denied}
+					onclick={() => (open = true)}
+				>
+					<Plus class="size-3.5" />
+					Add
+				</Button>
+			{/snippet}
+		</GrantedControl>
 	{/snippet}
 	{#if seeds.length}
 		<ScrollArea class={seeds.length > VISIBLE ? 'h-48' : ''}>
@@ -132,18 +146,20 @@
 						{#if seed.kind !== 'host'}
 							<Badge variant="outline" class="font-normal">{seed.kind}</Badge>
 						{/if}
-						<Button
-							variant="ghost"
-							size="icon"
-							class="size-7 shrink-0"
-							onclick={() => {
-								pendingRemove = seed;
-								removeOpen = true;
-							}}
-							aria-label="Remove {seed.value}"
-						>
-							<X class="size-3.5" />
-						</Button>
+						{#if may(Feature.DELETE)}
+							<Button
+								variant="ghost"
+								size="icon"
+								class="size-7 shrink-0"
+								onclick={() => {
+									pendingRemove = seed;
+									removeOpen = true;
+								}}
+								aria-label="Remove {seed.value}"
+							>
+								<X class="size-3.5" />
+							</Button>
+						{/if}
 					</li>
 				{/each}
 			</ul>

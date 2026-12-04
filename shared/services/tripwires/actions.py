@@ -53,6 +53,7 @@ from shared.models.tripwire import (
 )
 from shared.models.vulnerability import Vulnerability
 from shared.services.celery_dispatch import dispatch_scan_run
+from shared.services.features import launch_refusal_sync
 from shared.services.focused import focused_overrides
 from shared.services.launch_plan import AdHocEngine
 from shared.services.notification_sync import SyncNotificationPublisher
@@ -75,6 +76,8 @@ DAILY_LIMIT = f"Daily limit of {MAX_RUNS_PER_DAY} runs reached."
 NO_SEEDS = "No host or address to scan."
 NO_STAGES = "No stage to run."
 PASSIVE = "Every chosen stage is off at passive intensity."
+NO_OWNER = "Tripwire has no owner. Save it again to start scans."
+TRIPWIRE_OWNER = "the tripwire owner"
 _SCAN_RESULT = "scan_result"
 
 
@@ -305,6 +308,9 @@ def start_run(
     )
     if refused:
         return _skip(refused)
+    owner = tripwire.created_by
+    if owner is None:
+        return _skip(NO_OWNER)
 
     engine = session.get(ScanEngine, scan.engine_id) if scan.engine_id else None
     if engine is not None and engine.project_id != scan.project_id:
@@ -312,6 +318,16 @@ def start_run(
     context = session.get(ScanContext, scan.context_id) if scan.context_id else None
     if context is not None and context.project_id != scan.project_id:
         context = None
+    refused = launch_refusal_sync(
+        session,
+        owner,
+        scan.project_id,
+        TRIPWIRE_OWNER,
+        engine=engine,
+        context=context,
+    )
+    if refused:
+        return _skip(refused)
     resolved = merge_engine_context(
         engine or AdHocEngine(),
         context,
@@ -337,7 +353,7 @@ def start_run(
         context=context,
         target=target,
         project_id=scan.project_id,
-        created_by=scan.created_by,
+        created_by=owner,
         parent_scan_id=scan.id,
         dimension=tripwire.dimension,
     )

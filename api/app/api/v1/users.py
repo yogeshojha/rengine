@@ -8,12 +8,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.api.deps import CurrentSuperuser, CurrentUser
+from app.api.features import effective_list
 from app.core.database import get_session
 from app.core.ratelimit import revoke_user_tokens
 from app.core.security import hash_password_async
 from app.core.validation_errors import validation_detail
 from app.services.access_keys import revoke_account_keys
 from app.utils.validation import validate_password_strength, validate_username
+from shared.definitions.features import (
+    DEFAULT_FEATURES,
+    EVERY_FEATURE_HELD,
+    stored,
+)
 from shared.logging import get_logger
 from shared.models.project import Project
 from shared.models.scan_engine import ScanEngine
@@ -25,6 +31,7 @@ from shared.models.user import (
     UserRead,
     UserSummary,
 )
+from shared.services.features import effective, instance_mode
 from shared.services.project_access import members_by_user, replace_members
 
 logger = get_logger(__name__)
@@ -34,9 +41,13 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 async def read_users(session: AsyncSession, users: list[User]) -> list[UserRead]:
     held = await members_by_user(session, [u.id for u in users])
+    mode = await instance_mode(session)
     return [
         UserRead.model_validate(u).model_copy(
-            update={"project_ids": held.get(u.id, [])}
+            update={
+                "project_ids": held.get(u.id, []),
+                "effective_features": effective_list(effective(u, mode)),
+            }
         )
         for u in users
     ]
@@ -136,6 +147,7 @@ async def create_user(
         hashed_password=await hash_password_async(data.password),
         is_superuser=data.is_superuser,
         can_create_projects=data.can_create_projects,
+        features=stored(DEFAULT_FEATURES if data.is_superuser else data.features),
     )
     session.add(user)
     await session.flush()
@@ -148,6 +160,7 @@ async def create_user(
         superuser=user.is_superuser,
         can_create_projects=user.can_create_projects,
         projects=len(project_ids),
+        features=user.features,
         by=str(current_user.id),
     )
     return (await read_users(session, [user]))[0]
@@ -161,6 +174,14 @@ async def update_user(
     current_user: CurrentSuperuser,
 ):
     user = await _other_user(session, user_id, current_user)
+    features = None if data.features is None else stored(data.features)
+    if features is not None and (
+        user.is_superuser if data.is_superuser is None else data.is_superuser
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=EVERY_FEATURE_HELD
+        )
+    before = stored(user.features)
     moved = {
         field: value
         for field, value in (
@@ -170,6 +191,8 @@ async def update_user(
         )
         if value is not None and getattr(user, field) != value
     }
+    if features is not None and features != before:
+        moved["features"] = features
     for field, value in moved.items():
         setattr(user, field, value)
     if moved.get("is_active") is False:
@@ -177,6 +200,14 @@ async def update_user(
     await session.commit()
     if moved:
         await revoke_user_tokens(user.id)
+    if "features" in moved:
+        logger.info(
+            "user features set",
+            user_id=str(user.id),
+            actor_id=str(current_user.id),
+            added=[f for f in features if f not in before],
+            removed=[f for f in before if f not in features],
+        )
     logger.info(
         "user updated",
         user=str(user.id),

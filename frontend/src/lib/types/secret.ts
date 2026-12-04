@@ -42,6 +42,7 @@ export interface SecretSightingRead {
 
 export interface SecretDetail extends SecretRead {
 	context: string | null;
+	values_masked?: boolean;
 	sightings_shown: SecretSightingRead[];
 	sightings_truncated: boolean;
 }
@@ -50,6 +51,7 @@ export interface SecretPage {
 	items: SecretRead[];
 	total: number;
 	total_capped: boolean;
+	values_masked?: boolean;
 	error?: QueryError | null;
 }
 

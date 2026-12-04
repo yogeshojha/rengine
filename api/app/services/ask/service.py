@@ -47,6 +47,7 @@ from shared.definitions.ask import (
     StreamEvent,
     TraceStatus,
 )
+from shared.definitions.features import Feature
 from shared.definitions.surface import SurfaceDimension
 from shared.logging import get_logger
 from shared.models.ask import (
@@ -70,6 +71,7 @@ from shared.services.ai import AIError, ledger, load_config_async
 from shared.services.ai.agent import CALL, DONE, RESULT, TEXT, AgentEvent, converse
 from shared.services.ai.config import AIConfig
 from shared.services.asset_query import QueryScope
+from shared.services.features import instance_mode, refusal
 from shared.services.project_access import (
     ProjectSet,
     may_open,
@@ -385,6 +387,7 @@ class _Turn:
     earlier: list[dict[str, str]]
     text: str
     asked: AskMessage
+    mode: str | None = None
     steps: list[TraceStep] = field(default_factory=list)
     parts: list[str] = field(default_factory=list)
     usage: AgentEvent = field(default_factory=lambda: AgentEvent(DONE))
@@ -412,7 +415,7 @@ async def _subject(
     return ctx, facts
 
 
-async def _open(
+async def _open(  # noqa: PLR0911
     session: AsyncSession, user: User, thread_id: uuid.UUID, question: AskQuestion
 ) -> _Turn | str:
     service = AskService(session)
@@ -420,6 +423,9 @@ async def _open(
     thread = await service.get(user.id, thread_id, access)
     if thread is None:
         return THREAD_NOT_FOUND
+    mode = await instance_mode(session)
+    if refused := refusal(user, Feature.AI, mode):
+        return refused
     cfg = await load_config_async(session)
     reason = availability(cfg)
     if reason or cfg is None:
@@ -446,6 +452,7 @@ async def _open(
         earlier,
         text,
         asked,
+        mode=mode,
     )
 
 
@@ -505,7 +512,7 @@ async def _settle(session: AsyncSession, turn: _Turn) -> dict:
 async def _run(session: AsyncSession, user: User, turn: _Turn) -> AsyncIterator[str]:
     tctx = ToolContext(
         session=session,
-        token=tools.identity_for(user, turn.project_id, turn.target_id),
+        token=tools.identity_for(user, turn.project_id, turn.target_id, mode=turn.mode),
         ui_base_url=settings.ui_base_url,
         client=ASK_CLIENT,
     )
@@ -529,7 +536,7 @@ async def _run(session: AsyncSession, user: User, turn: _Turn) -> AsyncIterator[
             *turn.earlier,
             {"role": MessageRole.USER.value, "content": turn.text},
         ],
-        tools=tools.agent_tools(),
+        tools=tools.agent_tools(tctx.token.features),
         call_tool=call_tool,
         task=AITask.ASK.value,
         max_rounds=MAX_TOOL_ROUNDS,

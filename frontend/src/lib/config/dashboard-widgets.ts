@@ -1,4 +1,5 @@
 import { Capability, InstanceMode, type CapabilityKey } from '$lib/config/capabilities';
+import { Feature } from '$lib/config/features';
 import type { SkeletonShape } from '$lib/components/skeleton/shapes';
 
 export const DASHBOARD_ROWS = [
@@ -26,6 +27,7 @@ export interface DashboardWidgetSpec {
 	row: DashboardRow;
 	modes: InstanceMode[];
 	capability?: CapabilityKey;
+	feature?: Feature;
 	skeleton: SkeletonShape;
 }
 
@@ -61,6 +63,7 @@ export const DASHBOARD_WIDGETS: DashboardWidgetSpec[] = [
 		row: 'programs',
 		modes: BB,
 		capability: Capability.BOUNTY_PROGRAMS,
+		feature: Feature.BOUNTY_HUB,
 		skeleton: 'bars'
 	},
 	{
@@ -69,6 +72,7 @@ export const DASHBOARD_WIDGETS: DashboardWidgetSpec[] = [
 		row: 'programs',
 		modes: BB,
 		capability: Capability.PROGRAM_WATCHES,
+		feature: Feature.BOUNTY_HUB,
 		skeleton: 'bars'
 	},
 	{ id: 'connectors', label: 'Browsing', row: 'programs', modes: BB, skeleton: 'bars' },
@@ -100,7 +104,12 @@ export const DASHBOARD_WIDGETS: DashboardWidgetSpec[] = [
 
 export const widgetSpec = (id: string) => DASHBOARD_WIDGETS.find((w) => w.id === id);
 
-export function widgetAvailable(spec: DashboardWidgetSpec, capabilities: string[]): boolean {
+export function widgetAvailable(
+	spec: DashboardWidgetSpec,
+	capabilities: string[],
+	features: readonly string[] = []
+): boolean {
+	if (spec.feature && !features.includes(spec.feature)) return false;
 	return !spec.capability || capabilities.includes(spec.capability);
 }
 

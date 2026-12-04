@@ -310,18 +310,29 @@ def _settings():
 # ---------- toolbox ----------
 
 
+async def _run_tool(body, member, access, session):
+    return await toolbox_api.run_tool(
+        request=None,
+        body=body,
+        current_user=member,
+        access=access,
+        session=session,
+        _toolbox=None,
+    )
+
+
 async def test_a_toolbox_run_on_a_closed_project_is_not_found(world):
     session, member = world["estate"].session, world["member"]
     body = ToolRunRequest(tool="nosuch", project_id=str(world["other"].project_id))
     with pytest.raises(HTTPException) as refused:
-        await toolbox_api.run_tool(body, member, world["access"], session)
+        await _run_tool(body, member, world["access"], session)
     assert (refused.value.status_code, refused.value.detail) == (
         404,
         "Project not found.",
     )
     own = ToolRunRequest(tool="nosuch", project_id=str(world["estate"].project_id))
     with pytest.raises(HTTPException) as missing:
-        await toolbox_api.run_tool(own, member, world["access"], session)
+        await _run_tool(own, member, world["access"], session)
     assert missing.value.detail == "No tool called 'nosuch'."
 
 
@@ -357,7 +368,9 @@ async def test_a_whois_record_of_a_closed_project_is_not_found(world):
             await whois_api.get_whois_record(record_id, member, access, session)
         assert refused.value.detail == "WHOIS record not found."
         with pytest.raises(HTTPException):
-            await whois_api.refresh_whois_record(record_id, member, access, session)
+            await whois_api.refresh_whois_record(
+                record_id, member, access, session, None
+            )
     for row in (theirs, loose):
         admin = await whois_api.get_whois_record(row.id, member, EVERY_PROJECT, session)
         assert admin.query_value == row.query_value

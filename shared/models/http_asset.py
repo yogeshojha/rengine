@@ -205,3 +205,4 @@ class HttpAssetDetail(HttpAssetRead):
     response_headers: dict = Field(default_factory=dict)
     hygiene: list[HygieneVerdict] = Field(default_factory=list)
     surface: AssetSurface | None = None
+    values_masked: bool = False

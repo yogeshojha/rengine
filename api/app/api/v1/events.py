@@ -1,4 +1,5 @@
 import asyncio
+import json
 import re
 import uuid
 from typing import Annotated
@@ -15,8 +16,11 @@ from app.api.deps import (
     token_still_valid,
 )
 from app.core.security import ISSUED_MS_CLAIM, decode_token
-from shared.enums.sse import SSEChannel
+from shared.definitions.features import withheld_notifications
+from shared.enums.sse import SSEChannel, SSEEventType
 from shared.logging import get_logger
+from shared.models.user import User
+from shared.services.features import effective
 from shared.services.project_access import ProjectSet, may_open
 from shared.sse import STREAM_CLOSED, sse_manager
 
@@ -26,6 +30,7 @@ router = APIRouter(prefix="/events", tags=["events"])
 
 HEARTBEAT_SECONDS = 30.0
 UNAUTHORIZED = "event: unauthorized\ndata: {}\n\n"
+FRAME_HEAD = "event: message\ndata: "
 
 STREAM_HEADERS = {
     "Cache-Control": "no-cache",
@@ -45,6 +50,35 @@ async def _closing(user_id: uuid.UUID, issued: object) -> str | None:
     except HTTPException:
         return ""
     return UNAUTHORIZED if revoked else None
+
+
+def withheld(message: str, hidden: frozenset[str]) -> bool:
+    """A notification frame of a type the account's features do not show."""
+    if not hidden or not isinstance(message, str) or not message.startswith(FRAME_HEAD):
+        return False
+    try:
+        payload = json.loads(message[len(FRAME_HEAD) :])
+    except ValueError:
+        return False
+    data = payload.get("data") if isinstance(payload, dict) else None
+    return (
+        payload.get("type") == SSEEventType.NOTIFICATION.value
+        and isinstance(data, dict)
+        and data.get("type") in hidden
+    )
+
+
+async def _next(queue: asyncio.Queue, hidden: frozenset[str]):
+    """The next frame the account's features show."""
+    while True:
+        message = await queue.get()
+        if message is STREAM_CLOSED or not withheld(message, hidden):
+            return message
+
+
+def hidden_types(user: User) -> frozenset[str]:
+    """Notification types the account's stored features do not show."""
+    return frozenset(t.value for t in withheld_notifications(effective(user, None)))
 
 
 def _opens(channel: str, access: ProjectSet) -> bool:
@@ -72,7 +106,7 @@ def validate_channels(requested: list[str], access: ProjectSet) -> list[str]:
 
 
 @router.get("/stream")
-async def event_stream(
+async def event_stream(  # noqa: PLR0915
     request: Request,
     current_user: StreamUser,
     token: Annotated[str, Depends(get_token_from_request)],
@@ -118,6 +152,7 @@ async def event_stream(
             sse_manager.release(owner)
 
     issued = (decode_token(token) or {}).get(ISSUED_MS_CLAIM)
+    hidden = hidden_types(current_user)
 
     async def generate():
         nonlocal started
@@ -142,7 +177,7 @@ async def event_stream(
 
                     try:
                         message = await asyncio.wait_for(
-                            queue.get(), timeout=deadline - loop.time()
+                            _next(queue, hidden), timeout=deadline - loop.time()
                         )
                     except TimeoutError:
                         yield "event: heartbeat\ndata: {}\n\n"

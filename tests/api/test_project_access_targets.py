@@ -186,9 +186,14 @@ async def test_an_organization_of_another_project_is_not_found(world, flush_only
                 _current_user=None,
                 access=mine,
                 session=s,
+                _granted=None,
             ),
             organizations.delete_organization(
-                organization_id=row_id, _current_user=None, access=mine, session=s
+                organization_id=row_id,
+                _current_user=None,
+                access=mine,
+                _deletion=None,
+                session=s,
             ),
         ):
             assert await _refused(call) == (404, "Organization not found.")
@@ -197,6 +202,7 @@ async def test_an_organization_of_another_project_is_not_found(world, flush_only
         current_user=None,
         access=mine,
         session=s,
+        _granted=None,
     )
     assert await _refused(created) == (404, "Project not found.")
     await s.refresh(org)

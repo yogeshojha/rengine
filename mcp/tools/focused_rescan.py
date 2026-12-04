@@ -12,6 +12,7 @@ from mcp.errors import ToolError
 from mcp.result import ToolResult
 from mcp.tools._scope import operator, resolve
 from mcp.tools.base import Tool, ToolGroup, ToolInput
+from shared.definitions.features import Feature
 
 MAX_ASSETS = 200
 
@@ -40,6 +41,7 @@ class FocusedRescan(Tool):
     name = "focused_rescan"
     title = "Focused rescan"
     capability = Capability.LAUNCH.value
+    feature = Feature.SCANS
     group = ToolGroup.ACT.value
     description = (
         "Re-run a set of stages against named assets as a separate scan. Sends "

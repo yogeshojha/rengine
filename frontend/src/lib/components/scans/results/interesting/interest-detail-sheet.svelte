@@ -23,7 +23,7 @@
 		row: InterestRow | null;
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
-		onDismiss: (row: InterestRow) => void;
+		onDismiss?: (row: InterestRow) => void;
 		onOpenAssets: (row: InterestRow) => void;
 		/** where focus goes when the sheet closes; the table hands it to its cursor row */
 		onCloseAutoFocus?: (e: Event) => void;
@@ -85,17 +85,19 @@
 			</Sheet.Header>
 
 			<SheetBar>
-				<Button
-					variant="outline"
-					size="sm"
-					onclick={() => {
-						onDismiss(row);
-						onOpenChange(false);
-					}}
-				>
-					<X class="size-3.5" />
-					Dismiss
-				</Button>
+				{#if onDismiss}
+					<Button
+						variant="outline"
+						size="sm"
+						onclick={() => {
+							onDismiss?.(row);
+							onOpenChange(false);
+						}}
+					>
+						<X class="size-3.5" />
+						Dismiss
+					</Button>
+				{/if}
 				<Button size="sm" onclick={() => onOpenAssets(row)}>
 					Open in Web assets
 					<ArrowUpRight class="size-3.5" />

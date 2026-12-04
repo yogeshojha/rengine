@@ -1,12 +1,13 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from fastapi_pagination.ext.sqlalchemy import apaginate
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import ProjectId
 from app.api.deps import CurrentUser
+from app.api.features import TripwireEditing, held_features
 from app.api.pagination import Page
 from app.core.database import get_session
 from app.services.tripwire import TripwireError, TripwireService
@@ -46,13 +47,16 @@ async def list_tripwires(
 
 @router.post("", response_model=TripwireRead, status_code=status.HTTP_201_CREATED)
 async def create_tripwire(
+    request: Request,
     user: CurrentUser,
     service: ServiceDep,
     payload: TripwireCreate,
     project_id: ProjectId,
+    _granted: TripwireEditing,
 ) -> TripwireRead:
+    held = await held_features(request, service.session, user)
     try:
-        return await service.create(payload, project_id, user.id)
+        return await service.create(payload, project_id, user.id, held=held)
     except TripwireError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
@@ -107,14 +111,19 @@ async def get_run(
 
 @router.patch("/{tripwire_id}", response_model=TripwireRead)
 async def update_tripwire(
-    _user: CurrentUser,
+    request: Request,
+    user: CurrentUser,
     service: ServiceDep,
     tripwire_id: Annotated[UUID, Path()],
     payload: TripwireUpdate,
     project_id: ProjectId,
+    _granted: TripwireEditing,
 ) -> TripwireRead:
+    held = await held_features(request, service.session, user)
     try:
-        row = await service.update(tripwire_id, payload, project_id)
+        row = await service.update(
+            tripwire_id, payload, project_id, user_id=user.id, held=held
+        )
     except TripwireError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     if row is None:
@@ -128,6 +137,7 @@ async def delete_tripwire(
     service: ServiceDep,
     tripwire_id: Annotated[UUID, Path()],
     project_id: ProjectId,
+    _granted: TripwireEditing,
 ) -> None:
     if not await service.delete(tripwire_id, project_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND)

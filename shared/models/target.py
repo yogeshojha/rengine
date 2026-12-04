@@ -113,6 +113,9 @@ class Target(TargetBase, table=True):
     seed_scans: bool = Field(default=True)
     new_checks: bool = Field(default=False)
     new_checks_swept_at: datetime | None = Field(default=None)
+    new_checks_by: uuid.UUID | None = Field(
+        default=None, foreign_key="users.id", ondelete="SET NULL"
+    )
 
     dns_status: TaskStatus = Field(default=TaskStatus.PENDING, index=True)
     dns_error: str | None = Field(default=None, max_length=1000)
@@ -139,6 +142,14 @@ class Target(TargetBase, table=True):
         link_model=TargetTag,
         sa_relationship_kwargs={"lazy": "selectin"},
     )
+
+    def follow_new_checks(self, on: bool, by: uuid.UUID | None) -> None:
+        """Switch follow-up runs and record who switched them on."""
+        if not on:
+            self.new_checks_by = None
+        elif not self.new_checks or self.new_checks_by is None:
+            self.new_checks_by = by
+        self.new_checks = on
 
 
 class TargetCreate(TargetBase):

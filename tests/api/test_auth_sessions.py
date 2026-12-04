@@ -213,7 +213,9 @@ async def test_a_busy_event_stream_rechecks_its_token(monkeypatch):
     monkeypatch.setattr(events, "token_still_valid", _revoked)
     monkeypatch.setattr(events, "HEARTBEAT_SECONDS", 0.05)
     request = SimpleNamespace(is_disconnected=AsyncMock(return_value=False))
-    user = SimpleNamespace(id=uuid.uuid4())
+    user = SimpleNamespace(
+        id=uuid.uuid4(), is_active=True, is_superuser=True, features=[]
+    )
     response = await events.event_stream(
         request, user, "stream-token", access=None, channels=SSEChannel.BROADCAST
     )

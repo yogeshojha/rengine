@@ -11,12 +11,15 @@
 		type ProfileTab
 	} from '$lib/config/routes';
 	import { LIMIT_DETAIL, MAX_ACCESS_KEYS } from '$lib/config/access-keys';
+	import { Feature, FEATURE_GRANT_LABELS, featureLabels } from '$lib/config/features';
 	import { auth } from '$lib/stores/auth.svelte';
 	import ChangeUsernameCard from '$lib/components/profile/change-username-card.svelte';
 	import ChangePasswordCard from '$lib/components/profile/change-password-card.svelte';
 	import TwoFactorCard from '$lib/components/profile/two-factor-card.svelte';
 	import AccessKeysPanel from '$lib/components/access-keys/access-keys-panel.svelte';
 	import Hint from '$lib/components/hint.svelte';
+	import FeaturePage from '$lib/components/feature-page.svelte';
+	import { may } from '$lib/utilities/features';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
@@ -43,6 +46,7 @@
 	let creating = $state(false);
 	let keyCount = $state(0);
 	const full = $derived(keyCount >= MAX_ACCESS_KEYS);
+	const heldFeatures = $derived(featureLabels(auth.user?.effective_features));
 
 	function show(next: string) {
 		const target = PROFILE_TABS.find((t) => t === next);
@@ -72,22 +76,26 @@
 					<BookOpenIcon class="size-4" />
 					{routeLabels['api-reference']}
 				</Button>
-				<Hint text={full ? LIMIT_DETAIL : null}>
-					{#snippet child(props)}
-						<span {...props}>
-							<Button size="sm" disabled={full} onclick={() => (creating = true)}>
-								<PlusIcon class="size-4" />
-								New key
-							</Button>
-						</span>
-					{/snippet}
-				</Hint>
+				{#if may(Feature.API_ACCESS)}
+					<Hint text={full ? LIMIT_DETAIL : null}>
+						{#snippet child(props)}
+							<span {...props}>
+								<Button size="sm" disabled={full} onclick={() => (creating = true)}>
+									<PlusIcon class="size-4" />
+									New key
+								</Button>
+							</span>
+						{/snippet}
+					</Hint>
+				{/if}
 			</div>
 		{/if}
 	</div>
 
 	{#if tab === 'access-keys'}
-		<AccessKeysPanel bind:creating bind:count={keyCount} />
+		<FeaturePage feature={Feature.API_ACCESS}>
+			<AccessKeysPanel bind:creating bind:count={keyCount} />
+		</FeaturePage>
 	{:else if tab === 'two-factor'}
 		<TwoFactorCard />
 	{:else}
@@ -199,6 +207,15 @@
 						<div class="space-y-1">
 							<p class="text-sm font-medium text-muted-foreground">Last updated</p>
 							<p class="text-sm">{formatDate(auth.user.updated_at)}</p>
+						</div>
+					{/if}
+
+					{#if auth.user && !auth.user.is_superuser}
+						<div class="space-y-1 sm:col-span-2">
+							<p class="text-sm font-medium text-muted-foreground">Features</p>
+							<p class="text-sm">
+								{heldFeatures.length ? heldFeatures.join(', ') : FEATURE_GRANT_LABELS.none}
+							</p>
 						</div>
 					{/if}
 				</div>

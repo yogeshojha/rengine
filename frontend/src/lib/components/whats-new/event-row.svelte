@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import Award from '@lucide/svelte/icons/award';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Library from '@lucide/svelte/icons/library';
@@ -234,7 +236,7 @@
 					Compare
 				</Button>
 			{/if}
-		{:else if addable.length}
+		{:else if addable.length && may(Feature.TARGETS)}
 			<LoadingButton
 				size="sm"
 				class="h-7 px-2.5 text-xs"

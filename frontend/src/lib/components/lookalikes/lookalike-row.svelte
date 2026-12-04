@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Copy from '@lucide/svelte/icons/copy';
@@ -142,22 +144,24 @@
 					{/snippet}
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content align="end" class="w-48">
-					{#if row.state !== LookalikeState.REVIEWED}
-						<DropdownMenu.Item onclick={() => onReview(LookalikeState.REVIEWED)}>
-							<Check class="size-3.5" /> Mark reviewed
-						</DropdownMenu.Item>
+					{#if may(Feature.TRIAGE)}
+						{#if row.state !== LookalikeState.REVIEWED}
+							<DropdownMenu.Item onclick={() => onReview(LookalikeState.REVIEWED)}>
+								<Check class="size-3.5" /> Mark reviewed
+							</DropdownMenu.Item>
+						{/if}
+						{#if row.state !== LookalikeState.IGNORED}
+							<DropdownMenu.Item onclick={() => onReview(LookalikeState.IGNORED)}>
+								<EyeOff class="size-3.5" /> Ignore
+							</DropdownMenu.Item>
+						{/if}
+						{#if row.state !== LookalikeState.OPEN}
+							<DropdownMenu.Item onclick={() => onReview(LookalikeState.OPEN)}>
+								<RotateCcw class="size-3.5" /> Reopen
+							</DropdownMenu.Item>
+						{/if}
+						<DropdownMenu.Separator />
 					{/if}
-					{#if row.state !== LookalikeState.IGNORED}
-						<DropdownMenu.Item onclick={() => onReview(LookalikeState.IGNORED)}>
-							<EyeOff class="size-3.5" /> Ignore
-						</DropdownMenu.Item>
-					{/if}
-					{#if row.state !== LookalikeState.OPEN}
-						<DropdownMenu.Item onclick={() => onReview(LookalikeState.OPEN)}>
-							<RotateCcw class="size-3.5" /> Reopen
-						</DropdownMenu.Item>
-					{/if}
-					<DropdownMenu.Separator />
 					<DropdownMenu.Item onclick={() => copy(row.domain)}>
 						<Copy class="size-3.5" /> Copy domain
 					</DropdownMenu.Item>

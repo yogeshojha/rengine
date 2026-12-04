@@ -13,6 +13,7 @@ from shared.logging import get_logger
 from shared.models.asset_query import QueryCounts, QueryLead, QueryLeads
 
 from .ast import QuerySyntaxError
+from .withheld import values_withheld
 
 logger = get_logger(__name__)
 
@@ -122,11 +123,12 @@ async def build_leads(
         try:
             predicate = predicate_for(example.query)
         except QuerySyntaxError as exc:
-            logger.warning(
-                "search example does not compile",
-                query=example.query,
-                error=exc.message,
-            )
+            if not values_withheld():
+                logger.warning(
+                    "search example does not compile",
+                    query=example.query,
+                    error=exc.message,
+                )
             continue
         index = len(kept) + 1
         kept.append(example)

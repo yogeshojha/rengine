@@ -44,6 +44,7 @@ class Export(SQLModel, table=True):
     filters: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     export_format: str = Field(default=ExportFormat.CSV.value, max_length=16)
     include_evidence: bool = Field(default=False)
+    masked: bool = Field(default=False)
 
     status: str = Field(default=ExportStatus.QUEUED.value, max_length=16, index=True)
     progress: int = Field(default=0)

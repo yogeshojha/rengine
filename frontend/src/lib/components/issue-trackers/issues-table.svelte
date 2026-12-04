@@ -5,6 +5,8 @@
 	import SeverityMark from '$lib/components/scans/results/vulnerabilities/severity-mark.svelte';
 	import TicketChip from './ticket-chip.svelte';
 	import { FilingState } from '$lib/config/issue-trackers';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { relativeTime } from '$lib/utilities/dates';
 	import { externalHref } from '$lib/utilities/links';
 	import { ROUTES } from '$lib/config/routes';
@@ -20,6 +22,8 @@
 	}
 
 	let { issues, onRetry, onRefresh, onUnlink }: Props = $props();
+
+	const filing = $derived(may(Feature.ISSUES));
 </script>
 
 <div class="@container/issues w-full" role="table" aria-label="Filed issues">
@@ -71,50 +75,55 @@
 				{issue.filed_at ? relativeTime(issue.filed_at) : ''}
 			</div>
 			<div class={ISSUE_COL.actions} role="cell">
-				<DropdownMenu.Root>
-					<DropdownMenu.Trigger>
-						{#snippet child({ props })}
-							<Button
-								{...props}
-								variant="ghost"
-								size="icon"
-								class="size-7"
-								aria-label="Issue actions"
-							>
-								<EllipsisIcon class="size-4" />
-							</Button>
-						{/snippet}
-					</DropdownMenu.Trigger>
-					<DropdownMenu.Content align="end" class="w-48">
-						{#if issue.url}
-							<DropdownMenu.Item>
-								{#snippet child({ props })}
-									<a
-										{...props}
-										href={externalHref(issue.url)}
-										target="_blank"
-										rel="noopener noreferrer"
-									>
-										Open in {issue.tracker_name}
-									</a>
-								{/snippet}
-							</DropdownMenu.Item>
-						{/if}
-						{#if issue.state === FilingState.FAILED}
-							<DropdownMenu.Item onSelect={() => onRetry(issue)}>Retry filing</DropdownMenu.Item>
-						{/if}
-						{#if issue.state === FilingState.FILED}
-							<DropdownMenu.Item onSelect={() => onRefresh(issue)}>Refresh status</DropdownMenu.Item
-							>
-						{/if}
-						{#if issue.url || issue.state === FilingState.FAILED || issue.state === FilingState.FILED}
-							<DropdownMenu.Separator />
-						{/if}
-						<DropdownMenu.Item variant="destructive" onSelect={() => onUnlink(issue)}>
-							Unlink
-						</DropdownMenu.Item>
-					</DropdownMenu.Content>
-				</DropdownMenu.Root>
+				{#if filing || issue.url || issue.state === FilingState.FILED}
+					<DropdownMenu.Root>
+						<DropdownMenu.Trigger>
+							{#snippet child({ props })}
+								<Button
+									{...props}
+									variant="ghost"
+									size="icon"
+									class="size-7"
+									aria-label="Issue actions"
+								>
+									<EllipsisIcon class="size-4" />
+								</Button>
+							{/snippet}
+						</DropdownMenu.Trigger>
+						<DropdownMenu.Content align="end" class="w-48">
+							{#if issue.url}
+								<DropdownMenu.Item>
+									{#snippet child({ props })}
+										<a
+											{...props}
+											href={externalHref(issue.url)}
+											target="_blank"
+											rel="noopener noreferrer"
+										>
+											Open in {issue.tracker_name}
+										</a>
+									{/snippet}
+								</DropdownMenu.Item>
+							{/if}
+							{#if filing && issue.state === FilingState.FAILED}
+								<DropdownMenu.Item onSelect={() => onRetry(issue)}>Retry filing</DropdownMenu.Item>
+							{/if}
+							{#if issue.state === FilingState.FILED}
+								<DropdownMenu.Item onSelect={() => onRefresh(issue)}
+									>Refresh status</DropdownMenu.Item
+								>
+							{/if}
+							{#if filing}
+								{#if issue.url || issue.state !== FilingState.PENDING}
+									<DropdownMenu.Separator />
+								{/if}
+								<DropdownMenu.Item variant="destructive" onSelect={() => onUnlink(issue)}>
+									Unlink
+								</DropdownMenu.Item>
+							{/if}
+						</DropdownMenu.Content>
+					</DropdownMenu.Root>
+				{/if}
 			</div>
 		</div>
 	{/each}

@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import ProjectId
 from app.api.deps import CurrentUser
+from app.api.features import Scanning, ScanSetup
 from app.core.database import get_session
 from app.services.scan_schedule import ScanScheduleService
 from shared.enums.scan_schedule import ScheduleStatus
@@ -31,6 +32,7 @@ async def create_schedule(
     current_user: CurrentUser,
     service: Annotated[ScanScheduleService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: ScanSetup,
 ):
     return await service.create(
         data=data, project_id=project_id, created_by=current_user.id
@@ -53,6 +55,7 @@ async def update_schedule(
     current_user: CurrentUser,
     service: Annotated[ScanScheduleService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: ScanSetup,
 ):
     return await service.update(
         id=id, project_id=project_id, data=data, actor_id=current_user.id
@@ -65,6 +68,7 @@ async def pause_schedule(
     _current_user: CurrentUser,
     service: Annotated[ScanScheduleService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: ScanSetup,
 ):
     return await service.set_status(id, project_id, ScheduleStatus.PAUSED)
 
@@ -75,6 +79,7 @@ async def resume_schedule(
     _current_user: CurrentUser,
     service: Annotated[ScanScheduleService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: ScanSetup,
 ):
     return await service.set_status(id, project_id, ScheduleStatus.ACTIVE)
 
@@ -85,6 +90,7 @@ async def run_schedule_now(
     current_user: CurrentUser,
     service: Annotated[ScanScheduleService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: Scanning,
 ):
     return await service.run_now(
         id=id, project_id=project_id, created_by=current_user.id
@@ -97,5 +103,6 @@ async def delete_schedule(
     _current_user: CurrentUser,
     service: Annotated[ScanScheduleService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: ScanSetup,
 ):
     await service.delete(id=id, project_id=project_id)

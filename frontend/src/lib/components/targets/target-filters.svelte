@@ -11,6 +11,8 @@
 	import { Checkbox } from '$lib/components/ui/checkbox';
 	import Settings2 from '@lucide/svelte/icons/settings-2';
 	import TargetLabelsDialog from './target-labels-dialog.svelte';
+	import { Feature } from '$lib/config/features';
+	import { mayAny } from '$lib/utilities/features';
 	import type { OrganizationSummary, TagSummary } from '$lib/types/target';
 
 	interface Props {
@@ -39,6 +41,7 @@
 	let tagPopoverOpen = $state(false);
 	let managing = $state<'tag' | 'organization' | null>(null);
 	let manageKind = $state<'tag' | 'organization'>('tag');
+	const labelling = $derived(mayAny([Feature.TARGETS, Feature.DELETE]));
 
 	function manage(kind: 'tag' | 'organization') {
 		orgPopoverOpen = false;
@@ -108,17 +111,19 @@
 					</Command.Group>
 				</Command.List>
 			</Command.Root>
-			<div class="border-t p-1">
-				<Button
-					variant="ghost"
-					size="sm"
-					class="w-full justify-start"
-					onclick={() => manage('organization')}
-				>
-					<Settings2 class="size-4" />
-					Manage organizations
-				</Button>
-			</div>
+			{#if labelling}
+				<div class="border-t p-1">
+					<Button
+						variant="ghost"
+						size="sm"
+						class="w-full justify-start"
+						onclick={() => manage('organization')}
+					>
+						<Settings2 class="size-4" />
+						Manage organizations
+					</Button>
+				</div>
+			{/if}
 		</Popover.Content>
 	</Popover.Root>
 
@@ -159,17 +164,19 @@
 					</Command.Group>
 				</Command.List>
 			</Command.Root>
-			<div class="border-t p-1">
-				<Button
-					variant="ghost"
-					size="sm"
-					class="w-full justify-start"
-					onclick={() => manage('tag')}
-				>
-					<Settings2 class="size-4" />
-					Manage tags
-				</Button>
-			</div>
+			{#if labelling}
+				<div class="border-t p-1">
+					<Button
+						variant="ghost"
+						size="sm"
+						class="w-full justify-start"
+						onclick={() => manage('tag')}
+					>
+						<Settings2 class="size-4" />
+						Manage tags
+					</Button>
+				</div>
+			{/if}
 		</Popover.Content>
 	</Popover.Root>
 </div>

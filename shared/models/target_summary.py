@@ -52,3 +52,4 @@ class TargetSummaryRead(BaseModel):
     sensitive_services: int | None = None
     inventory_total: int = 0
     monitoring: TargetMonitoring | None = None
+    new_checks_refused: str | None = None

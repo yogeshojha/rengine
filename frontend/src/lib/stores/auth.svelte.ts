@@ -44,6 +44,7 @@ import { forgetPeeks } from '$lib/components/scans/results/vulnerabilities/findi
 import { forgetBriefs } from '$lib/api/ask';
 import { forgetUsers } from '$lib/api/users';
 import { previousPage } from '$lib/stores/previous-page.svelte';
+import { refusalReload } from '$lib/utilities/feature-access';
 
 export const NO_SESSION =
 	'Session not started. Check that the instance is served over HTTPS and the api service is running.';
@@ -70,6 +71,7 @@ function createAuthStore() {
 		state.isLoading = true;
 		try {
 			state.user = await retryTransient(() => authApi.me(), delays);
+			refusals.reset();
 			state.isAuthenticated = true;
 			state.unreachable = null;
 		} catch (e) {
@@ -86,6 +88,8 @@ function createAuthStore() {
 			state.user = await authApi.me();
 		} catch {}
 	}
+
+	const refusals = refusalReload(refreshUser);
 
 	async function login(
 		username: string,
@@ -119,6 +123,7 @@ function createAuthStore() {
 	}
 
 	function clearSession() {
+		refusals.reset();
 		state.user = null;
 		state.isAuthenticated = false;
 		state.unreachable = null;
@@ -182,6 +187,7 @@ function createAuthStore() {
 		},
 		checkAuth,
 		refreshUser,
+		featureRefused: (detail: string) => void refusals.refused(detail),
 		login,
 		logout,
 		clearSession

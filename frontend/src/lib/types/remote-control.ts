@@ -4,6 +4,7 @@ import {
 	type ChatGroup,
 	type ListenerState
 } from '$lib/config/channels';
+import type { Feature } from '$lib/config/features';
 import type { McpCall, McpCapability, McpCapabilitySpec } from '$lib/types/mcp';
 
 export interface BotInfo {
@@ -69,6 +70,7 @@ export interface ChannelChat {
 	project_name: string | null;
 	capabilities: string[];
 	effective_capabilities: string[];
+	remote_control: boolean;
 	state: ChatState;
 	approved_at: string | null;
 	revoked_at: string | null;
@@ -92,6 +94,7 @@ export interface ChannelCommand {
 	touches_target: boolean;
 	steps_up: boolean;
 	usage: string;
+	features: Feature[];
 }
 
 export type ChannelCall = McpCall;

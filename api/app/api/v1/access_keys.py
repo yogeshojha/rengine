@@ -5,9 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentSuperuser, CurrentUser
+from app.api.features import FeatureGate
 from app.api.v1.auth import require_current_password
 from app.core.database import get_session
 from app.services import access_keys
+from shared.definitions.features import Feature
 from shared.models.access_key import AccessKeyCreate, AccessKeyCreated, AccessKeyRead
 from shared.models.user import User
 
@@ -27,7 +29,10 @@ async def list_own_keys(current_user: CurrentUser, session: Session):
     status_code=status.HTTP_201_CREATED,
 )
 async def create_key(
-    data: AccessKeyCreate, current_user: CurrentUser, session: Session
+    data: AccessKeyCreate,
+    current_user: CurrentUser,
+    session: Session,
+    _api_access: Annotated[None, Depends(FeatureGate(Feature.API_ACCESS))],
 ):
     await require_current_password(current_user, data.current_password)
     return await access_keys.create_key(session, current_user, data)

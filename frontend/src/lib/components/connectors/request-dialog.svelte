@@ -6,6 +6,8 @@
 	import LockIcon from '@lucide/svelte/icons/lock';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Button } from '$lib/components/ui/button';
+	import GrantedControl from '$lib/components/granted-control.svelte';
+	import { Feature } from '$lib/config/features';
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import SectionHead from '$lib/components/section-head.svelte';
 	import CopyButton from '$lib/components/copy-button.svelte';
@@ -163,12 +165,32 @@
 					</Button>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" size="sm" onclick={() => onIgnore(row)}>
-						<EyeOffIcon class="size-3.5" /> Ignore
-					</Button>
-					<Button variant="outline" size="sm" onclick={() => onScan(row)}>
-						<RadarIcon class="size-3.5" /> Scan
-					</Button>
+					<GrantedControl feature={Feature.TRIAGE}>
+						{#snippet children({ denied, props })}
+							<Button
+								{...props}
+								variant="outline"
+								size="sm"
+								disabled={denied}
+								onclick={() => onIgnore(row)}
+							>
+								<EyeOffIcon class="size-3.5" /> Ignore
+							</Button>
+						{/snippet}
+					</GrantedControl>
+					<GrantedControl feature={Feature.SCANS}>
+						{#snippet children({ denied, props })}
+							<Button
+								{...props}
+								variant="outline"
+								size="sm"
+								disabled={denied}
+								onclick={() => onScan(row)}
+							>
+								<RadarIcon class="size-3.5" /> Scan
+							</Button>
+						{/snippet}
+					</GrantedControl>
 					{#if !connector.paused}
 						<ProxySend
 							connectors={[connector]}

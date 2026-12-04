@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may, refusal } from '$lib/utilities/features';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { onMount, tick, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -107,8 +109,9 @@
 	let isValid = $derived(validationIssue === null);
 	let hasName = $derived(Boolean(draft?.name.trim()));
 	let attemptedSave = $state(false);
+	const setupRefused = $derived(refusal(Feature.SCAN_SETUP));
 	const saveDisabled = $derived(
-		(!isNew && !hasUnsavedChanges) || !hasName || (!isValid && attemptedSave)
+		!!setupRefused || (!isNew && !hasUnsavedChanges) || !hasName || (!isValid && attemptedSave)
 	);
 	const showIssue = $derived(Boolean(validationIssue) && (attemptedSave || !isNew || !hasName));
 
@@ -315,7 +318,7 @@
 	}
 
 	async function handleSave() {
-		if (!draft || isSaving) return;
+		if (!draft || isSaving || setupRefused) return;
 		if (validationIssue) {
 			attemptedSave = true;
 			toast.error(validationIssue.message);
@@ -523,7 +526,7 @@
 			</div>
 
 			<div class="right">
-				{#if !isNew}
+				{#if !isNew && !setupRefused}
 					<DropdownMenu.Root>
 						<DropdownMenu.Trigger>
 							{#snippet child({ props })}
@@ -547,7 +550,7 @@
 				{/if}
 
 				<ButtonGroup.Root>
-					{#if !isNew}
+					{#if !isNew && may(Feature.SCANS)}
 						<Button
 							variant="outline"
 							size="sm"
@@ -558,7 +561,7 @@
 							Run
 						</Button>
 					{/if}
-					<Hint text={saveDisabled ? validationIssue?.message : null}>
+					<Hint text={setupRefused ?? (saveDisabled ? validationIssue?.message : null)}>
 						{#snippet child(props)}
 							<span {...props} class="inline-flex">
 								<LoadingButton

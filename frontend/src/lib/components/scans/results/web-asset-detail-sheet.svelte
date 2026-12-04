@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature, SECRETS_MASKED } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -287,7 +289,7 @@
 		});
 	}
 	let askSubject = $derived<AskSubject | null>(
-		sub
+		sub && may(Feature.AI)
 			? {
 					dimension: SurfaceDimension.WEB_ASSETS,
 					key: sub.name,
@@ -487,14 +489,16 @@
 				<ScrollArea orientation="horizontal" class="shrink-0 border-b border-border">
 					<Tabs.List variant="line" class="w-max min-w-full justify-start px-2">
 						{@render tabTrigger('overview', 'Overview', null)}
-						<Tabs.Trigger
-							value="ask"
-							bind:ref={() => tabRefs.ask ?? null, (el) => (tabRefs.ask = el)}
-							class="flex-none px-3 text-xs {SHEET_ASK_TAB}"
-						>
-							<Sparkles class="size-3.5" />
-							Ask
-						</Tabs.Trigger>
+						{#if askSubject}
+							<Tabs.Trigger
+								value="ask"
+								bind:ref={() => tabRefs.ask ?? null, (el) => (tabRefs.ask = el)}
+								class="flex-none px-3 text-xs {SHEET_ASK_TAB}"
+							>
+								<Sparkles class="size-3.5" />
+								Ask
+							</Tabs.Trigger>
+						{/if}
 						{@render tabTrigger('http', 'HTTP', null)}
 						{@render tabTrigger('services', 'Services', hostAssets.length + ports.length || null)}
 						{@render tabTrigger('related', 'Related', relatedHosts || null)}
@@ -1154,6 +1158,9 @@
 									{/if}
 								{:else}
 									{@const body = httpView === 'request' ? detail.raw_request : rawResponse}
+									{#if detail.values_masked}
+										<p class="mb-2 text-xs text-muted-foreground">{SECRETS_MASKED}</p>
+									{/if}
 									{#if body}
 										<CodeBlock
 											code={body}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import {
 		REVEAL_SM,
 		REVEAL,
@@ -490,40 +492,53 @@
 		{#if findingPrefs.shows('review')}
 			<!-- svelte-ignore a11y_interactive_supports_focus -->
 			<div class="{FCOL.review} h-6 items-center" role="cell" onclick={stopProp}>
-				<DropdownMenu.Root>
-					<DropdownMenu.Trigger>
-						{#snippet child({ props })}
-							<button
-								{...props}
-								type="button"
-								class="inline-flex h-6 items-center gap-1.5 rounded-md px-1.5 text-xs hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {v.state ===
-								VulnState.OPEN
-									? 'text-muted-foreground'
-									: ''}"
-								aria-label="Review state: {VULN_STATE_LABELS[v.state] ?? v.state}"
-							>
-								<span
-									class="size-2 rounded-full {v.state === VulnState.CONFIRMED
-										? 'bg-destructive'
-										: v.state === VulnState.OPEN
-											? 'border border-muted-foreground/60'
-											: 'bg-muted-foreground/50'}"
-								></span>
-								{VULN_STATE_LABELS[v.state] ?? v.state}
-							</button>
-						{/snippet}
-					</DropdownMenu.Trigger>
-					<DropdownMenu.Content align="start" class="w-48">
-						<DropdownMenu.RadioGroup value={v.state} onValueChange={(s) => onTriage(v, s)}>
-							{#each Object.entries(VULN_STATE_LABELS) as [value, label] (value)}
-								<DropdownMenu.RadioItem {value}>
-									{label}
-									<DropdownMenu.Shortcut>{VULN_STATE_KEYS[value]}</DropdownMenu.Shortcut>
-								</DropdownMenu.RadioItem>
-							{/each}
-						</DropdownMenu.RadioGroup>
-					</DropdownMenu.Content>
-				</DropdownMenu.Root>
+				{#snippet reviewState()}
+					<span
+						class="size-2 rounded-full {v.state === VulnState.CONFIRMED
+							? 'bg-destructive'
+							: v.state === VulnState.OPEN
+								? 'border border-muted-foreground/60'
+								: 'bg-muted-foreground/50'}"
+					></span>
+					{VULN_STATE_LABELS[v.state] ?? v.state}
+				{/snippet}
+				{#if may(Feature.TRIAGE)}
+					<DropdownMenu.Root>
+						<DropdownMenu.Trigger>
+							{#snippet child({ props })}
+								<button
+									{...props}
+									type="button"
+									class="inline-flex h-6 items-center gap-1.5 rounded-md px-1.5 text-xs hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {v.state ===
+									VulnState.OPEN
+										? 'text-muted-foreground'
+										: ''}"
+									aria-label="Review state: {VULN_STATE_LABELS[v.state] ?? v.state}"
+								>
+									{@render reviewState()}
+								</button>
+							{/snippet}
+						</DropdownMenu.Trigger>
+						<DropdownMenu.Content align="start" class="w-48">
+							<DropdownMenu.RadioGroup value={v.state} onValueChange={(s) => onTriage(v, s)}>
+								{#each Object.entries(VULN_STATE_LABELS) as [value, label] (value)}
+									<DropdownMenu.RadioItem {value}>
+										{label}
+										<DropdownMenu.Shortcut>{VULN_STATE_KEYS[value]}</DropdownMenu.Shortcut>
+									</DropdownMenu.RadioItem>
+								{/each}
+							</DropdownMenu.RadioGroup>
+						</DropdownMenu.Content>
+					</DropdownMenu.Root>
+				{:else}
+					<span
+						class="inline-flex h-6 items-center gap-1.5 px-1.5 text-xs {v.state === VulnState.OPEN
+							? 'text-muted-foreground'
+							: ''}"
+					>
+						{@render reviewState()}
+					</span>
+				{/if}
 			</div>
 		{/if}
 
@@ -606,8 +621,10 @@
 							<Globe class="size-3.5" /> Open in {WEB.nounPlural}
 						</DropdownMenu.Item>
 					{/if}
-					<DropdownMenu.Item onclick={() => onRescan(v)}>Rescan this finding</DropdownMenu.Item>
-					{#if onFileIssue && !v.tickets?.length}
+					{#if may(Feature.SCANS)}
+						<DropdownMenu.Item onclick={() => onRescan(v)}>Rescan this finding</DropdownMenu.Item>
+					{/if}
+					{#if onFileIssue && !v.tickets?.length && may(Feature.ISSUES)}
 						<DropdownMenu.Item onclick={() => onFileIssue(v)}>
 							<SquareKanban class="size-3.5" /> File issue
 						</DropdownMenu.Item>

@@ -7,6 +7,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from shared.definitions.features import Feature
 from shared.definitions.investigate import (
     MAX_INVESTIGATION_REQUESTS,
     MAX_RULE_REPLAYS,
@@ -23,12 +24,15 @@ from shared.models.investigate import Investigation, InvestigationPlan
 from shared.models.scan import Scan
 from shared.models.vuln_template import VulnTemplate
 from shared.models.vulnerability import Vulnerability
+from shared.services.features import refusal_sync
 from shared.services.investigate_policy import PlanInput, plan_cost, refuses
 from shared.utils.datetime import utc_now
 from shared.utils.net import host_port
 
 logger = get_logger(__name__)
 
+RUN_CREATOR = "the account that started the run"
+REPLAY_FEATURES = (Feature.AI, Feature.SCANS)
 _LAUNCHED_STATES = (PlanState.RUNNING.value, PlanState.APPROVED.value)
 
 
@@ -122,6 +126,15 @@ def replay_known_exploited(session: Session, scan: Scan) -> int:
     )
     if settings is None or not settings.investigate_replay_kev:
         return 0
+    refused = replay_refusal(session, scan)
+    if refused:
+        logger.warning(
+            "investigate rule replay refused",
+            scan=str(scan.id),
+            user_id=str(scan.created_by),
+            reason=refused,
+        )
+        return 0
     from shared.services import oast  # noqa: PLC0415
 
     oast_ready = bool(oast.config(session).enabled)
@@ -152,6 +165,15 @@ def replay_known_exploited(session: Session, scan: Scan) -> int:
             )
     logger.info("investigate rule", scan=str(scan.id), started=started)
     return started
+
+
+def replay_refusal(session: Session, scan: Scan) -> str | None:
+    """Why the run's creator may not have its known-exploited findings replayed, or None."""
+    for feature in REPLAY_FEATURES:
+        refused = refusal_sync(session, scan.created_by, feature, RUN_CREATOR)
+        if refused:
+            return refused
+    return None
 
 
 def _already_investigated(session: Session, target_id, fingerprint: str) -> bool:

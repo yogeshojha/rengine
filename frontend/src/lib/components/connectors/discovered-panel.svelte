@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import CompassIcon from '@lucide/svelte/icons/compass';
@@ -144,16 +146,18 @@
 							</span>
 						</div>
 					{:else}
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={working?.domain === row.domain}
-							onclick={() => (pending = { domain: row.domain, action: 'dismiss' })}
-						>
-							<XIcon class="size-3.5" />
-							Dismiss
-						</Button>
-						{#if !row.out_of_scope}
+						{#if may(Feature.TRIAGE)}
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={working?.domain === row.domain}
+								onclick={() => (pending = { domain: row.domain, action: 'dismiss' })}
+							>
+								<XIcon class="size-3.5" />
+								Dismiss
+							</Button>
+						{/if}
+						{#if !row.out_of_scope && may(Feature.TARGETS)}
 							<LoadingButton
 								loading={working?.domain === row.domain && working.action === 'add'}
 								loadingLabel="Adding"

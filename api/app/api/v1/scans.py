@@ -2,14 +2,16 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import PlainTextResponse
 from fastapi_pagination.ext.sqlalchemy import apaginate
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import Access, ProjectId
 from app.api.deps import CurrentUser
+from app.api.features import Scanning, require_features
 from app.api.pagination import Page
+from app.api.result_gates import Deletion, SecretsMasked
 from app.core.database import get_session
 from app.services.rescan import RescanService, rescan_schema
 from app.services.scan import (
@@ -20,6 +22,7 @@ from app.services.scan import (
     ScanSortKey,
 )
 from app.services.scan_compare import ScanCompareService
+from app.services.target import TargetService
 from shared.definitions.compare import (
     DEFAULT_ROWS_PER_PAGE,
     MAX_DIMENSION_LENGTH,
@@ -28,6 +31,7 @@ from shared.definitions.compare import (
     VERB_ORDER,
     ChangeVerb,
 )
+from shared.definitions.features import Feature
 from shared.definitions.vulnerabilities import Severity
 from shared.enums.scan import ScanStatus
 from shared.models.compare import ChangeRows, ComparableRun, ScanComparison
@@ -70,8 +74,9 @@ def get_rescan_service(
 
 def get_compare_service(
     session: Annotated[AsyncSession, Depends(get_session)],
+    masked: SecretsMasked,
 ) -> ScanCompareService:
-    return ScanCompareService(session)
+    return ScanCompareService(session, secrets_masked=masked)
 
 
 @router.get("/rescan/schema", response_model=RescanSchema)
@@ -87,6 +92,7 @@ async def rescan_assets(
     current_user: CurrentUser,
     service: Annotated[RescanService, Depends(get_rescan_service)],
     project_id: ProjectId,
+    _granted: Scanning,
 ):
     return await service.create(
         data=data, project_id=project_id, created_by=current_user.id
@@ -130,11 +136,17 @@ async def preview_scan(
     status_code=status.HTTP_201_CREATED,
 )
 async def create_scans(
+    request: Request,
     data: ScanBatchCreate,
     current_user: CurrentUser,
     service: Annotated[ScanService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: Scanning,
 ):
+    if data.target_values and await TargetService(service.session).missing_targets(
+        data.target_values, project_id
+    ):
+        await require_features(request, service.session, current_user, Feature.TARGETS)
     return await service.create_batch(
         data=data, project_id=project_id, created_by=current_user.id
     )
@@ -360,6 +372,7 @@ async def cancel_all_scans(
     current_user: CurrentUser,
     service: Annotated[ScanService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: Scanning,
     target_id: Annotated[list[UUID] | None, Query(description="Target ID")] = None,
 ):
     return await service.cancel_all(
@@ -440,6 +453,7 @@ async def cancel_scan(
     current_user: CurrentUser,
     service: Annotated[ScanService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: Scanning,
 ):
     return await service.cancel(
         id=id, project_id=project_id, actor=current_user.username
@@ -452,6 +466,7 @@ async def pause_scan(
     _current_user: CurrentUser,
     service: Annotated[ScanService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: Scanning,
 ):
     return await service.pause(id=id, project_id=project_id)
 
@@ -462,6 +477,7 @@ async def resume_scan(
     _current_user: CurrentUser,
     service: Annotated[ScanService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: Scanning,
 ):
     return await service.resume(id=id, project_id=project_id)
 
@@ -476,5 +492,6 @@ async def delete_scan(
     _current_user: CurrentUser,
     service: Annotated[ScanService, Depends(get_service)],
     project_id: ProjectId,
+    _deletion: Deletion,
 ):
     await service.delete(id=id, project_id=project_id)

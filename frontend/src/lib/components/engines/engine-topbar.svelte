@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
+	import GrantedControl from '$lib/components/granted-control.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Separator } from '$lib/components/ui/separator';
@@ -193,53 +196,71 @@
 					<Download size={13} />
 					Export YAML
 				</DropdownMenu.Item>
-				<DropdownMenu.Item onclick={() => onDuplicate()}>
-					<Copy size={13} />
-					Duplicate
-				</DropdownMenu.Item>
-				<DropdownMenu.Separator />
-				<DropdownMenu.Item
-					variant="destructive"
-					disabled={engine.builtin}
-					onclick={() => onDelete()}
-				>
-					<Trash2 size={13} />
-					Delete
-					{#if engine.builtin}
-						<span class="ml-auto text-2xs text-muted-foreground">Built in</span>
-					{/if}
-				</DropdownMenu.Item>
+				{#if may(Feature.SCAN_SETUP)}
+					<DropdownMenu.Item onclick={() => onDuplicate()}>
+						<Copy size={13} />
+						Duplicate
+					</DropdownMenu.Item>
+					<DropdownMenu.Separator />
+					<DropdownMenu.Item
+						variant="destructive"
+						disabled={engine.builtin}
+						onclick={() => onDelete()}
+					>
+						<Trash2 size={13} />
+						Delete
+						{#if engine.builtin}
+							<span class="ml-auto text-2xs text-muted-foreground">Built in</span>
+						{/if}
+					</DropdownMenu.Item>
+				{/if}
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
 
 		<ButtonGroup.Root>
-			<Button variant="outline" size="sm" class="h-8 gap-1.5 text-xs" onclick={onRun}>
-				<Play size={13} />
-				Run
-			</Button>
-			<LoadingButton
-				size="sm"
-				variant={hasUnsavedChanges ? 'default' : 'outline'}
-				class="h-8 gap-1.5 text-xs"
-				loading={isSaving}
-				loadingLabel="Saving"
-				disabled={!hasUnsavedChanges || errorCount > 0}
-				onclick={onSave}
-			>
-				{#if hasUnsavedChanges}
-					<Save size={13} />
-					Save
-					<Kbd.Group class="ml-0.5 hidden sm:inline-flex">
-						<Kbd.Root class="bg-primary-foreground/15 text-primary-foreground">
-							{MOD_KEY}
-						</Kbd.Root>
-						<Kbd.Root class="bg-primary-foreground/15 text-primary-foreground">S</Kbd.Root>
-					</Kbd.Group>
-				{:else}
-					<Check size={13} />
-					Saved
-				{/if}
-			</LoadingButton>
+			<GrantedControl feature={Feature.SCANS}>
+				{#snippet children({ denied, props })}
+					<Button
+						{...props}
+						variant="outline"
+						size="sm"
+						class="h-8 gap-1.5 text-xs"
+						disabled={denied}
+						onclick={onRun}
+					>
+						<Play size={13} />
+						Run
+					</Button>
+				{/snippet}
+			</GrantedControl>
+			<GrantedControl feature={Feature.SCAN_SETUP}>
+				{#snippet children({ denied, props })}
+					<LoadingButton
+						{...props}
+						size="sm"
+						variant={hasUnsavedChanges ? 'default' : 'outline'}
+						class="h-8 gap-1.5 text-xs"
+						loading={isSaving}
+						loadingLabel="Saving"
+						disabled={denied || !hasUnsavedChanges || errorCount > 0}
+						onclick={onSave}
+					>
+						{#if hasUnsavedChanges}
+							<Save size={13} />
+							Save
+							<Kbd.Group class="ml-0.5 hidden sm:inline-flex">
+								<Kbd.Root class="bg-primary-foreground/15 text-primary-foreground">
+									{MOD_KEY}
+								</Kbd.Root>
+								<Kbd.Root class="bg-primary-foreground/15 text-primary-foreground">S</Kbd.Root>
+							</Kbd.Group>
+						{:else}
+							<Check size={13} />
+							Saved
+						{/if}
+					</LoadingButton>
+				{/snippet}
+			</GrantedControl>
 		</ButtonGroup.Root>
 	</div>
 </header>

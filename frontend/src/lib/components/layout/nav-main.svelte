@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import type { IconComponent } from '$lib/config/icons';
+	import type { Feature } from '$lib/config/features';
 
 	export interface NavBadge {
 		label: string;
@@ -14,6 +15,7 @@
 		match?: string[];
 		/** lit on its own path only */
 		exact?: boolean;
+		feature?: Feature;
 	}
 
 	export interface NavItem extends NavChild {

@@ -170,6 +170,7 @@ class SecretSightingRead(BaseModel):
 
 class SecretDetail(SecretRead):
     context: str | None = None
+    values_masked: bool = False
     sightings_shown: list[SecretSightingRead] = PydanticField(default_factory=list)
     sightings_truncated: bool = False
 
@@ -223,6 +224,7 @@ class SecretPage(BaseModel):
     items: list[SecretRead] = PydanticField(default_factory=list)
     total: int = 0
     total_capped: bool = False
+    values_masked: bool = False
     error: QueryError | None = None
 
 

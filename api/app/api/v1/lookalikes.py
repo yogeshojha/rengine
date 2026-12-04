@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import ProjectId
 from app.api.deps import CurrentUser
+from app.api.result_gates import Triage
 from app.core.database import get_session
 from app.services.lookalikes import LookalikeService
 from app.services.target_scope import require_scan, require_target
@@ -55,6 +56,7 @@ async def triage_lookalikes(
     service: Annotated[LookalikeService, Depends(get_service)],
     body: LookalikeTriageUpdate,
     project_id: ProjectId,
+    _triage: Triage,
 ):
     """Set the review state of lookalikes of one target."""
     await require_target(service.session, project_id, body.target_id)

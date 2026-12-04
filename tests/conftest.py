@@ -7,7 +7,7 @@ import subprocess
 import sys
 import uuid
 import zlib
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from shared.config import BaseAppSettings
 from shared.definitions.ask import AskSubject
+from shared.definitions.features import DEFAULT_FEATURES, stored
 from shared.definitions.issue_trackers import TrackerKind
 from shared.definitions.lookalikes import Verdict
 from shared.definitions.scan_surface import ROOT_TIERS, SurfaceState
@@ -219,6 +220,7 @@ class Estate:
         *projects: uuid.UUID,
         user_id: uuid.UUID | None = None,
         can_create_projects: bool = False,
+        features: Iterable[str] = DEFAULT_FEATURES,
     ) -> User:
         """A standard user who opens these projects, this one when none is named."""
         user = User(
@@ -227,6 +229,7 @@ class Estate:
             email=f"m{uuid.uuid4().hex[:8]}@test.local",
             hashed_password="x",
             can_create_projects=can_create_projects,
+            features=stored(features),
         )
         self.session.add(user)
         await self.session.flush()

@@ -29,6 +29,9 @@
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import Hint from '$lib/components/hint.svelte';
 	import LoadingButton from '$lib/components/loading-button.svelte';
+	import GrantedControl from '$lib/components/granted-control.svelte';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import ResultsPagination from '$lib/components/scans/results/table/results-pagination.svelte';
 	import { interestApi } from '$lib/api/interest';
 	import { interestCatalog } from '$lib/stores/interest-catalog.svelte';
@@ -105,6 +108,7 @@
 	let loaded = false;
 	const picked = new SvelteMap<string, InterestRow>();
 	let dismissing = $state(false);
+	const triage = $derived(may(Feature.TRIAGE));
 	let req = 0;
 
 	let summary = $derived(data?.summary ?? null);
@@ -163,6 +167,7 @@
 	$effect(() => {
 		const s = summary;
 		if (projectWide || !active || !s?.ai_enabled || !s.judged_hosts || askedFor === scanId) return;
+		if (!may(Feature.AI) || !may(Feature.TRIAGE)) return;
 		askedFor = scanId;
 		void loadSuggestions();
 	});
@@ -340,16 +345,22 @@
 			</div>
 			<div class="flex min-w-0 flex-wrap items-center gap-2">
 				{#if !projectWide && summary?.ai_enabled}
-					<LoadingButton
-						variant="outline"
-						size="sm"
-						loading={judging}
-						loadingLabel="Starting"
-						onclick={judge}
-					>
-						<Sparkle class="size-3.5" />
-						{summary.judged_at ? 'Judge again' : 'Judge with AI'}
-					</LoadingButton>
+					<GrantedControl feature={Feature.AI}>
+						{#snippet children({ denied, props })}
+							<LoadingButton
+								{...props}
+								variant="outline"
+								size="sm"
+								loading={judging}
+								loadingLabel="Starting"
+								disabled={denied}
+								onclick={judge}
+							>
+								<Sparkle class="size-3.5" />
+								{summary?.judged_at ? 'Judge again' : 'Judge with AI'}
+							</LoadingButton>
+						{/snippet}
+					</GrantedControl>
 				{:else if !projectWide && summary?.ai_available}
 					<Hint text="Asset judgement is off. Enable it on the AI page.">
 						{#snippet child(props)}
@@ -527,7 +538,7 @@
 						onCheck={toggleCheck}
 						onOpen={(r) => (selected = r)}
 						onKind={pickKind}
-						onDismiss={dismiss}
+						onDismiss={triage ? dismiss : undefined}
 					/>
 				{/each}
 			</div>
@@ -561,16 +572,18 @@
 </div>
 
 <SelectionActionBar selectedCount={picked.size} noun="exposure" onClear={() => picked.clear()}>
-	<LoadingButton
-		variant="ghost"
-		size="sm"
-		loading={dismissing}
-		loadingLabel="Dismissing"
-		onclick={dismissPicked}
-	>
-		<EyeOff class="h-3.5 w-3.5 text-muted-foreground" />
-		Dismiss
-	</LoadingButton>
+	{#if triage}
+		<LoadingButton
+			variant="ghost"
+			size="sm"
+			loading={dismissing}
+			loadingLabel="Dismissing"
+			onclick={dismissPicked}
+		>
+			<EyeOff class="h-3.5 w-3.5 text-muted-foreground" />
+			Dismiss
+		</LoadingButton>
+	{/if}
 	<Button variant="ghost" size="sm" onclick={copyPicked}>
 		<Copy class="h-3.5 w-3.5 text-muted-foreground" />
 		Copy web assets
@@ -586,6 +599,6 @@
 	onOpenChange={(v) => {
 		if (!v) selected = null;
 	}}
-	onDismiss={dismiss}
+	onDismiss={triage ? dismiss : undefined}
 	onOpenAssets={openInAssets}
 />

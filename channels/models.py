@@ -144,6 +144,7 @@ class ChannelChatRead(BaseModel):
     project_name: str | None
     capabilities: list[str]
     effective_capabilities: list[str]
+    remote_control: bool
     state: str
     approved_at: datetime | None
     revoked_at: datetime | None
@@ -169,3 +170,4 @@ class ChannelCommandRead(BaseModel):
     touches_target: bool
     steps_up: bool
     usage: str
+    features: list[str] = PydanticField(default_factory=list)

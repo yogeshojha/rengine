@@ -1,10 +1,12 @@
 import uuid
 
+from shared.definitions.features import NO_PROJECT_ACCESS, Feature, label, sentence
 from shared.enums.scan import ScanScope, ScanStatus
 from shared.enums.scan_context import AuthType
 from shared.models.scan import Scan
 from shared.services import target_seeds
 from shared.services.credential_access import launch_refusal, superuser_of_sync
+from shared.services.features import refusal_sync
 from shared.services.proxy_resolve import scan_proxy_url
 from shared.services.scan_resolve import (
     ResolvedScanConfig,
@@ -12,6 +14,8 @@ from shared.services.scan_resolve import (
     merge_engine_context,
     seal_run_config,
 )
+
+SCHEDULE_CREATOR = "the schedule creator"
 
 
 class ScanFactoryError(Exception):
@@ -79,10 +83,13 @@ def build_scan_for_target_sync(
     as_key: bool = False,
 ) -> Scan:
     """Resolve engine/context/target on a sync Session and flush a PENDING Scan."""
+    from sqlmodel import select  # noqa: PLC0415
+
     from shared.models.scan_context import ScanContext  # noqa: PLC0415
     from shared.models.scan_engine import ScanEngine  # noqa: PLC0415
     from shared.models.target import Target  # noqa: PLC0415
     from shared.models.user import User  # noqa: PLC0415
+    from shared.models.watch import ProgramWatch  # noqa: PLC0415
     from shared.services.project_access import (  # noqa: PLC0415
         may_open,
         member_projects_sync,
@@ -108,14 +115,23 @@ def build_scan_for_target_sync(
     )
     if problem:
         raise ScanFactoryError(problem)
-    creator = session.get(User, created_by)
-    if (
-        creator is None
-        or not creator.is_active
-        or not may_open(member_projects_sync(session, creator), project_id)
-    ):
-        msg = "Schedule creator has no access to this project. Grant access or create the schedule again."
+    refused = refusal_sync(session, created_by, Feature.SCANS, SCHEDULE_CREATOR)
+    if refused:
+        msg = f"{refused} Grant {label(Feature.SCANS)} or create the schedule again."
         raise ScanFactoryError(msg)
+    creator = session.get(User, created_by)
+    if not may_open(member_projects_sync(session, creator), project_id):
+        msg = f"{sentence(NO_PROJECT_ACCESS, SCHEDULE_CREATOR)} Grant access or create the schedule again."
+        raise ScanFactoryError(msg)
+    if schedule_id is not None and session.scalar(
+        select(ProgramWatch.id).where(ProgramWatch.schedule_id == schedule_id)
+    ):
+        refused = refusal_sync(
+            session, created_by, Feature.BOUNTY_HUB, SCHEDULE_CREATOR
+        )
+        if refused:
+            msg = f"{refused} Grant {label(Feature.BOUNTY_HUB)} or create the schedule again."
+            raise ScanFactoryError(msg)
 
     target = session.get(Target, target_id)
     if target is None or target.project_id != project_id:

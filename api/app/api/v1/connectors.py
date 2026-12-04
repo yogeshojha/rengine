@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.access import ProjectId
 from app.api.deps import CurrentSuperuser, CurrentUser
 from app.api.errors import bad_request
+from app.api.features import FeatureGate, Scanning, TargetEditing
+from app.api.result_gates import Triage
 from app.api.scope import EndpointScope
 from app.core.client_ip import client_id
 from app.core.database import get_session
@@ -15,6 +17,7 @@ from app.core.ratelimit import record_failure, too_many_attempts
 from app.services.connector import ConnectorError, ConnectorService
 from connectors import auth
 from shared.definitions.endpoints import MAX_HOST_LENGTH
+from shared.definitions.features import Feature
 from shared.models.connector import (
     ActionRead,
     AddTargetRequest,
@@ -254,6 +257,7 @@ async def handoff_to_proxy(
     service: Service,
     project_id: ProjectId,
     scope: EndpointScope,
+    _burp: Annotated[None, Depends(FeatureGate(Feature.BURP))],
 ):
     """Queue findings, web assets, hosts, endpoints or browsed shapes for the proxy."""
     try:
@@ -296,6 +300,7 @@ async def set_candidate_state(
     _current_user: CurrentUser,
     service: Service,
     project_id: ProjectId,
+    _triage: Triage,
 ):
     try:
         changed = await service.set_state(
@@ -313,6 +318,7 @@ async def scan_queue(
     current_user: CurrentUser,
     service: Service,
     project_id: ProjectId,
+    _granted: Scanning,
 ):
     """One focused scan per target the chosen shapes belong to."""
     try:
@@ -340,6 +346,7 @@ async def add_discovered_target(
     current_user: CurrentUser,
     service: Service,
     project_id: ProjectId,
+    _granted: TargetEditing,
 ):
     try:
         return await service.add_target(
@@ -356,6 +363,7 @@ async def dismiss_discovered(
     _current_user: CurrentUser,
     service: Service,
     project_id: ProjectId,
+    _triage: Triage,
 ):
     return {
         "dismissed": await service.dismiss_domain(connector_id, project_id, body.domain)

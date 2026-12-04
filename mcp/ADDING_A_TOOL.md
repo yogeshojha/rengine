@@ -39,6 +39,7 @@ class MyTool(Tool):
     title: str  # short label shown in the UI
     description: str  # the text the model reads
     capability = Capability.READ.value  # read, plan, write or launch
+    feature = None  # the account Feature a write or launch tool needs
     group = ToolGroup.INTERROGATE.value  # Orient, Interrogate, Explain or Act
     destructive = False  # the call destroys data; sets destructiveHint
     command = None  # one short word for chat; None keeps the tool out of chat
@@ -69,11 +70,17 @@ a whole capability off. A tool that sends traffic to a target is
 `Capability.LAUNCH.value`. A tool that writes to the database is at least
 `Capability.WRITE.value`.
 
+**`feature` is the account gate.** A write or launch tool names the
+`shared/definitions/features.py:Feature` its caller's account must hold, and the
+registry refuses one that names none. The server checks it after the capability
+and records a refusal in the call log. A chat command inherits it. An agent token
+holds every feature. A chat or Ask identity holds its account's features.
+
 ## The context: `ctx`
 
 ```python
 ctx.session  # AsyncSession, for app.services.* calls
-ctx.token  # name, project_id, capabilities, issued_by, targets
+ctx.token  # name, project_id, capabilities, features, issued_by, targets
 ctx.ui_base_url  # for building links
 ctx.client  # the transport: http, stdio, ask or a channel kind
 ctx.agent  # the name the caller declared, display only
@@ -163,6 +170,7 @@ scan covered. A tool takes its scan id from it.
 - [ ] `description` is written for the model, and says when to call it
 - [ ] every `Input` field has a `description`
 - [ ] `capability` is `launch` if it touches a target, `write` if it writes
+- [ ] `feature` names the account feature for a write or launch tool
 - [ ] `destructive` is set if the call destroys data, and `run` refuses without an explicit confirm
 - [ ] `pivot` is set wherever a count is reported
 - [ ] `untrusted=True` wherever target-written text is returned

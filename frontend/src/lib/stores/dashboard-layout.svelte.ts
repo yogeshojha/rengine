@@ -9,6 +9,7 @@ import {
 } from '$lib/config/dashboard-widgets';
 import { coerceInstanceMode, INSTANCE_MODES, InstanceMode } from '$lib/config/capabilities';
 import { capabilitiesStore } from '$lib/stores/capabilities.svelte';
+import { auth } from '$lib/stores/auth.svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 interface Stored {
@@ -66,7 +67,11 @@ function createDashboardLayout() {
 
 	return {
 		available(spec: DashboardWidgetSpec): boolean {
-			return widgetAvailable(spec, capabilitiesStore.capabilities);
+			return widgetAvailable(
+				spec,
+				capabilitiesStore.capabilities,
+				auth.user?.effective_features ?? []
+			);
 		},
 		visible(id: string): boolean {
 			const spec = widgetSpec(id);

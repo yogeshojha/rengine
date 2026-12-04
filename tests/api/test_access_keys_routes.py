@@ -74,11 +74,6 @@ PUT /bounty-programs/settings
 POST /bounty-programs/sync
 POST /bounty-programs/sync-feed
 POST /bounty-programs/{platform}/{handle}/sync
-GET /bounty-reports/{platform}
-GET /bounty-reports/{platform}/counts
-GET /bounty-reports/{platform}/programs
-GET /bounty-reports/{platform}/summary
-POST /bounty-reports/{platform}/sync
 GET /connectors
 POST /connectors
 GET /connectors/actions
@@ -209,6 +204,10 @@ GET /bounty-programs/watches/{watch_id}/hosts
 GET /bounty-programs/watches/{watch_id}/hosts/counts
 GET /bounty-programs/{platform}/{handle}
 GET /bounty-programs/{platform}/{handle}/watch/preview
+GET /bounty-reports/{platform}
+GET /bounty-reports/{platform}/counts
+GET /bounty-reports/{platform}/programs
+GET /bounty-reports/{platform}/summary
 GET /cloud-storage
 GET /cloud-storage/target/{target_id}
 GET /contexts
@@ -411,6 +410,7 @@ POST /bounty-programs/watches/{watch_id}/hosts/{host_id}/mute
 POST /bounty-programs/watches/{watch_id}/seen
 POST /bounty-programs/{platform}/{handle}/import
 POST /bounty-programs/{platform}/{handle}/watch
+POST /bounty-reports/{platform}/sync
 PATCH /cloud-storage/triage
 POST /contexts
 DELETE /contexts/{id}

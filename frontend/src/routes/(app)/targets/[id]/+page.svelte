@@ -22,6 +22,8 @@
 	import type { TargetEstate } from '$lib/types/estate';
 	import { capabilitiesStore } from '$lib/stores/capabilities.svelte';
 	import { Capability } from '$lib/config/capabilities';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { scansApi } from '$lib/api/scans';
 	import { subdomainsApi } from '$lib/api/subdomains';
 	import { domainPostureApi } from '$lib/api/domain-posture';
@@ -485,7 +487,8 @@
 
 	async function fetchPrograms() {
 		const project = projectsStore.activeProject;
-		if (!project || !capabilitiesStore.has(Capability.BOUNTY_PROGRAMS)) return;
+		if (!project || !capabilitiesStore.has(Capability.BOUNTY_PROGRAMS) || !may(Feature.BOUNTY_HUB))
+			return;
 		const id = targetId;
 		try {
 			const items = (await targetsApi.getPrograms(id, project.id)).items;
@@ -913,6 +916,7 @@
 		target = { ...target, new_checks: on };
 		try {
 			await targetsApi.update(targetId, { new_checks: on });
+			void fetchSummary(true);
 		} catch {
 			target = target ? { ...target, new_checks: before } : target;
 			toast.error('Setting not saved');

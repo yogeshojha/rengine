@@ -19,6 +19,7 @@ from shared.models.scan import Scan
 from shared.redis import async_client, cache_client, sync_client
 
 from .errors import start_deadline
+from .withheld import CACHE_MARK, values_withheld
 
 logger = get_logger(__name__)
 
@@ -129,6 +130,8 @@ async def cached[T: BaseModel](
     except Exception:
         logger.debug("aggregate cache unavailable on read", name=name, exc_info=True)
         return await build()
+    if values_withheld():
+        facets = f"{facets}|{CACHE_MARK}"
     digest = fingerprint(sorted(map(str, scans)), facets, ",".join(revisions))
     key = f"{name}:{VERSION}:{digest}" if settled else f"live:{name}:{VERSION}:{digest}"
     stale_key = None if settled else f"{key}:stale"

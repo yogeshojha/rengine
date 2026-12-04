@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { untrack } from 'svelte';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import Code from '@lucide/svelte/icons/code';
@@ -809,7 +811,7 @@ https://app.example.com"
 					</Button>
 					{#if queuedScans > 0}
 						<Button onclick={viewScans} disabled={isImporting}>View scans</Button>
-					{:else if importedIds.length > 0}
+					{:else if importedIds.length > 0 && may(Feature.SCANS)}
 						<Button onclick={scanImported} disabled={isImporting}>
 							Scan {plural(importedIds.length, 'target')}
 						</Button>

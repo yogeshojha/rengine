@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { page as appPage } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
@@ -1194,16 +1196,18 @@
 	onClear={() => selection.clear()}
 >
 	{#snippet actions()}
-		<RescanAction
-			count={pickedCount}
-			dimension={SurfaceDimension.SERVICES}
-			busy={rescanBusy}
-			onRescan={rescanSelection}
-		/>
-		<Button variant="ghost" size="sm" onclick={openRescanOptions}>
-			<Settings2 class="h-3.5 w-3.5 text-muted-foreground" />
-			Options
-		</Button>
+		{#if may(Feature.SCANS)}
+			<RescanAction
+				count={pickedCount}
+				dimension={SurfaceDimension.SERVICES}
+				busy={rescanBusy}
+				onRescan={rescanSelection}
+			/>
+			<Button variant="ghost" size="sm" onclick={openRescanOptions}>
+				<Settings2 class="h-3.5 w-3.5 text-muted-foreground" />
+				Options
+			</Button>
+		{/if}
 	{/snippet}
 </RowSelectionBar>
 

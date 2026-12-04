@@ -1,4 +1,6 @@
 <script lang="ts">
+	import GrantedControl from '$lib/components/granted-control.svelte';
+	import { Feature } from '$lib/config/features';
 	import { untrack } from 'svelte';
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
@@ -227,14 +229,28 @@
 		description="A saved condition that notifies or starts a scan when a result or a daily check matches it"
 	>
 		{#snippet actions()}
-			<Button variant="outline" size="sm" onclick={() => (templatesOpen = true)}>
-				<LayoutTemplate class="size-4" />
-				Templates
-			</Button>
-			<Button size="sm" onclick={() => openNew()}>
-				<Plus class="size-4" />
-				New tripwire
-			</Button>
+			<GrantedControl feature={Feature.TRIPWIRES}>
+				{#snippet children({ denied, props })}
+					<Button
+						{...props}
+						variant="outline"
+						size="sm"
+						disabled={denied}
+						onclick={() => (templatesOpen = true)}
+					>
+						<LayoutTemplate class="size-4" />
+						Templates
+					</Button>
+				{/snippet}
+			</GrantedControl>
+			<GrantedControl feature={Feature.TRIPWIRES}>
+				{#snippet children({ denied, props })}
+					<Button {...props} size="sm" disabled={denied} onclick={() => openNew()}>
+						<Plus class="size-4" />
+						New tripwire
+					</Button>
+				{/snippet}
+			</GrantedControl>
 		{/snippet}
 	</PageHeader>
 

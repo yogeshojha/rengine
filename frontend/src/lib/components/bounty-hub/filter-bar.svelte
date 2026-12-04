@@ -15,7 +15,8 @@
 		SOURCE_LABELS,
 		programSorts
 	} from '$lib/config/bounty-programs';
-	import { auth } from '$lib/stores/auth.svelte';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { SELECT_NONE } from '$lib/constants';
 	import { SEARCH_DEBOUNCE_MS } from '$lib/utilities/scan-status';
 	import {
@@ -104,7 +105,7 @@
 	];
 
 	const ACTIVE = 'border-primary/50 bg-primary/5';
-	const sorts = $derived(programSorts(auth.user?.is_superuser ?? false));
+	const sorts = $derived(programSorts(may(Feature.BOUNTY_HUB)));
 	const sort = $derived(
 		sorts.find((s) => s.value === filters.sort) ??
 			sorts.find((s) => s.value === DEFAULT_PROGRAM_SORT)

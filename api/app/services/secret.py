@@ -22,6 +22,7 @@ from shared.definitions.secrets import (
     SOURCE_LABELS,
     STATE_LABELS,
     STATE_ORDER,
+    VALUE_GROUPING,
 )
 from shared.definitions.surface import SurfaceDimension
 from shared.definitions.vulnerabilities import CoverageStatus
@@ -59,6 +60,7 @@ from shared.services.asset_query import (
     syntax_error,
 )
 from shared.services.scan_resolve import MASK
+from shared.services.secret_values import withheld_text
 from shared.services.surface_query import secrets as surface_secrets
 from shared.utils.datetime import utc_now
 
@@ -87,7 +89,9 @@ class SecretService:
     def _order(self, base, f: SecretFilter):
         return surface_secrets.order(base, f)
 
-    async def search(self, scope: ScopeLike, f: SecretFilter) -> SecretPage:
+    async def search(
+        self, scope: ScopeLike, f: SecretFilter, *, withheld: bool = False
+    ) -> SecretPage:
         scope = QueryScope.of(scope)
         now = utc_now()
         base = self._scoped(scope)
@@ -126,7 +130,9 @@ class SecretService:
         total = int(counted or 0)
         capped = total > COUNT_CAP
         page = SecretPage(
-            total=min(total, COUNT_CAP) if capped else total, total_capped=capped
+            total=min(total, COUNT_CAP) if capped else total,
+            total_capped=capped,
+            values_masked=withheld,
         )
         if not rows:
             return page
@@ -142,6 +148,7 @@ class SecretService:
                     target_value=names.get(row.target_id),
                     is_new=row.id in new_ids,
                     masked=True,
+                    withheld=withheld,
                 )
             )
         return page
@@ -153,8 +160,15 @@ class SecretService:
         target_value: str | None,
         is_new: bool,
         masked: bool = False,
+        withheld: bool = False,
     ) -> SecretRead:
         spec = DETECTORS_BY_KEY.get(row.kind)
+        if withheld:
+            value = MASK
+        elif masked:
+            value = masked_value(row.value)
+        else:
+            value = row.value
         return SecretRead(
             id=row.id,
             scan_id=row.scan_id,
@@ -169,7 +183,7 @@ class SecretService:
             state=row.state,
             state_label=STATE_LABELS.get(row.state, row.state),
             is_secret=row.is_secret,
-            value=masked_value(row.value) if masked else row.value,
+            value=value,
             subject=row.subject,
             meta=dict(row.meta or {}),
             host=row.host,
@@ -183,7 +197,9 @@ class SecretService:
             is_new=is_new,
         )
 
-    async def detail(self, scope: ScopeLike, secret_id: UUID) -> SecretDetail | None:
+    async def detail(
+        self, scope: ScopeLike, secret_id: UUID, *, withheld: bool = False
+    ) -> SecretDetail | None:
         scope = QueryScope.of(scope)
         row = await self.session.scalar(
             self._scoped(scope).where(Secret.id == secret_id)
@@ -191,7 +207,16 @@ class SecretService:
         if row is None:
             return None
         names = await target_names(self.session, [row.target_id])
-        base = self._to_read(row, target_value=names.get(row.target_id), is_new=False)
+        base = self._to_read(
+            row,
+            target_value=names.get(row.target_id),
+            is_new=False,
+            withheld=withheld,
+        )
+
+        def shown(text: str | None) -> str | None:
+            return withheld_text(text, [row.value]) if withheld else text
+
         sightings = (
             (
                 await self.session.execute(
@@ -207,7 +232,8 @@ class SecretService:
         truncated = len(sightings) > MAX_SIGHTINGS_SHOWN
         return SecretDetail(
             **base.model_dump(),
-            context=row.context,
+            context=shown(row.context),
+            values_masked=withheld,
             sightings_truncated=truncated,
             sightings_shown=[
                 SecretSightingRead(
@@ -218,7 +244,7 @@ class SecretService:
                     source=s.source,
                     source_label=SOURCE_LABELS.get(s.source, s.source),
                     offset=s.offset,
-                    context=s.context,
+                    context=shown(s.context),
                 )
                 for s in sightings[:MAX_SIGHTINGS_SHOWN]
             ],
@@ -286,7 +312,7 @@ class SecretService:
             await self.session.rollback()
             logger.info("secret groups failed", error=str(exc.orig))
             return None
-        if key == "value":
+        if key == VALUE_GROUPING:
             for group in grouped.groups:
                 group.label = masked_value(group.label)
         return grouped

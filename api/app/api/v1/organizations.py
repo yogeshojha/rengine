@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import Access, ProjectSlug, owned, project_by_slug
 from app.api.deps import CurrentUser
+from app.api.features import TargetEditing
+from app.api.result_gates import Deletion
 from app.core.database import get_session
 from app.services.target_labels import (
     refuse_if_in_use,
@@ -63,6 +65,7 @@ async def create_organization(
     current_user: CurrentUser,
     access: Access,
     session: Annotated[AsyncSession, Depends(get_session)],
+    _granted: TargetEditing,
 ):
     project = await project_by_slug(session, access, organization_in.project_slug)
     normalized_name = organization_in.name.strip().lower()
@@ -107,6 +110,7 @@ async def update_organization(
     _current_user: CurrentUser,
     access: Access,
     session: Annotated[AsyncSession, Depends(get_session)],
+    _granted: TargetEditing,
 ):
     org = await owned(session, access, Organization, organization_id, "Organization")
     if organization_in.name is not None:
@@ -130,6 +134,7 @@ async def delete_organization(
     organization_id: uuid.UUID,
     _current_user: CurrentUser,
     access: Access,
+    _deletion: Deletion,
     session: Annotated[AsyncSession, Depends(get_session)],
 ):
     org = await owned(session, access, Organization, organization_id, "Organization")

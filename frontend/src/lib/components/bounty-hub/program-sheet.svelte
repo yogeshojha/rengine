@@ -32,6 +32,8 @@
 	import { bountyVocabulary } from '$lib/stores/bounty-vocabulary.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { ROUTES } from '$lib/config/routes';
+	import { Feature, WATCH_FEATURES } from '$lib/config/features';
+	import { may, refusal } from '$lib/utilities/features';
 	import { formatMoney } from '$lib/config/bounty-reports';
 	import { formatShortDate } from '$lib/utilities/dates';
 	import { plural, pluralWord } from '$lib/utilities/strings';
@@ -60,6 +62,7 @@
 		$props();
 	let watchOpen = $state(false);
 	const isAdmin = $derived(auth.user?.is_superuser ?? false);
+	const imports = $derived(may(Feature.TARGETS));
 
 	let detail = $state<BountyProgramDetail | null>(null);
 	let loading = $state(false);
@@ -305,11 +308,13 @@
 							Watching
 						</Button>
 					{:else}
-						{@const watchBlocked = !projectId
-							? 'Select a project'
-							: program.importable_count === 0
-								? 'No scannable asset in scope'
-								: null}
+						{@const watchBlocked =
+							refusal(WATCH_FEATURES) ??
+							(!projectId
+								? 'Select a project'
+								: program.importable_count === 0
+									? 'No scannable asset in scope'
+									: null)}
 						<Hint text={watchBlocked}>
 							{#snippet child(props)}
 								<span {...props} class="inline-flex">
@@ -437,14 +442,14 @@
 								{scope}
 								selected={selected.has(scope.id)}
 								allowOutOfScope={showOutOfScope}
-								onToggle={toggle}
+								onToggle={imports ? toggle : undefined}
 							/>
 						{/each}
 					</div>
 				{/if}
 			</ScrollArea.Root>
 
-			{#if scopes.length > 0}
+			{#if scopes.length > 0 && imports}
 				<Sheet.Footer class="gap-3 border-t px-5 py-3">
 					{#if selectedOutOfScope > 0}
 						<div

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import CircleSlash from '@lucide/svelte/icons/circle-slash';
 	import Radar from '@lucide/svelte/icons/radar';
@@ -132,7 +134,7 @@
 					{/if}
 				</ScrollArea>
 
-				{#if uncovered.length && onScanUncovered}
+				{#if uncovered.length && onScanUncovered && may(Feature.SCANS)}
 					<div class="border-t p-2">
 						<Button
 							variant="outline"

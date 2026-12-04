@@ -108,6 +108,7 @@ export interface VulnerabilityRead {
 	asset: AssetContext | null;
 	host_findings: Record<string, number>;
 	tickets?: TicketRef[];
+	values_masked?: boolean;
 }
 
 export interface IssueRead {

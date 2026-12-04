@@ -2,14 +2,16 @@ from typing import Annotated
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path, Query, status
+from fastapi import APIRouter, Depends, Path, Query, Request, status
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import ProjectId
 from app.api.deps import CurrentSuperuser, CurrentUser
+from app.api.features import FeatureGate, held_features
 from app.core.database import get_session
 from app.services.report import ReportService
+from shared.definitions.features import Feature
 from shared.definitions.reports import FORMAT_MEDIA_TYPES, ReportFormat
 from shared.models.report import (
     ReportCatalog,
@@ -29,6 +31,7 @@ from shared.models.report import (
 router = APIRouter(prefix="/reports", tags=["reports"])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
+Reporting = Annotated[None, Depends(FeatureGate(Feature.REPORTING))]
 
 
 @router.get("/catalog", response_model=ReportCatalog)
@@ -98,6 +101,7 @@ async def list_templates(
     _current_user: CurrentUser,
     session: Session,
     project_id: ProjectId,
+    _reporting: Reporting,
 ):
     return await ReportService(session).templates(project_id)
 
@@ -110,6 +114,7 @@ async def create_template(
     session: Session,
     body: ReportTemplateCreate,
     project_id: ProjectId,
+    _reporting: Reporting,
 ):
     return await ReportService(session).create_template(
         body, project_id, current_user.id
@@ -123,6 +128,7 @@ async def update_template(
     template_id: Annotated[UUID, Path(description="Template")],
     body: ReportTemplateUpdate,
     project_id: ProjectId,
+    _reporting: Reporting,
 ):
     return await ReportService(session).update_template(template_id, project_id, body)
 
@@ -133,6 +139,7 @@ async def delete_template(
     session: Session,
     template_id: Annotated[UUID, Path(description="Template")],
     project_id: ProjectId,
+    _reporting: Reporting,
 ):
     await ReportService(session).delete_template(template_id, project_id)
 
@@ -143,6 +150,7 @@ async def estimate_report(
     session: Session,
     body: ReportCreate,
     project_id: ProjectId,
+    _reporting: Reporting,
 ):
     return await ReportService(session).estimate(body, project_id)
 
@@ -158,12 +166,17 @@ async def list_reports(
 
 @router.post("", response_model=ReportRead, status_code=status.HTTP_202_ACCEPTED)
 async def create_report(
+    request: Request,
     current_user: CurrentUser,
     session: Session,
     body: ReportCreate,
     project_id: ProjectId,
+    _reporting: Reporting,
 ):
-    return await ReportService(session).create(body, project_id, current_user.id)
+    held = await held_features(request, session, current_user)
+    return await ReportService(session).create(
+        body, project_id, current_user.id, narrate=Feature.AI in held
+    )
 
 
 @router.get("/{report_id}", response_model=ReportRead)
@@ -183,12 +196,17 @@ async def get_report(
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def retry_report(
-    _current_user: CurrentUser,
+    request: Request,
+    current_user: CurrentUser,
     session: Session,
     report_id: Annotated[UUID, Path(description="Report")],
     project_id: ProjectId,
+    _reporting: Reporting,
 ):
-    return await ReportService(session).retry(report_id, project_id)
+    held = await held_features(request, session, current_user)
+    return await ReportService(session).retry(
+        report_id, project_id, narrate=Feature.AI in held
+    )
 
 
 @router.get("/{report_id}/download")
@@ -197,6 +215,7 @@ async def download_report(
     session: Session,
     report_id: Annotated[UUID, Path(description="Report")],
     project_id: ProjectId,
+    _reporting: Reporting,
     format: Annotated[
         str, Query(description="Rendered format")
     ] = ReportFormat.PDF.value,
@@ -217,6 +236,7 @@ async def preview_report(
     session: Session,
     report_id: Annotated[UUID, Path(description="Report")],
     project_id: ProjectId,
+    _reporting: Reporting,
 ):
     service = ReportService(session)
     report = await service.get(report_id, project_id)
@@ -237,5 +257,6 @@ async def delete_report(
     session: Session,
     report_id: Annotated[UUID, Path(description="Report")],
     project_id: ProjectId,
+    _reporting: Reporting,
 ):
     await ReportService(session).delete(report_id, project_id)

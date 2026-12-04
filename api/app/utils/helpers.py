@@ -5,6 +5,7 @@ from app.config import DEFAULT_ADMIN_PASSWORD, settings
 from app.core.database import async_db_session
 from app.core.security import hash_password
 from app.utils.validation import MIN_PASSWORD_LENGTH
+from shared.definitions.features import DEFAULT_FEATURES, stored
 from shared.logging import get_logger
 from shared.models.user import User
 
@@ -37,6 +38,7 @@ async def create_initial_admin() -> None:
                 username=settings.ADMIN_USERNAME,
                 hashed_password=hash_password(settings.ADMIN_PASSWORD),
                 is_superuser=True,
+                features=stored(DEFAULT_FEATURES),
             )
             session.add(admin)
             # another api process can win the same first boot

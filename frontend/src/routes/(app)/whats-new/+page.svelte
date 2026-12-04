@@ -55,6 +55,8 @@
 	import type { SubdomainRead } from '$lib/types/subdomain';
 	import { WatchHostState } from '$lib/types/watch';
 	import { Capability } from '$lib/config/capabilities';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import {
 		BOUNTY_KINDS,
 		KIND_ORDER,
@@ -169,7 +171,9 @@
 
 	let projectId = $derived(projectsStore.activeProject?.id ?? '');
 	let projectSlug = $derived(projectsStore.activeProject?.slug ?? '');
-	let bounty = $derived(capabilitiesStore.has(Capability.BOUNTY_PROGRAMS));
+	let bounty = $derived(
+		capabilitiesStore.has(Capability.BOUNTY_PROGRAMS) && may(Feature.BOUNTY_HUB)
+	);
 	let sourceOn = $derived(bounty ? source : NewSource.ALL);
 	let visibleKinds = $derived(
 		KIND_ORDER.filter((k) => (bounty || !BOUNTY_KINDS.has(k)) && SOURCE_KINDS[sourceOn].has(k))

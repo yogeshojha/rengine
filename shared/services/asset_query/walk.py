@@ -9,6 +9,7 @@ from shared.definitions.asset_query import Op, QueryRegistry
 
 from .ast import And, Compare, Node, Not, Or, QuerySyntaxError, Term
 from .terms import negate
+from .withheld import refuse_withheld, searchable
 
 Builder = Callable[[Compare, Any], Any]
 Builders = dict[str, Builder]
@@ -55,7 +56,9 @@ def as_compare(term: Term, field: str) -> Compare:
 
 
 def free_text_fields(registry: QueryRegistry) -> tuple[str, ...]:
-    return tuple(spec.name for spec in registry.fields if spec.free_text)
+    return searchable(
+        registry, tuple(spec.name for spec in registry.fields if spec.free_text)
+    )
 
 
 def walker(
@@ -96,6 +99,9 @@ def walker(
         return true()
 
     def compile_query(node: Node | None, ctx: Any):
-        return None if node is None else node_fn(node, ctx)
+        if node is None:
+            return None
+        refuse_withheld(registry, node)
+        return node_fn(node, ctx)
 
     return compile_query

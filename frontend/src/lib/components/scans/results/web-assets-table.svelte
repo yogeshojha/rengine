@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { page as appPage } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { onDestroy, untrack } from 'svelte';
@@ -1594,8 +1596,12 @@
 									structureHost = sub.name;
 								}}
 								recheck={rechecks.latest(scanId, s.name)}
-								onRescan={(sub) => rescan(selectionOf([pickOf(sub)]))}
-								onRescanOptions={(sub) => (rescanOptionsFor = selectionOf([pickOf(sub)]))}
+								onRescan={may(Feature.SCANS)
+									? (sub) => rescan(selectionOf([pickOf(sub)]))
+									: undefined}
+								onRescanOptions={may(Feature.SCANS)
+									? (sub) => (rescanOptionsFor = selectionOf([pickOf(sub)]))
+									: undefined}
 							/>
 						{/each}
 					</div>
@@ -1684,7 +1690,7 @@
 	onClear={() => selection.clear()}
 >
 	{#snippet actions()}
-		{#if proxies.length}
+		{#if proxies.length && may(Feature.BURP)}
 			<ProxySend
 				connectors={proxies}
 				catalog={proxyCatalog}
@@ -1693,16 +1699,18 @@
 				onSend={sendSelection}
 			/>
 		{/if}
-		<RescanAction
-			count={pickedCount}
-			dimension={SurfaceDimension.WEB_ASSETS}
-			busy={rescanBusy}
-			onRescan={rescanSelection}
-		/>
-		<Button variant="ghost" size="sm" onclick={openRescanOptions}>
-			<Settings2 class="h-3.5 w-3.5 text-muted-foreground" />
-			Options
-		</Button>
+		{#if may(Feature.SCANS)}
+			<RescanAction
+				count={pickedCount}
+				dimension={SurfaceDimension.WEB_ASSETS}
+				busy={rescanBusy}
+				onRescan={rescanSelection}
+			/>
+			<Button variant="ghost" size="sm" onclick={openRescanOptions}>
+				<Settings2 class="h-3.5 w-3.5 text-muted-foreground" />
+				Options
+			</Button>
+		{/if}
 	{/snippet}
 </RowSelectionBar>
 

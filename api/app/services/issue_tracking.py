@@ -940,12 +940,16 @@ class IssueFilingService:
             raise _missing(_ISSUE_MISSING)
         return row
 
-    async def retry(self, id: uuid.UUID) -> TrackedIssueRead:
+    async def retry(
+        self, id: uuid.UUID, by: uuid.UUID | None = None
+    ) -> TrackedIssueRead:
         row = await self._issue(id)
         if row.state != FilingState.FAILED.value:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT, detail=_NOT_RETRYABLE
             )
+        if by is not None:
+            row.created_by = by
         row.state = FilingState.PENDING.value
         row.error = None
         row.updated_at = utc_now()

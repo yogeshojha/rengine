@@ -3,16 +3,16 @@ from typing import Annotated
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import ProjectId
 from app.api.deps import CurrentUser
+from app.api.features import held_features
 from app.core.database import get_session
 from app.core.validation_errors import validation_detail
-from app.services.instance_settings import InstanceSettingsService
 from app.services.whats_new import WhatsNewService
-from shared.definitions.mode_features import CAP_BOUNTY_PROGRAMS
+from shared.definitions.features import Feature
 from shared.definitions.whats_new import (
     DEFAULT_ZONE,
     KIND_ORDER,
@@ -75,8 +75,13 @@ def _utc(since: datetime | None) -> datetime | None:
     return since.replace(tzinfo=UTC)
 
 
+async def _bounty(request: Request, session: AsyncSession, user) -> bool:
+    return Feature.BOUNTY_HUB in await held_features(request, session, user)
+
+
 @router.get("", response_model=NewFeed)
 async def whats_new(
+    request: Request,
     current_user: CurrentUser,
     service: ServiceDep,
     session: SessionDep,
@@ -117,9 +122,7 @@ async def whats_new(
         ring=ring,
         q=q,
         tz=tz,
-        bounty=await InstanceSettingsService(session).has_capability(
-            CAP_BOUNTY_PROGRAMS
-        ),
+        bounty=await _bounty(request, session, current_user),
     )
 
 
@@ -153,6 +156,7 @@ async def whats_new_visual(
 
 @router.get("/unseen", response_model=NewUnseen)
 async def whats_new_unseen(
+    request: Request,
     current_user: CurrentUser,
     service: ServiceDep,
     session: SessionDep,
@@ -160,7 +164,7 @@ async def whats_new_unseen(
     tz: Annotated[str, Query(max_length=64)] = DEFAULT_ZONE,
 ) -> NewUnseen:
     _zone(tz)
-    bounty = await InstanceSettingsService(session).has_capability(CAP_BOUNTY_PROGRAMS)
+    bounty = await _bounty(request, session, current_user)
     count = await service.unseen(project_id, current_user.id, bounty=bounty, tz=tz)
     return NewUnseen(count=count, since=await service.mark(current_user.id, project_id))
 

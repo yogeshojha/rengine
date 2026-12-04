@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import HTTPException, status
 from redis.exceptions import RedisError
@@ -111,9 +113,11 @@ from shared.redis import async_client
 from shared.services import proxy_sync
 from shared.services.asset_query import QuerySyntaxError, lead_cache
 from shared.services.asset_query.tokens import token
+from shared.services.asset_query.withheld import values_withheld
 from shared.services.credential_access import launch_refusal, may_use
 from shared.services.scan_resolve import redact_message, unseal_headers
 from shared.services.scan_scope import census_only, covers
+from shared.services.secret_values import by_host, on_hosts, values_for, withheld_text
 from shared.utils.datetime import utc_now
 from shared.utils.text import strip_control
 from tools.nuclei.parser import fingerprint
@@ -160,6 +164,13 @@ def _refuse_missing(found: int, ids: list[uuid.UUID], noun: str) -> None:
     """Refuse a selection holding an id the project does not hold."""
     if found < len(set(ids)):
         raise not_found(noun=noun)
+
+
+def _handoff_host(item: Handoff) -> str:
+    try:
+        return urlsplit(item.url).hostname or ""
+    except ValueError:
+        return ""
 
 
 class ConnectorService:
@@ -1136,7 +1147,33 @@ class ConnectorService:
                 .all()
             )
             items.extend(handoff.from_candidate(c) for c in picked)
-        return len(items), [item for item in items if item is not None]
+        built = [item for item in items if item is not None]
+        if values_withheld():
+            built = await self._withheld(built, project_id)
+        return len(items), built
+
+    async def _withheld(
+        self, items: list[Handoff], project_id: uuid.UUID
+    ) -> list[Handoff]:
+        """Each request and response with the project's secret values masked."""
+        hosts = {_handoff_host(item) for item in items}
+        project_scans = select(Scan.id).where(Scan.project_id == project_id)
+        rows = await self.session.execute(
+            on_hosts(lambda column: column.in_(project_scans), hosts)
+        )
+        found = by_host(rows.all())
+        masked = []
+        for item in items:
+            values = values_for(found, _handoff_host(item))
+            masked.append(
+                replace(
+                    item,
+                    request=withheld_text(item.request, values),
+                    response=withheld_text(item.response, values),
+                    notes=withheld_text(item.notes, values),
+                )
+            )
+        return masked
 
     async def _rows(
         self, model, ids: list[uuid.UUID], project_id: uuid.UUID, noun: str

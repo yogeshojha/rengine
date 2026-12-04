@@ -28,6 +28,7 @@ from app.config import API_V1_PREFIX, settings
 from app.core import database
 from app.core.database import get_session
 from app.main import app
+from shared.definitions.features import Feature
 from shared.models.project_member import ProjectMember
 from shared.models.target import Target
 from shared.models.user import User
@@ -110,6 +111,11 @@ INSTANCE: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/bounty-programs/status"),
         ("POST", "/bounty-programs/watches/validate-query"),
         ("GET", "/bounty-programs/watches/stream"),
+        ("GET", "/bounty-reports/{platform}"),
+        ("GET", "/bounty-reports/{platform}/counts"),
+        ("GET", "/bounty-reports/{platform}/programs"),
+        ("GET", "/bounty-reports/{platform}/summary"),
+        ("POST", "/bounty-reports/{platform}/sync"),
         ("GET", "/connectors/catalog"),
         ("GET", "/connectors/client/{kind}"),
         ("GET", "/issue-trackers"),
@@ -395,7 +401,7 @@ async def _seed(session: AsyncSession) -> World:
     now = utc_now()
     mine = await Estate(session).setup(name="Mine")
     other = await mine.sibling(name=WORD)
-    member = await mine.member(mine.project_id)
+    member = await mine.member(mine.project_id, features=tuple(Feature))
     a = await mine.canary("ownrows", now)
     b = await other.canary(WORD, now)
     b.update(await ask_threads(other, WORD, member.id, b["target_id"]))

@@ -9,8 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import Access, ProjectId
 from app.api.deps import CurrentUser
+from app.api.features import FeatureGate
 from app.core.database import get_session
 from shared.definitions.endpoints import MAX_HOST_LENGTH
+from shared.definitions.features import Feature
 from shared.enums.target import TargetType
 from shared.enums.whois import WhoisLookupType
 from shared.http import egress_proxy
@@ -90,6 +92,7 @@ async def refresh_whois_record(
     _current_user: CurrentUser,
     access: Access,
     session: Annotated[AsyncSession, Depends(get_session)],
+    _toolbox: Annotated[None, Depends(FeatureGate(Feature.TOOLBOX))],
 ):
     record = await _record(session, access, record_id)
     previous_queried_at = record.queried_at.isoformat() if record.queried_at else None

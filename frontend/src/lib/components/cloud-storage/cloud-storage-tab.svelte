@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
@@ -260,22 +262,24 @@
 								{/snippet}
 							</DropdownMenu.Trigger>
 							<DropdownMenu.Content align="end" class="w-44">
-								{#if current !== ReviewState.CONFIRMED}
-									<DropdownMenu.Item onclick={() => setReview(b, ReviewState.CONFIRMED)}>
-										<Check class="size-3.5" /> Confirm
-									</DropdownMenu.Item>
+								{#if may(Feature.TRIAGE)}
+									{#if current !== ReviewState.CONFIRMED}
+										<DropdownMenu.Item onclick={() => setReview(b, ReviewState.CONFIRMED)}>
+											<Check class="size-3.5" /> Confirm
+										</DropdownMenu.Item>
+									{/if}
+									{#if current !== ReviewState.IGNORED}
+										<DropdownMenu.Item onclick={() => setReview(b, ReviewState.IGNORED)}>
+											<EyeOff class="size-3.5" /> Ignore
+										</DropdownMenu.Item>
+									{/if}
+									{#if current !== ReviewState.OPEN}
+										<DropdownMenu.Item onclick={() => setReview(b, ReviewState.OPEN)}>
+											<RotateCcw class="size-3.5" /> Reopen
+										</DropdownMenu.Item>
+									{/if}
+									<DropdownMenu.Separator />
 								{/if}
-								{#if current !== ReviewState.IGNORED}
-									<DropdownMenu.Item onclick={() => setReview(b, ReviewState.IGNORED)}>
-										<EyeOff class="size-3.5" /> Ignore
-									</DropdownMenu.Item>
-								{/if}
-								{#if current !== ReviewState.OPEN}
-									<DropdownMenu.Item onclick={() => setReview(b, ReviewState.OPEN)}>
-										<RotateCcw class="size-3.5" /> Reopen
-									</DropdownMenu.Item>
-								{/if}
-								<DropdownMenu.Separator />
 								<DropdownMenu.Item onclick={() => copy(b.url)}>
 									<Copy class="size-3.5" /> Copy URL
 								</DropdownMenu.Item>

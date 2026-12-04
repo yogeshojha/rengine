@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature, WATCH_FEATURES } from '$lib/config/features';
+	import { may, refusal } from '$lib/utilities/features';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import CopyButton from '$lib/components/copy-button.svelte';
 	import BellOff from '@lucide/svelte/icons/bell-off';
@@ -64,6 +66,7 @@
 	let programHref = $derived(
 		item.handle ? ROUTES.bountyHub(item.handle, item.platform ?? undefined) : null
 	);
+	const watches = $derived(!refusal([Feature.BOUNTY_HUB, ...WATCH_FEATURES]));
 </script>
 
 <div
@@ -182,26 +185,30 @@
 			/>
 		{/if}
 		{#if item.kind === NewKind.SCOPE && item.importable && !item.target_exists}
-			<LoadingButton
-				size="sm"
-				class="h-7 px-2.5 text-xs"
-				loading={busy}
-				loadingLabel="Adding"
-				onclick={() => onAddTarget?.(item)}
-			>
-				Add target
-			</LoadingButton>
-			{#if !item.watch_id}
+			{#if may(Feature.TARGETS)}
+				<LoadingButton
+					size="sm"
+					class="h-7 px-2.5 text-xs"
+					loading={busy}
+					loadingLabel="Adding"
+					onclick={() => onAddTarget?.(item)}
+				>
+					Add target
+				</LoadingButton>
+			{/if}
+			{#if !item.watch_id && watches}
 				<Button variant="ghost" size="sm" class="h-7 px-2 text-xs" onclick={() => onWatch?.(item)}
 					>Watch</Button
 				>
 			{/if}
 		{:else if item.kind === NewKind.SCOPE && item.target_exists && item.target_id}
-			<Button variant="ghost" size="sm" class="h-7 px-2 text-xs" onclick={() => onScan?.(item)}>
-				{item.scanned ? 'Scan' : 'Scan now'}
-			</Button>
+			{#if may(Feature.SCANS)}
+				<Button variant="ghost" size="sm" class="h-7 px-2 text-xs" onclick={() => onScan?.(item)}>
+					{item.scanned ? 'Scan' : 'Scan now'}
+				</Button>
+			{/if}
 		{:else if item.kind === NewKind.PROGRAM}
-			{#if !item.watch_id}
+			{#if !item.watch_id && watches}
 				<Button
 					variant="outline"
 					size="sm"

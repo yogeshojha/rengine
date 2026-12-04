@@ -20,6 +20,7 @@ from shared.definitions.ports import PORT_SOURCE_LABELS, SERVICE_CLASS_LABELS
 from shared.definitions.secrets import DETECTOR_LABELS as SECRET_DETECTOR_LABELS
 from shared.definitions.secrets import GROUP_LABELS as SECRET_GROUP_LABELS
 from shared.definitions.secrets import STATE_LABELS as SECRET_STATE_LABELS
+from shared.definitions.secrets import VALUE_GROUPING as SECRET_VALUE_GROUPING
 from shared.definitions.vulnerabilities import (
     PROTOCOL_LABELS,
     SCANNER_LABELS,
@@ -629,7 +630,7 @@ _SECRET_COLUMNS: dict[str, tuple[Any, str, str]] = {
     "host": (Secret.host, "host", "="),
     "subject": (Secret.subject, "subject", "="),
     "target": (_target_value(Secret.target_id), "target", "="),
-    "value": (Secret.fingerprint, "fingerprint", "="),
+    SECRET_VALUE_GROUPING: (Secret.fingerprint, "fingerprint", "="),
 }
 _SECRET_LABELS: dict[str, dict[str, str]] = {
     "secret": SECRET_DETECTOR_LABELS,
@@ -660,7 +661,7 @@ async def build_secret_groups(session: AsyncSession, base, key: str) -> QueryGro
         )
     ).one()
     ordered = joined.group_by(value).order_by(desc("n"), value).limit(MAX_GROUPS)
-    if key == "value":
+    if key == SECRET_VALUE_GROUPING:
         ordered = ordered.add_columns(func.min(Secret.value).label("value"))
     result = await session.execute(ordered)
 
@@ -668,7 +669,7 @@ async def build_secret_groups(session: AsyncSession, base, key: str) -> QueryGro
     groups = []
     for row in result.all():
         raw = str(row[0])
-        label = row[2] if key == "value" else (labels.get(raw) or raw)
+        label = row[2] if key == SECRET_VALUE_GROUPING else (labels.get(raw) or raw)
         groups.append(
             QueryGroup(
                 value=raw, label=label, count=int(row[1]), query=_token(field, op, raw)

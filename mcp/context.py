@@ -8,7 +8,8 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from mcp.capabilities import Capability
-from mcp.errors import CapabilityError, ScopeError
+from mcp.errors import CapabilityError, FeatureError, ScopeError
+from shared.definitions.features import Feature, not_granted
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,9 +31,14 @@ class TokenIdentity:
     targets: frozenset[uuid.UUID] | None = None
     # the projects the acting user opens, null for an administrator
     projects: frozenset[uuid.UUID] | None = None
+    # the acting user's features, null means every feature
+    features: frozenset[str] | None = None
 
     def allows(self, capability: str) -> bool:
         return capability in self.capabilities
+
+    def holds(self, feature: str | None) -> bool:
+        return feature is None or self.features is None or feature in self.features
 
 
 @dataclass
@@ -51,6 +57,10 @@ class ToolContext:
         if not self.token.allows(value):
             msg = f"This token lacks the {value} capability."
             raise CapabilityError(msg)
+
+    def require_feature(self, feature: str | Feature | None) -> None:
+        if not self.token.holds(feature):
+            raise FeatureError(not_granted(Feature(feature)))
 
     def scoped_projects(self) -> list[uuid.UUID] | None:
         """None means every project."""

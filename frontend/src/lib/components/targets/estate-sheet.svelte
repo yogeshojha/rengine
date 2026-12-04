@@ -6,6 +6,8 @@
 	import { targetsStore } from '$lib/stores/targets.svelte';
 	import { projectsStore } from '$lib/stores/projects.svelte';
 	import { ROUTES } from '$lib/config/routes';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { relativeTime } from '$lib/utilities/dates';
 	import { plural } from '$lib/utilities/strings';
 	import {
@@ -47,6 +49,8 @@
 	let triaging = $state<string | null>(null);
 
 	const stateOf = (d: EstateDomain) => states.get(d.domain) ?? d.state;
+	const adds = $derived(may(Feature.TARGETS));
+	const triages = $derived(may(Feature.TRIAGE));
 
 	function evidence(d: EstateDomain): string {
 		return d.signals.map((s) => (s.detail ? `${s.label} ${s.detail}` : s.label)).join(' · ');
@@ -179,26 +183,27 @@
 			meta: ESTATE_STRENGTH_LABELS[d.strength ? EstateStrength.DIRECT : EstateStrength.SHARED],
 			group: tracked ? 'Targets' : dismissed ? 'Dismissed' : 'Candidates',
 			href: tracked ? ROUTES.target(d.target_id!) : undefined,
-			action: tracked
-				? undefined
-				: dismissed
-					? {
-							label: 'Restore',
-							loadingLabel: 'Restoring',
-							doneLabel: 'Restored',
-							pending: triaging === d.domain,
-							onClick: () => setState(d.domain, EstateTriageState.OPEN)
-						}
-					: {
-							label: 'Add',
-							loadingLabel: 'Adding',
-							doneLabel: 'Added',
-							done: added.has(d.domain),
-							pending: pending === d.domain,
-							onClick: () => addOne(d.domain)
-						},
+			action:
+				tracked || !(dismissed ? triages : adds)
+					? undefined
+					: dismissed
+						? {
+								label: 'Restore',
+								loadingLabel: 'Restoring',
+								doneLabel: 'Restored',
+								pending: triaging === d.domain,
+								onClick: () => setState(d.domain, EstateTriageState.OPEN)
+							}
+						: {
+								label: 'Add',
+								loadingLabel: 'Adding',
+								doneLabel: 'Added',
+								done: added.has(d.domain),
+								pending: pending === d.domain,
+								onClick: () => addOne(d.domain)
+							},
 			quietAction:
-				tracked || dismissed
+				tracked || dismissed || !triages
 					? undefined
 					: {
 							label: 'Dismiss',
@@ -245,7 +250,7 @@
 	{description}
 	{rows}
 	noun="Domains"
-	action={candidates.length > 1 || adding
+	action={adds && (candidates.length > 1 || adding)
 		? {
 				label: `Add ${candidates.length} targets`,
 				onClick: addAll,

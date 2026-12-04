@@ -14,6 +14,8 @@
 	import { ADD_TARGETS_BATCH } from '$lib/config/toolbox';
 	import { MAX_TARGETS_IMPORT } from '$lib/constants';
 	import { ROUTES } from '$lib/config/routes';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { relativeTime } from '$lib/utilities/dates';
 	import { plural } from '$lib/utilities/strings';
 	import { Badge } from '$lib/components/ui/badge';
@@ -150,7 +152,7 @@
 
 	async function matchTargets() {
 		const slug = projectsStore.activeProject?.slug;
-		if (!slug) return;
+		if (!slug || !may(Feature.TARGETS)) return;
 		const domains = [
 			...new Set(sourceResults.flatMap((sr) => sr.domains.map((d) => d.toLowerCase())))
 		].filter((d) => !matched.has(d));
@@ -349,7 +351,7 @@
 							</div>
 						</div>
 
-						{#if !sr.cache}
+						{#if !sr.cache && may(Feature.TOOLBOX)}
 							<Button
 								variant="outline"
 								size="sm"
@@ -406,7 +408,7 @@
 									</span>
 								{:else if isAdding}
 									<Spinner class="h-3.5 w-3.5 text-muted-foreground" />
-								{:else if isNew(domain)}
+								{:else if isNew(domain) && may(Feature.TARGETS)}
 									<Hint text="Add as target">
 										{#snippet child(props)}
 											<Button
@@ -434,7 +436,7 @@
 			</div>
 		{/if}
 
-		{#if settled && pending.length > 0}
+		{#if settled && pending.length > 0 && may(Feature.TARGETS)}
 			<Button
 				variant="outline"
 				class="w-full gap-2 text-sm"

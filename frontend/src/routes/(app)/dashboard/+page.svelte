@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { ROUTES, routeLabels } from '$lib/config/routes';
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
@@ -14,6 +15,7 @@
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import Hint from '$lib/components/hint.svelte';
+	import GrantedControl from '$lib/components/granted-control.svelte';
 	import { projectsStore } from '$lib/stores/projects.svelte';
 	import { dashboardStore } from '$lib/stores/dashboard.svelte';
 	import { dashboardLayout } from '$lib/stores/dashboard-layout.svelte';
@@ -324,17 +326,33 @@
 						</Button>
 					{/snippet}
 				</Hint>
-				<Button variant="outline" size="sm" onclick={() => (addTargetOpen = true)}>
-					<Plus class="size-4" />
-					Add target
-				</Button>
-				<Button
-					size="sm"
-					onclick={() => scanTargets(scoped ? overview?.targets.map((t) => t.id) : undefined)}
-				>
-					<Play class="size-4" />
-					Start scan
-				</Button>
+				<GrantedControl feature={Feature.TARGETS}>
+					{#snippet children({ denied, props })}
+						<Button
+							{...props}
+							variant="outline"
+							size="sm"
+							disabled={denied}
+							onclick={() => (addTargetOpen = true)}
+						>
+							<Plus class="size-4" />
+							Add target
+						</Button>
+					{/snippet}
+				</GrantedControl>
+				<GrantedControl feature={Feature.SCANS}>
+					{#snippet children({ denied, props })}
+						<Button
+							{...props}
+							size="sm"
+							disabled={denied}
+							onclick={() => scanTargets(scoped ? overview?.targets.map((t) => t.id) : undefined)}
+						>
+							<Play class="size-4" />
+							Start scan
+						</Button>
+					{/snippet}
+				</GrantedControl>
 			</div>
 		{/if}
 	</div>

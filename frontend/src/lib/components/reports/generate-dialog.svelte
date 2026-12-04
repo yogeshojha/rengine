@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { untrack } from 'svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
@@ -11,6 +13,7 @@
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import { Separator } from '$lib/components/ui/separator/index.js';
 	import LoadingButton from '$lib/components/loading-button.svelte';
+	import GrantedControl from '$lib/components/granted-control.svelte';
 	import FormField from '$lib/components/form-field.svelte';
 	import LoadNotice from '$lib/components/load-notice.svelte';
 	import UnsavedChangesDialog from '$lib/components/unsaved-changes-dialog.svelte';
@@ -96,6 +99,7 @@
 		templates.find((t) => t.id === usingTemplate)
 	);
 	const aiAvailable = $derived(reportCatalog.aiAvailable);
+	const narrated = $derived(aiAvailable && may(Feature.AI));
 	const preview = $derived(reportCatalog.themes.find((t) => t.slug === theme));
 	const groups = $derived(reportCatalog.catalog?.groups ?? []);
 	const sectionCount = $derived(plan.enabledContentCount + plan.furniture.length);
@@ -205,8 +209,8 @@
 		formats,
 		narrative: {
 			...(selected?.narrative ?? {}),
-			ai_enabled: useAi && aiAvailable,
-			explain_findings: explainFindings && useAi && aiAvailable
+			ai_enabled: useAi && narrated,
+			explain_findings: explainFindings && useAi && narrated
 		}
 	});
 
@@ -620,15 +624,20 @@
 										: 'Connect a provider on the AI page.'}
 								</p>
 							</div>
-							<Switch
-								id="{uid}-ai"
-								checked={useAi && aiAvailable}
-								disabled={!aiAvailable}
-								onCheckedChange={(v) => (useAi = v)}
-							/>
+							<GrantedControl feature={Feature.AI}>
+								{#snippet children({ denied, props })}
+									<Switch
+										{...props}
+										id="{uid}-ai"
+										checked={useAi && narrated}
+										disabled={denied || !aiAvailable}
+										onCheckedChange={(v) => (useAi = v)}
+									/>
+								{/snippet}
+							</GrantedControl>
 						</div>
 
-						{#if useAi && aiAvailable}
+						{#if useAi && narrated}
 							<div class="flex items-start justify-between gap-4 border-t pt-3">
 								<div class="space-y-0.5">
 									<Label for="{uid}-explain">Explain each finding</Label>

@@ -31,6 +31,7 @@ import Zap from '@lucide/svelte/icons/zap';
 import type { IconComponent } from './icons';
 import { CALLBACK_SERVER } from './oast';
 import { Capability, type CapabilityKey } from './capabilities';
+import { Feature } from './features';
 import { ADMIN_SETTINGS, ROUTES, routeLabels, SETTINGS_SECTIONS } from './routes';
 import { SURFACE_ORDER } from './surface';
 import type { PaletteScope } from '$lib/utilities/palette';
@@ -78,6 +79,7 @@ export interface PaletteContext {
 	projects: Project[];
 	activeProjectId: string;
 	has: (capability: CapabilityKey) => boolean;
+	may: (feature: Feature) => boolean;
 	isAdmin: boolean;
 	actions: PaletteActions;
 }
@@ -88,18 +90,21 @@ const runLabel = (scan: ScanRead) => scan.execution_config.target_value ?? scan.
 
 function runCommands(ctx: PaletteContext): PaletteCommand[] {
 	const { scope, actions } = ctx;
-	const out: PaletteCommand[] = [
-		{
+	const scans = ctx.may(Feature.SCANS);
+	const out: PaletteCommand[] = [];
+
+	if (scans) {
+		out.push({
 			id: 'scan:start',
 			label: 'Start scan',
 			icon: Play,
 			group: 'run',
 			keywords: 'launch run new scan',
 			run: () => actions.startScan()
-		}
-	];
+		});
+	}
 
-	if (scope.targetValue) {
+	if (scans && scope.targetValue) {
 		out.push({
 			id: 'scan:start-scoped',
 			label: 'Start scan on this target',
@@ -122,6 +127,8 @@ function runCommands(ctx: PaletteContext): PaletteCommand[] {
 			run: () => actions.go(ROUTES.compare(scope.scanId as string))
 		});
 	}
+
+	if (!scans) return out;
 
 	for (const scan of ctx.liveScans
 		.filter((s) => isOpenStatus(s.status))
@@ -175,32 +182,42 @@ function runCommands(ctx: PaletteContext): PaletteCommand[] {
 }
 
 function createCommands(ctx: PaletteContext): PaletteCommand[] {
-	return [
-		{
-			id: 'create:target',
-			label: 'Add target',
-			icon: Target,
-			group: 'create',
-			keywords: 'new domain ip asn',
-			run: () => ctx.actions.addTarget()
-		},
-		{
-			id: 'create:engine',
-			label: 'New engine',
-			icon: Cog,
-			group: 'create',
-			keywords: 'configuration stages',
-			run: () => ctx.actions.go(ROUTES.newEngine())
-		},
-		{
-			id: 'create:context',
-			label: 'New context',
-			icon: Workflow,
-			group: 'create',
-			keywords: 'auth scope rate proxy',
-			run: () => ctx.actions.go(ROUTES.newContext())
-		}
+	const out: [Feature, PaletteCommand][] = [
+		[
+			Feature.TARGETS,
+			{
+				id: 'create:target',
+				label: 'Add target',
+				icon: Target,
+				group: 'create',
+				keywords: 'new domain ip asn',
+				run: () => ctx.actions.addTarget()
+			}
+		],
+		[
+			Feature.SCAN_SETUP,
+			{
+				id: 'create:engine',
+				label: 'New engine',
+				icon: Cog,
+				group: 'create',
+				keywords: 'configuration stages',
+				run: () => ctx.actions.go(ROUTES.newEngine())
+			}
+		],
+		[
+			Feature.SCAN_SETUP,
+			{
+				id: 'create:context',
+				label: 'New context',
+				icon: Workflow,
+				group: 'create',
+				keywords: 'auth scope rate proxy',
+				run: () => ctx.actions.go(ROUTES.newContext())
+			}
+		]
 	];
+	return out.filter(([feature]) => ctx.may(feature)).map(([, command]) => command);
 }
 
 interface Destination {
@@ -210,6 +227,7 @@ interface Destination {
 	icon: IconComponent;
 	keywords?: string;
 	capability?: CapabilityKey;
+	feature?: Feature;
 }
 
 function destinations(isAdmin: boolean): Destination[] {
@@ -307,7 +325,8 @@ function destinations(isAdmin: boolean): Destination[] {
 			label: routeLabels.reports,
 			href: ROUTES.reports(),
 			icon: FileText,
-			keywords: 'pdf export deliverable'
+			keywords: 'pdf export deliverable',
+			feature: Feature.REPORTING
 		},
 		{
 			id: 'page:arsenal',
@@ -357,7 +376,8 @@ function destinations(isAdmin: boolean): Destination[] {
 			href: ROUTES.bountyHub(),
 			icon: Award,
 			keywords: 'programs watching platforms',
-			capability: Capability.BOUNTY_PROGRAMS
+			capability: Capability.BOUNTY_PROGRAMS,
+			feature: Feature.BOUNTY_HUB
 		},
 		{
 			id: 'page:bounty-hub-settings',
@@ -365,7 +385,8 @@ function destinations(isAdmin: boolean): Destination[] {
 			href: ROUTES.bountyHubSettings(),
 			icon: Award,
 			keywords: 'program sync feed interval alerts',
-			capability: Capability.BOUNTY_PROGRAMS
+			capability: Capability.BOUNTY_PROGRAMS,
+			feature: Feature.BOUNTY_HUB
 		},
 		{
 			id: 'page:callback-server',
@@ -381,6 +402,7 @@ function destinations(isAdmin: boolean): Destination[] {
 function pageCommands(ctx: PaletteContext): PaletteCommand[] {
 	return destinations(ctx.isAdmin)
 		.filter((d) => !d.capability || ctx.has(d.capability))
+		.filter((d) => !d.feature || ctx.may(d.feature))
 		.map((d) => ({
 			id: d.id,
 			label: d.label,

@@ -8,6 +8,7 @@ from fastapi import (
     Form,
     HTTPException,
     Query,
+    Request,
     UploadFile,
     status,
 )
@@ -22,11 +23,13 @@ from app.api.access import (
     ProjectSlug,
     require_owned,
 )
+from app.api.capability import BountyHub
 from app.api.deps import CurrentUser
+from app.api.features import TargetEditing, held_features, require_features
 from app.api.pagination import Page
+from app.api.result_gates import Deletion, MayDelete, Triage, deletion_refused
 from app.core.database import get_session
 from app.services.infostealer import InfostealerService
-from app.services.instance_settings import InstanceSettingsService
 from app.services.program_coverage import ProgramCoverageService
 from app.services.target import TargetService
 from app.services.target_assets import TargetAssetService
@@ -35,7 +38,7 @@ from app.services.target_filters import SignalName, SortDir, SortKey
 from app.services.target_relations import TargetRelationService
 from app.services.target_scope import require_target
 from app.services.target_summary import TargetSummaryService
-from shared.definitions.mode_features import CAP_BOUNTY_PROGRAMS
+from shared.definitions.features import Feature
 from shared.enums.target import EnrichmentKind
 from shared.models import (
     Project,
@@ -146,6 +149,7 @@ async def triage_estate(
     session: Annotated[AsyncSession, Depends(get_session)],
     body: EstateTriageUpdate,
     project_id: ProjectId,
+    _triage: Triage,
 ):
     """Set the review state of candidate targets."""
     updated = await TargetEstateService(session).triage(
@@ -261,6 +265,7 @@ async def bulk_enrich_targets(
     _current_user: CurrentUser,
     access: Access,
     service: Annotated[TargetService, Depends(get_target_service)],
+    _granted: TargetEditing,
 ):
     queued = await service.bulk_enrich(request.target_ids, request.kind, access=access)
     return {"queued": queued}
@@ -272,6 +277,7 @@ async def bulk_add_tags(
     current_user: CurrentUser,
     access: Access,
     service: Annotated[TargetService, Depends(get_target_service)],
+    _granted: TargetEditing,
 ):
     updated = await service.bulk_add_tags(
         request.target_ids, request.tag_names, current_user.id, access=access
@@ -285,6 +291,7 @@ async def bulk_add_organizations(
     current_user: CurrentUser,
     access: Access,
     service: Annotated[TargetService, Depends(get_target_service)],
+    _granted: TargetEditing,
 ):
     updated = await service.bulk_add_organizations(
         request.target_ids, request.organization_names, current_user.id, access=access
@@ -367,6 +374,7 @@ async def create_target(
     current_user: CurrentUser,
     access: Access,
     service: Annotated[TargetService, Depends(get_target_service)],
+    _granted: TargetEditing,
 ):
     return await service.create_target(target_in, current_user.id, access=access)
 
@@ -382,6 +390,7 @@ async def bulk_create_targets(
     current_user: CurrentUser,
     access: Access,
     service: Annotated[TargetService, Depends(get_target_service)],
+    _granted: TargetEditing,
 ):
     return await service.bulk_create_targets(bulk_in, current_user.id, access=access)
 
@@ -396,6 +405,7 @@ async def import_targets_json(
     current_user: CurrentUser,
     access: Access,
     service: Annotated[TargetService, Depends(get_target_service)],
+    _granted: TargetEditing,
 ):
     return await service.import_targets_structured(
         import_request, current_user.id, access=access
@@ -412,6 +422,7 @@ async def import_targets_csv(
     file: Annotated[UploadFile, File(...)],
     current_user: CurrentUser,
     service: Annotated[TargetService, Depends(get_target_service)],
+    _granted: TargetEditing,
     organization_names: Annotated[
         list[str] | None,
         Form(description="Organizations added to every imported target."),
@@ -494,16 +505,17 @@ async def get_target_relations(
 
 @router.get("/{target_id}/estate", response_model=TargetEstate)
 async def get_target_estate(
+    request: Request,
     target_id: UUID,
-    _current_user: CurrentUser,
+    current_user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
     project_id: ProjectId,
     scan_id: Annotated[UUID | None, Query(description="Scan ID")] = None,
 ):
     """Domains this target points at, providers it runs on, targets it shares with."""
     await require_target(session, project_id, target_id, scan_id)
-    with_programs = await InstanceSettingsService(session).has_capability(
-        CAP_BOUNTY_PROGRAMS
+    with_programs = Feature.BOUNTY_HUB in await held_features(
+        request, session, current_user
     )
     return await TargetEstateService(session).cached_for_target(
         project_id, target_id, scan_id, with_programs=with_programs
@@ -516,6 +528,7 @@ async def get_target_programs(
     _current_user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
     project_id: ProjectId,
+    _bounty_hub: BountyHub,
 ):
     """Bounty programs whose scope covers this target."""
     await require_target(session, project_id, target_id)
@@ -538,6 +551,7 @@ async def refresh_target_dns(
     _current_user: CurrentUser,
     access: Access,
     service: Annotated[TargetService, Depends(get_target_service)],
+    _granted: TargetEditing,
 ):
     return await service.refresh_target_dns(target_id, access=access)
 
@@ -548,6 +562,7 @@ async def refresh_target_whois(
     _current_user: CurrentUser,
     access: Access,
     service: Annotated[TargetService, Depends(get_target_service)],
+    _granted: TargetEditing,
 ):
     return await service.refresh_target_whois(target_id, access=access)
 
@@ -560,6 +575,7 @@ async def refresh_target_infostealer(
     _current_user: CurrentUser,
     access: Access,
     service: Annotated[TargetService, Depends(get_target_service)],
+    _granted: TargetEditing,
 ):
     return await service.refresh_target_infostealer(target_id, access=access)
 
@@ -588,6 +604,7 @@ async def refresh_target_bgp(
     _current_user: CurrentUser,
     access: Access,
     service: Annotated[TargetService, Depends(get_target_service)],
+    _granted: TargetEditing,
 ):
     return await service.refresh_target_bgp(target_id, access=access)
 
@@ -606,10 +623,14 @@ async def list_target_seeds(
 async def write_target_seeds(
     target_id: str,
     body: TargetSeedWrite,
+    may_delete: MayDelete,
     _current_user: CurrentUser,
     access: Access,
     service: Annotated[TargetService, Depends(get_target_service)],
+    _granted: TargetEditing,
 ):
+    if body.replace and not may_delete:
+        raise deletion_refused()
     return await service.write_seeds(target_id, body, access=access)
 
 
@@ -619,6 +640,7 @@ async def delete_target_seed(
     seed_id: UUID,
     _current_user: CurrentUser,
     access: Access,
+    _deletion: Deletion,
     service: Annotated[TargetService, Depends(get_target_service)],
 ):
     await service.delete_seed(target_id, seed_id, access=access)
@@ -641,7 +663,11 @@ async def update_target(
     current_user: CurrentUser,
     access: Access,
     service: Annotated[TargetService, Depends(get_target_service)],
+    _granted: TargetEditing,
+    request: Request,
 ):
+    if target_in.new_checks:
+        await require_features(request, service.session, current_user, Feature.SCANS)
     return await service.update_target(
         target_id, target_in, current_user.id, access=access
     )
@@ -656,6 +682,7 @@ async def delete_target(
     target_id: str,
     _current_user: CurrentUser,
     access: Access,
+    _deletion: Deletion,
     service: Annotated[TargetService, Depends(get_target_service)],
 ):
     await service.delete_target(target_id, access=access)

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from shared.definitions.exports import BUNDLE
 from shared.definitions.surface import (
+    EXPORTABLE_DIMENSIONS,
     SURFACE_COLUMNS,
     SURFACE_TEXT_VALUE,
     SurfaceDimension,
@@ -20,6 +22,8 @@ from shared.services.asset_query import (
     vuln_is_new,
     vuln_state,
 )
+from shared.services.scan_resolve import MASK
+from shared.services.secret_values import FINDING_TEXT, withheld_text
 from shared.utils.net import host_port
 
 if TYPE_CHECKING:
@@ -60,9 +64,14 @@ JOINED: dict[str, frozenset[str]] = {
     SurfaceDimension.SECRETS.value: frozenset(),
 }
 
+# a column holding a secret value, written as MASK for a requester without Secret values
+WITHHELD: dict[str, frozenset[str]] = {
+    SurfaceDimension.SECRETS.value: frozenset({"value"}),
+}
+
 # the stored proof a scanner captured, written only when the export asks for it
 EVIDENCE: dict[str, tuple[str, ...]] = {
-    SurfaceDimension.VULNERABILITIES.value: ("curl_command", "request", "response"),
+    SurfaceDimension.VULNERABILITIES.value: FINDING_TEXT,
 }
 
 _MODELS = {
@@ -151,3 +160,21 @@ def project(row: Any, names: Sequence[str]) -> dict:
     """One row as a flat dict, whatever shape it came back in."""
     getter = row.get if hasattr(row, "get") else lambda key: getattr(row, key, None)
     return {name: getter(name) for name in names}
+
+
+def withhold(dimension: str, row: dict, values: Sequence[str] = ()) -> dict:
+    """The row with every secret value it holds replaced by MASK."""
+    for name in WITHHELD.get(dimension, ()):
+        if row.get(name) not in (None, ""):
+            row[name] = MASK
+    for name in EVIDENCE.get(dimension, ()):
+        if row.get(name):
+            row[name] = withheld_text(row[name], values)
+    return row
+
+
+def holds_secret_values(dimension: str, *, evidence: bool = False) -> bool:
+    """Whether a file of this dimension, or a bundle, can carry a secret value."""
+    if dimension == BUNDLE:
+        return any(d in WITHHELD for d in EXPORTABLE_DIMENSIONS)
+    return dimension in WITHHELD or (evidence and dimension in EVIDENCE)

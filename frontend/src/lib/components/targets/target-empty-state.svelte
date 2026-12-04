@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { TARGET_TYPE_LABELS } from '$lib/types/target';
 	import CrosshairIcon from '@lucide/svelte/icons/crosshair';
 	import Funnel from '@lucide/svelte/icons/funnel';
@@ -30,7 +32,7 @@
 >
 	{#if hasFilters}
 		<Button size="sm" variant="outline" onclick={onClearFilters}>Clear filters</Button>
-	{:else if onAddTarget || onImport}
+	{:else if (onAddTarget || onImport) && may(Feature.TARGETS)}
 		<div class="flex flex-wrap justify-center gap-2">
 			{#if onAddTarget}
 				<Button size="sm" onclick={onAddTarget}>Add target</Button>

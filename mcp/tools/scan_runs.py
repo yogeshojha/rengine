@@ -19,6 +19,7 @@ from mcp.tools._scope import (
     scan_by_id,
 )
 from mcp.tools.base import Tool, ToolGroup, ToolInput
+from shared.definitions.features import Feature
 from shared.definitions.surface import SurfaceDimension
 from shared.enums.scan import (
     SCAN_LIVE_STATUSES,
@@ -109,6 +110,7 @@ class CancelScan(Tool):
     value_field = "scan"
     title = "Cancel a scan"
     capability = Capability.LAUNCH.value
+    feature = Feature.SCANS
     group = ToolGroup.ACT.value
     description = (
         "Stop a running scan. Stages in flight are aborted. Results written so far "
@@ -173,6 +175,7 @@ class PauseScan(Tool):
     value_field = "scan"
     title = "Pause a scan"
     capability = Capability.LAUNCH.value
+    feature = Feature.SCANS
     group = ToolGroup.ACT.value
     description = (
         "Pause a running scan. Stages in flight stop and run again from the start "
@@ -236,6 +239,7 @@ class ResumeScan(Tool):
     value_field = "scan"
     title = "Resume a scan"
     capability = Capability.LAUNCH.value
+    feature = Feature.SCANS
     group = ToolGroup.ACT.value
     description = (
         "Resume a paused scan. It restarts at its first unfinished stage. Stages "

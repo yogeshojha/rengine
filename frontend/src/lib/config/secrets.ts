@@ -50,6 +50,8 @@ export const DROP_REASON_LABELS: Record<string, string> = {
 	link_scheme: 'Link scheme, not a user'
 };
 
+export const VALUE_GROUPING = 'value';
+
 export const STATE_TABS: { key: string; label: string }[] = [
 	{ key: 'all', label: 'All' },
 	...STATE_ORDER.map((key) => ({ key, label: STATE_LABELS[key] }))

@@ -1,15 +1,17 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi_pagination.ext.sqlalchemy import apaginate
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import Access, OptionalProject
 from app.api.deps import CurrentUser
+from app.api.features import held_features
 from app.api.pagination import Page
 from app.core.database import get_session
+from shared.definitions.features import withheld_notifications
 from shared.models.notification import (
     Notification,
     NotificationRead,
@@ -26,7 +28,14 @@ router = APIRouter(
 )
 
 
-def _visible(query, user: User, projects: ProjectSet):
+async def _visible(
+    request: Request, session: AsyncSession, query, user: User, projects: ProjectSet
+):
+    hidden = withheld_notifications(await held_features(request, session, user))
+    if hidden:
+        query = query.where(
+            Notification.type.notin_(sorted(hidden, key=lambda kind: kind.value))
+        )
     return NotificationManager.receipt_join(
         NotificationManager.in_scope(query, projects), user.id
     )
@@ -43,13 +52,16 @@ def _read(row) -> NotificationRead:
 
 @router.get("/stats", response_model=NotificationStats)
 async def get_notification_stats(
+    request: Request,
     current_user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
     projects: OptionalProject,
 ):
     row = (
         await session.execute(
-            _visible(
+            await _visible(
+                request,
+                session,
                 select(
                     func.count(Notification.id),
                     func.count(Notification.id).filter(
@@ -66,12 +78,19 @@ async def get_notification_stats(
 
 @router.get("", response_model=Page[NotificationRead])
 async def list_notifications(
+    request: Request,
     current_user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
     projects: OptionalProject,
 ):
-    query = _visible(
-        select(Notification, NotificationReceipt.read_at), current_user, projects
+    query = (
+        await _visible(
+            request,
+            session,
+            select(Notification, NotificationReceipt.read_at),
+            current_user,
+            projects,
+        )
     ).order_by(Notification.created_at.desc())
     return await apaginate(
         session, query, unique=False, transformer=lambda rows: [_read(r) for r in rows]

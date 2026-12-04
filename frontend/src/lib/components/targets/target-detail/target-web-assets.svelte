@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import Search from '@lucide/svelte/icons/search';
+	import GrantedControl from '$lib/components/granted-control.svelte';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import SearchX from '@lucide/svelte/icons/search-x';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -186,12 +189,14 @@
 			sortDir={order === 'asc' ? 1 : -1}
 			onSort={setSort}
 		/>
-		<ExportMenu
-			dimension={SurfaceDimension.WEB_ASSETS}
-			projectId={projectsStore.activeProject?.id ?? ''}
-			{targetId}
-			filters={{}}
-		/>
+		{#if may(Feature.REPORTING)}
+			<ExportMenu
+				dimension={SurfaceDimension.WEB_ASSETS}
+				projectId={projectsStore.activeProject?.id ?? ''}
+				{targetId}
+				filters={{}}
+			/>
+		{/if}
 		<Button variant="outline" size="icon" aria-label="Refresh" onclick={retry}>
 			<RefreshCw class="size-4 {loading ? 'animate-spin' : ''}" />
 		</Button>
@@ -218,7 +223,11 @@
 		</EmptyState>
 	{:else if rows.length === 0}
 		<EmptyState class={EMPTY} icon={Globe} title="No web assets">
-			<Button size="sm" onclick={onScan}>Start scan</Button>
+			<GrantedControl feature={Feature.SCANS}>
+				{#snippet children({ denied, props })}
+					<Button {...props} size="sm" disabled={denied} onclick={onScan}>Start scan</Button>
+				{/snippet}
+			</GrantedControl>
 		</EmptyState>
 	{:else}
 		<ScrollArea orientation="horizontal">

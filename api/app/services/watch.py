@@ -80,7 +80,9 @@ from shared.services.asset_query import (
     compile_query,
     parse_query,
 )
+from shared.services.features import instance_mode
 from shared.services.project_access import EVERY_PROJECT, ProjectSet, scoped
+from shared.services.watch_sync import held_by_owner
 from shared.utils.datetime import utc_now
 from shared.utils.text import counted
 
@@ -948,6 +950,7 @@ class WatchService:
         stream = await self.stream_status()
         if access is EVERY_PROJECT:
             return stream
+        held = held_by_owner(await instance_mode(self.session))
         watches = (
             await self.session.execute(
                 scoped(
@@ -956,6 +959,7 @@ class WatchService:
                     .where(
                         ProgramWatch.status == WatchStatus.ACTIVE.value,
                         Project.is_active.is_(True),
+                        held,
                     ),
                     access,
                     ProgramWatch.project_id,

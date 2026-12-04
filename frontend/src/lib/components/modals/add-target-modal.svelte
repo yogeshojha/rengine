@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import CircleX from '@lucide/svelte/icons/circle-x';
 	import { Button } from '$lib/components/ui/button';
@@ -423,31 +425,35 @@
 				</div>
 			</ScrollArea>
 
-			<Separator />
+			{#if may(Feature.SCANS)}
+				<Separator />
 
-			<QuickScanFields
-				id="add-target-scan"
-				title="Scan after adding"
-				fallbackNote="The target is added without a scan."
-				bind:enabled={scanAfterAdd}
-				bind:selection
-				bind:contextId
-				bind:armed={scanArmed}
-				bind:pending={scanPending}
-				disabled={isSubmitting}
-			/>
+				<QuickScanFields
+					id="add-target-scan"
+					title="Scan after adding"
+					fallbackNote="The target is added without a scan."
+					bind:enabled={scanAfterAdd}
+					bind:selection
+					bind:contextId
+					bind:armed={scanArmed}
+					bind:pending={scanPending}
+					disabled={isSubmitting}
+				/>
+			{/if}
 
 			<div class="flex flex-wrap items-center justify-end gap-2 border-t bg-card px-6 py-4">
-				<Button
-					type="button"
-					variant="ghost"
-					class="mr-auto text-muted-foreground"
-					onclick={findByOrganization}
-					disabled={isSubmitting}
-				>
-					<OrgIcon class="size-4" />
-					Domains by organization
-				</Button>
+				{#if may(Feature.TOOLBOX)}
+					<Button
+						type="button"
+						variant="ghost"
+						class="mr-auto text-muted-foreground"
+						onclick={findByOrganization}
+						disabled={isSubmitting}
+					>
+						<OrgIcon class="size-4" />
+						Domains by organization
+					</Button>
+				{/if}
 				<Button
 					type="button"
 					variant="outline"

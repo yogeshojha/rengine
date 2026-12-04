@@ -133,8 +133,8 @@ export const PROGRAM_SORTS = [
 ] as const;
 
 /** Sorts offered to a viewer. */
-export function programSorts(isAdmin: boolean) {
-	return PROGRAM_SORTS.filter((s) => isAdmin || !('account' in s));
+export function programSorts(holdsAccount: boolean) {
+	return PROGRAM_SORTS.filter((s) => holdsAccount || !('account' in s));
 }
 
 export const DEFAULT_PROGRAM_SORT = PROGRAM_SORTS[0].value;

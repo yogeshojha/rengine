@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { toast } from 'svelte-sonner';
 	import { SvelteMap } from 'svelte/reactivity';
 	import * as Sheet from '$lib/components/ui/sheet';
@@ -180,7 +182,7 @@
 			{/if}
 		</ScrollArea>
 
-		{#if tab === LookalikeState.OPEN && shown.length > 1}
+		{#if tab === LookalikeState.OPEN && shown.length > 1 && may(Feature.TRIAGE)}
 			<Sheet.Footer class="flex-row justify-end gap-2 border-t px-5 py-3">
 				<LoadingButton
 					size="sm"

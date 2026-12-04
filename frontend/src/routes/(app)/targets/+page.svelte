@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may, mayAny } from '$lib/utilities/features';
 	import { plural } from '$lib/utilities/strings';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { untrack } from 'svelte';
@@ -28,13 +30,14 @@
 	import CountTabs from '$lib/components/count-tabs.svelte';
 	import FilterChips from '$lib/components/scans/results/table/filter-chips.svelte';
 	import Hint from '$lib/components/hint.svelte';
+	import GrantedControl from '$lib/components/granted-control.svelte';
 	import CompareSheet from '$lib/components/scans/history/compare-sheet.svelte';
 	import TargetsStrip from '$lib/components/targets/list/targets-strip.svelte';
 	import TargetRow from '$lib/components/targets/list/target-row.svelte';
 	import { RowCursor } from '$lib/components/scans/results/table/row-cursor.svelte';
 	import ShortcutsDialog, { type Shortcut } from '$lib/components/shortcuts-dialog.svelte';
 	import { TargetRuns } from '$lib/components/targets/list/target-runs.svelte';
-	import { FOLDED_INTO_TARGET, TCOL } from '$lib/components/targets/list/columns';
+	import { FOLDED_INTO_TARGET, TARGET_SELECTION, TCOL } from '$lib/components/targets/list/columns';
 	import {
 		TARGET_COLUMNS,
 		TARGET_COLUMN_LABELS,
@@ -385,10 +388,10 @@
 				if (focused) toggleExpand(focused.id);
 				break;
 			case 'x':
-				if (focused) handleTargetSelect(focused.id);
+				if (focused && mayAny(TARGET_SELECTION)) handleTargetSelect(focused.id);
 				break;
 			case 's':
-				if (focused) handleScan(focused);
+				if (focused && may(Feature.SCANS)) handleScan(focused);
 				break;
 			case 'Enter':
 				if (focused) goto(ROUTES.target(focused.id));
@@ -769,16 +772,40 @@
 				/>
 				<div class="ml-auto flex items-center gap-2 py-1.5 pr-2">
 					{#if targetsStore.hasFetched && rows.length > 0}
-						<Button variant="outline" size="sm" onclick={handleScanAll}>
-							<Play class="size-4" /> Scan {rows.length}
-						</Button>
+						<GrantedControl feature={Feature.SCANS}>
+							{#snippet children({ denied, props })}
+								<Button
+									{...props}
+									variant="outline"
+									size="sm"
+									disabled={denied}
+									onclick={handleScanAll}
+								>
+									<Play class="size-4" /> Scan {rows.length}
+								</Button>
+							{/snippet}
+						</GrantedControl>
 					{/if}
-					<Button variant="outline" size="sm" onclick={() => (showImportModal = true)}>
-						<Upload class="size-4" /> Import
-					</Button>
-					<Button size="sm" onclick={() => (showAddModal = true)}>
-						<Plus class="size-4" /> Add target
-					</Button>
+					<GrantedControl feature={Feature.TARGETS}>
+						{#snippet children({ denied, props })}
+							<Button
+								{...props}
+								variant="outline"
+								size="sm"
+								disabled={denied}
+								onclick={() => (showImportModal = true)}
+							>
+								<Upload class="size-4" /> Import
+							</Button>
+						{/snippet}
+					</GrantedControl>
+					<GrantedControl feature={Feature.TARGETS}>
+						{#snippet children({ denied, props })}
+							<Button {...props} size="sm" disabled={denied} onclick={() => (showAddModal = true)}>
+								<Plus class="size-4" /> Add target
+							</Button>
+						{/snippet}
+					</GrantedControl>
 				</div>
 			</div>
 
@@ -911,14 +938,16 @@
 					class="flex items-center gap-3 border-b bg-muted/20 px-4 py-2 text-2xs font-medium tracking-wide text-muted-foreground uppercase"
 					role="row"
 				>
-					<div role="columnheader" class={TCOL.select}>
-						<Checkbox
-							checked={selectAllChecked === true}
-							indeterminate={selectAllChecked === 'indeterminate'}
-							onCheckedChange={handleSelectAll}
-							aria-label="Select all targets on this page"
-						/>
-					</div>
+					{#if mayAny(TARGET_SELECTION)}
+						<div role="columnheader" class={TCOL.select}>
+							<Checkbox
+								checked={selectAllChecked === true}
+								indeterminate={selectAllChecked === 'indeterminate'}
+								onCheckedChange={handleSelectAll}
+								aria-label="Select all targets on this page"
+							/>
+						</div>
+					{/if}
 					{@render sortHead('Target', 'name', `${TCOL.target} flex`)}
 					{#if targetPrefs.fits('run')}<div role="columnheader" class={TCOL.run}>Last run</div>{/if}
 					{#if targetPrefs.fits('findings')}<div role="columnheader" class={TCOL.findings}>

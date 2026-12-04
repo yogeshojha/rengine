@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
+	import GrantedControl from '$lib/components/granted-control.svelte';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { Badge } from '$lib/components/ui/badge';
@@ -143,11 +146,17 @@
 				{tripwire.recent_fired.toLocaleString()}
 			</div>
 			<div class={TRIPWIRE_COL.enabled} role="cell">
-				<Switch
-					checked={tripwire.enabled}
-					onCheckedChange={(v) => onToggle(tripwire, v)}
-					aria-label={tripwire.enabled ? 'Pause tripwire' : 'Resume tripwire'}
-				/>
+				<GrantedControl feature={Feature.TRIPWIRES}>
+					{#snippet children({ denied, props })}
+						<Switch
+							{...props}
+							checked={tripwire.enabled}
+							disabled={denied}
+							onCheckedChange={(v) => onToggle(tripwire, v)}
+							aria-label={tripwire.enabled ? 'Pause tripwire' : 'Resume tripwire'}
+						/>
+					{/snippet}
+				</GrantedControl>
 			</div>
 			<div class={TRIPWIRE_COL.actions} role="cell">
 				<DropdownMenu.Root>
@@ -166,14 +175,16 @@
 					</DropdownMenu.Trigger>
 					<DropdownMenu.Content align="end">
 						<DropdownMenu.Item onSelect={() => onOpen(tripwire)}>History</DropdownMenu.Item>
-						<DropdownMenu.Item onSelect={() => onEdit(tripwire)}>Edit</DropdownMenu.Item>
-						<DropdownMenu.Item onSelect={() => onToggle(tripwire, !tripwire.enabled)}>
-							{tripwire.enabled ? 'Pause' : 'Resume'}
-						</DropdownMenu.Item>
-						<DropdownMenu.Separator />
-						<DropdownMenu.Item variant="destructive" onSelect={() => onDelete(tripwire)}>
-							Delete
-						</DropdownMenu.Item>
+						{#if may(Feature.TRIPWIRES)}
+							<DropdownMenu.Item onSelect={() => onEdit(tripwire)}>Edit</DropdownMenu.Item>
+							<DropdownMenu.Item onSelect={() => onToggle(tripwire, !tripwire.enabled)}>
+								{tripwire.enabled ? 'Pause' : 'Resume'}
+							</DropdownMenu.Item>
+							<DropdownMenu.Separator />
+							<DropdownMenu.Item variant="destructive" onSelect={() => onDelete(tripwire)}>
+								Delete
+							</DropdownMenu.Item>
+						{/if}
 					</DropdownMenu.Content>
 				</DropdownMenu.Root>
 			</div>

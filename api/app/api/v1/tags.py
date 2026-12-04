@@ -9,6 +9,8 @@ from sqlalchemy.orm import noload
 
 from app.api.access import Access, OptionalProjectSlug, owned, project_by_slug
 from app.api.deps import CurrentUser
+from app.api.features import TargetEditing
+from app.api.result_gates import Deletion
 from app.core.database import get_session
 from app.services.target_labels import (
     refuse_if_in_use,
@@ -55,6 +57,7 @@ async def create_tag(
     current_user: CurrentUser,
     access: Access,
     session: Annotated[AsyncSession, Depends(get_session)],
+    _granted: TargetEditing,
 ):
     project = await project_by_slug(session, access, tag_in.project_slug)
     normalized_name = tag_in.name.lower()
@@ -97,6 +100,7 @@ async def update_tag(
     _current_user: CurrentUser,
     access: Access,
     session: Annotated[AsyncSession, Depends(get_session)],
+    _granted: TargetEditing,
 ):
     tag = await owned(session, access, Tag, tag_id, "Tag", noload(Tag.targets))
     if tag_in.name is not None:
@@ -120,6 +124,7 @@ async def delete_tag(
     tag_id: uuid.UUID,
     _current_user: CurrentUser,
     access: Access,
+    _deletion: Deletion,
     session: Annotated[AsyncSession, Depends(get_session)],
 ):
     tag = await owned(session, access, Tag, tag_id, "Tag", noload(Tag.targets))

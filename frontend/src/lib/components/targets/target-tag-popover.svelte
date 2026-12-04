@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Check from '@lucide/svelte/icons/check';
 	import Tag from '@lucide/svelte/icons/tag';
@@ -175,120 +177,122 @@
 		{/if}
 	{/if}
 
-	<Popover.Root {open} onOpenChange={handleOpenChange}>
-		<Popover.Trigger>
-			{#snippet child({ props })}
-				{#if currentTags.length === 0}
-					<button
-						{...props}
-						class="inline-flex items-center gap-1 text-xs text-muted-foreground/60 hover:text-muted-foreground border border-dashed border-border/60 hover:border-border rounded-md px-2 py-0.5 transition-colors cursor-pointer"
-					>
-						<Plus class="h-3 w-3" />
-						Tag
-					</button>
-				{:else}
-					<button
-						{...props}
-						aria-label="Manage tags"
-						class="inline-flex items-center justify-center h-5 w-5 rounded-full text-muted-foreground/50 hover:text-muted-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
-					>
-						<Plus class="h-3 w-3" />
-					</button>
-				{/if}
-			{/snippet}
-		</Popover.Trigger>
-		<Popover.Content class="w-[240px] p-0" align="start">
-			{#if showColorPicker}
-				<div class="p-3 space-y-3">
-					<p class="text-sm font-medium truncate">
-						Color for "<span class="text-primary">{searchValue}</span>"
-					</p>
-					<ToggleGroup.Root
-						type="single"
-						size="sm"
-						spacing={2}
-						value={selectedColor}
-						onValueChange={(v) => v && (selectedColor = v)}
-						aria-label="Color"
-						class="flex-wrap gap-2"
-					>
-						{#each TAG_COLORS as color (color)}
-							<ToggleGroup.Item
-								value={color}
-								aria-label={color}
-								class="size-6 min-w-6 rounded-full border-2 border-transparent p-0 data-[state=on]:border-foreground"
-								style="background-color: {color}"
-							>
-								{#if selectedColor === color}
-									<Check class="size-3 text-primary-foreground" />
-								{/if}
-							</ToggleGroup.Item>
-						{/each}
-					</ToggleGroup.Root>
-					<div class="flex items-center gap-2 pt-1">
-						<Button variant="ghost" size="sm" onclick={handleCancelCreate} disabled={isUpdating}>
-							Cancel
-						</Button>
-						<LoadingButton
-							size="sm"
-							onclick={handleConfirmCreate}
-							loading={isUpdating}
-							loadingLabel="Creating"
+	{#if may(Feature.TARGETS)}
+		<Popover.Root {open} onOpenChange={handleOpenChange}>
+			<Popover.Trigger>
+				{#snippet child({ props })}
+					{#if currentTags.length === 0}
+						<button
+							{...props}
+							class="inline-flex items-center gap-1 text-xs text-muted-foreground/60 hover:text-muted-foreground border border-dashed border-border/60 hover:border-border rounded-md px-2 py-0.5 transition-colors cursor-pointer"
 						>
-							<span class="h-2.5 w-2.5 rounded-full" style="background-color: {selectedColor}"
-							></span>
-							Create & apply
-						</LoadingButton>
-					</div>
-				</div>
-			{:else}
-				<Command.Root shouldFilter={false}>
-					<Command.Input placeholder="Search or create tags" bind:value={searchValue} />
-					<Command.List class="max-h-80">
-						<Command.Empty>
-							{#if !showCreateOption}
-								<div class="flex flex-col items-center gap-1 py-2">
-									<Tag class="h-4 w-4 text-muted-foreground" />
-									<span class="text-sm text-muted-foreground">No tags</span>
-								</div>
-							{/if}
-						</Command.Empty>
-						<Command.Group>
-							{#each filteredTags as tag (tag.id)}
-								{@const isApplied = appliedIds.has(tag.id)}
-								<Command.Item
-									value={tag.id}
-									onSelect={() => toggleTag(tag)}
-									class="flex items-center gap-2"
-									disabled={isUpdating}
+							<Plus class="h-3 w-3" />
+							Tag
+						</button>
+					{:else}
+						<button
+							{...props}
+							aria-label="Manage tags"
+							class="inline-flex items-center justify-center h-5 w-5 rounded-full text-muted-foreground/50 hover:text-muted-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
+						>
+							<Plus class="h-3 w-3" />
+						</button>
+					{/if}
+				{/snippet}
+			</Popover.Trigger>
+			<Popover.Content class="w-[240px] p-0" align="start">
+				{#if showColorPicker}
+					<div class="p-3 space-y-3">
+						<p class="text-sm font-medium truncate">
+							Color for "<span class="text-primary">{searchValue}</span>"
+						</p>
+						<ToggleGroup.Root
+							type="single"
+							size="sm"
+							spacing={2}
+							value={selectedColor}
+							onValueChange={(v) => v && (selectedColor = v)}
+							aria-label="Color"
+							class="flex-wrap gap-2"
+						>
+							{#each TAG_COLORS as color (color)}
+								<ToggleGroup.Item
+									value={color}
+									aria-label={color}
+									class="size-6 min-w-6 rounded-full border-2 border-transparent p-0 data-[state=on]:border-foreground"
+									style="background-color: {color}"
 								>
-									<span
-										class="h-2.5 w-2.5 rounded-full shrink-0"
-										style="background-color: {tag.color}"
-									></span>
-									<span class="flex-1 truncate">{tag.name}</span>
-									{#if isApplied}
-										<Check class="h-4 w-4 text-primary shrink-0" />
+									{#if selectedColor === color}
+										<Check class="size-3 text-primary-foreground" />
 									{/if}
-								</Command.Item>
+								</ToggleGroup.Item>
 							{/each}
-						</Command.Group>
-
-						{#if showCreateOption}
+						</ToggleGroup.Root>
+						<div class="flex items-center gap-2 pt-1">
+							<Button variant="ghost" size="sm" onclick={handleCancelCreate} disabled={isUpdating}>
+								Cancel
+							</Button>
+							<LoadingButton
+								size="sm"
+								onclick={handleConfirmCreate}
+								loading={isUpdating}
+								loadingLabel="Creating"
+							>
+								<span class="h-2.5 w-2.5 rounded-full" style="background-color: {selectedColor}"
+								></span>
+								Create & apply
+							</LoadingButton>
+						</div>
+					</div>
+				{:else}
+					<Command.Root shouldFilter={false}>
+						<Command.Input placeholder="Search or create tags" bind:value={searchValue} />
+						<Command.List class="max-h-80">
+							<Command.Empty>
+								{#if !showCreateOption}
+									<div class="flex flex-col items-center gap-1 py-2">
+										<Tag class="h-4 w-4 text-muted-foreground" />
+										<span class="text-sm text-muted-foreground">No tags</span>
+									</div>
+								{/if}
+							</Command.Empty>
 							<Command.Group>
-								<Command.Item
-									value="__create__"
-									onSelect={handleStartCreate}
-									class="flex items-center gap-2 text-primary"
-								>
-									<Plus class="h-4 w-4" />
-									<span>Create "<span class="font-medium">{searchValue}</span>"</span>
-								</Command.Item>
+								{#each filteredTags as tag (tag.id)}
+									{@const isApplied = appliedIds.has(tag.id)}
+									<Command.Item
+										value={tag.id}
+										onSelect={() => toggleTag(tag)}
+										class="flex items-center gap-2"
+										disabled={isUpdating}
+									>
+										<span
+											class="h-2.5 w-2.5 rounded-full shrink-0"
+											style="background-color: {tag.color}"
+										></span>
+										<span class="flex-1 truncate">{tag.name}</span>
+										{#if isApplied}
+											<Check class="h-4 w-4 text-primary shrink-0" />
+										{/if}
+									</Command.Item>
+								{/each}
 							</Command.Group>
-						{/if}
-					</Command.List>
-				</Command.Root>
-			{/if}
-		</Popover.Content>
-	</Popover.Root>
+
+							{#if showCreateOption}
+								<Command.Group>
+									<Command.Item
+										value="__create__"
+										onSelect={handleStartCreate}
+										class="flex items-center gap-2 text-primary"
+									>
+										<Plus class="h-4 w-4" />
+										<span>Create "<span class="font-medium">{searchValue}</span>"</span>
+									</Command.Item>
+								</Command.Group>
+							{/if}
+						</Command.List>
+					</Command.Root>
+				{/if}
+			</Popover.Content>
+		</Popover.Root>
+	{/if}
 </div>

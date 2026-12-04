@@ -10,11 +10,12 @@ from sqlmodel import select
 from mcp import links
 from mcp.capabilities import Capability
 from mcp.context import ToolContext
-from mcp.errors import CapabilityError, ToolError
+from mcp.errors import CapabilityError, FeatureError, ToolError
 from mcp.phrasing import short_id
 from mcp.result import ToolResult
 from mcp.tools._scope import operator, parse_id, project_for
 from mcp.tools.base import Tool, ToolGroup, ToolInput
+from shared.definitions.features import Feature, not_granted
 from shared.enums.scan import INTENSITIES, Intensity
 from shared.models.target import Target
 from shared.utils.validation import normalize_target_value
@@ -54,6 +55,7 @@ class StartScan(Tool):
     value_field = "target"
     title = "Start a scan"
     capability = Capability.LAUNCH.value
+    feature = Feature.SCANS
     group = ToolGroup.ACT.value
     description = (
         "Start a scan against a target in this token's project. Sends traffic to the "
@@ -139,6 +141,12 @@ async def _target_of(ctx: ToolContext, value: str, project_id: uuid.UUID) -> dic
             f"Adding a target needs the {Capability.WRITE.value} capability."
         )
         raise CapabilityError(msg)
+    if not ctx.token.holds(Feature.TARGETS):
+        msg = (
+            f"{normal or value.strip()} is not a target in this project. "
+            f"{not_granted(Feature.TARGETS)}"
+        )
+        raise FeatureError(msg)
     ctx.check_target(None)
     return {"target_value": value.strip()}
 

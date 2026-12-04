@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows';
 	import Play from '@lucide/svelte/icons/play';
 	import Ban from '@lucide/svelte/icons/ban';
@@ -66,36 +68,40 @@
 		</Hint>
 	{/if}
 
-	<ScanTagPicker applied={tagsOnAll} partial={tagsOnSome} onToggle={onTag}>
-		{#snippet trigger(props)}
-			<Button {...props} variant="ghost" size="sm" class="font-medium">
-				<TagIcon class="h-3.5 w-3.5 text-muted-foreground" />
-				Tag
-			</Button>
-		{/snippet}
-	</ScanTagPicker>
+	{#if may(Feature.TARGETS)}
+		<ScanTagPicker applied={tagsOnAll} partial={tagsOnSome} onToggle={onTag}>
+			{#snippet trigger(props)}
+				<Button {...props} variant="ghost" size="sm" class="font-medium">
+					<TagIcon class="h-3.5 w-3.5 text-muted-foreground" />
+					Tag
+				</Button>
+			{/snippet}
+		</ScanTagPicker>
+	{/if}
 
-	{#if targetCount > 0}
+	{#if targetCount > 0 && may(Feature.SCANS)}
 		<Button variant="ghost" size="sm" class="font-medium" onclick={onRescan}>
 			<Play class="h-3.5 w-3.5 text-muted-foreground" />
 			Rescan {plural(targetCount, 'target')}
 		</Button>
 	{/if}
 
-	{#if liveCount > 0}
+	{#if liveCount > 0 && may(Feature.SCANS)}
 		<Button variant="ghost" size="sm" class="font-medium" onclick={onCancel}>
 			<Ban class="h-3.5 w-3.5 text-muted-foreground" />
 			Cancel {liveCount}
 		</Button>
 	{/if}
 
-	<Button
-		variant="ghost"
-		size="sm"
-		class="font-medium text-destructive hover:bg-destructive/10 hover:text-destructive"
-		onclick={onDelete}
-	>
-		<Trash2 class="h-3.5 w-3.5" />
-		Delete
-	</Button>
+	{#if may(Feature.DELETE)}
+		<Button
+			variant="ghost"
+			size="sm"
+			class="font-medium text-destructive hover:bg-destructive/10 hover:text-destructive"
+			onclick={onDelete}
+		>
+			<Trash2 class="h-3.5 w-3.5" />
+			Delete
+		</Button>
+	{/if}
 </SelectionActionBar>

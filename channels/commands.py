@@ -14,9 +14,11 @@ from shared.definitions.channels import (
     CHAT_GROUP_ORDER,
     COMMAND_GROUPS,
     COMMAND_PRESETS,
+    UNGATED_COMMANDS,
     ChatGroup,
     CommandSource,
 )
+from shared.definitions.features import Feature, not_granted
 from toolbox import registry as toolbox_registry
 
 
@@ -32,6 +34,8 @@ BUILTIN: dict[str, tuple[str, str]] = {
     "whoami": ("Who am I", "This chat's account, project and capabilities."),
     "unpair": ("Unpair", "Remove this chat's access."),
 }
+
+UNAVAILABLE = "/{command} is not available. {reason}"
 
 _ARRAY = "array"
 _INTEGER = "integer"
@@ -57,6 +61,7 @@ class CommandSpec:
     schema: dict = field(default_factory=dict)
     group: str = ChatGroup.CHAT.value
     takes_args: bool = True
+    features: tuple[str, ...] = ()
 
     @property
     def builtin(self) -> bool:
@@ -105,6 +110,30 @@ class CommandSpec:
                 }
             )
         return out
+
+
+def tool_features(feature: str | None) -> tuple[str, ...]:
+    return (feature,) if feature else ()
+
+
+def missing_feature(spec: CommandSpec, held: frozenset[str] | None) -> Feature | None:
+    """The first feature the account lacks for the command, or None."""
+    if held is None:
+        return None
+    needed = spec.features
+    if spec.name not in UNGATED_COMMANDS:
+        needed = (Feature.REMOTE_CONTROL.value, *needed)
+    return next((Feature(f) for f in needed if f not in held), None)
+
+
+def refusal(spec: CommandSpec, held: frozenset[str] | None) -> str | None:
+    """The reply to a command the account may not run, or None."""
+    missing = missing_feature(spec, held)
+    if missing is None:
+        return None
+    if missing is Feature.REMOTE_CONTROL:
+        return not_granted(missing)
+    return UNAVAILABLE.format(command=spec.name, reason=not_granted(missing))
 
 
 def normalise_name(raw: str) -> str:
@@ -156,6 +185,7 @@ def catalog() -> dict[str, CommandSpec]:
                 touches_target=spec.capability == Capability.LAUNCH.value,
                 value_field=spec.value_field,
                 schema=spec.schema,
+                features=tool_features(spec.feature),
             ),
         )
 
@@ -176,6 +206,7 @@ def catalog() -> dict[str, CommandSpec]:
                 touches_target=spec.touches_target,
                 value_field=spec.value_field,
                 schema=spec.tool_cls.schema(),
+                features=tuple(f.value for f in spec.features),
             ),
         )
 
@@ -198,6 +229,7 @@ def catalog() -> dict[str, CommandSpec]:
                 presets=dict(preset.args),
                 schema=base.schema,
                 takes_args=preset.takes_args,
+                features=tool_features(base.feature),
             ),
         )
 
@@ -230,11 +262,14 @@ def by_tool() -> dict[str, CommandSpec]:
     return out
 
 
-def by_group() -> list[tuple[str, list[CommandSpec]]]:
-    """Commands grouped in declared group and command order."""
+def by_group(
+    held: frozenset[str] | None = None,
+) -> list[tuple[str, list[CommandSpec]]]:
+    """Commands the account may run, grouped in declared group and command order."""
     grouped: dict[str, list[CommandSpec]] = {}
     for spec in catalog().values():
-        grouped.setdefault(spec.group, []).append(spec)
+        if missing_feature(spec, held) is None:
+            grouped.setdefault(spec.group, []).append(spec)
 
     def position(spec: CommandSpec) -> tuple[int, str]:
         listed = COMMAND_GROUPS.get(spec.group, ())

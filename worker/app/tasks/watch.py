@@ -17,7 +17,7 @@ from shared.definitions.watch import (
     WatchEventKind,
     WatchHostState,
 )
-from shared.enums.scan import SCAN_TERMINAL_STATUSES, Intensity
+from shared.enums.scan import SCAN_TERMINAL_STATUSES
 from shared.logging import get_logger
 from shared.models.bounty_program import BountyProgram
 from shared.models.scan import Scan
@@ -133,13 +133,9 @@ def _advance(
         return host.state
     host.next_check_at = None
     session.commit()
-    passive = watch.intensity == Intensity.PASSIVE.value
-    if watch.probe_on_resolve and not passive:
-        watch_sync.dispatch_probe(session, watch=watch, target=target, host=host)
-        return host.state
-    set_state(host, WatchHostState.QUIET.value, "passive only" if passive else None)
-    watch_sync.alert_without_probe(session, watch=watch, program=program, host=host)
-    return host.state
+    return watch_sync.probe_or_alert(
+        session, watch=watch, program=program, target=target, host=host
+    )
 
 
 def _prepare(session, watch: ProgramWatch, item, name: str, cert: dict):
@@ -256,9 +252,10 @@ def recheck(limit: int = RECHECK_BATCH) -> dict:
     advanced = 0
     settled = 0
     with get_sync_session() as session:
+        refused = watch_sync.mark_refused(session)
         active = {w.id: w for w in watch_sync.active_watches(session)}
         if not active:
-            return {"advanced": 0, "settled": 0}
+            return {"advanced": 0, "settled": 0, "refused": refused}
         due = (
             session.execute(
                 select(WatchHost)
@@ -282,7 +279,12 @@ def recheck(limit: int = RECHECK_BATCH) -> dict:
                 session,
                 [(active[h.watch_id], None, h) for h in due if h.watch_id in active],
             )
-            return {"advanced": 0, "settled": 0, "resolver": "down"}
+            return {
+                "advanced": 0,
+                "settled": 0,
+                "refused": refused,
+                "resolver": "down",
+            }
         for host in due:
             watch = active.get(host.watch_id)
             program = session.get(BountyProgram, watch.program_id) if watch else None
@@ -339,7 +341,7 @@ def recheck(limit: int = RECHECK_BATCH) -> dict:
             host.probed_at = now
         if orphans:
             session.commit()
-    return {"advanced": advanced, "settled": settled}
+    return {"advanced": advanced, "settled": settled, "refused": refused}
 
 
 @shared_task(name="app.tasks.watch.reconcile", max_retries=0)

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { RowCursor } from './table/row-cursor.svelte';
 	import ShortcutsDialog, { type Shortcut } from '$lib/components/shortcuts-dialog.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -1652,7 +1654,7 @@
 				onWordlist={(node) => copyWordlist(branchScope, node)}
 				onList={(node) => showInList(node.query)}
 				onVerify={projectWide ? undefined : verifyBranch}
-				onSend={proxies.length ? sendBranch : undefined}
+				onSend={proxies.length && may(Feature.BURP) ? sendBranch : undefined}
 				onFilter={applyDsl}
 				onShowRootOnly={() => (hideRootOnly = false)}
 			/>
@@ -1698,7 +1700,7 @@
 				onHost={pivotHost}
 				onExpandedChange={(n) => (expandedCount = n)}
 				onVerify={projectWide ? undefined : verifyBranch}
-				onSend={proxies.length ? sendBranch : undefined}
+				onSend={proxies.length && may(Feature.BURP) ? sendBranch : undefined}
 				checked={(id) => selection.has(id)}
 				onCheck={toggleCheck}
 				onSelectBranch={selectBranch}
@@ -1830,7 +1832,7 @@
 	onClear={() => selection.clear()}
 >
 	{#snippet actions()}
-		{#if proxies.length}
+		{#if proxies.length && may(Feature.BURP)}
 			<ProxySend
 				connectors={proxies}
 				{catalog}

@@ -19,6 +19,8 @@
 	import { targetsStore } from '$lib/stores/targets.svelte';
 	import { writeClipboard } from '$lib/utilities/clipboard';
 	import { ROUTES } from '$lib/config/routes';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { ADD_TARGETS_BATCH, SELECT_FILTER_AT, SELECT_ROW_PAGE } from '$lib/config/toolbox';
 	import type { Cell, ResultBlock } from '$lib/types/toolbox';
 
@@ -45,6 +47,7 @@
 	let adding = $state(false);
 
 	const project = $derived(projectsStore.activeProject);
+	const adds = $derived(may(Feature.TARGETS));
 	const entries = $derived<Entry[]>(
 		block.rows.map((cells, i) => ({
 			cells,
@@ -264,30 +267,32 @@
 				<Copy class="size-3.5" />
 				Copy
 			</Button>
-			{#if organization}
+			{#if organization && adds}
 				<label class="flex cursor-pointer items-center gap-1.5 px-2 text-xs">
 					<Checkbox bind:checked={group} aria-label="Group under {organization}" />
 					Group under <span class="max-w-40 truncate font-medium">{organization}</span>
 				</label>
 			{/if}
-			{#if project}
-				<LoadingButton size="sm" loading={adding} loadingLabel="Adding" onclick={add}>
-					<Plus class="size-3.5" />
-					Add {picked.size}
-					{noun(picked.size)}
-				</LoadingButton>
-			{:else}
-				<Hint text="No project selected">
-					{#snippet child(props)}
-						<span {...props} class="inline-flex">
-							<Button size="sm" disabled>
-								<Plus class="size-3.5" />
-								Add {picked.size}
-								{noun(picked.size)}
-							</Button>
-						</span>
-					{/snippet}
-				</Hint>
+			{#if adds}
+				{#if project}
+					<LoadingButton size="sm" loading={adding} loadingLabel="Adding" onclick={add}>
+						<Plus class="size-3.5" />
+						Add {picked.size}
+						{noun(picked.size)}
+					</LoadingButton>
+				{:else}
+					<Hint text="No project selected">
+						{#snippet child(props)}
+							<span {...props} class="inline-flex">
+								<Button size="sm" disabled>
+									<Plus class="size-3.5" />
+									Add {picked.size}
+									{noun(picked.size)}
+								</Button>
+							</span>
+						{/snippet}
+					</Hint>
+				{/if}
 			{/if}
 		</SelectionActionBar>
 	{/if}

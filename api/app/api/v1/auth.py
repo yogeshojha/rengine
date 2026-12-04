@@ -14,6 +14,7 @@ from app.api.deps import (
     security,
     user_for_payload,
 )
+from app.api.features import effective_list, held_features
 from app.config import settings
 from app.core.client_ip import client_id
 from app.core.database import get_session
@@ -314,12 +315,17 @@ async def logout(
 
 @router.get("/me", response_model=UserRead)
 async def get_current_user_info(
+    request: Request,
     current_user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
 ):
     held = await members_by_user(session, [current_user.id])
+    features = await held_features(request, session, current_user)
     return UserRead.model_validate(current_user).model_copy(
-        update={"project_ids": held.get(current_user.id, [])}
+        update={
+            "project_ids": held.get(current_user.id, []),
+            "effective_features": effective_list(features),
+        }
     )
 
 

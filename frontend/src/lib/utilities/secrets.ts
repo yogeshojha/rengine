@@ -1,4 +1,5 @@
 import type { CodeLang } from './code-highlight';
+import { VALUE_GROUPING } from '$lib/config/secrets';
 
 const HTML_HINT = /<\/?[a-z][\s\S]*>/i;
 const JSON_HINT = /^\s*[[{]/;
@@ -33,4 +34,18 @@ export const META_LABELS: Record<string, string> = {
 
 export function metaLabel(key: string): string {
 	return META_LABELS[key] ?? key;
+}
+
+/** The group dimensions offered, without the value grouping when values are masked. */
+export function secretGroupings<T extends { key: string }>(
+	dimensions: readonly T[],
+	holdsValues: boolean
+): T[] {
+	return holdsValues ? [...dimensions] : dimensions.filter((d) => d.key !== VALUE_GROUPING);
+}
+
+/** The grouping a URL names, or none for the value grouping when values are masked. */
+export function secretGroupFrom(key: string | null, holdsValues: boolean): string {
+	if (!key || (!holdsValues && key === VALUE_GROUPING)) return '';
+	return key;
 }

@@ -13,6 +13,8 @@
 	import { writeClipboard } from '$lib/utilities/clipboard';
 	import { SURFACE, type SurfaceDimension } from '$lib/config/surface';
 	import type { SurfaceDeleteResult } from '$lib/types/surface';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 
 	interface CopyOption {
 		label: string;
@@ -172,24 +174,28 @@
 		</DropdownMenu.Root>
 	{/if}
 
-	<ExportMenu
-		{dimension}
-		{projectId}
-		{scanId}
-		filters={exportFilters}
-		ids={(exportIds ?? ids)()}
-		compact
-	/>
+	{#if may(Feature.REPORTING)}
+		<ExportMenu
+			{dimension}
+			{projectId}
+			{scanId}
+			filters={exportFilters}
+			ids={(exportIds ?? ids)()}
+			compact
+		/>
+	{/if}
 
-	<Button
-		variant="ghost"
-		size="sm"
-		class="text-destructive hover:bg-destructive/10 hover:text-destructive"
-		onclick={openConfirm}
-	>
-		<Trash2 class="h-3.5 w-3.5" />
-		Delete
-	</Button>
+	{#if may(Feature.DELETE)}
+		<Button
+			variant="ghost"
+			size="sm"
+			class="text-destructive hover:bg-destructive/10 hover:text-destructive"
+			onclick={openConfirm}
+		>
+			<Trash2 class="h-3.5 w-3.5" />
+			Delete
+		</Button>
+	{/if}
 </SelectionActionBar>
 
 <ConfirmDialog

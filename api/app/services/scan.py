@@ -563,7 +563,7 @@ class ScanService:
             data, project_id, created_by, reused_context=reused_context
         )
         if data.new_checks is not None:
-            target.new_checks = data.new_checks
+            target.follow_new_checks(data.new_checks, created_by)
         logger.info(
             "Creating scan for target=%s engine=%s header_names=%s",
             target.id,
@@ -610,7 +610,7 @@ class ScanService:
         targets = await self._batch_targets(data, project_id, created_by)
         if data.new_checks is not None:
             for target in targets:
-                target.new_checks = data.new_checks
+                target.follow_new_checks(data.new_checks, created_by)
 
         stored = await target_seeds.load_async(
             self.session, [target.id for target in targets]

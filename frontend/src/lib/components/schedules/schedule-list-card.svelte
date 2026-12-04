@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Checkbox } from '$lib/components/ui/checkbox';
 	import { Button } from '$lib/components/ui/button';
@@ -81,42 +83,48 @@
 				{SCHEDULE_STATUS_LABELS[schedule.status]}
 			</Badge>
 		</div>
-		<DropdownMenu.Root>
-			<DropdownMenu.Trigger>
-				{#snippet child({ props })}
-					<Button
-						{...props}
-						variant="ghost"
-						size="icon"
-						class="h-7 w-7 shrink-0"
-						aria-label="Actions for {schedule.name}"
-					>
-						<Ellipsis class="h-4 w-4" />
-					</Button>
-				{/snippet}
-			</DropdownMenu.Trigger>
-			<DropdownMenu.Content align="end" class="w-44">
-				<DropdownMenu.Item onclick={() => onRunNow?.()} class="gap-2">
-					<Radar class="h-4 w-4" /> Run now
-				</DropdownMenu.Item>
-				<DropdownMenu.Item onclick={() => onEdit?.()} class="gap-2">
-					<Pencil class="h-4 w-4" /> Edit
-				</DropdownMenu.Item>
-				{#if !isCompleted}
-					<DropdownMenu.Item onclick={() => onTogglePause?.()} class="gap-2">
-						{#if isPaused}
-							<Play class="h-4 w-4" /> Resume
-						{:else}
-							<Pause class="h-4 w-4" /> Pause
+		{#if may(Feature.SCANS) || may(Feature.SCAN_SETUP)}
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon"
+							class="h-7 w-7 shrink-0"
+							aria-label="Actions for {schedule.name}"
+						>
+							<Ellipsis class="h-4 w-4" />
+						</Button>
+					{/snippet}
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content align="end" class="w-44">
+					{#if may(Feature.SCANS)}
+						<DropdownMenu.Item onclick={() => onRunNow?.()} class="gap-2">
+							<Radar class="h-4 w-4" /> Run now
+						</DropdownMenu.Item>
+					{/if}
+					{#if may(Feature.SCAN_SETUP)}
+						<DropdownMenu.Item onclick={() => onEdit?.()} class="gap-2">
+							<Pencil class="h-4 w-4" /> Edit
+						</DropdownMenu.Item>
+						{#if !isCompleted}
+							<DropdownMenu.Item onclick={() => onTogglePause?.()} class="gap-2">
+								{#if isPaused}
+									<Play class="h-4 w-4" /> Resume
+								{:else}
+									<Pause class="h-4 w-4" /> Pause
+								{/if}
+							</DropdownMenu.Item>
 						{/if}
-					</DropdownMenu.Item>
-				{/if}
-				<DropdownMenu.Separator />
-				<DropdownMenu.Item variant="destructive" onclick={() => onDelete?.()}>
-					<Trash2 class="h-4 w-4" /> Delete
-				</DropdownMenu.Item>
-			</DropdownMenu.Content>
-		</DropdownMenu.Root>
+						<DropdownMenu.Separator />
+						<DropdownMenu.Item variant="destructive" onclick={() => onDelete?.()}>
+							<Trash2 class="h-4 w-4" /> Delete
+						</DropdownMenu.Item>
+					{/if}
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
+		{/if}
 	</div>
 
 	<div class="mb-3 flex items-center gap-1.5 text-xs text-muted-foreground">

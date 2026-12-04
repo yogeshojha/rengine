@@ -40,6 +40,12 @@ class CapabilityError(McpError):
     code = FORBIDDEN
 
 
+class FeatureError(McpError):
+    """The account behind the token is not granted the feature."""
+
+    code = FORBIDDEN
+
+
 class ScopeError(McpError):
     """The token is valid but the resource is outside its project."""
 

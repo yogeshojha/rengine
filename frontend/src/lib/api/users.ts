@@ -1,3 +1,4 @@
+import type { Feature } from '$lib/config/features';
 import { api } from './client';
 
 export interface UserSummary {
@@ -13,6 +14,8 @@ export interface UserAccount {
 	is_superuser: boolean;
 	can_create_projects: boolean;
 	project_ids: string[];
+	features: string[];
+	effective_features: string[];
 	totp_enabled: boolean;
 	created_at: string;
 }
@@ -24,12 +27,14 @@ export interface UserAccountCreate {
 	is_superuser: boolean;
 	can_create_projects: boolean;
 	project_ids: string[];
+	features?: Feature[];
 }
 
 export interface UserAccountUpdate {
 	is_active?: boolean;
 	is_superuser?: boolean;
 	can_create_projects?: boolean;
+	features?: Feature[];
 }
 
 const cache = new Map<string, Promise<UserSummary>>();

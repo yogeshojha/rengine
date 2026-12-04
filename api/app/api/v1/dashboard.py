@@ -1,21 +1,22 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import Access, ProjectId
-from app.api.capability import require_capability
+from app.api.capability import BountyHub, require_capability
 from app.api.deps import CurrentUser
+from app.api.features import held_features
 from app.api.scope import TargetFilterDep
 from app.core.database import get_session
 from app.services.dashboard_activity import DashboardActivityService
 from app.services.dashboard_overview import DashboardOverviewService
 from app.services.dashboard_surface_risk import SurfaceRiskService
 from app.services.dashboard_window import DashboardWindowService
-from app.services.instance_settings import InstanceSettingsService
 from app.services.readiness import ReadinessService
 from app.services.target_scope import resolve_targets
 from shared.definitions.dashboard import DEFAULT_WINDOW
+from shared.definitions.features import Feature
 from shared.definitions.mode_features import CAP_BOUNTY_PROGRAMS
 from shared.models.dashboard import (
     DashboardActivity,
@@ -93,15 +94,14 @@ async def dashboard_readiness(
 
 @router.get("/activity", response_model=DashboardActivity)
 async def dashboard_activity(
-    _current_user: CurrentUser,
+    request: Request,
+    current_user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
     spec: TargetFilterDep,
     project_id: ProjectId,
     window: Annotated[str, Query(description="Change window")] = DEFAULT_WINDOW,
 ):
-    programs = await InstanceSettingsService(session).has_capability(
-        CAP_BOUNTY_PROGRAMS
-    )
+    programs = Feature.BOUNTY_HUB in await held_features(request, session, current_user)
     targets = await resolve_targets(session, project_id, spec)
     return await DashboardActivityService(session).activity(
         project_id, window, programs=programs, targets=targets
@@ -114,6 +114,7 @@ async def dashboard_programs(
     access: Access,
     session: Annotated[AsyncSession, Depends(get_session)],
     project_id: ProjectId,
+    _bounty_hub: BountyHub,
     window: Annotated[str, Query(description="Change window")] = DEFAULT_WINDOW,
 ):
     await require_capability(session, CAP_BOUNTY_PROGRAMS)

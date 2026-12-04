@@ -9,10 +9,12 @@ from fastapi import FastAPI
 
 from app.api.access import get_access
 from app.api.deps import get_current_active_user
+from app.api.features import FeatureGate
 from app.api.v1 import bounty_programs
 from app.core.database import get_session
 from shared.models.watch import WatchHostCounts
 from shared.services.project_access import EVERY_PROJECT
+from tests.api.route_table import calls, routes
 
 pytestmark = pytest.mark.api
 
@@ -43,6 +45,11 @@ def _client(watches: _Watches) -> httpx.AsyncClient:
     app.dependency_overrides[get_session] = lambda: None
     app.dependency_overrides[get_access] = lambda: EVERY_PROJECT
     app.dependency_overrides[bounty_programs.get_watches] = lambda: watches
+    for route in routes(app):
+        dependant = getattr(route, "dependant", None)
+        for call in calls(dependant) if dependant else ():
+            if isinstance(call, FeatureGate):
+                app.dependency_overrides[call] = lambda: None
     return httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     )

@@ -16,11 +16,13 @@ from channels.service import ChannelConfigError, ChannelService
 from mcp import telemetry
 from mcp.models import McpCeiling
 from shared.definitions.channels import ChannelKind, ChatState
+from shared.definitions.features import DEFAULT_FEATURES, Feature, stored
 from shared.enums.api_key import APIProvider
 from shared.models.api_key import APIKey
 from shared.utils.crypto import encrypt_secret
 
 CHANNEL = ChannelKind.TELEGRAM.value
+REMOTE_CONTROL = (*DEFAULT_FEATURES, Feature.REMOTE_CONTROL)
 
 
 @pytest.fixture
@@ -96,7 +98,7 @@ async def test_approve_refuses_an_unknown_account_or_project(estate, quiet):
 
 async def test_approve_refuses_a_project_the_account_does_not_open(estate, quiet):
     other = await estate.sibling()
-    user = await estate.member()
+    user = await estate.member(features=REMOTE_CONTROL)
     service = ChannelService(estate.session, CHANNEL)
     with pytest.raises(ChannelConfigError, match="project"):
         await service.approve(
@@ -113,6 +115,33 @@ async def test_approve_refuses_a_project_the_account_does_not_open(estate, quiet
         await service.update_chat(
             chat.id, ChannelChatUpdate(project_id=other.project_id)
         )
+
+
+async def test_approve_refuses_an_account_without_remote_control(estate, quiet):
+    user = await estate.member()
+    service = ChannelService(estate.session, CHANNEL)
+    with pytest.raises(ChannelConfigError) as refused:
+        await service.approve(
+            "H7K2-Q9XZ",
+            PairingApprove(user_id=user.id, project_id=estate.project_id),
+            estate.user_id,
+        )
+    assert str(refused.value) == f"Remote control is not granted to {user.username}."
+    assert await service.chats() == []
+
+
+async def test_a_chat_reads_whether_its_account_holds_remote_control(estate, quiet):
+    user = await estate.member(features=REMOTE_CONTROL)
+    service = ChannelService(estate.session, CHANNEL)
+    chat = await service.approve(
+        "H7K2-Q9XZ",
+        PairingApprove(user_id=user.id, project_id=estate.project_id),
+        estate.user_id,
+    )
+    assert chat.remote_control is True
+    user.features = stored(DEFAULT_FEATURES)
+    await estate.session.flush()
+    assert [row.remote_control for row in await service.chats()] == [False]
 
 
 async def test_lowering_the_ceiling_narrows_every_chat(estate, quiet):
@@ -137,6 +166,13 @@ async def test_lowering_the_ceiling_narrows_every_chat(estate, quiet):
     )
     rows = await service.chats()
     assert rows[0].capabilities == ["read", "plan"]
+
+
+def test_the_command_catalog_names_each_command_feature():
+    rows = {row.name: row for row in ChannelService.commands()}
+    assert rows["scan"].features == [Feature.SCANS.value]
+    assert rows["http"].features == [Feature.TOOLBOX.value, Feature.SCANS.value]
+    assert rows["help"].features == []
 
 
 async def test_revoke_and_delete(estate, quiet):

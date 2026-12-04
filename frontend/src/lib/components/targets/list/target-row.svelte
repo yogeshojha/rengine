@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may, mayAny } from '$lib/utilities/features';
 	import { REVEAL_SM, rowPadding, rowTone } from '$lib/components/scans/results/table/columns';
 	import { goto } from '$app/navigation';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
@@ -43,7 +45,7 @@
 	import { formatDateTime, relativeTime } from '$lib/utilities/dates';
 	import { isOpenStatus } from '$lib/utilities/scan-status';
 	import { stopProp } from '$lib/utilities';
-	import { TCOL, TNARROW } from './columns';
+	import { TARGET_SELECTION, TCOL, TNARROW } from './columns';
 	import { targetPrefs } from './prefs.svelte';
 
 	interface Props {
@@ -108,6 +110,9 @@
 	}: Props = $props();
 
 	let compact = $derived(targetPrefs.density === 'compact');
+	const scans = $derived(may(Feature.SCANS));
+	const edits = $derived(may(Feature.TARGETS));
+	const selectable = $derived(mayAny(TARGET_SELECTION));
 	let open = $derived(run ? isOpenStatus(run.status) : false);
 	let findingsScan = $derived(run?.findings?.scan_id ?? run?.id ?? '');
 	let findingsLive = $derived(open && findingsScan === run?.id);
@@ -151,14 +156,16 @@
 		onclick={onToggle}
 	>
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
-		<div role="cell" class="{TCOL.select} h-6" onclick={stopProp}>
-			<Checkbox
-				checked={selected}
-				onCheckedChange={onSelect}
-				aria-label="Select {target.target_value}"
-				class="transition-opacity {selected ? '' : REVEAL_SM}"
-			/>
-		</div>
+		{#if selectable}
+			<div role="cell" class="{TCOL.select} h-6" onclick={stopProp}>
+				<Checkbox
+					checked={selected}
+					onCheckedChange={onSelect}
+					aria-label="Select {target.target_value}"
+					class="transition-opacity {selected ? '' : REVEAL_SM}"
+				/>
+			</div>
+		{/if}
 
 		<div role="cell" class="{TCOL.target} flex items-start gap-3">
 			<div class="min-w-0 flex-1">
@@ -360,24 +367,30 @@
 
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<div role="cell" class="{TCOL.actions} items-center gap-0.5" onclick={stopProp}>
-			<Hint text={scanning ? 'Scanning' : 'Scan'}>
-				{#snippet child(props)}
-					<Button
-						{...props}
-						variant="ghost"
-						size="icon"
-						class="size-7"
-						aria-label="Scan {target.target_value}"
-						onclick={onScan}
-					>
-						{#if scanning}
-							<Spinner class="size-4 text-info" />
-						{:else}
-							<Play class="size-4" />
-						{/if}
-					</Button>
-				{/snippet}
-			</Hint>
+			{#if scans}
+				<Hint text={scanning ? 'Scanning' : 'Scan'}>
+					{#snippet child(props)}
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon"
+							class="size-7"
+							aria-label="Scan {target.target_value}"
+							onclick={onScan}
+						>
+							{#if scanning}
+								<Spinner class="size-4 text-info" />
+							{:else}
+								<Play class="size-4" />
+							{/if}
+						</Button>
+					{/snippet}
+				</Hint>
+			{:else if scanning}
+				<span class="flex size-7 items-center justify-center" aria-label="Scanning">
+					<Spinner class="size-4 text-info" />
+				</span>
+			{/if}
 			<Button
 				variant="ghost"
 				size="icon"
@@ -410,22 +423,30 @@
 						</DropdownMenu.Item>
 					{/if}
 					<DropdownMenu.Separator />
-					<DropdownMenu.Item onSelect={onScan}><Play /> Scan</DropdownMenu.Item>
-					<DropdownMenu.Item onSelect={onSchedule}
-						><CalendarClock /> Schedule scan</DropdownMenu.Item
-					>
+					{#if scans}
+						<DropdownMenu.Item onSelect={onScan}><Play /> Scan</DropdownMenu.Item>
+					{/if}
+					{#if may(Feature.SCAN_SETUP)}
+						<DropdownMenu.Item onSelect={onSchedule}
+							><CalendarClock /> Schedule scan</DropdownMenu.Item
+						>
+					{/if}
 					<DropdownMenu.Item onSelect={onHistory}><History /> Scan history</DropdownMenu.Item>
-					<DropdownMenu.Item onSelect={startRename}><Pencil /> Rename</DropdownMenu.Item>
-					<DropdownMenu.Separator />
-					{#each ENRICHMENT_KINDS.filter((e) => e.applies(target.target_type)) as e (e.kind)}
-						<DropdownMenu.Item onSelect={() => onReEnrich(e.kind)}>
-							<RefreshCw /> Re-run {e.label}
+					{#if edits}
+						<DropdownMenu.Item onSelect={startRename}><Pencil /> Rename</DropdownMenu.Item>
+						<DropdownMenu.Separator />
+						{#each ENRICHMENT_KINDS.filter((e) => e.applies(target.target_type)) as e (e.kind)}
+							<DropdownMenu.Item onSelect={() => onReEnrich(e.kind)}>
+								<RefreshCw /> Re-run {e.label}
+							</DropdownMenu.Item>
+						{/each}
+					{/if}
+					{#if may(Feature.DELETE)}
+						<DropdownMenu.Separator />
+						<DropdownMenu.Item variant="destructive" onSelect={onDelete}>
+							<Trash2 /> Delete target
 						</DropdownMenu.Item>
-					{/each}
-					<DropdownMenu.Separator />
-					<DropdownMenu.Item variant="destructive" onSelect={onDelete}>
-						<Trash2 /> Delete target
-					</DropdownMenu.Item>
+					{/if}
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>
 		</div>
@@ -460,10 +481,12 @@
 							</Button>
 						{/if}
 					{/if}
-					<Button size="sm" variant="outline" class="h-8 gap-1.5" onclick={onScan}>
-						<Play class="size-3.5" />
-						{run ? 'Run again' : 'Scan'}
-					</Button>
+					{#if scans}
+						<Button size="sm" variant="outline" class="h-8 gap-1.5" onclick={onScan}>
+							<Play class="size-3.5" />
+							{run ? 'Run again' : 'Scan'}
+						</Button>
+					{/if}
 					<Button size="sm" variant="ghost" class="h-8 gap-1.5" onclick={onHistory}>
 						<History class="size-3.5" /> Scan history
 					</Button>

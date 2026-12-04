@@ -3,6 +3,8 @@
 </script>
 
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { browser } from '$app/environment';
@@ -506,7 +508,7 @@
 					>
 					<Table.Cell class="px-2 py-1.5 align-top">
 						<span class="flex h-7 items-center justify-end gap-0.5">
-							{#if !connector.paused}
+							{#if !connector.paused && may(Feature.BURP)}
 								<Hint text={sendLabel}>
 									{#snippet child(props)}
 										<Button
@@ -571,18 +573,20 @@
 {/if}
 
 <SelectionActionBar selectedCount={picked.size} noun="request" onClear={() => picked.clear()}>
-	<LoadingButton
-		loading={scanning}
-		variant="ghost"
-		size="sm"
-		class="font-medium"
-		loadingLabel="Starting"
-		onclick={() => (confirming = { action: 'scan', ids: [...picked] })}
-	>
-		<RadarIcon class="h-3.5 w-3.5 text-muted-foreground" />
-		Scan {picked.size}
-	</LoadingButton>
-	{#if !connector.paused}
+	{#if may(Feature.SCANS)}
+		<LoadingButton
+			loading={scanning}
+			variant="ghost"
+			size="sm"
+			class="font-medium"
+			loadingLabel="Starting"
+			onclick={() => (confirming = { action: 'scan', ids: [...picked] })}
+		>
+			<RadarIcon class="h-3.5 w-3.5 text-muted-foreground" />
+			Scan {picked.size}
+		</LoadingButton>
+	{/if}
+	{#if !connector.paused && may(Feature.BURP)}
 		<ProxySend
 			connectors={[connector]}
 			catalog={connectors.catalog}
@@ -595,16 +599,18 @@
 		<CopyIcon class="h-3.5 w-3.5 text-muted-foreground" />
 		Copy URLs
 	</Button>
-	<Button
-		variant="ghost"
-		size="sm"
-		class="font-medium"
-		disabled={acting}
-		onclick={() => (confirming = { action: 'ignore', ids: [...picked] })}
-	>
-		<EyeOffIcon class="h-3.5 w-3.5 text-muted-foreground" />
-		Ignore
-	</Button>
+	{#if may(Feature.TRIAGE)}
+		<Button
+			variant="ghost"
+			size="sm"
+			class="font-medium"
+			disabled={acting}
+			onclick={() => (confirming = { action: 'ignore', ids: [...picked] })}
+		>
+			<EyeOffIcon class="h-3.5 w-3.5 text-muted-foreground" />
+			Ignore
+		</Button>
+	{/if}
 </SelectionActionBar>
 
 <RequestDialog

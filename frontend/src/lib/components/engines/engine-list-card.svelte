@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import * as Card from '$lib/components/ui/card';
 	import { Badge, type BadgeVariant } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
@@ -24,7 +26,7 @@
 		engine: ScanEngine;
 		stages: StageCatalogEntry[];
 		isSelected?: boolean;
-		onSelect: () => void;
+		onSelect?: () => void;
 		onEdit: () => void;
 		onRun: () => void;
 		onDuplicate: () => void;
@@ -95,14 +97,14 @@
 		</div>
 
 		<div class="relative z-10 -mt-1 -mr-2 flex items-center">
-			{#if !engine.builtin}
+			{#if !engine.builtin && onSelect}
 				<div
 					class="flex size-7 items-center justify-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 data-[on=true]:opacity-100 [@media(hover:none)]:opacity-100"
 					data-on={isSelected}
 				>
 					<Checkbox
 						checked={isSelected}
-						onCheckedChange={() => onSelect()}
+						onCheckedChange={() => onSelect?.()}
 						aria-label="Select {engine.name}"
 					/>
 				</div>
@@ -122,15 +124,17 @@
 					{/snippet}
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content align="end" class="w-44">
-					<DropdownMenu.Item onclick={() => onDuplicate()}>
-						<Copy size={13} />
-						Duplicate
-					</DropdownMenu.Item>
+					{#if may(Feature.SCAN_SETUP)}
+						<DropdownMenu.Item onclick={() => onDuplicate()}>
+							<Copy size={13} />
+							Duplicate
+						</DropdownMenu.Item>
+					{/if}
 					<DropdownMenu.Item onclick={() => onExport()}>
 						<Download size={13} />
 						Export YAML
 					</DropdownMenu.Item>
-					{#if !engine.builtin}
+					{#if !engine.builtin && may(Feature.SCAN_SETUP)}
 						<DropdownMenu.Separator />
 						<DropdownMenu.Item variant="destructive" onclick={() => onDelete()}>
 							<Trash2 size={13} />

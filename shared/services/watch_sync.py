@@ -7,11 +7,20 @@ import uuid
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Row, func, select, update
+from sqlalchemy import Row, cast, exists, false, func, not_, or_, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 
 from shared.definitions.activity import WATCH_ADDED, targets_added
+from shared.definitions.features import (
+    ACCOUNT_INACTIVE,
+    ACCOUNT_MISSING,
+    Feature,
+    not_granted,
+    offered,
+    sentence,
+)
 from shared.definitions.mode_features import CAP_PROGRAM_WATCHES, has_capability
 from shared.definitions.notifications import WatchAlert, watch_alert
 from shared.definitions.rescan import ASSET_SEED_STAGE, SeedKind
@@ -51,8 +60,9 @@ from shared.models.scan_engine import ScanEngine
 from shared.models.scan_schedule import ScanSchedule
 from shared.models.subdomain import Subdomain
 from shared.models.target import Target, TargetOrganization
+from shared.models.user import User
 from shared.models.watch import ProgramWatch, WatchEvent, WatchHost
-from shared.services import proxy_sync
+from shared.services import features, proxy_sync
 from shared.services.asset_query import (
     QueryContext,
     QueryScope,
@@ -87,6 +97,14 @@ _RETRY_LADDER = ((1, 10), (6, 30), (24, 60))
 _RETRY_LATE_MINUTES = 180
 _MAX_TECH = 12
 _ANSWERED = range(200, 400)
+WATCH_OWNER = "the watch owner"
+_OWNER_REFUSALS = frozenset(
+    {
+        not_granted(Feature.BOUNTY_HUB, WATCH_OWNER),
+        sentence(ACCOUNT_INACTIVE, WATCH_OWNER),
+        sentence(ACCOUNT_MISSING, WATCH_OWNER),
+    }
+)
 
 
 # ---------- lookups ----------
@@ -102,19 +120,109 @@ def watches_enabled(session: Session) -> bool:
     return has_capability(mode, CAP_PROGRAM_WATCHES)
 
 
-def active_watches(session: Session) -> list[ProgramWatch]:
-    """Active watches in active projects, none outside bug bounty mode."""
-    if not watches_enabled(session):
-        return []
+def held_by_owner(mode: str | None):
+    """Watches whose owner is active and holds Bounty Hub under the mode."""
+    if not any(spec.key == Feature.BOUNTY_HUB for spec in offered(mode)):
+        return false()
+    return exists(
+        select(1).where(
+            User.id == ProgramWatch.created_by,
+            User.is_active.is_(True),
+            or_(
+                User.is_superuser.is_(True),
+                cast(User.features, JSONB).has_key(Feature.BOUNTY_HUB.value),
+            ),
+        )
+    )
+
+
+def _running(session: Session, clause) -> list[ProgramWatch]:
     stmt = (
         select(ProgramWatch)
         .join(Project, Project.id == ProgramWatch.project_id)
         .where(
             ProgramWatch.status == WatchStatus.ACTIVE.value,
             Project.is_active.is_(True),
+            clause,
         )
     )
     return list(session.execute(stmt).scalars().all())
+
+
+def _watch_mode(session: Session) -> tuple[bool, str | None]:
+    mode = features.instance_mode_sync(session)
+    return has_capability(mode, CAP_PROGRAM_WATCHES), mode
+
+
+def active_watches(session: Session) -> list[ProgramWatch]:
+    """Active watches in active projects held by an owner with Bounty Hub."""
+    enabled, mode = _watch_mode(session)
+    if not enabled:
+        return []
+    return _running(session, held_by_owner(mode))
+
+
+def _partition(
+    session: Session,
+) -> tuple[list[ProgramWatch], list[tuple[ProgramWatch, str]]]:
+    """Active watches whose owner holds Bounty Hub, and the rest with the reason."""
+    enabled, mode = _watch_mode(session)
+    if not enabled:
+        return [], []
+    clause = held_by_owner(mode)
+    reasons: dict[uuid.UUID, str] = {}
+    refused: list[tuple[ProgramWatch, str]] = []
+    for watch in _running(session, not_(clause)):
+        owner = watch.created_by
+        if owner not in reasons:
+            reasons[owner] = features.refusal(
+                session.get(User, owner), Feature.BOUNTY_HUB, mode, WATCH_OWNER
+            ) or not_granted(Feature.BOUNTY_HUB, WATCH_OWNER)
+        refused.append((watch, reasons[owner]))
+    return _running(session, clause), refused
+
+
+def mark_refused(session: Session) -> int:
+    """Record the owner refusal on each refused watch and clear it from the rest."""
+    held, refused = _partition(session)
+    moved = 0
+    for watch, reason in refused:
+        if watch.last_error != reason:
+            watch.last_error = reason
+            moved += 1
+    for watch in held:
+        if watch.last_error in _OWNER_REFUSALS:
+            watch.last_error = None
+            moved += 1
+    if moved:
+        session.commit()
+    return moved
+
+
+def probe_refusal(session: Session, watch: ProgramWatch) -> str | None:
+    """Why the watch owner may not start a probe, or None."""
+    return features.refusal_sync(session, watch.created_by, Feature.SCANS, WATCH_OWNER)
+
+
+def probe_or_alert(
+    session: Session,
+    *,
+    watch: ProgramWatch,
+    program: BountyProgram,
+    target: Target,
+    host: WatchHost,
+) -> str:
+    """Probe a placed host, or alert on resolution when the watch or its owner does not probe."""
+    passive = watch.intensity == Intensity.PASSIVE.value
+    reason = "passive only" if passive else None
+    if watch.probe_on_resolve and not passive:
+        reason = probe_refusal(session, watch)
+        if reason is None:
+            dispatch_probe(session, watch=watch, target=target, host=host)
+            return host.state
+    set_state(host, WatchHostState.QUIET.value, reason)
+    alert_without_probe(session, watch=watch, program=program, host=host)
+    return host.state
 
 
 def match(

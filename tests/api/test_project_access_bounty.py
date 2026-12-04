@@ -18,6 +18,7 @@ from app.services.connector import ConnectorService
 from app.services.dashboard_activity import DashboardActivityService
 from app.services.issue_tracking import IssueFilingService
 from app.services.watch import WatchService
+from shared.definitions.features import DEFAULT_FEATURES, Feature
 from shared.definitions.issue_trackers import FilingState, TrackerKind
 from shared.definitions.watch import WatchStatus
 from shared.models.connector import ConnectorCreate, HandoffRequest
@@ -33,7 +34,9 @@ pytestmark = pytest.mark.api
 
 @pytest.fixture
 async def as_member(estate):
-    member = await estate.member(estate.project_id)
+    member = await estate.member(
+        estate.project_id, features=(*DEFAULT_FEATURES, Feature.BOUNTY_HUB)
+    )
 
     async def session():
         yield estate.session

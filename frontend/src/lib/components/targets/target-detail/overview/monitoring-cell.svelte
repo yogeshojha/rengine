@@ -2,6 +2,9 @@
 	import Info from '@lucide/svelte/icons/info';
 	import Cell from '$lib/components/cell.svelte';
 	import Hint from '$lib/components/hint.svelte';
+	import GrantedControl from '$lib/components/granted-control.svelte';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { Switch } from '$lib/components/ui/switch';
 	import { NEW_CHECKS_HELP, NEW_CHECKS_TITLE } from '$lib/config/new-checks';
 	import { ROUTES } from '$lib/config/routes';
@@ -30,7 +33,12 @@
 		class: className = ''
 	}: Props = $props();
 
+	const switching = $derived<Feature[]>(
+		newChecks ? [Feature.TARGETS] : [Feature.TARGETS, Feature.SCANS]
+	);
+
 	let monitoring = $derived(summary.monitoring);
+	let refused = $derived(newChecks ? summary.new_checks_refused : null);
 </script>
 
 <Cell
@@ -73,11 +81,17 @@
 			<dt class="flex h-5 items-center text-xs text-muted-foreground">Seeds</dt>
 			<dd>
 				<label class="flex items-center gap-2">
-					<Switch
-						checked={seedScans}
-						onCheckedChange={onToggleSeeds}
-						aria-label="Seed scans of this target"
-					/>
+					<GrantedControl feature={Feature.TARGETS}>
+						{#snippet children({ denied, props })}
+							<Switch
+								{...props}
+								checked={seedScans}
+								onCheckedChange={onToggleSeeds}
+								disabled={denied}
+								aria-label="Seed scans of this target"
+							/>
+						{/snippet}
+					</GrantedControl>
 					<span class="text-sm"
 						>{seedScans ? 'Scans start from stored assets' : 'Stored, not used'}</span
 					>
@@ -86,18 +100,26 @@
 		</div>
 		<div class="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2">
 			<dt class="flex h-5 items-center text-xs text-muted-foreground">New checks</dt>
-			<dd>
+			<dd class="flex min-w-0 flex-col gap-1">
 				<label class="flex items-center gap-2">
-					<Switch
-						checked={newChecks}
-						onCheckedChange={onToggleNewChecks}
-						aria-label={NEW_CHECKS_TITLE}
-					/>
+					<GrantedControl feature={switching}>
+						{#snippet children({ denied, props })}
+							<Switch
+								{...props}
+								checked={newChecks}
+								onCheckedChange={onToggleNewChecks}
+								disabled={denied}
+								aria-label={NEW_CHECKS_TITLE}
+							/>
+						{/snippet}
+					</GrantedControl>
 					<span class="text-sm"
 						>{newChecks
-							? summary.last_completed_at
-								? 'Monitored'
-								: 'Waits for a completed scan'
+							? refused
+								? 'Stopped'
+								: summary.last_completed_at
+									? 'Monitored'
+									: 'Waits for a completed scan'
 							: 'Not monitored'}</span
 					>
 					<Hint text={NEW_CHECKS_HELP}>
@@ -108,17 +130,22 @@
 						{/snippet}
 					</Hint>
 				</label>
+				{#if refused}
+					<span class="text-xs text-warning">{refused}</span>
+				{/if}
 			</dd>
 		</div>
 	</dl>
 	{#snippet footer()}
 		<span>{enrichedAt ? `Enriched ${relativeTime(enrichedAt)}` : 'Not enriched'}</span>
-		<button
-			type="button"
-			class="font-medium text-primary hover:text-primary/80"
-			onclick={onRefresh}
-		>
-			Refresh
-		</button>
+		{#if may(Feature.TARGETS)}
+			<button
+				type="button"
+				class="font-medium text-primary hover:text-primary/80"
+				onclick={onRefresh}
+			>
+				Refresh
+			</button>
+		{/if}
 	{/snippet}
 </Cell>

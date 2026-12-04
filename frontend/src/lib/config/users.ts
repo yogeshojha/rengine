@@ -4,7 +4,7 @@ export const ROLE_LABELS = {
 } as const;
 
 export const PROJECT_ACCESS_LABELS = {
-	title: 'Project access',
+	title: 'Access',
 	all: 'All projects',
 	none: 'No project',
 	create: 'Can create projects'
@@ -48,8 +48,4 @@ export function projectAccess<P extends NamedProject>(
 
 export function mayCreateProjects(user: ProjectHolder | null | undefined): boolean {
 	return !!user && (user.is_superuser || !!user.can_create_projects);
-}
-
-export function accessSummary(selected: number, total: number, username: string): string {
-	return `${selected} of ${total} projects. Open sessions of ${username} are signed out on save.`;
 }

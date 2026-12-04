@@ -6,6 +6,8 @@ import { ipsApi, servicesApi, softwareApi } from '$lib/api/scan-results';
 import { threatIntelApi } from '$lib/api/threat-intel';
 import { capabilitiesStore } from '$lib/stores/capabilities.svelte';
 import { Capability } from '$lib/config/capabilities';
+import { Feature } from '$lib/config/features';
+import { may } from '$lib/utilities/features';
 import { INTEL_CHANGE_ROWS } from '$lib/config/dashboard';
 import type { Facet } from '$lib/utilities/scan-insights';
 import type { IpFacetSet } from '$lib/utilities/ip-groups';
@@ -173,7 +175,7 @@ function createDashboardStore() {
 			}
 		};
 		const run = requestPool();
-		const bounty = capabilitiesStore.has(Capability.BOUNTY_PROGRAMS);
+		const bounty = capabilitiesStore.has(Capability.BOUNTY_PROGRAMS) && may(Feature.BOUNTY_HUB);
 		await Promise.all([
 			settle(
 				'surfaceRisk',

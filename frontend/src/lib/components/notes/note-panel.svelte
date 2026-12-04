@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import StickyNote from '@lucide/svelte/icons/sticky-note';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { untrack } from 'svelte';
@@ -70,7 +72,7 @@
 </script>
 
 <div class="flex flex-col">
-	{#if anchor}
+	{#if anchor && may(Feature.TRIAGE)}
 		<div class="border-b px-4 py-3">
 			<NoteComposer {anchor} />
 		</div>

@@ -11,6 +11,8 @@
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import PanelHead from '$lib/components/panel-head.svelte';
 	import { interestApi } from '$lib/api/interest';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { interestCatalog } from '$lib/stores/interest-catalog.svelte';
 	import { projectsStore } from '$lib/stores/projects.svelte';
 	import { relativeTime } from '$lib/utilities/dates';
@@ -92,16 +94,18 @@
 					<span class="w-28 shrink-0 text-right text-xs text-muted-foreground"
 						>{relativeTime(row.created_at)}</span
 					>
-					<Button
-						variant="ghost"
-						size="sm"
-						class="h-7 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-						disabled={restoring.has(row.id)}
-						onclick={() => restore(row)}
-					>
-						<Undo2 class="size-3.5" />
-						Restore
-					</Button>
+					{#if may(Feature.TRIAGE)}
+						<Button
+							variant="ghost"
+							size="sm"
+							class="h-7 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+							disabled={restoring.has(row.id)}
+							onclick={() => restore(row)}
+						>
+							<Undo2 class="size-3.5" />
+							Restore
+						</Button>
+					{/if}
 				</div>
 			{/each}
 		</div>

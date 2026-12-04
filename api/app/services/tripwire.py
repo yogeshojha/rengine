@@ -9,7 +9,9 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 
+from app.api.features import require_held
 from app.services.target_names import target_names
+from shared.definitions.features import Feature
 from shared.definitions.infostealer import LOOKUPS_OFF_REASON
 from shared.definitions.rescan import RESCANNABLE_STAGES, stages_for
 from shared.definitions.surface import SURFACE_LABELS, SURFACE_NOUN, SURFACE_ORDER
@@ -51,6 +53,7 @@ from shared.models.target import Target, TargetOrganization
 from shared.models.tripwire import (
     ChannelChoice,
     ChoiceSpec,
+    Condition,
     DailyChange,
     DailyPreview,
     DailyPreviewRequest,
@@ -104,6 +107,48 @@ class TripwireError(ValueError):
 
 def _started():
     return func.coalesce(Scan.started_at, Scan.created_at)
+
+
+CONDITION = ("trigger", "dimension", "query", "fire_on", "source", "params")
+
+
+def _scans(held: frozenset[Feature] | None) -> bool:
+    return held is None or Feature.SCANS in held
+
+
+def _scan_actions(actions) -> list:
+    return [a for a in actions if a.kind == ActionKind.SCAN.value]
+
+
+def _scan_added(actions, stored: list[dict]) -> bool:
+    """The save adds a scan action or changes one."""
+    kept = _scan_actions(parse_actions(stored))
+    return any(a not in kept for a in _scan_actions(actions))
+
+
+def _moves_firing(
+    row: Tripwire,
+    shaped: Condition | None,
+    scope: TripwireScope | None,
+    enabled: bool | None,
+) -> bool:
+    """The save changes the condition, the scope, or switches the tripwire on."""
+    if shaped is not None and any(
+        (getattr(shaped, key) or None) != (getattr(row, key) or None)
+        for key in CONDITION
+    ):
+        return True
+    if scope is not None and (
+        scope.kind != row.scope_kind
+        or sorted(str(i) for i in scope.ids) != sorted(row.scope_ids or [])
+    ):
+        return True
+    return enabled is True and not row.enabled
+
+
+def _check_scanning(held: frozenset[Feature] | None) -> None:
+    if held is not None:
+        require_held(held, Feature.SCANS)
 
 
 def catalog_stages() -> list[StageChoice]:
@@ -242,7 +287,12 @@ class TripwireService:
     # ---------- writes ----------
 
     async def create(
-        self, payload: TripwireCreate, project_id: uuid.UUID, user_id: uuid.UUID
+        self,
+        payload: TripwireCreate,
+        project_id: uuid.UUID,
+        user_id: uuid.UUID,
+        *,
+        held: frozenset[Feature] | None = None,
     ) -> TripwireRead:
         total = await self.session.scalar(
             select(func.count(Tripwire.id)).where(Tripwire.project_id == project_id)
@@ -254,6 +304,8 @@ class TripwireService:
             self._check_query(payload.dimension, payload.query)
         await self._check_scope(payload.scope, project_id)
         await self._check_actions(payload.actions)
+        if _scan_actions(payload.actions):
+            _check_scanning(held)
         row = Tripwire(
             project_id=project_id,
             name=payload.name,
@@ -275,17 +327,23 @@ class TripwireService:
         return (await self._reads([row]))[0]
 
     async def update(
-        self, tripwire_id: uuid.UUID, payload: TripwireUpdate, project_id: uuid.UUID
+        self,
+        tripwire_id: uuid.UUID,
+        payload: TripwireUpdate,
+        project_id: uuid.UUID,
+        *,
+        user_id: uuid.UUID | None = None,
+        held: frozenset[Feature] | None = None,
     ) -> TripwireRead | None:
         row = await self._get(tripwire_id, project_id)
         if row is None:
             return None
         data = payload.model_dump(exclude_unset=True)
-        condition = ("trigger", "dimension", "query", "fire_on", "source", "params")
-        if any(key in data for key in condition):
+        shaped = None
+        if any(key in data for key in CONDITION):
             merged = {
                 key: data[key] if data.get(key) is not None else getattr(row, key)
-                for key in condition
+                for key in CONDITION
             }
             try:
                 shaped = shape(**merged)
@@ -293,18 +351,33 @@ class TripwireService:
                 raise TripwireError(str(exc)) from exc
             if shaped.trigger in SCAN_TRIGGERS:
                 self._check_query(shaped.dimension, shaped.query)
-            for key in condition:
-                setattr(row, key, getattr(shaped, key))
+        scope_ids = None
         if payload.scope is not None:
             await self._check_scope(payload.scope, project_id)
-            row.scope_kind = payload.scope.kind
-            row.scope_ids = [str(i) for i in payload.scope.ids]
+            scope_ids = [str(i) for i in payload.scope.ids]
         if payload.actions is not None:
             await self._check_actions(payload.actions)
+            actions = payload.actions
+        else:
+            actions = parse_actions(row.actions)
+        added = _scan_added(actions, row.actions or [])
+        if _scan_actions(actions) and (
+            added or _moves_firing(row, shaped, payload.scope, data.get("enabled"))
+        ):
+            _check_scanning(held)
+        if shaped is not None:
+            for key in CONDITION:
+                setattr(row, key, getattr(shaped, key))
+        if payload.scope is not None:
+            row.scope_kind = payload.scope.kind
+            row.scope_ids = scope_ids
+        if payload.actions is not None:
             row.actions = [a.model_dump(mode="json") for a in payload.actions]
         for key in ("name", "enabled"):
             if data.get(key) is not None:
                 setattr(row, key, data[key])
+        if user_id is not None and _scans(held) and (added or row.created_by is None):
+            row.created_by = user_id
         row.updated_at = utc_now()
         self.session.add(row)
         await self.session.commit()

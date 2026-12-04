@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import { RowCursor } from './table/row-cursor.svelte';
 	import ShortcutsDialog, { type Shortcut } from '$lib/components/shortcuts-dialog.svelte';
 	import { page as appPage } from '$app/state';
@@ -928,16 +930,18 @@
 	onClear={() => checkedIps.clear()}
 >
 	{#snippet actions()}
-		<RescanAction
-			count={checkedIps.size}
-			dimension={SurfaceDimension.IPS}
-			busy={rescanBusy}
-			onRescan={rescanSelection}
-		/>
-		<Button variant="ghost" size="sm" onclick={openRescanOptions}>
-			<Settings2 class="h-3.5 w-3.5 text-muted-foreground" />
-			Options
-		</Button>
+		{#if may(Feature.SCANS)}
+			<RescanAction
+				count={checkedIps.size}
+				dimension={SurfaceDimension.IPS}
+				busy={rescanBusy}
+				onRescan={rescanSelection}
+			/>
+			<Button variant="ghost" size="sm" onclick={openRescanOptions}>
+				<Settings2 class="h-3.5 w-3.5 text-muted-foreground" />
+				Options
+			</Button>
+		{/if}
 	{/snippet}
 </RowSelectionBar>
 

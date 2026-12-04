@@ -31,6 +31,9 @@
 		type ActionKind
 	} from '$lib/config/connectors';
 	import { ROUTES } from '$lib/config/routes';
+	import { Feature } from '$lib/config/features';
+	import { refusal } from '$lib/utilities/features';
+	import Hint from '$lib/components/hint.svelte';
 	import { keyTaken, underLayer } from '$lib/utilities/layers';
 	import { cn } from '$lib/utils';
 	import type { Connector, ConnectorSpec, HandoffResult } from '$lib/types/connector';
@@ -89,6 +92,7 @@
 				: ''
 	);
 
+	const refused = $derived(refusal(Feature.BURP));
 	const projectId = $derived(projectsStore.activeProject?.id ?? null);
 	const known = $derived(projectId !== null && connectorStore.fetchedProjectId === projectId);
 
@@ -163,7 +167,7 @@
 
 	function onKey(e: KeyboardEvent) {
 		if (!shortcut || e.key !== shortcut || e.repeat || e.defaultPrevented) return;
-		if (e.metaKey || e.ctrlKey || e.altKey || !connector) return;
+		if (e.metaKey || e.ctrlKey || e.altKey || !connector || refused) return;
 		if (keyTaken(e.target) || underLayer(root)) return;
 		e.preventDefault();
 		void send(proxyTool.kind);
@@ -172,7 +176,18 @@
 
 <svelte:window onkeydown={onKey} />
 
-{#if connector}
+{#if connector && refused}
+	<Hint text={refused}>
+		{#snippet child(props)}
+			<span {...props} class={cn('inline-flex', className)}>
+				<Button {variant} size="sm" class={main} disabled aria-label="{action}. {refused}">
+					<Send class={icon} />
+					{tool}
+				</Button>
+			</span>
+		{/snippet}
+	</Hint>
+{:else if connector}
 	<ButtonGroup
 		bind:ref={root}
 		class={cn(compact ? 'h-7' : 'h-8', className)}

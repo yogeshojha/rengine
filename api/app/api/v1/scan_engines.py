@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import Access, ProjectId
 from app.api.deps import CurrentUser
+from app.api.features import ScanSetup
 from app.core.database import get_session
 from app.services.oast import instance_reason
 from app.services.scan_engine import ScanEngineService, build_catalog, preview_engine
@@ -72,6 +73,7 @@ async def create_engine(
     current_user: CurrentUser,
     service: Annotated[ScanEngineService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: ScanSetup,
 ):
     return await service.create(
         project_id=project_id,
@@ -89,6 +91,7 @@ async def import_engine(
     current_user: CurrentUser,
     service: Annotated[ScanEngineService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: ScanSetup,
 ):
     return await service.import_yaml(
         project_id=project_id,
@@ -117,6 +120,7 @@ async def update_engine(
     current_user: CurrentUser,
     service: Annotated[ScanEngineService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: ScanSetup,
 ):
     return await service.update(
         id=id,
@@ -133,6 +137,7 @@ async def delete_engine(
     current_user: CurrentUser,
     service: Annotated[ScanEngineService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: ScanSetup,
 ):
     await service.delete(
         id=id,
@@ -153,6 +158,7 @@ async def duplicate_engine(
     current_user: CurrentUser,
     service: Annotated[ScanEngineService, Depends(get_service)],
     project_id: ProjectId,
+    _granted: ScanSetup,
 ):
     return await service.duplicate(
         id=id,

@@ -39,8 +39,9 @@ async def test_the_estate_refuses_a_scan_of_another_target(estate, now):
     other = await estate.scan("example.org", "other", at=now)
     detail = await _refused(
         targets_api.get_target_estate(
+            request=None,
             target_id=own,
-            _current_user=None,
+            current_user=None,
             session=estate.session,
             project_id=estate.project_id,
             scan_id=other,
@@ -73,7 +74,11 @@ async def test_target_reads_refuse_a_target_of_another_project(estate):
             target_id=tid, _current_user=None, session=s, project_id=other
         ),
         targets_api.get_target_programs(
-            target_id=tid, _current_user=None, session=s, project_id=other
+            target_id=tid,
+            _current_user=None,
+            session=s,
+            project_id=other,
+            _bounty_hub=None,
         ),
         domain_posture.target_domain_posture(
             _current_user=None,

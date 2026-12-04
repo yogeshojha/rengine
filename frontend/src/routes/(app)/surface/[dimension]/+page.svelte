@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Feature } from '$lib/config/features';
+	import GrantedControl from '$lib/components/granted-control.svelte';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -129,16 +131,22 @@
 			</div>
 		{:else if unscanned}
 			<EmptyState icon={spec.icon} title="Not scanned">
-				<Button
-					size="sm"
-					onclick={() => {
-						launchIds = coverage?.uncovered.map((t) => t.target_id) ?? [];
-						launchOpen = true;
-					}}
-				>
-					<Radar class="size-3.5" />
-					Start scan
-				</Button>
+				<GrantedControl feature={Feature.SCANS}>
+					{#snippet children({ denied, props })}
+						<Button
+							{...props}
+							size="sm"
+							disabled={denied}
+							onclick={() => {
+								launchIds = coverage?.uncovered.map((t) => t.target_id) ?? [];
+								launchOpen = true;
+							}}
+						>
+							<Radar class="size-3.5" />
+							Start scan
+						</Button>
+					{/snippet}
+				</GrantedControl>
 			</EmptyState>
 		{:else}
 			<div class="overflow-hidden rounded-xl border bg-card">

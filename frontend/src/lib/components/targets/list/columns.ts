@@ -1,4 +1,11 @@
+import { Feature } from '$lib/config/features';
 import type { TargetColumn } from './prefs.svelte';
+
+export const TARGET_SELECTION: readonly Feature[] = [
+	Feature.SCANS,
+	Feature.TARGETS,
+	Feature.DELETE
+];
 
 export const TCOL = {
 	select: 'hidden w-5 shrink-0 items-center @xl/targets:flex',

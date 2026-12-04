@@ -16,6 +16,13 @@ from shared.models.scan import Scan
 from shared.models.scan_surface import AssetSurface
 from shared.services import web_hygiene
 from shared.services.scan_resolve import mask_header_values, redact_message
+from shared.services.secret_values import (
+    by_host,
+    on_hosts,
+    values_for,
+    withheld_leaves,
+    withheld_text,
+)
 
 
 class HttpAssetService:
@@ -110,7 +117,9 @@ class HttpAssetService:
             ],
         )
 
-    async def get(self, asset_id: UUID, project_id: UUID) -> HttpAssetDetail | None:
+    async def get(
+        self, asset_id: UUID, project_id: UUID, *, withheld: bool = False
+    ) -> HttpAssetDetail | None:
         query = select(HttpAsset).where(
             HttpAsset.id == asset_id, HttpAsset.project_id == project_id
         )
@@ -125,4 +134,22 @@ class HttpAssetService:
             select(Scan.execution_config).where(Scan.id == asset.scan_id)
         )
         sent = list((config or {}).get("headers") or {})
-        return self._to_detail(asset, surface, sent)
+        detail = self._to_detail(asset, surface, sent)
+        if withheld:
+            await self._withhold(detail, asset)
+        return detail
+
+    async def _withhold(self, detail: HttpAssetDetail, asset: HttpAsset) -> None:
+        """Mask every secret value the response carries."""
+        rows = await self.session.execute(
+            on_hosts(lambda column: column == asset.scan_id, [asset.host])
+        )
+        values = values_for(by_host(rows.all()), asset.host)
+        detail.raw_request = withheld_text(detail.raw_request, values)
+        detail.raw_response_header = withheld_text(detail.raw_response_header, values)
+        detail.response_body = withheld_text(detail.response_body, values)
+        detail.body_preview = withheld_text(detail.body_preview, values)
+        detail.response_headers = withheld_leaves(detail.response_headers, values)
+        for verdict in detail.hygiene:
+            verdict.evidence = withheld_text(verdict.evidence, values)
+        detail.values_masked = True

@@ -4,6 +4,8 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import { ROUTES } from '$lib/config/routes';
 	import { bountyVocabulary } from '$lib/stores/bounty-vocabulary.svelte';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
 	import type { ProgramMatch } from '$lib/types/relations';
 
 	interface Props {
@@ -16,7 +18,7 @@
 	let inScope = $derived(programs.filter((p) => p.in_scope).length);
 
 	$effect(() => {
-		untrack(() => void bountyVocabulary.load());
+		if (may(Feature.BOUNTY_HUB)) untrack(() => void bountyVocabulary.load());
 	});
 </script>
 
