@@ -13,7 +13,7 @@
 	import RowSkeleton from '$lib/components/skeleton/row-skeleton.svelte';
 	import LoadingButton from '$lib/components/loading-button.svelte';
 	import { relativeTime } from '$lib/utilities/dates';
-	import { FEED_STATUS_DOT, FEED_STATUS_TONE, FeedStatus } from '$lib/config/threat-intel';
+	import { FEED_STATUS_DOT, FeedStatus } from '$lib/config/threat-intel';
 	import { threatIntelApi } from '$lib/api/threat-intel';
 	import { projectsStore } from '$lib/stores/projects.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
@@ -220,15 +220,9 @@
 		{#each feeds as feed (feed.kind)}
 			<div class="border-b px-4 py-3 hover:bg-muted/40">
 				<div class="grid grid-cols-2 items-center gap-x-4 gap-y-3 {COLUMNS}">
-					<div class="col-span-2 flex min-w-0 items-start gap-3 md:col-span-1">
-						<span class="flex h-5 shrink-0 items-center">
-							<span class="size-2 rounded-full {FEED_STATUS_DOT[feed.status]}" aria-hidden="true"
-							></span>
-						</span>
-						<div class="flex min-w-0 flex-col">
-							<span class="text-sm leading-5 font-medium">{feed.label}</span>
-							<span class="text-xs text-muted-foreground">{feed.tagline}</span>
-						</div>
+					<div class="col-span-2 flex min-w-0 flex-col md:col-span-1">
+						<span class="text-sm leading-5 font-medium">{feed.label}</span>
+						<span class="text-xs text-muted-foreground">{feed.tagline}</span>
 					</div>
 					<div class="flex min-w-0 flex-col">
 						{@render cell('Publisher')}
@@ -236,7 +230,7 @@
 					</div>
 					<div class="flex flex-col md:items-end">
 						{@render cell('Records')}
-						<span class="font-mono text-sm tabular-nums">{formatCount(feed.rows)}</span>
+						<span class="text-sm tabular-nums">{formatCount(feed.rows)}</span>
 						<span class="text-2xs text-muted-foreground">{feed.rows_noun}</span>
 					</div>
 					<div class="flex min-w-0 flex-col">
@@ -257,11 +251,17 @@
 					</div>
 					<div class="flex flex-col">
 						{@render cell('Status')}
-						<span class="text-xs {FEED_STATUS_TONE[feed.status]}">{feed.status_label}</span>
+						<span class="inline-flex items-center gap-2 text-xs">
+							<span
+								class="size-2 shrink-0 rounded-full {FEED_STATUS_DOT[feed.status]}"
+								aria-hidden="true"
+							></span>
+							{feed.status_label}
+						</span>
 					</div>
 				</div>
 				{#if feed.error}
-					<p class="mt-2 pl-5 font-mono text-xs break-all text-destructive">{feed.error}</p>
+					<p class="mt-2 text-xs wrap-anywhere text-destructive">{feed.error}</p>
 				{/if}
 			</div>
 		{/each}
@@ -271,19 +271,9 @@
 			{#each providers as provider (provider.kind)}
 				<div class="border-b px-4 py-3 last:border-b-0 hover:bg-muted/40">
 					<div class="grid grid-cols-2 items-center gap-x-4 gap-y-3 {COLUMNS}">
-						<div class="col-span-2 flex min-w-0 items-start gap-3 md:col-span-1">
-							<span class="flex h-5 shrink-0 items-center">
-								<span
-									class="size-2 rounded-full {provider.keyed
-										? 'bg-success'
-										: 'bg-muted-foreground'}"
-									aria-hidden="true"
-								></span>
-							</span>
-							<div class="flex min-w-0 flex-col">
-								<span class="text-sm leading-5 font-medium">{provider.label}</span>
-								<span class="text-xs text-muted-foreground">{provider.tagline}</span>
-							</div>
+						<div class="col-span-2 flex min-w-0 flex-col md:col-span-1">
+							<span class="text-sm leading-5 font-medium">{provider.label}</span>
+							<span class="text-xs text-muted-foreground">{provider.tagline}</span>
 						</div>
 						<div class="flex min-w-0 flex-col">
 							{@render cell('Publisher')}
@@ -291,7 +281,7 @@
 						</div>
 						<div class="flex flex-col md:items-end">
 							{@render cell('Records')}
-							<span class="font-mono text-sm tabular-nums">{formatCount(provider.rows)}</span>
+							<span class="text-sm tabular-nums">{formatCount(provider.rows)}</span>
 							<span class="text-2xs text-muted-foreground">{provider.rows_noun}</span>
 						</div>
 						<div class="flex flex-col">
@@ -307,15 +297,22 @@
 						<div class="flex flex-col">
 							{@render cell('Status')}
 							{#if provider.keyed}
-								<span class="text-xs text-success">API key set</span>
+								<span class="inline-flex items-center gap-2 text-xs">
+									<span class="size-2 shrink-0 rounded-full bg-success" aria-hidden="true"></span>
+									API key set
+								</span>
 							{:else}
 								<Hint text={`Limit without a key: ${provider.unkeyed_rate}`}>
 									{#snippet child(props)}
 										<a
 											{...props}
-											class="hit-line w-fit text-xs text-muted-foreground hover:text-foreground"
+											class="hit-line inline-flex w-fit items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
 											href={ROUTES.settings('api-keys')}
 										>
+											<span
+												class="size-2 shrink-0 rounded-full bg-muted-foreground/50"
+												aria-hidden="true"
+											></span>
 											No API key
 										</a>
 									{/snippet}

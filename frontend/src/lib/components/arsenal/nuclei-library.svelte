@@ -9,23 +9,16 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Download from '@lucide/svelte/icons/download';
 	import FilePlus from '@lucide/svelte/icons/file-plus';
-	import FileCode from '@lucide/svelte/icons/file-code';
 	import Plus from '@lucide/svelte/icons/plus';
-	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import SearchX from '@lucide/svelte/icons/search-x';
 	import Search from '@lucide/svelte/icons/search';
-	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import Upload from '@lucide/svelte/icons/upload';
-	import X from '@lucide/svelte/icons/x';
 	import * as Card from '$lib/components/ui/card';
-	import * as Select from '$lib/components/ui/select';
-	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import * as InputGroup from '$lib/components/ui/input-group';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { Switch } from '$lib/components/ui/switch';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import RowSkeleton from '$lib/components/skeleton/row-skeleton.svelte';
@@ -34,8 +27,19 @@
 	import SeverityBar from '$lib/components/scans/results/vulnerabilities/severity-bar.svelte';
 	import SeverityMark from '$lib/components/scans/results/vulnerabilities/severity-mark.svelte';
 	import ResultsPagination from '$lib/components/scans/results/table/results-pagination.svelte';
-	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import TemplateSheet from './template-sheet.svelte';
+	import CheckRow from './check-row.svelte';
+	import { CHECK_COLUMNS, CHECK_LEAD_COLUMNS } from './columns';
+	import RefreshButton from '$lib/components/refresh-button.svelte';
+	import { ScrollArea } from '$lib/components/ui/scroll-area';
+	import FilterToolbar from '$lib/components/scans/results/table/filter-toolbar.svelte';
+	import ListHeader from '$lib/components/scans/results/table/list-header.svelte';
+	import type { FacetSpec, SignalSpec } from '$lib/components/scans/results/table/filter-toolbar';
+	import {
+		fitColumns,
+		selectAllState,
+		trackWidth
+	} from '$lib/components/scans/results/table/columns';
 	import CallbackServerSheet from './callback-server-sheet.svelte';
 	import { oastApi } from '$lib/api/oast';
 	import { CALLBACK_PANEL, PANEL_PARAM } from '$lib/config/routes';
@@ -44,18 +48,13 @@
 	import { vulnTemplatesApi } from '$lib/api/vulnerabilities';
 	import { auth } from '$lib/stores/auth.svelte';
 	import SelectionDeleteBar from '$lib/components/selection-delete-bar.svelte';
-	import { Checkbox } from '$lib/components/ui/checkbox';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { relativeTime } from '$lib/utilities/dates';
 	import {
 		MAX_TEMPLATE_UPLOAD,
-		PROTOCOL_LABELS,
-		SEVERITY_FILL,
 		SEVERITY_LABELS,
 		SEVERITY_ORDER,
 		TEMPLATE_ORIGIN_LABELS,
-		TEMPLATE_SET_ICONS,
-		TEMPLATE_SET_LABELS,
 		TemplateOrigin
 	} from '$lib/config/vulnerabilities';
 	import { emptyTemplateFilter } from '$lib/types/vuln-template';
@@ -176,11 +175,6 @@
 			count: part.count
 		}))
 	);
-
-	function tileStyle(severity: string) {
-		const fill = SEVERITY_FILL[severity] ?? SEVERITY_FILL.unknown;
-		return `background:color-mix(in oklch, ${fill} 14%, transparent);color:color-mix(in oklch, ${fill} 85%, var(--foreground));box-shadow:inset 0 0 0 1px color-mix(in oklch, ${fill} 30%, transparent)`;
-	}
 
 	let marked = false;
 
@@ -419,9 +413,110 @@
 	function page(next: number) {
 		filter = { ...filter, offset: Math.max(0, next) * PAGE_SIZE };
 	}
+
+	let tableWidth = $state(0);
+	const customIds = $derived(
+		items.filter((t) => t.origin === TemplateOrigin.CUSTOM).map((t) => t.id)
+	);
+	const selectable = $derived(isAdmin && customIds.length > 0);
+	const columns = $derived(fitColumns(CHECK_COLUMNS, tableWidth, CHECK_LEAD_COLUMNS, selectable));
+	const selectAll = $derived(
+		selectAllState(customIds.filter((id) => picked.has(id)).length, customIds.length)
+	);
+
+	function toggleAll() {
+		const all = customIds.every((id) => picked.has(id));
+		for (const id of customIds) {
+			if (all) picked.delete(id);
+			else picked.add(id);
+		}
+	}
+
+	// library-wide counts hold only while nothing narrows the list
+	const unfiltered = $derived(
+		!search.trim() && severity === ALL && set === ALL && origin === ALL && !onlyNew && !onlyCallback
+	);
+	const severityCount = $derived(new Map((stats?.by_severity ?? []).map((p) => [p.key, p.count])));
+	const originCount = $derived<Record<string, number | undefined>>({
+		[TemplateOrigin.OFFICIAL]: stats?.official,
+		[TemplateOrigin.CUSTOM]: stats?.custom
+	});
+
+	const facets = $derived<FacetSpec[]>([
+		{
+			key: 'severity',
+			label: 'Severity',
+			options: SEVERITY_ORDER.map((value) => ({
+				value,
+				label: SEVERITY_LABELS[value],
+				count: unfiltered ? severityCount.get(value) : undefined
+			})),
+			selected: severity === ALL ? [] : [severity],
+			single: true,
+			onChange: (next) => (severity = next[0] ?? ALL)
+		},
+		{
+			key: 'set',
+			label: 'Check set',
+			options: sets.map((spec) => ({
+				value: spec.key,
+				label: spec.label,
+				count: unfiltered ? spec.count : undefined
+			})),
+			selected: set === ALL ? [] : [set],
+			single: true,
+			onChange: (next) => (set = next[0] ?? ALL)
+		},
+		{
+			key: 'origin',
+			label: 'Origin',
+			options: Object.entries(TEMPLATE_ORIGIN_LABELS).map(([value, label]) => ({
+				value,
+				label,
+				count: unfiltered ? originCount[value] : undefined
+			})),
+			selected: origin === ALL ? [] : [origin],
+			single: true,
+			onChange: (next) => (origin = next[0] ?? ALL)
+		}
+	]);
+
+	const signals = $derived<SignalSpec[]>([
+		...(newCount > 0 || onlyNew
+			? [
+					{
+						key: 'new',
+						label: 'New',
+						on: onlyNew,
+						count: unfiltered ? newCount : null,
+						onToggle: () => (onlyNew = !onlyNew)
+					}
+				]
+			: []),
+		...((stats?.callback ?? 0) > 0 || onlyCallback
+			? [
+					{
+						key: 'callback',
+						label: 'Need a callback',
+						on: onlyCallback,
+						count: unfiltered ? (stats?.callback ?? null) : null,
+						onToggle: () => (onlyCallback = !onlyCallback)
+					}
+				]
+			: [])
+	]);
+
+	function clearFilters() {
+		search = '';
+		severity = ALL;
+		set = ALL;
+		origin = ALL;
+		onlyNew = false;
+		onlyCallback = false;
+	}
 </script>
 
-<Card.Root class="gap-0 overflow-hidden py-0">
+<Card.Root class="gap-0 overflow-hidden py-0" {@attach trackWidth((w) => (tableWidth = w))}>
 	<Card.Header class="border-b px-4 py-5">
 		<Card.Title>Check library</Card.Title>
 		{#if stats?.last_synced_at}
@@ -536,96 +631,22 @@
 			{/if}
 		</div>
 
-		<div class="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-			<InputGroup.Root class="h-8 w-full sm:max-w-xs">
-				<InputGroup.Addon><Search /></InputGroup.Addon>
-				<InputGroup.Input
-					bind:value={search}
-					placeholder="Search checks by name or identifier"
-					aria-label="Search checks"
-				/>
-			</InputGroup.Root>
-			<Select.Root type="single" bind:value={severity}>
-				<Select.Trigger size="sm" class="w-36" aria-label="Severity">
-					{severity === ALL ? 'Any severity' : SEVERITY_LABELS[severity]}
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value={ALL} label="Any severity">Any severity</Select.Item>
-					{#each SEVERITY_ORDER as value (value)}
-						<Select.Item {value} label={SEVERITY_LABELS[value]}>
-							{SEVERITY_LABELS[value]}
-						</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-			<Select.Root type="single" bind:value={set}>
-				<Select.Trigger size="sm" class="w-44" aria-label="Check set">
-					{set === ALL ? 'Any check set' : (sets.find((s) => s.key === set)?.label ?? set)}
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value={ALL} label="Any check set">Any check set</Select.Item>
-					{#each sets as spec (spec.key)}
-						<Select.Item value={spec.key} label={spec.label}>
-							{spec.label}
-							<span class="ml-auto text-xs text-muted-foreground tabular-nums">
-								{formatCount(spec.count)}
-							</span>
-						</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-			<Select.Root type="single" bind:value={origin}>
-				<Select.Trigger size="sm" class="w-40" aria-label="Origin">
-					{origin === ALL ? 'Any origin' : TEMPLATE_ORIGIN_LABELS[origin]}
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value={ALL} label="Any origin">Any origin</Select.Item>
-					{#each Object.entries(TEMPLATE_ORIGIN_LABELS) as [value, label] (value)}
-						<Select.Item {value} {label}>{label}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-			{#if newCount > 0 || onlyNew}
-				<ToggleGroup.Root
-					type="single"
-					value={onlyNew ? 'new' : ''}
-					onValueChange={(v) => (onlyNew = v === 'new')}
-					variant="outline"
-					aria-label="New checks"
-				>
-					<ToggleGroup.Item value="new" class="gap-1.5 px-3 text-sm font-normal">
-						New
-						<span class="text-info tabular-nums">{formatCount(newCount)}</span>
-					</ToggleGroup.Item>
-				</ToggleGroup.Root>
-			{/if}
-			{#if onlyCallback}
-				<Button
-					size="sm"
-					variant="secondary"
-					aria-label="Clear the need a callback filter"
-					onclick={() => (onlyCallback = false)}
-				>
-					Need a callback
-					<X class="size-3.5" />
-				</Button>
-			{/if}
-			<Button
-				variant="outline"
-				size="icon-sm"
-				class="ml-auto"
-				aria-label="Refresh"
-				onclick={() => {
-					void loadStats();
-					void loadList();
-				}}
-			>
-				<RefreshCw class="size-4 {listLoading ? 'animate-spin' : ''}" />
-			</Button>
-		</div>
+		<FilterToolbar {facets} {signals} onClear={clearFilters}>
+			{#snippet tools()}
+				<InputGroup.Root class="h-8 w-40 sm:w-72">
+					<InputGroup.Addon><Search /></InputGroup.Addon>
+					<InputGroup.Input
+						bind:value={search}
+						placeholder="Search by name or identifier"
+						aria-label="Search checks"
+					/>
+				</InputGroup.Root>
+				<RefreshButton onclick={() => Promise.all([loadStats(), loadList()])} busy={listLoading} />
+			{/snippet}
+		</FilterToolbar>
 
 		{#if listLoading && items.length === 0}
-			<RowSkeleton rows={6} avatar="size-7 rounded-md" trailing="h-5 w-20 rounded-full" />
+			<RowSkeleton rows={6} avatar={null} trailing="h-5 w-8 rounded-full" />
 		{:else if listError}
 			<EmptyState bare icon={TriangleAlert} title="Checks not loaded" description={listError}>
 				<Button variant="outline" size="sm" onclick={() => void loadList()}>Retry</Button>
@@ -633,99 +654,35 @@
 		{:else if items.length === 0}
 			<EmptyState bare icon={SearchX} title="No checks match" />
 		{:else}
-			<div class="divide-y">
-				{#each items as template (template.id)}
-					{@const custom = template.origin === TemplateOrigin.CUSTOM}
-					{@const SetIcon = TEMPLATE_SET_ICONS[template.sets[0] ?? ''] ?? FileCode}
-					<div class="flex items-start gap-3 px-4 py-3 hover:bg-muted/40">
-						{#if custom && isAdmin}
-							<span class="flex h-7 shrink-0 items-center">
-								<Checkbox
-									checked={picked.has(template.id)}
-									onCheckedChange={() => toggleCheck(template.id)}
-									aria-label="Select {template.name}"
-								/>
-							</span>
-						{:else}
-							<span class="w-4 shrink-0"></span>
-						{/if}
-						<span
-							class="flex size-7 shrink-0 items-center justify-center rounded-md"
-							style={tileStyle(template.severity)}
-						>
-							<SetIcon class="size-4" />
-						</span>
-						<div class="flex min-w-0 flex-1 flex-col gap-1">
-							<div class="flex flex-wrap items-center gap-2">
-								<span class="text-sm leading-5 font-medium wrap-anywhere">
-									{template.name}
-								</span>
-								{#if custom}
-									<Badge variant="info" class="text-2xs font-normal">Custom</Badge>
-								{/if}
-								{#if isNew(template)}
-									<Hint text={`Added ${relativeTime(template.created_at)}`}>
-										{#snippet child(props)}
-											<span {...props} class="flex h-5 items-center">
-												<Badge variant="info" class="px-1.5 text-2xs font-normal">New</Badge>
-											</span>
-										{/snippet}
-									</Hint>
-								{/if}
-							</div>
-							<div
-								class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
-							>
-								<SeverityMark severity={template.severity} />
-								<span class="font-mono">{template.template_id}</span>
-								{#each template.sets.slice(0, 2) as key (key)}
-									<span>{TEMPLATE_SET_LABELS[key] ?? key}</span>
-								{/each}
-								<span>{PROTOCOL_LABELS[template.protocol] ?? template.protocol}</span>
-								{#each template.cve_ids
-									.filter((cve) => cve !== template.template_id)
-									.slice(0, 1) as cve (cve)}
-									<span class="font-mono">{cve}</span>
-								{/each}
-								{#if template.requests}
-									<span>
-										{template.requests}
-										{template.requests === 1 ? 'request' : 'requests'}
-									</span>
-								{/if}
-							</div>
-						</div>
-						<div class="flex shrink-0 items-center gap-2">
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								class="text-muted-foreground hover:text-foreground"
-								aria-label="{custom && isAdmin ? 'Edit' : 'View'} {template.name}"
-								onclick={() => (viewing = template)}
-							>
-								<FileCode class="size-4" />
-							</Button>
-							<Switch
-								checked={template.enabled}
-								disabled={!isAdmin}
-								onCheckedChange={(value) => toggle(template, value)}
-								aria-label="Enable {template.name}"
-							/>
-							{#if custom && isAdmin}
-								<Button
-									variant="ghost"
-									size="icon-sm"
-									class="text-muted-foreground hover:text-destructive"
-									aria-label="Delete {template.name}"
-									onclick={() => (removing = template)}
-								>
-									<Trash2 class="size-4" />
-								</Button>
-							{/if}
-						</div>
-					</div>
-				{/each}
-			</div>
+			<ScrollArea orientation="horizontal">
+				<div role="table" aria-label="Checks">
+					<ListHeader
+						lead={CHECK_LEAD_COLUMNS}
+						{columns}
+						sortKey=""
+						sortDir={1}
+						onSort={() => {}}
+						selectAllChecked={selectAll}
+						selectAllLabel="Select every custom check on this page"
+						onSelectAll={selectable ? toggleAll : undefined}
+					/>
+					{#each items as template (template.id)}
+						<CheckRow
+							{template}
+							{columns}
+							{selectable}
+							checked={picked.has(template.id)}
+							fresh={isNew(template)}
+							active={viewing?.id === template.id}
+							editable={isAdmin}
+							onCheck={() => toggleCheck(template.id)}
+							onOpen={() => (viewing = template)}
+							onToggle={(value) => toggle(template, value)}
+							onRemove={() => (removing = template)}
+						/>
+					{/each}
+				</div>
+			</ScrollArea>
 		{/if}
 
 		{#if total > PAGE_SIZE}

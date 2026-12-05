@@ -21,14 +21,6 @@ export enum FeedStatus {
 	SYNCING = 'syncing'
 }
 
-export const FEED_STATUS_TONE: Record<string, string> = {
-	[FeedStatus.READY]: 'text-success',
-	[FeedStatus.STALE]: 'text-warning',
-	[FeedStatus.FAILED]: 'text-destructive',
-	[FeedStatus.SYNCING]: 'text-info',
-	[FeedStatus.EMPTY]: 'text-muted-foreground'
-};
-
 export const FEED_STATUS_DOT: Record<string, string> = {
 	[FeedStatus.READY]: 'bg-success',
 	[FeedStatus.STALE]: 'bg-warning',

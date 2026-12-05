@@ -2,14 +2,10 @@
 	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import Eye from '@lucide/svelte/icons/eye';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Upload from '@lucide/svelte/icons/upload';
 	import * as Card from '$lib/components/ui/card';
 	import * as Select from '$lib/components/ui/select';
-	import * as ToggleGroup from '$lib/components/ui/toggle-group';
-	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { Label } from '$lib/components/ui/label';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
@@ -18,20 +14,26 @@
 	import Hint from '$lib/components/hint.svelte';
 	import LoadingButton from '$lib/components/loading-button.svelte';
 	import SelectionDeleteBar from '$lib/components/selection-delete-bar.svelte';
-	import { Checkbox } from '$lib/components/ui/checkbox';
 	import { SvelteSet } from 'svelte/reactivity';
 	import WordlistSheet from './wordlist-sheet.svelte';
+	import WordlistRow from './wordlist-row.svelte';
+	import { WORDLIST_COLUMNS, WORDLIST_LEAD_COLUMNS } from './columns';
+	import CountTabs from '$lib/components/count-tabs.svelte';
+	import { ScrollArea } from '$lib/components/ui/scroll-area';
+	import ListHeader from '$lib/components/scans/results/table/list-header.svelte';
+	import {
+		fitColumns,
+		selectAllState,
+		trackWidth
+	} from '$lib/components/scans/results/table/columns';
 	import { wordlists as store } from '$lib/stores/wordlists.svelte';
 	import { wordlistsApi } from '$lib/api/wordlists';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { relativeTime } from '$lib/utilities/dates';
-	import { formatBytes } from '$lib/utilities/format';
 	import {
 		MAX_WORDLIST_UPLOAD,
 		WORDLIST_KINDS,
 		WORDLIST_KIND_LABELS,
-		WORDLIST_ORIGIN_BADGE,
-		WORDLIST_ORIGIN_LABELS,
 		WordlistOrigin,
 		type Wordlist,
 		type WordlistKind
@@ -69,6 +71,26 @@
 	function toggleCheck(id: string) {
 		if (picked.has(id)) picked.delete(id);
 		else picked.add(id);
+	}
+
+	let tableWidth = $state(0);
+	const customIds = $derived(
+		items.filter((w) => w.origin !== WordlistOrigin.BUILTIN).map((w) => w.id)
+	);
+	const selectable = $derived(isAdmin && customIds.length > 0);
+	const columns = $derived(
+		fitColumns(WORDLIST_COLUMNS, tableWidth, WORDLIST_LEAD_COLUMNS, selectable)
+	);
+	const selectAll = $derived(
+		selectAllState(customIds.filter((id) => picked.has(id)).length, customIds.length)
+	);
+
+	function toggleAll() {
+		const all = customIds.every((id) => picked.has(id));
+		for (const id of customIds) {
+			if (all) picked.delete(id);
+			else picked.add(id);
+		}
 	}
 
 	async function upload(event: Event) {
@@ -134,7 +156,7 @@
 </script>
 
 <div class="space-y-6">
-	<Card.Root class="gap-0 overflow-hidden py-0">
+	<Card.Root class="gap-0 overflow-hidden py-0" {@attach trackWidth((w) => (tableWidth = w))}>
 		<Card.Header class="border-b px-4 py-5">
 			<Card.Title>Wordlists</Card.Title>
 			{#if lastChanged}
@@ -181,31 +203,16 @@
 		</Card.Header>
 
 		<Card.Content class="p-0">
-			<div class="border-b px-4 py-3">
-				<ToggleGroup.Root
-					type="single"
-					variant="outline"
-					spacing={1}
+			<div class="border-b px-1">
+				<CountTabs
+					tabs={[
+						{ key: ALL, label: 'All' },
+						...WORDLIST_KINDS.map((kind) => ({ key: kind, label: WORDLIST_KIND_LABELS[kind] }))
+					]}
+					counts={store.hasFetched ? { [ALL]: store.wordlists.length, ...counts } : null}
 					value={kindFilter}
-					onValueChange={(v) => (kindFilter = v || ALL)}
-					class="flex-wrap justify-start"
-					aria-label="Filter by kind"
-				>
-					<ToggleGroup.Item value={ALL} class="gap-1.5 px-3 text-sm font-normal">
-						All
-						{#if store.hasFetched}
-							<span class="text-muted-foreground tabular-nums">{store.wordlists.length}</span>
-						{/if}
-					</ToggleGroup.Item>
-					{#each WORDLIST_KINDS as kind (kind)}
-						<ToggleGroup.Item value={kind} class="gap-1.5 px-3 text-sm font-normal">
-							{WORDLIST_KIND_LABELS[kind]}
-							{#if store.hasFetched}
-								<span class="text-muted-foreground tabular-nums">{counts[kind]}</span>
-							{/if}
-						</ToggleGroup.Item>
-					{/each}
-				</ToggleGroup.Root>
+					onChange={(key) => (kindFilter = key)}
+				/>
 			</div>
 
 			{#if failed}
@@ -227,98 +234,33 @@
 					description="Plain text, one word per line."
 				/>
 			{:else}
-				{#each items as item (item.id)}
-					<div
-						class="group flex items-start gap-3 border-b px-4 py-3 last:border-b-0 hover:bg-muted/40"
-					>
-						{#if item.origin !== WordlistOrigin.BUILTIN && isAdmin}
-							<div class="flex h-6 shrink-0 items-center">
-								<Checkbox
-									checked={picked.has(item.id)}
-									onCheckedChange={() => toggleCheck(item.id)}
-									aria-label="Select {item.name}"
-								/>
-							</div>
-						{:else}
-							<div class="w-4 shrink-0"></div>
-						{/if}
-						<div class="min-w-0 flex-1 space-y-1">
-							<div class="flex flex-wrap items-center gap-2">
-								<span class="text-sm leading-5 font-medium">{item.name}</span>
-								<Badge variant={WORDLIST_ORIGIN_BADGE[item.origin]}>
-									{WORDLIST_ORIGIN_LABELS[item.origin]}
-								</Badge>
-								<Badge variant="outline">{WORDLIST_KIND_LABELS[item.kind]}</Badge>
-							</div>
-							{#if item.description}
-								<p class="text-xs text-muted-foreground">{item.description}</p>
-							{/if}
-							<Hint text="Name used in a scan engine">
-								{#snippet child(props)}
-									<code
-										{...props}
-										class="inline-block rounded-md border bg-muted/60 px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
-										>{item.slug}</code
-									>
-								{/snippet}
-							</Hint>
-						</div>
-
-						<div class="w-28 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-							<div class="text-sm text-foreground">{formatCount(item.words)} words</div>
-							<div>{formatBytes(item.bytes)}</div>
-							<div>{relativeTime(item.updated_at)}</div>
-						</div>
-
-						<div class="flex shrink-0 items-center gap-1">
-							<Hint text="Preview">
-								{#snippet child(props)}
-									<Button
-										{...props}
-										variant="ghost"
-										size="icon-sm"
-										aria-label="Preview {item.name}"
-										onclick={() => (viewing = item)}
-									>
-										<Eye class="size-4" />
-									</Button>
-								{/snippet}
-							</Hint>
-							{#if item.origin !== WordlistOrigin.BUILTIN && isAdmin}
-								<Hint text="Delete">
-									{#snippet child(props)}
-										<Button
-											{...props}
-											variant="ghost"
-											size="icon-sm"
-											aria-label="Delete {item.name}"
-											onclick={() => (removing = item)}
-										>
-											<Trash2 class="size-4" />
-										</Button>
-									{/snippet}
-								</Hint>
-							{:else if item.origin !== WordlistOrigin.BUILTIN}
-								<Hint text="Editable by administrators">
-									{#snippet child(props)}
-										<span {...props} class="inline-flex">
-											<Button
-												variant="ghost"
-												size="icon-sm"
-												aria-label="Delete {item.name}"
-												disabled
-											>
-												<Trash2 class="size-4" />
-											</Button>
-										</span>
-									{/snippet}
-								</Hint>
-							{:else}
-								<span class="size-8" aria-hidden="true"></span>
-							{/if}
-						</div>
+				<ScrollArea orientation="horizontal">
+					<div role="table" aria-label="Wordlists">
+						<ListHeader
+							lead={WORDLIST_LEAD_COLUMNS}
+							{columns}
+							sortKey=""
+							sortDir={1}
+							onSort={() => {}}
+							selectAllChecked={selectAll}
+							selectAllLabel="Select every custom wordlist"
+							onSelectAll={selectable ? toggleAll : undefined}
+						/>
+						{#each items as item (item.id)}
+							<WordlistRow
+								{item}
+								{columns}
+								{selectable}
+								checked={picked.has(item.id)}
+								active={viewing?.id === item.id}
+								editable={isAdmin}
+								onCheck={() => toggleCheck(item.id)}
+								onOpen={() => (viewing = item)}
+								onRemove={() => (removing = item)}
+							/>
+						{/each}
 					</div>
-				{/each}
+				</ScrollArea>
 			{/if}
 		</Card.Content>
 	</Card.Root>
