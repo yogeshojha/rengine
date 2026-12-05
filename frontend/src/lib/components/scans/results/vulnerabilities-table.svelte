@@ -225,11 +225,11 @@
 	const initialSort = initial.get('vuln_sort')?.split(':') ?? [];
 	const initialView = viewFrom(initial.get('vuln_view'));
 
-	let view = $state<VulnView>(
+	const startView =
 		initialView ??
-			viewFrom(readPref<VulnView>(STORAGE_KEYS.vulnsView, DEFAULT_VULN_VIEW)) ??
-			DEFAULT_VULN_VIEW
-	);
+		viewFrom(readPref<VulnView>(STORAGE_KEYS.vulnsView, DEFAULT_VULN_VIEW)) ??
+		DEFAULT_VULN_VIEW;
+	let view = $state<VulnView>(startView);
 	let timelineMode = $state<FindingTimelineMode>(modeFrom(initial.get('vuln_mode')));
 	let timelineWindow = $state<number>(
 		windowFrom(initial.get('vuln_window')) ??
@@ -246,7 +246,7 @@
 	let sort = $state<{ key: string; dir: 1 | -1 }>(
 		initialSort[0]
 			? { key: initialSort[0], dir: initialSort[1] === 'desc' ? -1 : 1 }
-			: initialView === TIMELINE
+			: startView === TIMELINE
 				? timelineSort(modeFrom(initial.get('vuln_mode')))
 				: { ...DEFAULT_SORT }
 	);
@@ -1434,7 +1434,7 @@
 	>
 		<button
 			type="button"
-			class="flex w-full min-w-0 items-center gap-1 text-left tracking-wide uppercase hover:text-foreground {align} {sort.key ===
+			class="hit-24 flex w-full min-w-0 items-center gap-1 text-left tracking-wide uppercase hover:text-foreground {align} {sort.key ===
 			key
 				? 'text-foreground'
 				: ''}"
@@ -1453,6 +1453,7 @@
 		{overview}
 		failed={overviewFailed}
 		onRetry={() => void loadOverview()}
+		total={!timeline || byCheck}
 		counts={severityCounts}
 		unit={isIssues ? 'Checks' : 'Findings'}
 		severities={query.severities}

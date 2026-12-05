@@ -58,16 +58,8 @@ function createFindingPrefs() {
 			.split(',')
 			.filter((c): c is FindingColumn => (FINDING_COLUMNS as readonly string[]).includes(c))
 	);
-	let summary = $state(readStored(STORAGE_KEYS.vulnsSummary) !== 'collapsed');
 
 	return {
-		get summary() {
-			return summary;
-		},
-		set summary(v: boolean) {
-			summary = v;
-			writeStored(STORAGE_KEYS.vulnsSummary, v ? 'open' : 'collapsed');
-		},
 		shows(col: FindingColumn) {
 			return !hidden.includes(col);
 		},

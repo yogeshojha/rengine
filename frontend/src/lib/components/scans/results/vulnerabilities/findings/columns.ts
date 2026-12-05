@@ -1,6 +1,6 @@
 export const FCOL = {
 	select: 'hidden w-5 shrink-0 items-center @xl/findings:flex',
-	severity: 'w-[72px] shrink-0',
+	severity: 'w-[84px] shrink-0',
 	finding: 'min-w-0 flex-1',
 	target: 'hidden w-[140px] shrink-0 @min-[88rem]/findings:flex',
 	asset: 'hidden w-[248px] shrink-0 @4xl/findings:flex',

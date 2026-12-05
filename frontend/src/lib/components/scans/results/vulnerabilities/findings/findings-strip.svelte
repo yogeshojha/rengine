@@ -8,7 +8,6 @@
 	import { formatCount } from '$lib/utilities/numbers';
 	import { plural } from '$lib/utilities/strings';
 	import { Button } from '$lib/components/ui/button';
-	import { findingPrefs } from './prefs.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { EVIDENCE_LABELS, Evidence } from '$lib/config/evidence';
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
@@ -41,6 +40,7 @@
 		/** the overview request failed: say so instead of loading forever */
 		failed?: boolean;
 		onRetry?: () => void;
+		total?: boolean;
 	}
 
 	let {
@@ -58,9 +58,11 @@
 		onProven,
 		onHost,
 		failed = false,
-		onRetry
+		onRetry,
+		total = true
 	}: Props = $props();
 
+	let open = $state(false);
 	let hosts = $derived(overview?.top_hosts ?? []);
 	let max = $derived(Math.max(1, ...hosts.map((h) => h.total)));
 	let tested = $derived(overview?.scanned_hosts ?? 0);
@@ -100,15 +102,18 @@
 	</span>
 {/snippet}
 
-{#if !findingPrefs.summary}
+{#if !open}
 	<div
 		class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card py-2 pr-2 pl-4 text-xs"
 	>
 		{#if overview}
-			<span class="text-muted-foreground">
-				<span class="font-semibold text-foreground tabular-nums">{formatCount(overview.total)}</span
-				> open
-			</span>
+			{#if total}
+				<span class="text-muted-foreground">
+					<span class="font-semibold text-foreground tabular-nums"
+						>{formatCount(overview.total)}</span
+					> open
+				</span>
+			{/if}
 			<span class="text-muted-foreground">
 				<span class="font-semibold text-foreground tabular-nums"
 					>{formatCount(overview.affected_hosts)}</span
@@ -148,7 +153,8 @@
 				>
 					<span class="font-semibold text-foreground tabular-nums"
 						>{formatCount(overview.proven_count)}</span
-					> proven
+					>
+					{EVIDENCE_LABELS[Evidence.PROVEN].toLowerCase()}
 				</button>
 			{/if}
 			<span class="flex flex-wrap items-center gap-1">
@@ -165,7 +171,7 @@
 			variant="ghost"
 			size="sm"
 			class="ml-auto h-7 text-xs text-muted-foreground"
-			onclick={() => (findingPrefs.summary = true)}
+			onclick={() => (open = true)}
 		>
 			<ChevronDown class="size-3.5" /> Summary
 		</Button>
@@ -182,7 +188,7 @@
 					size="icon"
 					class="absolute top-2 right-2 size-7 text-muted-foreground"
 					aria-label="Collapse summary"
-					onclick={() => (findingPrefs.summary = false)}
+					onclick={() => (open = false)}
 				>
 					<ChevronUp class="size-4" />
 				</Button>
@@ -202,11 +208,13 @@
 				</div>
 			{:else}
 				<div class="flex flex-wrap items-start gap-x-8 gap-y-3 pr-8 lg:pr-0">
-					<Stat
-						label="Open findings"
-						value={overview.total}
-						caption={plural(overview.issues, 'check')}
-					/>
+					{#if total}
+						<Stat
+							label="Open findings"
+							value={overview.total}
+							caption={plural(overview.issues, 'check')}
+						/>
+					{/if}
 					<Stat
 						label="{WEB.nounPlural} affected"
 						value={overview.affected_hosts}

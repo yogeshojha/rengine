@@ -14,22 +14,25 @@
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import Filter from '@lucide/svelte/icons/filter';
-	import Flame from '@lucide/svelte/icons/flame';
 	import Globe from '@lucide/svelte/icons/globe';
 	import SquareKanban from '@lucide/svelte/icons/square-kanban';
 	import Terminal from '@lucide/svelte/icons/terminal';
 	import TicketChip from '$lib/components/issue-trackers/ticket-chip.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
+	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { Checkbox } from '$lib/components/ui/checkbox';
 	import CopyButton from '$lib/components/copy-button.svelte';
 	import Hint from '$lib/components/hint.svelte';
 	import EvidenceMark from '$lib/components/evidence-mark.svelte';
+	import KevBadge from '$lib/components/kev-badge.svelte';
+	import NewBadge from '$lib/components/new-badge.svelte';
 	import SignalChip from '$lib/components/threat-intel/signal-chip.svelte';
 	import HighlightText from '../../table/highlight-text.svelte';
 	import TargetCell from '../../table/target-cell.svelte';
 	import CountryFlag from '../../country-flag.svelte';
 	import CorroborationBadge from '../corroboration-badge.svelte';
+	import SeverityMark from '../severity-mark.svelte';
 	import PeekCard from './peek-card.svelte';
 	import FindingBrief from './finding-brief.svelte';
 	import { FCOL, NARROW } from './columns';
@@ -115,7 +118,6 @@
 		showIssue = false
 	}: Props = $props();
 
-	let chip = $derived(SEVERITY_CHIP[v.severity] ?? SEVERITY_CHIP.unknown);
 	let suppressed = $derived(SUPPRESSED_STATES.includes(v.state));
 	let asset = $derived(v.asset);
 	let path = $derived(locationLabel(v));
@@ -154,7 +156,7 @@
 		role="row"
 		tabindex="-1"
 		data-vuln-row-index={index}
-		onclick={onToggle}
+		onclick={() => onOpen(v)}
 	>
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<div class="{FCOL.select} h-6" role="cell" onclick={stopProp}>
@@ -166,21 +168,21 @@
 			/>
 		</div>
 
-		<div class="{FCOL.severity} flex flex-col items-start gap-1" role="cell">
+		<div class="{FCOL.severity} flex flex-col items-start" role="cell">
 			<button
 				type="button"
-				class="inline-flex h-6 w-full items-center justify-center rounded-md px-1.5 text-2xs font-semibold tracking-wide uppercase focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {chip.chip} {suppressed
+				class="flex h-6 items-center rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {suppressed
 					? 'opacity-50'
 					: ''}"
 				aria-label="Filter to {SEVERITY_LABELS[v.severity] ?? v.severity}"
 				onclick={(e) => pivot(e, exactToken('severity', v.severity))}
 			>
-				{SEVERITY_LABELS[v.severity] ?? v.severity}
+				<SeverityMark severity={v.severity} />
 			</button>
 			{#if v.cvss_score != null}
 				<Hint text="CVSS base score">
 					{#snippet child(props)}
-						<span {...props} class="w-full text-center text-2xs text-muted-foreground tabular-nums">
+						<span {...props} class="pl-3.5 text-2xs text-muted-foreground tabular-nums">
 							{v.cvss_score?.toFixed(1)}
 						</span>
 					{/snippet}
@@ -205,9 +207,11 @@
 				{#if v.is_new}
 					<button
 						type="button"
-						class="rounded bg-foreground px-1 text-2xs font-semibold text-background"
-						onclick={(e) => pivot(e, 'is:new')}>New</button
+						class="hit-24 flex h-5 shrink-0 items-center"
+						onclick={(e) => pivot(e, 'is:new')}
 					>
+						<NewBadge />
+					</button>
 				{/if}
 				{#if v.is_kev}
 					<Hint text="Listed in CISA KEV">
@@ -215,10 +219,10 @@
 							<button
 								{...props}
 								type="button"
-								class="inline-flex items-center gap-0.5 rounded bg-destructive/10 px-1 text-2xs font-semibold text-destructive"
+								class="hit-24 flex h-5 shrink-0 items-center"
 								onclick={(e) => pivot(e, 'is:kev')}
 							>
-								<Flame class="size-2.5" /> KEV
+								<KevBadge />
 							</button>
 						{/snippet}
 					</Hint>
@@ -229,14 +233,15 @@
 							<button
 								{...props}
 								type="button"
-								class="rounded px-1 text-2xs font-semibold ring-1 ring-foreground/40 ring-inset {findingPrefs.shows(
-									'evidence'
-								)
+								class="hit-24 flex h-5 shrink-0 items-center {findingPrefs.shows('evidence')
 									? NARROW.evidence
 									: ''}"
 								onclick={(e) => pivot(e, evidenceToken(Evidence.PROVEN))}
-								>{EVIDENCE_LABELS[Evidence.PROVEN]}</button
 							>
+								<Badge variant="outline" class="px-1 text-2xs font-normal">
+									{EVIDENCE_LABELS[Evidence.PROVEN]}
+								</Badge>
+							</button>
 						{/snippet}
 					</Hint>
 				{/if}
@@ -261,7 +266,7 @@
 				{/if}
 				<button
 					type="button"
-					class="font-mono text-muted-foreground hover:text-foreground"
+					class="hit-24 text-left font-mono wrap-anywhere text-muted-foreground hover:text-foreground"
 					onclick={(e) => pivot(e, templateToken)}
 				>
 					<HighlightText text={v.template_id} {term} />
@@ -272,7 +277,7 @@
 						<button
 							{...props}
 							type="button"
-							class="min-w-0 truncate text-left font-mono text-foreground/80 hover:text-primary"
+							class="hit-24 min-w-0 text-left font-mono wrap-anywhere text-foreground/80 hover:text-primary"
 							onclick={(e) => pivot(e, filterToken('location', path))}
 						>
 							<span class={NARROW.origin}>{prefix}</span><HighlightText text={path} {term} />
@@ -304,7 +309,7 @@
 		{#if findingPrefs.shows('asset')}
 			<div class="{FCOL.asset} min-w-0 flex-col gap-0.5" role="cell">
 				{#if v.host}
-					<div class="flex h-6 min-w-0 items-center gap-1.5">
+					<div class="flex min-h-6 min-w-0 items-center gap-1.5">
 						{#if asset?.status_code != null}
 							<span
 								class="hit-24 shrink-0 font-mono text-xs tabular-nums {httpStatusTextClass(
@@ -325,7 +330,7 @@
 								<button
 									{...props}
 									type="button"
-									class="min-w-0 truncate font-mono text-xs hover:text-primary"
+									class="hit-24 min-w-0 text-left font-mono text-xs wrap-anywhere hover:text-primary"
 									onclick={(e) => pivot(e, hostToken)}
 								>
 									<HighlightText text={v.host ?? ''} {term} />
@@ -349,24 +354,28 @@
 							{/snippet}
 						</PeekCard>
 					</div>
-					<div class="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
-						{#if asset?.title}
-							<span class="truncate">{asset.title}</span>
-						{:else if v.ip}
-							<span class="font-mono">{v.ip}</span>
-						{/if}
-						{#if asset?.asn_org}
-							<span class="truncate">· {asset.asn_org}</span>
-						{/if}
-						{#if asset?.country}
-							<CountryFlag code={asset.country} class="shrink-0" />
-						{/if}
-						{#if asset?.is_cdn}
-							<span class="shrink-0 rounded border border-border px-1"
-								>{asset.cdn_name ?? 'CDN'}</span
-							>
-						{/if}
-					</div>
+					{#if asset?.title}
+						<span class="text-2xs wrap-anywhere text-muted-foreground">{asset.title}</span>
+					{:else if v.ip}
+						<span class="font-mono text-2xs text-muted-foreground">{v.ip}</span>
+					{/if}
+					{#if asset?.asn_org || asset?.country || asset?.is_cdn}
+						<div
+							class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-2xs text-muted-foreground"
+						>
+							{#if asset?.asn_org}
+								<span class="min-w-0 wrap-anywhere">{asset.asn_org}</span>
+							{/if}
+							{#if asset?.country}
+								<CountryFlag code={asset.country} class="shrink-0" />
+							{/if}
+							{#if asset?.is_cdn}
+								<span class="shrink-0 rounded border border-border px-1"
+									>{asset.cdn_name ?? 'CDN'}</span
+								>
+							{/if}
+						</div>
+					{/if}
 				{:else}
 					<span class="text-xs leading-6 text-muted-foreground">{origin || '—'}</span>
 				{/if}
@@ -414,7 +423,7 @@
 							<button
 								{...props}
 								type="button"
-								class="w-fit text-left text-2xs text-muted-foreground hover:text-foreground"
+								class="hit-24 w-fit text-left text-2xs text-muted-foreground hover:text-foreground"
 								onclick={(e) => pivot(e, templateToken)}
 							>
 								Same check on {others} more
@@ -447,7 +456,7 @@
 								<button
 									{...props}
 									type="button"
-									class="w-fit text-left text-2xs tabular-nums hover:text-primary"
+									class="hit-24 w-fit text-left text-2xs tabular-nums hover:text-primary"
 									onclick={(e) => pivot(e, `exploit:>=${Math.max(10, v.exploit_score - 10)}`)}
 								>
 									<span class="text-muted-foreground">Rank</span>
