@@ -4,18 +4,17 @@
 	import { ROUTES } from '$lib/config/routes';
 	import { Capability, MODE_LABELS, coerceInstanceMode, modeHas } from '$lib/config/capabilities';
 	import { OAST_MODE_LABELS, OastMode } from '$lib/config/oast';
-	import { FEED_STATUS_TONE, FeedStatus } from '$lib/config/threat-intel';
+	import { FEED_STATUS_DOT, FeedStatus } from '$lib/config/threat-intel';
 	import { datasetsApi } from '$lib/api/datasets';
 	import { onboardingApi } from '$lib/api/onboarding';
 	import { onboardingStore } from '$lib/stores/onboarding.svelte';
 	import { projectsStore } from '$lib/stores/projects.svelte';
-	import LoadingButton from '$lib/components/loading-button.svelte';
+	import * as Card from '$lib/components/ui/card/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import CheckStatus from '$lib/components/settings/check-status.svelte';
+	import SettingRow from '$lib/components/settings/setting-row.svelte';
+	import SettingSection from '$lib/components/settings/setting-section.svelte';
 	import { toast } from 'svelte-sonner';
-	import CheckIcon from '@lucide/svelte/icons/check';
-	import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
-	import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
-	import SettingsIcon from '@lucide/svelte/icons/settings';
-	import StepHeader from './step-header.svelte';
 	import { plural } from '$lib/utilities/strings';
 	import type { DatasetRead } from '$lib/types/dataset';
 	import type { StepProps } from '$lib/types/onboarding';
@@ -31,26 +30,41 @@
 	let finishing = $state(true);
 	let pending = $state<DatasetRead[]>([]);
 
+	interface DoneItem {
+		label: string;
+		value: string;
+	}
+
 	let done = $derived.by(() => {
 		const status = onboardingStore.status;
-		const items: string[] = ['Instance settings saved'];
+		const items: DoneItem[] = [{ label: 'Instance settings', value: 'Saved' }];
 		if (status?.mode) {
-			items.push(`Mode set to ${MODE_LABELS[coerceInstanceMode(status.mode)]}`);
+			items.push({ label: 'Mode', value: MODE_LABELS[coerceInstanceMode(status.mode)] });
 		}
 		const s = status?.summary;
-		if (s && s.integrations > 0) items.push(`${plural(s.integrations, 'API key')} saved`);
+		if (s && s.integrations > 0) {
+			items.push({ label: 'API keys', value: `${plural(s.integrations, 'key')} saved` });
+		}
 		if (s && s.platforms > 0) {
-			items.push(`${plural(s.platforms, 'bug bounty platform')} connected`);
+			items.push({
+				label: 'Bug bounty platforms',
+				value: `${plural(s.platforms, 'platform')} connected`
+			});
 		}
 		if (s && s.oast_mode !== OastMode.OFF) {
-			items.push(`Out-of-band testing set to ${OAST_MODE_LABELS[s.oast_mode as OastMode]}`);
+			items.push({
+				label: 'Out-of-band testing',
+				value: OAST_MODE_LABELS[s.oast_mode as OastMode]
+			});
 		}
-		if (s && s.proxies > 0) items.push(`${plural(s.proxies, 'proxy', 'proxies')} configured`);
-		if (s?.ai_enabled) items.push('AI analysis enabled');
+		if (s && s.proxies > 0) {
+			items.push({ label: 'Proxy', value: `${plural(s.proxies, 'proxy', 'proxies')} saved` });
+		}
+		if (s?.ai_enabled) items.push({ label: 'AI analysis', value: 'On' });
 		if (s && s.channels > 0) {
-			items.push(`${plural(s.channels, 'notification channel')} added`);
+			items.push({ label: 'Notifications', value: `${plural(s.channels, 'channel')} added` });
 		}
-		items.push('Project created');
+		items.push({ label: 'Project', value: 'Created' });
 		return items;
 	});
 
@@ -101,7 +115,14 @@
 		}
 	});
 
-	$effect(() => setFooter({ onNext: () => {}, hidden: true }));
+	$effect(() => {
+		setFooter({
+			onNext: launch,
+			nextLabel: 'Go to dashboard',
+			nextLoading: finishing,
+			nextLoadingLabel: 'Completing setup'
+		});
+	});
 
 	$effect(() => {
 		(async () => {
@@ -120,91 +141,47 @@
 	}
 </script>
 
-<div class="space-y-6 text-center">
-	<div class="flex flex-col items-center">
-		<StepHeader icon={CircleCheckIcon} title="Setup complete" />
-	</div>
-
-	<ul class="mx-auto max-w-sm space-y-2.5 text-left">
-		{#each done as label (label)}
-			<li class="flex items-center gap-3 text-sm">
-				<span
-					class="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
-				>
-					<CheckIcon class="size-3" />
-				</span>
-				<span class="text-foreground">{label}</span>
-			</li>
+<Card.Root class="gap-0 overflow-hidden py-0">
+	<SettingSection title="Configured">
+		{#each done as item (item.label)}
+			<SettingRow label={item.label}>
+				<span class="text-sm text-muted-foreground tabular-nums">{item.value}</span>
+			</SettingRow>
 		{/each}
-	</ul>
+	</SettingSection>
 
 	{#if pending.length}
-		<div class="mx-auto max-w-sm space-y-2.5 text-left">
-			<p class="text-xs text-muted-foreground">Datasets</p>
-			<ul class="space-y-2">
-				{#each pending as d (d.kind)}
-					<li>
-						<a
-							href={ROUTES.arsenal()}
-							class="flex items-center justify-between gap-3 text-sm transition-colors hover:text-muted-foreground"
-						>
-							<span class="text-foreground">{d.label}</span>
-							<span class="text-xs {FEED_STATUS_TONE[d.status]}">{d.status_label}</span>
-						</a>
-					</li>
-				{/each}
-			</ul>
-		</div>
+		<SettingSection title="Datasets">
+			{#each pending as d (d.kind)}
+				<SettingRow label={d.label}>
+					<CheckStatus dot={FEED_STATUS_DOT[d.status]} label={d.status_label} />
+					<Button variant="outline" size="sm" href={ROUTES.arsenal()} aria-label="Open {d.label}">
+						Open
+					</Button>
+				</SettingRow>
+			{/each}
+		</SettingSection>
 	{/if}
 
 	{#if optional.length}
-		<div class="mx-auto max-w-sm space-y-2.5 text-left">
-			<p class="text-xs text-muted-foreground">Not configured</p>
-			<ul class="space-y-2.5">
-				{#each optional as item (item.label)}
-					<li>
-						<a
-							href={item.href}
-							class="flex items-center gap-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
-						>
-							<span
-								class="flex size-5 shrink-0 items-center justify-center rounded-full border border-dashed border-border"
-							>
-								<SettingsIcon class="size-3" />
-							</span>
-							<span>{item.label}</span>
-							<ArrowRightIcon class="ml-auto size-3.5 opacity-60" />
-						</a>
-					</li>
-				{/each}
-			</ul>
-		</div>
+		<SettingSection title="Not configured">
+			{#each optional as item (item.label)}
+				<SettingRow label={item.label}>
+					<Button variant="outline" size="sm" href={item.href} aria-label="Open {item.label}">
+						Open
+					</Button>
+				</SettingRow>
+			{/each}
+		</SettingSection>
 	{/if}
 
-	<div class="mx-auto max-w-sm space-y-2.5 text-left">
-		<p class="text-xs text-muted-foreground">Configured on their own pages</p>
-		<ul class="space-y-2.5">
-			{#each later as item (item.label)}
-				<li>
-					<a
-						href={item.href}
-						class="flex items-center gap-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
-					>
-						<span class="flex min-w-0 flex-col">
-							<span class="text-foreground">{item.label}</span>
-							<span class="text-xs">{item.detail}</span>
-						</span>
-						<ArrowRightIcon class="ml-auto size-3.5 shrink-0 opacity-60" />
-					</a>
-				</li>
-			{/each}
-		</ul>
-	</div>
-
-	<div class="flex justify-center pt-2">
-		<LoadingButton size="lg" onclick={launch} loading={finishing} loadingLabel="Completing setup">
-			Go to dashboard
-			<ArrowRightIcon class="size-4" />
-		</LoadingButton>
-	</div>
-</div>
+	<SettingSection title="Set up on their own pages">
+		{#each later as item (item.label)}
+			<SettingRow label={item.label} help={item.detail}>
+				<Button variant="outline" size="sm" href={item.href} aria-label="Open {item.label}">
+					Open
+				</Button>
+			</SettingRow>
+		{/each}
+	</SettingSection>
+</Card.Root>

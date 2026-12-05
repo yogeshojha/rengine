@@ -21,15 +21,15 @@
 		onBack: () => void;
 		onSkip: () => void;
 		isFirst: boolean;
+		isLast: boolean;
 		children: Snippet;
 	}
 
-	let { steps, currentIndex, footer, onBack, onSkip, isFirst, children }: Props = $props();
+	let { steps, currentIndex, footer, onBack, onSkip, isFirst, isLast, children }: Props = $props();
 
 	let total = $derived(steps.length);
 	let current = $derived(steps[currentIndex]);
 	let pct = $derived(total > 0 ? Math.round(((currentIndex + 1) / total) * 100) : 0);
-	let isCelebration = $derived(currentIndex === total - 1);
 
 	let bodyEl = $state<HTMLElement | null>(null);
 	$effect(() => {
@@ -49,23 +49,8 @@
 	Step {currentIndex + 1} of {total}, {current?.title}
 </div>
 
-{#if isCelebration}
-	<div class="flex h-dvh flex-col bg-background">
-		<Progress value={pct} class="h-0.5 w-full shrink-0 rounded-none" />
-		<main class="min-h-0 flex-1">
-			<ScrollArea class="h-full">
-				<div
-					bind:this={bodyEl}
-					tabindex="-1"
-					class="mx-auto flex min-h-full w-full max-w-xl flex-col justify-center px-6 py-12 outline-none"
-				>
-					{@render children()}
-				</div>
-			</ScrollArea>
-		</main>
-	</div>
-{:else}
-	{@const Icon = current?.icon}
+{#if current}
+	{@const Icon = current.icon}
 	<div class="flex h-dvh bg-background">
 		<aside
 			class="hidden w-[38%] max-w-lg shrink-0 flex-col justify-between border-r bg-muted/30 p-10 lg:flex xl:p-14"
@@ -73,18 +58,16 @@
 			{@render brand()}
 
 			<div class="flex flex-col gap-5 py-10">
-				{#if Icon}
-					<div
-						class="flex size-12 items-center justify-center rounded-xl border bg-background text-foreground shadow-sm"
-					>
-						<Icon class="size-6" />
-					</div>
-				{/if}
+				<div
+					class="flex size-12 items-center justify-center rounded-xl border bg-background text-foreground"
+				>
+					<Icon class="size-6" />
+				</div>
 				<div class="space-y-3">
 					<h1 class="text-3xl font-semibold leading-tight tracking-tight text-foreground">
-						{current?.title}
+						{current.title}
 					</h1>
-					<p class="text-base leading-relaxed text-muted-foreground">{current?.description}</p>
+					<p class="text-base leading-relaxed text-muted-foreground">{current.description}</p>
 				</div>
 			</div>
 
@@ -107,8 +90,8 @@
 				</div>
 				<Progress value={pct} class="h-0.5 w-full rounded-none" />
 				<div class="space-y-1 px-6 pb-4 pt-3">
-					<h1 class="text-lg font-semibold tracking-tight">{current?.title}</h1>
-					<p class="text-sm text-muted-foreground">{current?.description}</p>
+					<h1 class="text-lg font-semibold tracking-tight">{current.title}</h1>
+					<p class="text-sm text-muted-foreground">{current.description}</p>
 				</div>
 			</header>
 
@@ -117,30 +100,28 @@
 					<div
 						bind:this={bodyEl}
 						tabindex="-1"
-						class="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center px-6 py-10 outline-none sm:px-10 lg:py-14"
+						class="mx-auto flex w-full max-w-2xl flex-col gap-4 px-6 py-8 outline-none sm:px-10 lg:py-14"
 					>
 						{@render children()}
 					</div>
 				</ScrollArea>
 			</main>
 
-			{#if !footer.hidden}
-				<footer class="shrink-0 border-t">
-					<div class="mx-auto w-full max-w-2xl px-6 py-4 sm:px-10">
-						<WizardFooter
-							{onBack}
-							{onSkip}
-							{isFirst}
-							onNext={footer.onNext}
-							nextLabel={footer.nextLabel}
-							nextLoading={footer.nextLoading}
-							nextLoadingLabel={footer.nextLoadingLabel}
-							nextDisabled={footer.nextDisabled}
-							canSkip={footer.canSkip}
-						/>
-					</div>
-				</footer>
-			{/if}
+			<footer class="shrink-0 border-t">
+				<div class="mx-auto w-full max-w-2xl px-6 py-4 sm:px-10">
+					<WizardFooter
+						{onBack}
+						{onSkip}
+						isFirst={isFirst || isLast}
+						onNext={footer.onNext}
+						nextLabel={footer.nextLabel}
+						nextLoading={footer.nextLoading}
+						nextLoadingLabel={footer.nextLoadingLabel}
+						nextDisabled={footer.nextDisabled}
+						canSkip={footer.canSkip}
+					/>
+				</div>
+			</footer>
 		</div>
 	</div>
 {/if}

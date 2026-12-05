@@ -1,20 +1,19 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import CheckIcon from '@lucide/svelte/icons/check';
-	import CircleXIcon from '@lucide/svelte/icons/circle-x';
-	import EyeIcon from '@lucide/svelte/icons/eye';
-	import EyeOffIcon from '@lucide/svelte/icons/eye-off';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
-	import * as ToggleGroup from '$lib/components/ui/toggle-group/index.js';
+	import * as Card from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import EmptyState from '$lib/components/empty-state.svelte';
-	import LoadingButton from '$lib/components/loading-button.svelte';
-	import FormField from '$lib/components/form-field.svelte';
+	import PasswordField from '$lib/components/password-field.svelte';
+	import SettingChoice, { type ChoiceOption } from '$lib/components/settings/setting-choice.svelte';
+	import SettingRow from '$lib/components/settings/setting-row.svelte';
+	import SettingSection from '$lib/components/settings/setting-section.svelte';
+	import SettingTest from '$lib/components/settings/setting-test.svelte';
 	import { apiKeysApi } from '$lib/api/api-keys';
 	import { oastApi } from '$lib/api/oast';
 	import {
@@ -36,18 +35,25 @@
 	let mode = $state<OastMode>(OastMode.OFF);
 	let server = $state('');
 	let token = $state('');
-	let reveal = $state(false);
 	let acknowledged = $state(false);
 	let busy = $state(false);
 	let testing = $state(false);
 	let result = $state<OastTest | null>(null);
 	let serverError = $state<string | null>(null);
 
+	const MODES: ChoiceOption<OastMode>[] = OAST_MODES.map((option) => ({
+		value: option,
+		label: OAST_MODE_LABELS[option],
+		help: OAST_MODE_HELP[option]
+	}));
+
+	const tested = $derived(result ? { ok: result.ok, message: result.detail } : null);
+
 	const blocked = $derived(
 		mode === OastMode.SELF_HOSTED && !server.trim()
-			? 'Server domain not set.'
+			? 'Server domain not set'
 			: mode === OastMode.PUBLIC && !acknowledged
-				? 'Public server not accepted.'
+				? 'Public server not accepted'
 				: null
 	);
 
@@ -128,131 +134,99 @@
 	}
 </script>
 
-<div class="space-y-6">
-	{#if loading}
-		<Skeleton class="h-40 w-full rounded-lg" />
-	{:else if loadError}
-		<EmptyState
-			compact
-			icon={TriangleAlertIcon}
-			title="Out-of-band settings not loaded"
-			description={loadError}
-		>
-			<Button size="sm" variant="outline" onclick={() => load()}>Retry</Button>
-		</EmptyState>
-	{:else if settings}
-		<div class="space-y-2">
-			<ToggleGroup.Root
-				type="single"
-				value={mode}
-				onValueChange={(v) => {
-					if (v) {
-						mode = v as OastMode;
-						result = null;
-					}
-				}}
-				variant="outline"
-				class="w-fit"
-				aria-label="Out-of-band mode"
-			>
-				{#each OAST_MODES as option (option)}
-					<ToggleGroup.Item value={option} class="h-9 px-3 text-sm font-normal">
-						{OAST_MODE_LABELS[option]}
-					</ToggleGroup.Item>
-				{/each}
-			</ToggleGroup.Root>
-			<p class="text-sm text-muted-foreground">{OAST_MODE_HELP[mode]}</p>
-			{#if settings.checks}
-				<p class="text-xs text-muted-foreground tabular-nums">
-					{settings.checks.toLocaleString()} checks in the library need a callback.
-				</p>
-			{/if}
-		</div>
+{#snippet testRow()}
+	<SettingTest
+		action="Test server"
+		okLabel="Answered"
+		help={blocked ?? undefined}
+		result={tested}
+		{testing}
+		disabled={!!blocked || busy}
+		onTest={test}
+	/>
+{/snippet}
 
+{#if loading}
+	<Card.Root class="gap-0 overflow-hidden py-0">
+		{#each [0, 1, 2] as i (i)}
+			<div class="border-t border-border/60 px-4 py-3 first:border-t-0">
+				<Skeleton class="h-4 w-40" />
+				<Skeleton class="mt-1.5 h-3 w-64 max-w-full" />
+			</div>
+		{/each}
+	</Card.Root>
+{:else if loadError}
+	<EmptyState
+		compact
+		icon={TriangleAlertIcon}
+		title="Out-of-band settings not loaded"
+		description={loadError}
+	>
+		<Button size="sm" variant="outline" onclick={() => load()}>Retry</Button>
+	</EmptyState>
+{:else if settings}
+	<Card.Root class="gap-0 overflow-hidden py-0">
+		<SettingChoice
+			label="Out-of-band mode"
+			value={mode}
+			options={MODES}
+			disabled={busy}
+			onChange={(option) => {
+				mode = option;
+				result = null;
+			}}
+		/>
 		{#if mode === OastMode.SELF_HOSTED}
-			<div class="grid gap-4 sm:grid-cols-2">
-				<FormField label="Server domain" error={serverError ?? undefined}>
-					{#snippet children({ id })}
-						<Input
-							{id}
-							bind:value={server}
-							placeholder="oast.example.com"
-							autocomplete="off"
-							spellcheck="false"
-							class="h-9 text-sm"
-							aria-invalid={!!serverError}
-							oninput={() => (serverError = null)}
-						/>
-					{/snippet}
-				</FormField>
-				<FormField label="Token" description="A server without authentication needs no token.">
-					{#snippet children({ id })}
-						<div class="relative">
-							<Input
-								{id}
-								type={reveal ? 'text' : 'password'}
-								bind:value={token}
-								placeholder={settings?.token_set ? 'Saved' : ''}
-								autocomplete="off"
-								class="h-9 pr-9 text-sm"
-							/>
-							<button
-								type="button"
-								class="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-								onclick={() => (reveal = !reveal)}
-								aria-label={reveal ? 'Hide token' : 'Show token'}
-							>
-								{#if reveal}<EyeOffIcon class="size-4" />{:else}<EyeIcon class="size-4" />{/if}
-							</button>
-						</div>
-					{/snippet}
-				</FormField>
-			</div>
-		{/if}
-
-		{#if mode === OastMode.PUBLIC}
-			<div class="flex flex-col gap-2 rounded-md border border-warning/40 bg-warning/5 p-3">
-				<div class="flex items-start gap-2">
-					<span class="flex h-5 items-center">
-						<TriangleAlertIcon class="size-4 shrink-0 text-warning" />
-					</span>
-					<p class="text-sm">{PUBLIC_ACK}</p>
-				</div>
-				<Label class="flex w-fit cursor-pointer items-center gap-2 text-sm font-normal">
-					<Checkbox checked={acknowledged} onCheckedChange={(v) => (acknowledged = v === true)} />
-					<span>Accepted for every scan on this instance</span>
-				</Label>
-			</div>
-		{/if}
-
-		{#if mode !== OastMode.OFF}
-			<div class="flex flex-wrap items-center gap-3">
-				<LoadingButton
-					variant="outline"
-					size="sm"
-					class="h-8 text-xs"
-					loading={testing}
-					loadingLabel="Testing"
-					disabled={!!blocked || busy}
-					onclick={test}
+			<SettingSection title="Server">
+				<SettingRow label="Server domain" for="setup-oast-server" error={serverError}>
+					<Input
+						id="setup-oast-server"
+						bind:value={server}
+						placeholder="oast.example.com"
+						autocomplete="off"
+						spellcheck={false}
+						class="h-8 w-60"
+						disabled={busy}
+						aria-invalid={!!serverError}
+						oninput={() => (serverError = null)}
+					/>
+				</SettingRow>
+				<SettingRow
+					label="Token"
+					help="A server without authentication needs no token"
+					for="setup-oast-token"
 				>
-					Test server
-				</LoadingButton>
-				{#if blocked}
-					<span class="text-xs text-muted-foreground">{blocked}</span>
-				{:else if result}
-					<span class="flex items-start gap-1.5 text-xs">
-						<span class="flex h-4 items-center">
-							{#if result.ok}
-								<CheckIcon class="size-3.5 shrink-0 text-success" />
-							{:else}
-								<CircleXIcon class="size-3.5 shrink-0 text-destructive" />
-							{/if}
-						</span>
-						<span>{result.detail}</span>
-					</span>
-				{/if}
+					<div class="w-60">
+						<PasswordField
+							id="setup-oast-token"
+							noun="token"
+							autocomplete="off"
+							placeholder={settings.token_set ? 'Saved' : undefined}
+							class="h-8"
+							disabled={busy}
+							bind:value={token}
+						/>
+					</div>
+				</SettingRow>
+				{@render testRow()}
+			</SettingSection>
+		{:else if mode === OastMode.PUBLIC}
+			<SettingSection title="Public server">
+				<SettingRow label="Accept for every scan" help={PUBLIC_ACK} for="setup-oast-ack">
+					<Switch
+						id="setup-oast-ack"
+						checked={acknowledged}
+						disabled={busy}
+						onCheckedChange={(on) => (acknowledged = on)}
+					/>
+				</SettingRow>
+				{@render testRow()}
+			</SettingSection>
+		{/if}
+		{#if settings.checks}
+			<div class="border-t px-4 py-2.5 text-xs text-muted-foreground tabular-nums">
+				{formatCount(settings.checks)} checks in the library need a callback.
 			</div>
 		{/if}
-	{/if}
-</div>
+	</Card.Root>
+{/if}

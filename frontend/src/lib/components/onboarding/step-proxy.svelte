@@ -1,23 +1,20 @@
 <script lang="ts">
 	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
+	import * as Card from '$lib/components/ui/card';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import * as Select from '$lib/components/ui/select';
-	import * as RadioGroup from '$lib/components/ui/radio-group';
-	import LoadingButton from '$lib/components/loading-button.svelte';
-	import FormField from '$lib/components/form-field.svelte';
+	import PasswordField from '$lib/components/password-field.svelte';
+	import SettingChoice, { type ChoiceOption } from '$lib/components/settings/setting-choice.svelte';
+	import SettingRow from '$lib/components/settings/setting-row.svelte';
+	import SettingSection from '$lib/components/settings/setting-section.svelte';
+	import SettingTest, { type TestResult } from '$lib/components/settings/setting-test.svelte';
 	import { proxiesApi } from '$lib/api/proxies';
 	import { PROXY_SCHEMES, PROXY_SCHEME_LABELS, type ProxyEndpoint } from '$lib/types/proxy';
 	import type { StepProps } from '$lib/types/onboarding';
-	import type { IconComponent } from '$lib/config/icons';
 	import { PRODUCT_NAME } from '$lib/constants';
 	import { plural } from '$lib/utilities/strings';
 	import { formatMilliseconds } from '$lib/utilities/format';
 	import { toast } from 'svelte-sonner';
-	import RepeatIcon from '@lucide/svelte/icons/repeat';
-	import ListIcon from '@lucide/svelte/icons/list';
-	import CircleSlashIcon from '@lucide/svelte/icons/circle-slash';
-	import FlaskConicalIcon from '@lucide/svelte/icons/flask-conical';
 
 	let { data, next, setFooter }: StepProps = $props();
 
@@ -26,6 +23,7 @@
 	let choice = $state<ProxyChoice>('none');
 	let busy = $state(false);
 	let testing = $state(false);
+	let tested = $state<TestResult | null>(null);
 
 	let single = $state<ProxyEndpoint>({
 		scheme: PROXY_SCHEMES[0],
@@ -37,29 +35,14 @@
 
 	let listText = $state('');
 
-	const CHOICES: {
-		value: ProxyChoice;
-		label: string;
-		hint?: string;
-		icon: IconComponent;
-	}[] = [
+	const CHOICES: ChoiceOption<ProxyChoice>[] = [
 		{
 			value: 'none',
 			label: 'No proxy',
-			hint: 'Scan traffic is sent directly from this instance.',
-			icon: CircleSlashIcon
+			help: 'Scan traffic is sent directly from this instance'
 		},
-		{
-			value: 'single',
-			label: 'Single proxy',
-			icon: RepeatIcon
-		},
-		{
-			value: 'list',
-			label: 'Proxy pool',
-			hint: 'Each scan uses one endpoint from the pool.',
-			icon: ListIcon
-		}
+		{ value: 'single', label: 'Single proxy', help: 'Every scan uses the same endpoint' },
+		{ value: 'list', label: 'Proxy pool', help: 'Each scan uses one endpoint from the pool' }
 	];
 
 	const LIST_PLACEHOLDER =
@@ -101,6 +84,13 @@
 		listText.split('\n').filter((l) => l.trim() !== '' && parseLine(l) === null).length
 	);
 
+	let listHelp = $derived.by(() => {
+		const parts: string[] = [];
+		if (parsedList.length > 0) parts.push(`${plural(parsedList.length, 'endpoint')} parsed`);
+		if (invalidLines > 0) parts.push(`${plural(invalidLines, 'line')} not recognized`);
+		return parts.length ? parts.join(', ') : 'One per line as scheme://[user:pass@]host:port';
+	});
+
 	function buildEndpoints(): ProxyEndpoint[] | null {
 		if (choice === 'single') {
 			if (!single.host.trim() || !single.port) return null;
@@ -128,6 +118,7 @@
 	$effect(() => {
 		void buildEndpoints();
 		saved = false;
+		tested = null;
 	});
 
 	$effect(() => {
@@ -166,15 +157,12 @@
 		testing = true;
 		try {
 			const result = await proxiesApi.test(await persist(endpoints, false));
-			if (result.success) {
-				const took =
-					result.latency_ms != null ? ` in ${formatMilliseconds(result.latency_ms)}` : '';
-				toast.success(`Proxy reachable${took}`);
-			} else {
-				toast.error(result.message || 'Proxy test failed');
-			}
+			const took = result.latency_ms != null ? ` in ${formatMilliseconds(result.latency_ms)}` : '';
+			tested = result.success
+				? { ok: true, message: `Proxy answered${took}` }
+				: { ok: false, message: result.message || 'Proxy test failed' };
 		} catch (e) {
-			toast.error(e instanceof Error ? e.message : 'Proxy test failed');
+			tested = { ok: false, message: e instanceof Error ? e.message : 'Proxy test failed' };
 		} finally {
 			testing = false;
 		}
@@ -200,155 +188,112 @@
 	}
 </script>
 
-<div class="space-y-6">
-	<RadioGroup.Root
+{#snippet testRow()}
+	<SettingTest
+		okLabel="Reachable"
+		help="Saves the proxy and checks reachability"
+		result={tested}
+		{testing}
+		disabled={busy || !configured}
+		onTest={handleTest}
+	/>
+{/snippet}
+
+<Card.Root class="gap-0 overflow-hidden py-0">
+	<SettingChoice
+		label="Proxy"
 		value={choice}
-		onValueChange={(v) => (choice = v as ProxyChoice)}
-		class="grid gap-2.5"
-	>
-		{#each CHOICES as opt (opt.value)}
-			{@const Icon = opt.icon}
-			<Label
-				class="flex cursor-pointer items-start gap-3 rounded-lg border border-input bg-transparent px-4 py-3.5 transition-colors data-[active=true]:border-primary data-[active=true]:bg-muted"
-				data-active={choice === opt.value}
-			>
-				<span class="flex h-5 shrink-0 items-center"><RadioGroup.Item value={opt.value} /></span>
-				<span class="flex h-5 shrink-0 items-center"
-					><Icon class="size-4 text-muted-foreground" /></span
-				>
-				<span class="min-w-0 flex-1 space-y-0.5">
-					<span class="block text-sm font-medium">{opt.label}</span>
-					{#if opt.hint}
-						<span class="block text-xs text-muted-foreground">{opt.hint}</span>
-					{/if}
-				</span>
-			</Label>
-		{/each}
-	</RadioGroup.Root>
-
+		options={CHOICES}
+		disabled={busy}
+		onChange={(option) => (choice = option)}
+	/>
 	{#if choice === 'single'}
-		<div class="space-y-4 rounded-lg border bg-muted/30 p-4">
-			<div class="grid grid-cols-1 gap-4 sm:grid-cols-[7rem_1fr_6rem]">
-				<FormField label="Scheme">
-					{#snippet children({ id })}
-						<Select.Root
-							type="single"
-							value={single.scheme}
-							onValueChange={(v) => (single.scheme = v || PROXY_SCHEMES[0])}
-						>
-							<Select.Trigger {id} class="h-9 w-full text-sm">
-								{PROXY_SCHEME_LABELS[single.scheme as keyof typeof PROXY_SCHEME_LABELS]}
-							</Select.Trigger>
-							<Select.Content>
-								{#each PROXY_SCHEMES as s (s)}
-									<Select.Item value={s} label={PROXY_SCHEME_LABELS[s]}
-										>{PROXY_SCHEME_LABELS[s]}</Select.Item
-									>
-								{/each}
-							</Select.Content>
-						</Select.Root>
-					{/snippet}
-				</FormField>
-				<FormField label="Host">
-					{#snippet children({ id })}
-						<Input
-							{id}
-							value={single.host}
-							placeholder="gate.provider.com"
-							class="h-9 font-mono text-xs"
-							autocomplete="off"
-							oninput={(e) => (single.host = e.currentTarget.value)}
-						/>
-					{/snippet}
-				</FormField>
-				<FormField label="Port">
-					{#snippet children({ id })}
-						<Input
-							{id}
-							type="number"
-							min="1"
-							max="65535"
-							value={single.port || ''}
-							placeholder="8080"
-							class="h-9 font-mono text-xs"
-							oninput={(e) => setSinglePort(e.currentTarget.value)}
-						/>
-					{/snippet}
-				</FormField>
-			</div>
-			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-				<div class="flex flex-col gap-3">
-					<Label for="proxy-username"
-						>Username <span class="text-muted-foreground">Optional</span></Label
-					>
-					<Input
-						id="proxy-username"
-						value={single.username ?? ''}
-						placeholder="username"
-						class="h-9 font-mono text-xs"
+		<SettingSection title="Endpoint">
+			<SettingRow label="Scheme" for="setup-proxy-scheme">
+				<Select.Root
+					type="single"
+					value={single.scheme}
+					onValueChange={(v) => (single.scheme = v || PROXY_SCHEMES[0])}
+					disabled={busy}
+				>
+					<Select.Trigger id="setup-proxy-scheme" size="sm" class="w-60">
+						{PROXY_SCHEME_LABELS[single.scheme as keyof typeof PROXY_SCHEME_LABELS]}
+					</Select.Trigger>
+					<Select.Content>
+						{#each PROXY_SCHEMES as s (s)}
+							<Select.Item value={s} label={PROXY_SCHEME_LABELS[s]}>
+								{PROXY_SCHEME_LABELS[s]}
+							</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			</SettingRow>
+			<SettingRow label="Host" for="setup-proxy-host">
+				<Input
+					id="setup-proxy-host"
+					value={single.host}
+					placeholder="gate.provider.com"
+					autocomplete="off"
+					spellcheck={false}
+					class="h-8 w-60 font-mono text-xs"
+					disabled={busy}
+					oninput={(e) => (single.host = e.currentTarget.value)}
+				/>
+			</SettingRow>
+			<SettingRow label="Port" for="setup-proxy-port">
+				<Input
+					id="setup-proxy-port"
+					type="number"
+					min="1"
+					max="65535"
+					value={single.port || ''}
+					placeholder="8080"
+					class="h-8 w-60 font-mono text-xs"
+					disabled={busy}
+					oninput={(e) => setSinglePort(e.currentTarget.value)}
+				/>
+			</SettingRow>
+			<SettingRow label="Username" help="Optional" for="setup-proxy-username">
+				<Input
+					id="setup-proxy-username"
+					value={single.username ?? ''}
+					autocomplete="off"
+					spellcheck={false}
+					class="h-8 w-60 font-mono text-xs"
+					disabled={busy}
+					oninput={(e) => (single.username = e.currentTarget.value)}
+				/>
+			</SettingRow>
+			<SettingRow label="Password" help="Optional" for="setup-proxy-password">
+				<div class="w-60">
+					<PasswordField
+						id="setup-proxy-password"
 						autocomplete="off"
-						oninput={(e) => (single.username = e.currentTarget.value)}
+						class="h-8"
+						mono
+						disabled={busy}
+						bind:value={() => single.password ?? '', (v) => (single.password = v)}
 					/>
 				</div>
-				<div class="flex flex-col gap-3">
-					<Label for="proxy-password"
-						>Password <span class="text-muted-foreground">Optional</span></Label
-					>
-					<Input
-						id="proxy-password"
-						type="password"
-						value={single.password ?? ''}
-						placeholder="password"
-						class="h-9 font-mono text-xs"
-						autocomplete="off"
-						oninput={(e) => (single.password = e.currentTarget.value)}
-					/>
-				</div>
-			</div>
-		</div>
+			</SettingRow>
+			{@render testRow()}
+		</SettingSection>
 	{:else if choice === 'list'}
-		<div class="rounded-lg border bg-muted/30 p-4">
-			<FormField label="Proxy endpoints, one URL per line">
-				{#snippet children({ id })}
-					<Textarea
-						{id}
-						value={listText}
-						placeholder={LIST_PLACEHOLDER}
-						class="min-h-32 font-mono text-xs"
-						spellcheck={false}
-						oninput={(e) => (listText = e.currentTarget.value)}
-					/>
-					<div class="flex items-center gap-3 text-sm text-muted-foreground">
-						{#if parsedList.length > 0}
-							<span>{plural(parsedList.length, 'endpoint')} parsed</span>
-						{/if}
-						{#if invalidLines > 0}
-							<span>{plural(invalidLines, 'line')} not recognized</span>
-						{/if}
-						{#if parsedList.length === 0 && invalidLines === 0}
-							<span>Format: scheme://[user:pass@]host:port</span>
-						{/if}
-					</div>
-				{/snippet}
-			</FormField>
-		</div>
+		<SettingSection title="Endpoints">
+			<div class="flex flex-col gap-2 border-t border-border/60 px-4 py-3">
+				<label for="setup-proxy-list" class="text-sm leading-5 font-medium">Proxy URLs</label>
+				<Textarea
+					id="setup-proxy-list"
+					value={listText}
+					placeholder={LIST_PLACEHOLDER}
+					class="min-h-32 font-mono text-xs"
+					spellcheck={false}
+					disabled={busy}
+					oninput={(e) => (listText = e.currentTarget.value)}
+				/>
+				<span class="text-xs text-muted-foreground">{listHelp}</span>
+			</div>
+			{@render testRow()}
+		</SettingSection>
 	{/if}
-
-	{#if choice !== 'none'}
-		<div>
-			<LoadingButton
-				variant="outline"
-				size="sm"
-				class="h-8 text-xs"
-				loading={testing}
-				loadingLabel="Testing"
-				disabled={busy || !configured}
-				onclick={handleTest}
-			>
-				<FlaskConicalIcon class="size-4" />
-				Test connection
-			</LoadingButton>
-			<p class="mt-1.5 text-xs text-muted-foreground">Saves the proxy and checks reachability.</p>
-		</div>
-	{/if}
-</div>
+</Card.Root>

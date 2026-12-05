@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { projectsApi } from '$lib/api/projects';
+	import * as Card from '$lib/components/ui/card/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import FormField from '$lib/components/form-field.svelte';
+	import SettingRow from '$lib/components/settings/setting-row.svelte';
 	import { toast } from 'svelte-sonner';
 	import type { StepProps } from '$lib/types/onboarding';
 
@@ -39,19 +40,21 @@
 	}
 </script>
 
-<div class="space-y-6">
-	<section class="space-y-5">
-		<FormField label="Name" required>
-			{#snippet children({ id })}
-				<Input
-					{id}
-					bind:value={projectName}
-					placeholder="Acme Bug Bounty"
-					disabled={busy}
-					aria-invalid={nameInvalid && projectName.length > 0}
-					class="h-9 text-sm"
-				/>
-			{/snippet}
-		</FormField>
-	</section>
-</div>
+<Card.Root class="gap-0 overflow-hidden py-0">
+	<SettingRow
+		label="Name"
+		help="Targets, scans and results belong to a project"
+		for="setup-project-name"
+		class="border-t-0"
+	>
+		<Input
+			id="setup-project-name"
+			bind:value={projectName}
+			placeholder="Acme Bug Bounty"
+			autocomplete="off"
+			class="h-8 w-60"
+			disabled={busy}
+			onkeydown={(e) => e.key === 'Enter' && handleNext()}
+		/>
+	</SettingRow>
+</Card.Root>

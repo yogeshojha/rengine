@@ -1,19 +1,13 @@
 <script lang="ts">
 	import { Input } from '$lib/components/ui/input/index.js';
-	import * as InputGroup from '$lib/components/ui/input-group/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
+	import * as Card from '$lib/components/ui/card/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
-	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
-	import { Separator } from '$lib/components/ui/separator/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
-	import LoadingButton from '$lib/components/loading-button.svelte';
-	import FormField from '$lib/components/form-field.svelte';
+	import PasswordField from '$lib/components/password-field.svelte';
+	import SettingRow from '$lib/components/settings/setting-row.svelte';
+	import SettingSection from '$lib/components/settings/setting-section.svelte';
+	import SettingTest, { type TestResult } from '$lib/components/settings/setting-test.svelte';
 	import { toast } from 'svelte-sonner';
-	import FlaskConicalIcon from '@lucide/svelte/icons/flask-conical';
-	import CheckIcon from '@lucide/svelte/icons/check';
-	import InfoIcon from '@lucide/svelte/icons/info';
-	import EyeIcon from '@lucide/svelte/icons/eye';
-	import EyeOffIcon from '@lucide/svelte/icons/eye-off';
 	import { notificationChannelsApi } from '$lib/api/notificationChannels';
 	import {
 		defaultNotificationPreference,
@@ -47,11 +41,11 @@
 		config: Record<string, string>;
 		createdId: string | null;
 		testing: boolean;
-		tested: boolean;
+		tested: TestResult | null;
 	}
 
 	function blankDraft(): ChannelDraft {
-		return { enabled: false, config: {}, createdId: null, testing: false, tested: false };
+		return { enabled: false, config: {}, createdId: null, testing: false, tested: null };
 	}
 
 	let drafts = $state(
@@ -61,8 +55,9 @@
 		>
 	);
 
+	const NESTED = 'bg-muted/30 pl-8';
+
 	let pref = $state(defaultNotificationPreference());
-	let revealed = $state<Record<string, boolean>>({});
 	let busy = $state(false);
 
 	let severityLabel = $derived(CHANNEL_LEVELS.find((s) => s.value === pref.min_severity)?.label);
@@ -83,7 +78,7 @@
 		const d = drafts[p];
 		d.config = { ...d.config, [key]: value };
 		d.createdId = null;
-		d.tested = false;
+		d.tested = null;
 	}
 
 	function toggleCategory(value: string, on: boolean) {
@@ -112,11 +107,9 @@
 				provider: p,
 				config: buildConfig(p)
 			});
-			d.tested = result.success;
-			if (result.success) toast.success(result.message);
-			else toast.error(result.message);
+			d.tested = { ok: result.success, message: result.message };
 		} catch (e) {
-			toast.error(e instanceof Error ? e.message : 'Test failed');
+			d.tested = { ok: false, message: e instanceof Error ? e.message : 'Test not sent' };
 		} finally {
 			d.testing = false;
 		}
@@ -162,158 +155,111 @@
 	}
 </script>
 
-<div class="space-y-6">
-	<div class="space-y-4">
+<Card.Root class="gap-0 overflow-hidden py-0">
+	<SettingSection title="Channels">
 		{#each PROVIDERS as meta (meta.provider)}
 			{@const d = drafts[meta.provider]}
-			{@const Icon = meta.icon}
-			<div class="rounded-lg border p-4 {d.enabled ? 'ring-1 ring-border' : 'border-dashed'}">
-				<div class="flex items-center justify-between gap-3">
-					<div class="flex items-center gap-3">
-						<div
-							class="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted {d.enabled
-								? 'border-primary text-foreground'
-								: 'text-muted-foreground'}"
-						>
-							<Icon class="size-[18px]" />
-						</div>
-						<h4 class="text-sm font-semibold">{meta.name}</h4>
-					</div>
-					<Switch
-						checked={d.enabled}
-						onCheckedChange={(v) => (drafts[meta.provider].enabled = v)}
-						disabled={busy}
-						aria-label={meta.name}
-					/>
-				</div>
-
-				{#if d.enabled}
-					<Separator class="my-4" />
-					<div class="space-y-4">
-						{#each meta.fields as field (field.key)}
-							<FormField label={field.label}>
-								{#snippet children({ id })}
-									{#if field.kind === 'secret'}
-										{@const shownKey = `${meta.provider}.${field.key}`}
-										<InputGroup.Root class="h-9">
-											<InputGroup.Input
-												{id}
-												type={revealed[shownKey] ? 'text' : 'password'}
-												value={d.config[field.key] ?? ''}
-												placeholder={field.placeholder}
-												autocomplete="off"
-												class="font-mono text-xs"
-												disabled={busy}
-												oninput={(e) => setField(meta.provider, field.key, e.currentTarget.value)}
-											/>
-											<InputGroup.Addon align="inline-end">
-												<InputGroup.Button
-													size="icon-xs"
-													aria-label={revealed[shownKey] ? 'Hide value' : 'Show value'}
-													aria-pressed={!!revealed[shownKey]}
-													onclick={() =>
-														(revealed = { ...revealed, [shownKey]: !revealed[shownKey] })}
-												>
-													{#if revealed[shownKey]}<EyeOffIcon />{:else}<EyeIcon />{/if}
-												</InputGroup.Button>
-											</InputGroup.Addon>
-										</InputGroup.Root>
-									{:else}
-										<Input
-											{id}
-											value={d.config[field.key] ?? ''}
-											placeholder={field.placeholder}
-											autocomplete="off"
-											class="h-9 font-mono text-xs"
-											disabled={busy}
-											oninput={(e) => setField(meta.provider, field.key, e.currentTarget.value)}
-										/>
-									{/if}
-								{/snippet}
-							</FormField>
-						{/each}
-					</div>
-					{#if meta.provider === SHARED_BOT_PROVIDER}
-						<p class="mt-3 text-xs text-muted-foreground">
-							The bot token is saved as the {meta.name} API key. Remote control uses the same bot.
-						</p>
-					{/if}
-					<div class="mt-4">
-						<LoadingButton
-							variant="outline"
-							size="sm"
-							class="h-8 text-xs"
-							loading={d.testing}
-							loadingLabel="Testing"
-							disabled={busy || !isConfigured(meta.provider)}
-							onclick={() => handleTest(meta.provider)}
-						>
-							{#if d.tested}
-								<CheckIcon class="size-4" />
-								Tested
-							{:else}
-								<FlaskConicalIcon class="size-4" />
-								Send test
-							{/if}
-						</LoadingButton>
-					</div>
-				{/if}
-			</div>
+			<SettingRow label={meta.name} for="setup-channel-{meta.provider}">
+				<Switch
+					id="setup-channel-{meta.provider}"
+					checked={d.enabled}
+					disabled={busy}
+					onCheckedChange={(on) => (drafts[meta.provider].enabled = on)}
+				/>
+			</SettingRow>
+			{#if d.enabled}
+				{#each meta.fields as field (field.key)}
+					{@const id = `setup-channel-${meta.provider}-${field.key}`}
+					<SettingRow
+						label={field.label}
+						help={meta.provider === SHARED_BOT_PROVIDER && field.key === SHARED_BOT_FIELD
+							? `Saved as the ${meta.name} API key. Remote control uses the same bot.`
+							: undefined}
+						for={id}
+						class={NESTED}
+					>
+						{#if field.kind === 'secret'}
+							<div class="w-60">
+								<PasswordField
+									{id}
+									noun={field.label.toLowerCase()}
+									autocomplete="off"
+									placeholder={field.placeholder}
+									class="h-8"
+									mono
+									disabled={busy}
+									bind:value={
+										() => d.config[field.key] ?? '', (v) => setField(meta.provider, field.key, v)
+									}
+								/>
+							</div>
+						{:else}
+							<Input
+								{id}
+								value={d.config[field.key] ?? ''}
+								placeholder={field.placeholder}
+								autocomplete="off"
+								spellcheck={false}
+								class="h-8 w-60 font-mono text-xs"
+								disabled={busy}
+								oninput={(e) => setField(meta.provider, field.key, e.currentTarget.value)}
+							/>
+						{/if}
+					</SettingRow>
+				{/each}
+				<SettingTest
+					label="Delivery"
+					action="Send test"
+					okLabel="Sent"
+					result={d.tested}
+					testing={d.testing}
+					disabled={busy || !isConfigured(meta.provider)}
+					class={NESTED}
+					onTest={() => handleTest(meta.provider)}
+				/>
+			{/if}
 		{/each}
-
-		{#if elsewhere}
-			<p class="flex items-start gap-2 pt-1 text-xs text-muted-foreground">
-				<span class="flex h-4 shrink-0 items-center"><InfoIcon class="size-3.5" /></span>
-				<span>{elsewhere} channels are added in Settings.</span>
-			</p>
-		{/if}
-	</div>
+	</SettingSection>
 
 	{#if anyEnabled}
-		<div class="space-y-4 rounded-lg border p-4">
-			<div class="space-y-3">
-				<Label>Event categories</Label>
-				<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-					{#each categories as cat (cat.type)}
-						<Label
-							class="flex cursor-pointer items-start gap-3 rounded-md border border-input px-3 py-2.5 data-[active=true]:border-primary data-[active=true]:bg-muted"
-							data-active={pref.types.includes(cat.type)}
-						>
-							<span class="flex h-5 shrink-0 items-center">
-								<Checkbox
-									checked={pref.types.includes(cat.type)}
-									onCheckedChange={(v) => toggleCategory(cat.type, v === true)}
-								/>
-							</span>
-							<span class="min-w-0 space-y-0.5">
-								<span class="block text-sm font-medium">{cat.label}</span>
-								<span class="block text-xs text-muted-foreground">{cat.hint}</span>
-							</span>
-						</Label>
-					{/each}
-				</div>
-			</div>
-			<FormField
+		<SettingSection title="Events">
+			{#each categories as cat (cat.type)}
+				<SettingRow label={cat.label} help={cat.hint} for="setup-event-{cat.type}">
+					<Switch
+						id="setup-event-{cat.type}"
+						checked={pref.types.includes(cat.type)}
+						disabled={busy}
+						onCheckedChange={(on) => toggleCategory(cat.type, on)}
+					/>
+				</SettingRow>
+			{/each}
+			<SettingRow
 				label="Minimum severity"
-				description="Applies to every channel above. Adjustable per channel in Settings."
+				help="Applies to every channel above"
+				for="setup-min-severity"
 			>
-				{#snippet children({ id })}
-					<Select.Root
-						type="single"
-						value={pref.min_severity}
-						onValueChange={(v) => (pref = { ...pref, min_severity: v ?? DEFAULT_CHANNEL_LEVEL })}
-					>
-						<Select.Trigger {id} class="h-9 w-full text-sm sm:max-w-xs"
-							>{severityLabel}</Select.Trigger
-						>
-						<Select.Content>
-							{#each CHANNEL_LEVELS as s (s.value)}
-								<Select.Item value={s.value} label={s.label}>{s.label}</Select.Item>
-							{/each}
-						</Select.Content>
-					</Select.Root>
-				{/snippet}
-			</FormField>
+				<Select.Root
+					type="single"
+					value={pref.min_severity}
+					onValueChange={(v) => (pref = { ...pref, min_severity: v ?? DEFAULT_CHANNEL_LEVEL })}
+					disabled={busy}
+				>
+					<Select.Trigger id="setup-min-severity" size="sm" class="w-60">
+						{severityLabel}
+					</Select.Trigger>
+					<Select.Content>
+						{#each CHANNEL_LEVELS as s (s.value)}
+							<Select.Item value={s.value} label={s.label}>{s.label}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			</SettingRow>
+		</SettingSection>
+	{/if}
+
+	{#if elsewhere}
+		<div class="border-t px-4 py-2.5 text-xs text-muted-foreground">
+			{elsewhere} channels are added in Settings.
 		</div>
 	{/if}
-</div>
+</Card.Root>

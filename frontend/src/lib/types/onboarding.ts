@@ -29,7 +29,6 @@ export interface StepFooter {
 	nextLoadingLabel?: string;
 	nextDisabled?: boolean;
 	canSkip?: boolean;
-	hidden?: boolean;
 }
 
 export interface StepProps {

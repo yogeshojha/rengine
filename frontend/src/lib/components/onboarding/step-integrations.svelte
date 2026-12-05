@@ -1,21 +1,19 @@
 <script lang="ts">
+	import * as Card from '$lib/components/ui/card/index.js';
+	import PasswordField from '$lib/components/password-field.svelte';
+	import SettingRow from '$lib/components/settings/setting-row.svelte';
+	import SettingSection from '$lib/components/settings/setting-section.svelte';
 	import { onMount } from 'svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import EmptyState from '$lib/components/empty-state.svelte';
-	import FormField from '$lib/components/form-field.svelte';
 	import { apiKeysApi } from '$lib/api/api-keys';
 	import { ApiError } from '$lib/api/client';
 	import type { ProviderInfo } from '$lib/types/api-key';
-	import { getProviderIcon } from '$lib/config/icons';
 	import { RECON_GROUPS, accountMeta, type ProviderGroup } from '$lib/config/api-keys';
-	import { plural } from '$lib/utilities/strings';
-	import { externalHref } from '$lib/utilities/links';
+	import { lowerFirst, plural } from '$lib/utilities/strings';
 	import { toast } from 'svelte-sonner';
 	import type { StepProps } from '$lib/types/onboarding';
-	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
-	import EyeIcon from '@lucide/svelte/icons/eye';
-	import EyeOffIcon from '@lucide/svelte/icons/eye-off';
 	import PlugIcon from '@lucide/svelte/icons/plug';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -27,7 +25,6 @@
 	let loadError = $state<string | null>(null);
 	let keys = $state<Record<string, string>>({});
 	let accounts = $state<Record<string, string>>({});
-	let reveal = $state<Record<string, boolean>>({});
 	let busy = $state(false);
 
 	const groups = $derived(
@@ -85,7 +82,7 @@
 				const v = (keys[p.provider] ?? '').trim();
 				if (!v) continue;
 				if (p.account?.required && !(accounts[p.provider] ?? '').trim()) {
-					toast.error(`${p.name} requires the ${p.account.label.toLowerCase()}`);
+					toast.error(`${p.name} requires the ${lowerFirst(p.account.label)}`);
 					ok = false;
 					continue;
 				}
@@ -101,100 +98,58 @@
 	}
 </script>
 
-<div class="space-y-6">
-	{#if loading}
-		<div class="space-y-3">
-			{#each [0, 1, 2] as i (i)}
-				<Skeleton class="h-28 w-full rounded-lg" />
-			{/each}
-		</div>
-	{:else if loadError}
-		<EmptyState
-			compact
-			icon={TriangleAlertIcon}
-			title="API keys not loaded"
-			description={loadError}
-		>
-			<Button size="sm" variant="outline" onclick={() => load()}>Retry</Button>
-		</EmptyState>
-	{:else if providers.length === 0}
-		<EmptyState compact icon={PlugIcon} title="API keys saved" />
-	{:else}
-		{#each groups as g (g.group)}
-			<section class="space-y-2">
-				<h3 class="text-sm font-semibold">{g.items[0].group_label}</h3>
-				<div class="space-y-3">
-					{#each g.items as p (p.provider)}
-						{@const Icon = getProviderIcon(p.icon)}
-						<div class="rounded-lg border p-4">
-							<div class="flex items-start gap-3">
-								<div
-									class="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted"
-								>
-									<Icon class="size-[18px] text-muted-foreground" />
-								</div>
-								<div class="min-w-0 flex-1 space-y-3">
-									<div class="space-y-0.5">
-										<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-											<span class="text-sm font-medium">{p.name}</span>
-											<a
-												href={externalHref(p.docs_url)}
-												target="_blank"
-												rel="noopener noreferrer"
-												class="inline-flex items-center gap-1 text-xs text-primary transition-colors hover:text-primary/80"
-											>
-												Get API key
-												<ExternalLinkIcon class="size-3" />
-											</a>
-										</div>
-										<p class="text-xs text-muted-foreground">{p.description}</p>
-									</div>
-									<div class="grid gap-4 sm:grid-cols-2">
-										{#if p.account}
-											<FormField label={p.account.label}>
-												{#snippet children({ id })}
-													<Input
-														{id}
-														bind:value={accounts[p.provider]}
-														placeholder={p.account?.default ?? undefined}
-														disabled={busy}
-														class="h-9 text-xs"
-														autocomplete="off"
-													/>
-												{/snippet}
-											</FormField>
-										{/if}
-										<FormField label="API key" class={p.account ? undefined : 'sm:col-span-2'}>
-											{#snippet children({ id })}
-												<div class="relative">
-													<Input
-														{id}
-														type={reveal[p.provider] ? 'text' : 'password'}
-														bind:value={keys[p.provider]}
-														disabled={busy}
-														class="h-9 pr-9 text-xs"
-														autocomplete="off"
-													/>
-													<button
-														type="button"
-														class="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-														onclick={() => (reveal[p.provider] = !reveal[p.provider])}
-														aria-label={reveal[p.provider] ? 'Hide key' : 'Show key'}
-													>
-														{#if reveal[p.provider]}<EyeOffIcon class="size-4" />{:else}<EyeIcon
-																class="size-4"
-															/>{/if}
-													</button>
-												</div>
-											{/snippet}
-										</FormField>
-									</div>
-								</div>
-							</div>
-						</div>
-					{/each}
-				</div>
-			</section>
+{#if loading}
+	<Card.Root class="gap-0 overflow-hidden py-0">
+		{#each [0, 1, 2, 3] as i (i)}
+			<div class="border-t border-border/60 px-4 py-3 first:border-t-0">
+				<Skeleton class="h-4 w-40" />
+				<Skeleton class="mt-1.5 h-3 w-64 max-w-full" />
+			</div>
 		{/each}
-	{/if}
-</div>
+	</Card.Root>
+{:else if loadError}
+	<EmptyState compact icon={TriangleAlertIcon} title="API keys not loaded" description={loadError}>
+		<Button size="sm" variant="outline" onclick={() => load()}>Retry</Button>
+	</EmptyState>
+{:else if providers.length === 0}
+	<EmptyState compact icon={PlugIcon} title="API keys saved" />
+{:else}
+	<Card.Root class="gap-0 overflow-hidden py-0">
+		{#each groups as g (g.group)}
+			<SettingSection title={g.items[0].group_label}>
+				{#each g.items as p (p.provider)}
+					<SettingRow label={p.name} docs={p.docs_url} help={p.description}>
+						<div class="w-60">
+							<PasswordField
+								id="setup-key-{p.provider}"
+								noun="{p.name} key"
+								autocomplete="off"
+								placeholder="API key"
+								class="h-8"
+								mono
+								disabled={busy}
+								bind:value={keys[p.provider]}
+							/>
+						</div>
+					</SettingRow>
+					{#if p.account}
+						<SettingRow
+							label="{p.name} {lowerFirst(p.account.label)}"
+							for="setup-account-{p.provider}"
+						>
+							<Input
+								id="setup-account-{p.provider}"
+								bind:value={accounts[p.provider]}
+								placeholder={p.account.default ?? undefined}
+								autocomplete="off"
+								spellcheck={false}
+								class="h-8 w-60"
+								disabled={busy}
+							/>
+						</SettingRow>
+					{/if}
+				{/each}
+			</SettingSection>
+		{/each}
+	</Card.Root>
+{/if}

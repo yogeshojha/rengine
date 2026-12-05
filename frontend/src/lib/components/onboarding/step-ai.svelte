@@ -1,20 +1,15 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
+	import * as Card from '$lib/components/ui/card/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
-	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
-	import { Separator } from '$lib/components/ui/separator/index.js';
-	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
-	import * as Alert from '$lib/components/ui/alert/index.js';
-	import LoadingButton from '$lib/components/loading-button.svelte';
-	import FormField from '$lib/components/form-field.svelte';
+	import PasswordField from '$lib/components/password-field.svelte';
+	import SettingRow from '$lib/components/settings/setting-row.svelte';
+	import SettingSection from '$lib/components/settings/setting-section.svelte';
+	import SettingTest, { type TestResult } from '$lib/components/settings/setting-test.svelte';
 	import ModelPicker from '$lib/components/settings/model-picker.svelte';
 	import { toast } from 'svelte-sonner';
-	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
-	import FlaskConicalIcon from '@lucide/svelte/icons/flask-conical';
-	import EyeIcon from '@lucide/svelte/icons/eye';
-	import EyeOffIcon from '@lucide/svelte/icons/eye-off';
 	import { aiApi } from '$lib/api/ai';
 	import { ai } from '$lib/stores/ai.svelte';
 	import type { AiConnection, AiModelsRequest } from '$lib/types/ai';
@@ -29,9 +24,9 @@
 	let apiKey = $state('');
 	let model = $state('');
 	let baseUrl = $state('');
-	let showKey = $state(false);
 	let features = $state<Record<string, boolean>>({});
 	let testing = $state(false);
+	let tested = $state<TestResult | null>(null);
 	let saving = $state(false);
 	let saved = $state<AiConnection | null>(null);
 
@@ -86,10 +81,12 @@
 		if (!v || v === provider) return;
 		provider = v;
 		model = ai.provider(v)?.default_model ?? '';
+		tested = null;
 	}
 
 	async function handleTest() {
 		testing = true;
+		tested = null;
 		const result = await ai.test({
 			provider,
 			model: model.trim() || undefined,
@@ -98,9 +95,7 @@
 			...reuse
 		});
 		testing = false;
-		if (!result) return;
-		if (result.success) toast.success(result.message);
-		else toast.error(result.message);
+		if (result) tested = { ok: result.success, message: result.message };
 	}
 
 	async function handleNext() {
@@ -143,136 +138,90 @@
 	}
 </script>
 
-<div class="space-y-6">
-	<div class="flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
-		<div class="space-y-0.5">
-			<Label for="ai-enabled" class="text-sm font-medium">Enable AI analysis</Label>
-			<p class="text-xs text-muted-foreground">Connect an external LLM provider.</p>
-		</div>
+<Card.Root class="gap-0 overflow-hidden py-0">
+	<SettingRow
+		label="AI"
+		help="Targets, findings and scan context are sent to the provider in use"
+		for="ai-enabled"
+		class="border-t-0"
+	>
 		<Switch
 			id="ai-enabled"
 			checked={enabled}
-			onCheckedChange={(v) => (enabled = v)}
 			disabled={saving || !catalog}
+			onCheckedChange={(on) => (enabled = on)}
 		/>
-	</div>
+	</SettingRow>
 
 	{#if enabled && catalog}
-		<Alert.Root variant="destructive">
-			<TriangleAlertIcon />
-			<Alert.Title>Scan data is sent to the provider</Alert.Title>
-			<Alert.Description>Includes targets, findings and scan context.</Alert.Description>
-		</Alert.Root>
-
-		<div class="space-y-3">
-			<Label>Provider</Label>
-			<RadioGroup.Root
-				value={provider}
-				onValueChange={selectProvider}
-				class="grid grid-cols-2 gap-2 sm:grid-cols-4"
-			>
-				{#each catalog.providers as p (p.key)}
-					<Label
-						class="flex cursor-pointer items-center gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-sm data-[active=true]:border-primary data-[active=true]:bg-muted"
-						data-active={provider === p.key}
-					>
-						<RadioGroup.Item value={p.key} />
-						<span class="truncate">{p.label}</span>
-					</Label>
-				{/each}
-			</RadioGroup.Root>
-			{#if spec?.help}
-				<p class="text-sm text-muted-foreground">{spec.help}</p>
-			{/if}
-		</div>
-
+		<SettingRow label="Provider" help={spec?.help || undefined} for="setup-ai-provider">
+			<Select.Root type="single" value={provider} onValueChange={selectProvider} disabled={saving}>
+				<Select.Trigger id="setup-ai-provider" size="sm" class="w-60">
+					{spec?.label ?? ''}
+				</Select.Trigger>
+				<Select.Content>
+					{#each catalog.providers as p (p.key)}
+						<Select.Item value={p.key} label={p.label}>{p.label}</Select.Item>
+					{/each}
+				</Select.Content>
+			</Select.Root>
+		</SettingRow>
 		{#if spec?.needs_base_url}
-			<FormField label="Server URL" description={spec.base_url_hint || undefined}>
-				{#snippet children({ id })}
-					<Input
-						{id}
-						bind:value={baseUrl}
-						placeholder="https://"
-						autocomplete="off"
-						spellcheck={false}
-						class="h-9 font-mono text-xs"
-						disabled={saving}
-					/>
-				{/snippet}
-			</FormField>
-		{/if}
-
-		<div class="flex flex-col gap-3">
-			<Label for="ai-key">
-				API key
-				{#if spec?.key_optional}<span class="text-muted-foreground">Optional</span>{/if}
-			</Label>
-			<div class="relative">
+			<SettingRow label="Server URL" help={spec.base_url_hint || undefined} for="setup-ai-server">
 				<Input
-					id="ai-key"
-					type={showKey ? 'text' : 'password'}
-					bind:value={apiKey}
-					placeholder={keyStored ? (saved?.key_masked ?? '') : (spec?.key_hint ?? '')}
+					id="setup-ai-server"
+					bind:value={baseUrl}
+					placeholder="https://"
 					autocomplete="off"
 					spellcheck={false}
-					class="h-9 pr-9 font-mono text-xs"
+					class="h-8 w-60 font-mono text-xs"
 					disabled={saving}
 				/>
-				<button
-					type="button"
-					class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-					onclick={() => (showKey = !showKey)}
-					aria-label={showKey ? 'Hide key' : 'Show key'}
-				>
-					{#if showKey}<EyeOffIcon class="size-4" />{:else}<EyeIcon class="size-4" />{/if}
-				</button>
+			</SettingRow>
+		{/if}
+		<SettingRow
+			label="API key"
+			help={spec?.key_optional ? 'Optional' : undefined}
+			for="setup-ai-key"
+		>
+			<div class="w-60">
+				<PasswordField
+					id="setup-ai-key"
+					noun="key"
+					autocomplete="off"
+					placeholder={keyStored ? (saved?.key_masked ?? '') : (spec?.key_hint ?? '')}
+					class="h-8"
+					mono
+					disabled={saving}
+					bind:value={apiKey}
+				/>
 			</div>
-		</div>
-
-		<FormField label="Model">
-			{#snippet children({ id })}
-				<ModelPicker {id} {provider} {request} bind:value={model} disabled={saving} />
-			{/snippet}
-		</FormField>
-
-		<div>
-			<LoadingButton
-				variant="outline"
-				size="sm"
-				class="h-8 text-xs"
-				loading={testing}
-				loadingLabel="Testing"
-				disabled={saving}
-				onclick={() => handleTest()}
-			>
-				<FlaskConicalIcon class="size-4" />
-				Test connection
-			</LoadingButton>
-		</div>
-
-		<Separator />
-
-		<div class="space-y-3">
-			<Label>Features</Label>
-			<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-				{#each catalog.features as f (f.key)}
-					<Label
-						class="flex cursor-pointer items-start gap-3 rounded-md border border-input px-3 py-2.5 data-[active=true]:border-primary data-[active=true]:bg-muted"
-						data-active={features[f.key]}
-					>
-						<span class="flex h-5 shrink-0 items-center">
-							<Checkbox
-								checked={features[f.key]}
-								onCheckedChange={(v) => (features = { ...features, [f.key]: v === true })}
-							/>
-						</span>
-						<span class="space-y-0.5">
-							<span class="block text-sm font-medium">{f.label}</span>
-							<span class="block text-xs text-muted-foreground">{f.help}</span>
-						</span>
-					</Label>
-				{/each}
+		</SettingRow>
+		<SettingRow label="Model" for="setup-ai-model">
+			<div class="w-60">
+				<ModelPicker
+					id="setup-ai-model"
+					compact
+					{provider}
+					{request}
+					bind:value={model}
+					disabled={saving}
+				/>
 			</div>
-		</div>
+		</SettingRow>
+		<SettingTest result={tested} {testing} disabled={saving} onTest={handleTest} />
+
+		<SettingSection title="Features">
+			{#each catalog.features as f (f.key)}
+				<SettingRow label={f.label} help={f.help} for="setup-ai-feature-{f.key}">
+					<Switch
+						id="setup-ai-feature-{f.key}"
+						checked={features[f.key]}
+						disabled={saving}
+						onCheckedChange={(on) => (features = { ...features, [f.key]: on })}
+					/>
+				</SettingRow>
+			{/each}
+		</SettingSection>
 	{/if}
-</div>
+</Card.Root>

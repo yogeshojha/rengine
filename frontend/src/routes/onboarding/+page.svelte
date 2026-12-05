@@ -150,8 +150,7 @@
 			nextLoading: cfg.nextLoading ?? false,
 			nextLoadingLabel: cfg.nextLoadingLabel,
 			nextDisabled: cfg.nextDisabled ?? false,
-			canSkip: cfg.canSkip ?? false,
-			hidden: cfg.hidden ?? false
+			canSkip: cfg.canSkip ?? false
 		};
 	}
 
@@ -224,11 +223,15 @@
 		</EmptyState>
 	</div>
 {:else if loadFailed}
-	<div class="flex min-h-svh flex-col items-center justify-center gap-3 bg-background">
-		<p class="text-sm text-muted-foreground">
-			The API did not respond. Check that the api service is running.
-		</p>
-		<Button variant="outline" size="sm" onclick={() => guard()}>Retry</Button>
+	<div class="flex min-h-svh items-center justify-center bg-background p-6">
+		<EmptyState
+			icon={ServerOffIcon}
+			title="Setup not loaded"
+			description="The API did not respond. Check that the api service is running."
+			class="w-full max-w-lg"
+		>
+			<Button size="sm" variant="outline" onclick={() => guard()}>Retry</Button>
+		</EmptyState>
 	</div>
 {:else if !ready}
 	<div class="flex min-h-svh items-center justify-center gap-3 bg-background">
@@ -243,6 +246,7 @@
 		onBack={back}
 		onSkip={skip}
 		isFirst={currentIndex === 0}
+		isLast={currentIndex === STEPS.length - 1}
 	>
 		{@const Step = STEPS[currentIndex].component}
 		<Step {data} {next} {setFooter} />
