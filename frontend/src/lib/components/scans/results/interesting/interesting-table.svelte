@@ -37,7 +37,7 @@
 	import { interestApi } from '$lib/api/interest';
 	import { interestCatalog } from '$lib/stores/interest-catalog.svelte';
 	import { INTEREST_SORTS } from '$lib/config/interest';
-	import { ROUTES } from '$lib/config/routes';
+	import { ROUTES, routeLabels } from '$lib/config/routes';
 	import { relativeTime } from '$lib/utilities/dates';
 	import {
 		INTEREST_SOURCE,
@@ -106,6 +106,10 @@
 	let suggestions = $state<RuleSuggestion[]>([]);
 	let askedFor = '';
 	let selected = $state<InterestRow | null>(null);
+	let selectedIndex = $derived(
+		selected ? (data?.rows ?? []).findIndex((r) => r.subdomain_id === selected?.subdomain_id) : -1
+	);
+	let pendingSelect: 'first' | 'last' | null = null;
 	let loaded = false;
 	const picked = new SvelteMap<string, InterestRow>();
 	let dismissing = $state(false);
@@ -201,6 +205,10 @@
 			if (my !== req) return;
 			data = result;
 			error = null;
+			if (pendingSelect) {
+				selected = (pendingSelect === 'first' ? result.rows[0] : result.rows.at(-1)) ?? null;
+				pendingSelect = null;
+			}
 			onTotal?.(result.summary.total);
 			if (result.summary.stale && retry === null) {
 				retry = setTimeout(() => {
@@ -209,6 +217,7 @@
 				}, STALE_RETRY_MS);
 			}
 		} catch (e) {
+			pendingSelect = null;
 			if (my === req) error = e instanceof Error ? e.message : 'Exposures not loaded';
 		} finally {
 			if (my === req) loading = false;
@@ -289,11 +298,28 @@
 		if (retry !== null) clearTimeout(retry);
 	});
 
+	function step(dir: -1 | 1) {
+		const list = data?.rows ?? [];
+		const next = selectedIndex + dir;
+		if (next >= 0 && next < list.length) {
+			selected = list[next];
+		} else if (dir === 1 && page * PAGE_SIZE < (data?.total ?? 0)) {
+			pendingSelect = 'first';
+			page += 1;
+		} else if (dir === -1 && page > 1) {
+			pendingSelect = 'last';
+			page -= 1;
+		}
+	}
+
 	const rows = new RowCursor('data-interest-row-index');
+	$effect(() => {
+		if (selected) rows.follow(selectedIndex);
+	});
 	let searchRef = $state<HTMLInputElement | null>(null);
 	let shortcutsOpen = $state(false);
 	const SHORTCUTS: Shortcut[] = [
-		['j / k', `Move between ${WEB.nounPlural}`],
+		['j / k', `Move between ${WEB.nounPlural}, also in the open sheet`],
 		['Enter', 'Open the exposure'],
 		['/', 'Filter by hostname'],
 		['Esc', 'Clear the highlight']
@@ -474,7 +500,7 @@
 			}}
 		>
 			{#snippet tools()}
-				<InputGroup.Root class="h-8 w-auto min-w-56">
+				<InputGroup.Root class="h-8 w-40 sm:w-72">
 					<InputGroup.Addon><Search /></InputGroup.Addon>
 					<InputGroup.Input
 						bind:ref={searchRef}
@@ -523,7 +549,7 @@
 				title={filtered || band !== ALL ? 'No exposures match' : 'No exposures'}
 			/>
 		{:else}
-			<div class="divide-y" {@attach rows.track}>
+			<div class="divide-y" role="table" aria-label={routeLabels.exposures} {@attach rows.track}>
 				{#each data.rows as row, i (row.subdomain_id)}
 					<InterestRowItem
 						{row}
@@ -591,6 +617,11 @@
 <InterestDetailSheet
 	row={selected}
 	open={selected !== null}
+	scanId={projectWide ? null : scanId}
+	index={selectedIndex}
+	pageOffset={(page - 1) * PAGE_SIZE}
+	total={data?.total ?? 0}
+	onStep={step}
 	onCloseAutoFocus={rows.restore}
 	onOpenChange={(v) => {
 		if (!v) selected = null;

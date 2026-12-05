@@ -153,6 +153,8 @@
 	];
 	let selected = $state<SoftwareCve | null>(null);
 	let drawerOpen = $state(false);
+	let selectedIndex = $derived(selected ? items.findIndex((r) => r.id === selected?.id) : -1);
+	let pendingSelect: 'first' | 'last' | null = null;
 	const selection = new RowSelection<SoftwareCve>();
 
 	let ready = $derived(Boolean(projectId) && (projectWide || Boolean(scanId)));
@@ -255,8 +257,13 @@
 			totalCapped = result.total_capped;
 			errored = false;
 			if (!result.error && filter.q) queryBar?.remember(filter.q);
+			if (pendingSelect) {
+				selected = (pendingSelect === 'first' ? items[0] : items.at(-1)) ?? null;
+				pendingSelect = null;
+			}
 		} catch (e) {
 			if (mine !== reqId) return;
+			pendingSelect = null;
 			errored = true;
 			loadError = e instanceof Error ? e.message : null;
 			items = [];
@@ -473,10 +480,26 @@
 		drawerOpen = true;
 	}
 
+	function step(dir: -1 | 1) {
+		const next = selectedIndex + dir;
+		if (next >= 0 && next < items.length) {
+			selected = items[next];
+		} else if (dir === 1 && pageIndex < pageCount - 1) {
+			pendingSelect = 'first';
+			onPage(pageIndex + 1);
+		} else if (dir === -1 && pageIndex > 0) {
+			pendingSelect = 'last';
+			onPage(pageIndex - 1);
+		}
+	}
+
 	const rows = new RowCursor('data-software-row-index');
+	$effect(() => {
+		if (drawerOpen) rows.follow(selectedIndex);
+	});
 	let shortcutsOpen = $state(false);
 	const SHORTCUTS: Shortcut[] = [
-		['j / k', `Move between ${SW.nounPlural}`],
+		['j / k', `Move between ${SW.nounPlural}, also in the open sheet`],
 		['Enter', `Open the ${SW.noun}`],
 		['/', 'Search'],
 		['Esc', 'Clear the highlight']
@@ -736,6 +759,11 @@
 <SoftwareDetailSheet
 	row={selected}
 	open={drawerOpen}
+	index={selectedIndex}
+	pageOffset={pageIndex * pageSize}
+	{total}
+	capped={totalCapped}
+	onStep={step}
 	onCloseAutoFocus={rows.restore}
 	onOpenChange={(value) => {
 		drawerOpen = value;

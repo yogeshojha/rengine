@@ -93,12 +93,12 @@
 		<div class="flex min-w-0 items-center gap-2">
 			<span class="truncate font-mono text-sm">{firstLine}</span>
 		</div>
-		<div class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+		<div class="mt-0.5 flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground">
 			{#if row.is_new}
 				<NewBadge />
 			{/if}
 			<span class="truncate @3xl/secrets:hidden">{row.kind_label}</span>
-			<span class="hidden truncate @3xl/secrets:inline"
+			<span class="hidden min-w-0 wrap-anywhere @3xl/secrets:inline"
 				><HighlightText text={row.url} {term} /></span
 			>
 			<span class="text-muted-foreground sm:hidden">·</span>
@@ -128,9 +128,12 @@
 
 	<div role="cell" class={SECRET_WIDTHS.asset}>
 		<div class="min-w-0">
-			<div class="flex min-w-0 items-center gap-1.5 text-sm">
-				<Globe class="size-3.5 shrink-0 text-muted-foreground" />
-				<span class="truncate font-mono"><HighlightText text={row.host} {term} /></span>
+			<div class="flex min-w-0 items-start gap-1.5 text-sm">
+				<span class="flex h-5 shrink-0 items-center">
+					<Globe class="size-3.5 text-muted-foreground" />
+				</span>
+				<span class="min-w-0 font-mono wrap-anywhere"><HighlightText text={row.host} {term} /></span
+				>
 			</div>
 			<div class="mt-0.5 truncate pl-5 text-xs text-muted-foreground">
 				{#if row.hosts > 1}

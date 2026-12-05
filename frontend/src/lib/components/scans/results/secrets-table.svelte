@@ -140,6 +140,8 @@
 	let selected = $state<SecretDetail | null>(null);
 	let detailFailed = $state(false);
 	let drawerOpen = $state(false);
+	let selectedIndex = $derived(selected ? items.findIndex((r) => r.id === selected?.id) : -1);
+	let pendingSelect: 'first' | 'last' | null = null;
 	let barH = $state(0);
 	const selection = new RowSelection<SecretRead>();
 
@@ -213,7 +215,11 @@
 			totalCapped = result.total_capped;
 			errored = false;
 			if (!result.error && filter.q) queryBar?.remember(filter.q);
+			const edge = pendingSelect === 'first' ? items[0] : items.at(-1);
+			if (pendingSelect && edge) void openRow(edge);
+			pendingSelect = null;
 		} catch (e) {
+			pendingSelect = null;
 			if (mine !== reqId) return;
 			errored = true;
 			loadError = e instanceof Error ? e.message : null;
@@ -476,10 +482,26 @@
 		}
 	}
 
+	function step(dir: -1 | 1) {
+		const next = selectedIndex + dir;
+		if (next >= 0 && next < items.length) {
+			void openRow(items[next]);
+		} else if (dir === 1 && pageIndex < pageCount - 1) {
+			pendingSelect = 'first';
+			onPage(pageIndex + 1);
+		} else if (dir === -1 && pageIndex > 0) {
+			pendingSelect = 'last';
+			onPage(pageIndex - 1);
+		}
+	}
+
 	const rows = new RowCursor('data-secret-row-index');
+	$effect(() => {
+		if (drawerOpen) rows.follow(selectedIndex);
+	});
 	let shortcutsOpen = $state(false);
 	const SHORTCUTS: Shortcut[] = [
-		['j / k', `Move between ${SEC.nounPlural}`],
+		['j / k', `Move between ${SEC.nounPlural}, also in the open sheet`],
 		['Enter', `Open the ${SEC.noun}`],
 		['/', 'Search'],
 		['Esc', 'Clear the highlight']
@@ -700,6 +722,11 @@
 	failed={detailFailed}
 	onRetry={() => selected && void openRow(selected)}
 	open={drawerOpen}
+	index={selectedIndex}
+	pageOffset={pageIndex * pageSize}
+	{total}
+	capped={totalCapped}
+	onStep={step}
 	onCloseAutoFocus={rows.restore}
 	onOpenChange={(value) => {
 		drawerOpen = value;

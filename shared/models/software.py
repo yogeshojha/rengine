@@ -118,6 +118,7 @@ class SoftwareCveRead(BaseModel):
     id: uuid.UUID
     scan_id: uuid.UUID
     target_id: uuid.UUID
+    fingerprint: str = ""
     target_value: str | None = None
     cve: str
     name: str

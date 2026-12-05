@@ -9,6 +9,7 @@ export interface SoftwareCve {
 	id: string;
 	scan_id: string;
 	target_id: string;
+	fingerprint: string;
 	target_value: string | null;
 	cve: string;
 	name: string;

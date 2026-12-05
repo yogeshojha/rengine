@@ -25,6 +25,8 @@
 	import PortOverflow from '../port-overflow.svelte';
 	import CountryFlag from '../country-flag.svelte';
 	import { stopProp } from '$lib/utilities';
+	import { plural } from '$lib/utilities/strings';
+	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import { writeClipboard } from '$lib/utilities/clipboard';
 	import { isPrivateIp } from '$lib/utilities/scan-correlation';
 	import { isSensitivePort, SENSITIVE_HELP, SENSITIVE_LABEL } from '$lib/config/service-classes';
@@ -101,7 +103,16 @@
 		}
 		return n;
 	});
+	const WEB = SURFACE[SurfaceDimension.WEB_ASSETS];
 	let hosts = $derived(g.hosts ?? []);
+	let facts = $derived(
+		[
+			[g.asn ? `AS${g.asn}` : '', g.asn_org ?? ''].filter(Boolean).join(' '),
+			g.host_count ? plural(g.host_count, WEB.noun) : '',
+			g.port_count ? plural(g.port_count, 'port') : '',
+			g.country ?? ''
+		].filter(Boolean)
+	);
 	let priv = $derived(isPrivateIp(g.ip));
 	let tone = $derived(rowTone(selected || checked, focused));
 	let pin = $derived(pinTone(selected || checked, focused));
@@ -185,7 +196,7 @@
 			{#if g.is_cdn}
 				<button
 					type="button"
-					class="flex h-5 shrink-0 items-center"
+					class="hit-24 flex h-5 shrink-0 items-center"
 					onclick={(e) => pivot(e, filterToken('cdn', g.cdn_name ?? 'yes'))}
 				>
 					<Badge variant="info" class="gap-1 px-1 text-2xs font-normal">
@@ -201,7 +212,7 @@
 							<button
 								{...props}
 								type="button"
-								class="flex h-5 shrink-0 items-center gap-1 rounded border border-warning/30 bg-warning/10 px-1.5 text-xs font-medium text-warning"
+								class="hit-24 flex h-5 shrink-0 items-center gap-1 rounded border border-warning/30 bg-warning/10 px-1.5 text-xs font-medium text-warning"
 								onclick={(e) => pivot(e, 'is:sensitive')}
 							>
 								<TriangleAlert class="size-3" />
@@ -216,6 +227,10 @@
 				<CopyButton value={g.ip} class="transition-opacity {REVEAL}" />
 			</span>
 		</div>
+
+		{#if facts.length}
+			<span class="text-xs wrap-anywhere text-muted-foreground sm:hidden">{facts.join(' · ')}</span>
+		{/if}
 
 		{#if recheck}
 			<div class="flex items-center">
@@ -251,12 +266,12 @@
 					<button
 						{...props}
 						type="button"
-						class="block min-w-0 max-w-full text-left"
+						class="hit-24 block min-w-0 max-w-full text-left"
 						onclick={(e) => pivot(e, `asn:${g.asn}`)}
 					>
 						<span class="block font-mono text-xs hover:text-primary">AS{g.asn}</span>
 						{#if g.asn_org}
-							<span class="block truncate text-xs text-muted-foreground">
+							<span class="block text-xs wrap-anywhere text-muted-foreground">
 								<HighlightText text={g.asn_org} {term} />
 							</span>
 						{/if}
@@ -285,7 +300,7 @@
 								<button type="button" onclick={(e) => pivot(e, `port:${p.number}`)}>
 									<Badge
 										variant="outline"
-										class="cursor-pointer px-1 font-mono text-2xs font-normal hover:bg-accent {isSensitivePort(
+										class="min-w-6 cursor-pointer px-1 font-mono text-2xs font-normal hover:bg-accent {isSensitivePort(
 											p.number
 										)
 											? 'border-warning/40 text-warning'
@@ -308,14 +323,14 @@
 				{/if}
 			{:else if col.key === 'hosts'}
 				{#if g.host_count}
-					<div class="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden">
+					<div class="flex min-w-0 flex-wrap items-center gap-1">
 						{#each hosts.slice(0, MAX_HOSTS) as h (h)}
 							<Hint text="Open {h} in Web assets">
 								{#snippet child(props)}
 									<button
 										{...props}
 										type="button"
-										class="max-w-44 min-w-0 shrink"
+										class="hit-24 max-w-full min-w-0"
 										onclick={(e) => {
 											stopProp(e);
 											onHosts(exactToken('host', h));
@@ -323,9 +338,9 @@
 									>
 										<Badge
 											variant="outline"
-											class="max-w-full shrink cursor-pointer font-mono text-2xs font-normal hover:bg-accent"
+											class="h-auto max-w-full cursor-pointer text-left font-mono text-2xs font-normal whitespace-normal hover:bg-accent"
 										>
-											<span class="truncate">{h}</span>
+											<span class="wrap-anywhere">{h}</span>
 										</Badge>
 									</button>
 								{/snippet}

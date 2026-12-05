@@ -51,7 +51,7 @@
 		checked,
 		focused
 	)}"
-	role="button"
+	role="row"
 	tabindex={0}
 	data-interest-row-index={index}
 	onclick={() => onOpen(row)}
@@ -65,8 +65,8 @@
 >
 	{#if onCheck}
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<span class="hidden h-5 shrink-0 items-center sm:flex" onclick={stopProp}>
+		<!-- svelte-ignore a11y_interactive_supports_focus -->
+		<span role="cell" class="hidden h-5 shrink-0 items-center sm:flex" onclick={stopProp}>
 			<Checkbox
 				{checked}
 				onCheckedChange={() => onCheck(row)}
@@ -76,7 +76,7 @@
 		</span>
 	{/if}
 
-	<span class="flex h-5 shrink-0 items-center gap-2">
+	<span role="cell" class="flex h-5 shrink-0 items-center gap-2">
 		<span class="h-4 w-0.5 rounded-full {BAND_RAIL[row.band] ?? 'bg-border'}"></span>
 		<span class="w-5 text-right text-xs tabular-nums text-muted-foreground group-hover:hidden"
 			>{rank}</span
@@ -84,7 +84,7 @@
 		<ArrowUpRight class="hidden size-3.5 w-5 text-primary group-hover:block" />
 	</span>
 
-	<div class="flex min-w-0 flex-1 flex-col gap-1.5">
+	<div role="cell" class="flex min-w-0 flex-1 flex-col gap-1.5">
 		<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
 			<span class="font-mono text-xs font-medium wrap-anywhere">{row.host}</span>
 			{#if row.target_value}
@@ -119,7 +119,9 @@
 				{/if}{lead.reason}
 			</p>
 		{:else if row.page_title}
-			<p class="max-w-[80ch] truncate text-xs text-muted-foreground">{row.page_title}</p>
+			<p class="line-clamp-2 max-w-[80ch] text-xs wrap-anywhere text-muted-foreground">
+				{row.page_title}
+			</p>
 		{/if}
 
 		<div class="flex flex-wrap items-center gap-1">
@@ -138,6 +140,7 @@
 	</div>
 
 	<span
+		role="cell"
 		class="flex shrink-0 items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100"
 	>
 		{#if onDismiss}

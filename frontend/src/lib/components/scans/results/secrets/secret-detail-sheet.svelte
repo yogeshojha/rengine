@@ -16,9 +16,10 @@
 	import SectionHead from '$lib/components/section-head.svelte';
 	import CodeBlock from '$lib/components/code-block.svelte';
 	import Hint from '$lib/components/hint.svelte';
-	import { SHEET_HEAD } from '../sheet';
+	import { SHEET_HEAD, sheetStep } from '../sheet';
 	import SheetTop from '../sheet-top.svelte';
 	import SheetBar from '../sheet-bar.svelte';
+	import NotesButton from '$lib/components/notes/notes-button.svelte';
 	import { relativeTimeLong } from '$lib/utilities/dates';
 	import { quoted } from '$lib/utilities/query-lexer';
 	import { MASK } from '$lib/constants';
@@ -36,6 +37,11 @@
 		onRetry?: () => void;
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
+		index?: number;
+		pageOffset?: number;
+		total?: number;
+		capped?: boolean;
+		onStep?: (dir: -1 | 1) => void;
 		/** where focus goes when the sheet closes; the table hands it to its cursor row */
 		onCloseAutoFocus?: (e: Event) => void;
 	}
@@ -47,6 +53,11 @@
 		onRetry,
 		open,
 		onOpenChange,
+		index = 0,
+		pageOffset = 0,
+		total = 0,
+		capped = false,
+		onStep,
 		onCloseAutoFocus
 	}: Props = $props();
 
@@ -91,6 +102,8 @@
 	);
 </script>
 
+<svelte:window onkeydown={(e) => sheetStep(e, open, onStep)} />
+
 <Sheet.Root {open} {onOpenChange}>
 	<Sheet.Content
 		size="lg"
@@ -106,7 +119,7 @@
 	>
 		{#if row}
 			<Sheet.Header class={SHEET_HEAD}>
-				<SheetTop noun={SEC.noun}>
+				<SheetTop noun={SEC.noun} {index} {pageOffset} {total} {capped} {onStep}>
 					<Badge variant={STATE_BADGE[row.state] ?? 'outline'} class="font-normal">
 						{STATE_LABELS[row.state] ?? row.state}
 					</Badge>
@@ -117,6 +130,16 @@
 			</Sheet.Header>
 
 			<SheetBar>
+				<NotesButton
+					anchor={{
+						targetId: row.target_id,
+						scanId: row.scan_id,
+						dimension: SurfaceDimension.SECRETS,
+						assetKey: row.fingerprint,
+						assetLabel: `${row.kind_label} on ${row.host}`
+					}}
+					class="h-8"
+				/>
 				<Button variant="outline" size="sm" href={assetHref}>
 					Open web asset <ArrowUpRight class="size-3.5" />
 				</Button>

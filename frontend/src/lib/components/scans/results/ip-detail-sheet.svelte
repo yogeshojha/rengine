@@ -3,6 +3,8 @@
 	import { untrack } from 'svelte';
 	import { SHEET_ROW, SHEET_DT, SHEET_HEAD, sheetStep } from './sheet';
 	import SheetTop from './sheet-top.svelte';
+	import SheetBar from './sheet-bar.svelte';
+	import NotesButton from '$lib/components/notes/notes-button.svelte';
 	import Network from '@lucide/svelte/icons/network';
 	import Plug from '@lucide/svelte/icons/plug';
 	import Globe from '@lucide/svelte/icons/globe';
@@ -28,6 +30,7 @@
 		group: IpGroupRead | null;
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
+		scanId?: string | null;
 		index?: number;
 		pageOffset?: number;
 		total?: number;
@@ -43,6 +46,7 @@
 		group,
 		open,
 		onOpenChange,
+		scanId = null,
 		index = 0,
 		pageOffset = 0,
 		total = 0,
@@ -69,6 +73,7 @@
 		untrack(() => bodyEl?.scrollTo({ top: 0 }));
 	});
 
+	let noteTarget = $derived(group?.target_ids?.length === 1 ? group.target_ids[0] : null);
 	let sensitivePorts = $derived((group?.ports ?? []).filter((p) => isSensitivePort(p.number)));
 	let isPrivate = $derived(group ? isPrivateIp(group.ip) : false);
 	let network = $derived(
@@ -140,6 +145,21 @@
 					{/if}
 				</div>
 			</Sheet.Header>
+
+			{#if noteTarget}
+				<SheetBar>
+					<NotesButton
+						anchor={{
+							targetId: noteTarget,
+							scanId,
+							dimension: SurfaceDimension.IPS,
+							assetKey: group.ip,
+							assetLabel: group.ip
+						}}
+						class="h-8"
+					/>
+				</SheetBar>
+			{/if}
 
 			<ScrollArea class="min-h-0 flex-1" bind:viewportRef={bodyEl}>
 				<div class="flex flex-col gap-6 p-5">

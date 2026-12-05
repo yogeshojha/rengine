@@ -148,6 +148,7 @@ class SoftwareService:
             id=row.id,
             scan_id=row.scan_id,
             target_id=row.target_id,
+            fingerprint=row.fingerprint,
             target_value=target_value,
             cve=row.cve,
             name=row.name,

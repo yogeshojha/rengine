@@ -12,9 +12,11 @@
 	import CopyButton from '$lib/components/copy-button.svelte';
 	import Hint from '$lib/components/hint.svelte';
 	import * as Tooltip from '$lib/components/ui/tooltip';
-	import { SHEET_HEAD } from '../sheet';
+	import { SHEET_HEAD, sheetStep } from '../sheet';
 	import SheetTop from '../sheet-top.svelte';
 	import SheetBar from '../sheet-bar.svelte';
+	import SeverityMark from '../vulnerabilities/severity-mark.svelte';
+	import NotesButton from '$lib/components/notes/notes-button.svelte';
 	import SectionHead from '$lib/components/section-head.svelte';
 	import EvidenceMark from '$lib/components/evidence-mark.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -23,10 +25,9 @@
 	import { epssLabel } from '$lib/config/threat-intel';
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import TechIcon from '../tech-icon.svelte';
-	import { relativeTimeLong } from '$lib/utilities/dates';
+	import { formatShortDate, relativeTimeLong } from '$lib/utilities/dates';
 	import { plural } from '$lib/utilities/strings';
 	import { bracketed } from '$lib/utilities/net';
-	import { SEVERITY_TEXT, severityLabel } from '$lib/config/vulnerabilities';
 	import { CAVEAT_HELP, CONFIDENCE_HELP, CONFIDENCE_VARIANT, nvdUrl } from '$lib/config/software';
 	import type { SoftwareCve } from '$lib/types/software';
 
@@ -34,11 +35,26 @@
 		row: SoftwareCve | null;
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
+		index?: number;
+		pageOffset?: number;
+		total?: number;
+		capped?: boolean;
+		onStep?: (dir: -1 | 1) => void;
 		/** where focus goes when the sheet closes; the table hands it to its cursor row */
 		onCloseAutoFocus?: (e: Event) => void;
 	}
 
-	let { row, open, onOpenChange, onCloseAutoFocus }: Props = $props();
+	let {
+		row,
+		open,
+		onOpenChange,
+		index = 0,
+		pageOffset = 0,
+		total = 0,
+		capped = false,
+		onStep,
+		onCloseAutoFocus
+	}: Props = $props();
 
 	const DT = 'text-2xs tracking-wide text-muted-foreground uppercase';
 	const SOFTWARE = SURFACE[SurfaceDimension.SOFTWARE];
@@ -46,6 +62,8 @@
 	let location = $derived(row ? (row.host ?? row.ip ?? '') : '');
 	let contentEl = $state<HTMLElement | null>(null);
 </script>
+
+<svelte:window onkeydown={(e) => sheetStep(e, open, onStep)} />
 
 <Sheet.Root {open} {onOpenChange}>
 	<Sheet.Content
@@ -62,12 +80,8 @@
 	>
 		{#if row}
 			<Sheet.Header class={SHEET_HEAD}>
-				<SheetTop noun={SOFTWARE.noun}>
-					<span
-						class="text-xs font-medium {SEVERITY_TEXT[row.severity] ?? 'text-muted-foreground'}"
-					>
-						{severityLabel(row.severity)}
-					</span>
+				<SheetTop noun={SOFTWARE.noun} {index} {pageOffset} {total} {capped} {onStep}>
+					<SeverityMark severity={row.severity} />
 					{#if row.cvss_score != null}
 						<span class="text-xs text-muted-foreground tabular-nums"
 							>CVSS {row.cvss_score.toFixed(1)}</span
@@ -121,6 +135,18 @@
 			</Sheet.Header>
 
 			<SheetBar>
+				{#if row.fingerprint}
+					<NotesButton
+						anchor={{
+							targetId: row.target_id,
+							scanId: row.scan_id,
+							dimension: SurfaceDimension.SOFTWARE,
+							assetKey: row.fingerprint,
+							assetLabel: location ? `${row.cve} on ${bracketed(location)}` : row.cve
+						}}
+						class="h-8"
+					/>
+				{/if}
 				<Button variant="outline" size="sm" href={ROUTES.cve(row.cve)}>Open CVE exposure</Button>
 			</SheetBar>
 
@@ -212,7 +238,7 @@
 							<dd class="tabular-nums">{row.exploit_score}</dd>
 							{#if row.kev_due_date}
 								<dt class={DT}>CISA due</dt>
-								<dd>{row.kev_due_date}</dd>
+								<dd>{formatShortDate(row.kev_due_date, true)}</dd>
 							{/if}
 						</dl>
 					</section>

@@ -943,6 +943,7 @@
 <IpDetailSheet
 	group={selected}
 	open={drawerOpen}
+	scanId={projectWide ? null : scanId}
 	onOpenChange={(o) => (drawerOpen = o)}
 	index={selectedIndex}
 	pageOffset={pageIndex * pageSize}

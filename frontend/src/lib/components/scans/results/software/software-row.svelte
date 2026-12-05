@@ -12,6 +12,8 @@
 	import { Checkbox } from '$lib/components/ui/checkbox';
 	import Hint from '$lib/components/hint.svelte';
 	import EvidenceMark from '$lib/components/evidence-mark.svelte';
+	import KevBadge from '$lib/components/kev-badge.svelte';
+	import SeverityMark from '../vulnerabilities/severity-mark.svelte';
 	import TargetCell from '../table/target-cell.svelte';
 	import HighlightText from '../table/highlight-text.svelte';
 	import TechIcon from '../tech-icon.svelte';
@@ -22,7 +24,7 @@
 	import { relativeTime } from '$lib/utilities/dates';
 	import { ROUTES } from '$lib/config/routes';
 	import { epssLabel } from '$lib/config/threat-intel';
-	import { SEVERITY_FILL, SEVERITY_TEXT, severityLabel } from '$lib/config/vulnerabilities';
+	import { SEVERITY_FILL } from '$lib/config/vulnerabilities';
 	import { CAVEAT_HELP, CONFIDENCE_HELP, CONFIDENCE_TEXT, nvdUrl } from '$lib/config/software';
 	import type { SoftwareCve } from '$lib/types/software';
 	import {
@@ -93,7 +95,7 @@
 	role="row"
 	tabindex="0"
 	data-software-row-index={index}
-	class="group relative flex w-full cursor-pointer items-stretch gap-3 pr-0 pl-4 text-left text-sm transition-colors {rowTone(
+	class="group relative flex w-full cursor-pointer items-stretch gap-3 px-4 text-left text-sm transition-colors {rowTone(
 		selected,
 		focused
 	)}"
@@ -140,11 +142,21 @@
 				<NewBadge />
 			{/if}
 			{#if row.is_kev}
-				<Badge variant="destructive" class="h-4 px-1 text-2xs">KEV</Badge>
+				<KevBadge />
 			{/if}
 			{#if row.kev_ransomware}
-				<Badge variant="destructive" class="h-4 px-1 text-2xs">Ransomware</Badge>
+				<Badge variant="destructive" class="px-1.5 text-2xs font-normal">Ransomware</Badge>
 			{/if}
+		</span>
+		<span
+			class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground sm:hidden"
+		>
+			<SeverityMark severity={row.severity} />
+			<span class="min-w-0 wrap-anywhere">{row.name} {row.version}</span>
+			<span>·</span>
+			<span class="min-w-0 font-mono wrap-anywhere"
+				>{bracketed(location)}{#if row.port}:{row.port}{/if}</span
+			>
 		</span>
 		{#if row.caveats.length || row.fixed_in}
 			<span class="flex flex-wrap items-center gap-1">
@@ -172,7 +184,7 @@
 
 	<div role="cell" class="flex {SOFTWARE_LEAD_COLUMNS[1].width} items-center gap-2 {pad}">
 		<TechIcon name={row.name} class="size-3.5 shrink-0" />
-		<span class="min-w-0 truncate">
+		<span class="min-w-0 wrap-anywhere">
 			<HighlightText text={row.name} {term} />
 			<span class="text-muted-foreground">{row.version}</span>
 		</span>
@@ -191,9 +203,7 @@
 					{#if row.port}<span class="text-muted-foreground">:{row.port}</span>{/if}
 				</span>
 			{:else if col.key === 'severity'}
-				<span class={SEVERITY_TEXT[row.severity] ?? 'text-muted-foreground'}>
-					{severityLabel(row.severity)}
-				</span>
+				<SeverityMark severity={row.severity} />
 				{#if row.cvss_score != null}
 					<span class="text-xs text-muted-foreground tabular-nums">
 						{row.cvss_score.toFixed(1)}

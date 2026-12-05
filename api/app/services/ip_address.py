@@ -162,6 +162,7 @@ class IpAddressService:
                     targets=sorted(
                         names[tid] for tid in (r["target_ids"] or []) if tid in names
                     ),
+                    target_ids=[tid for tid in (r["target_ids"] or []) if tid in names],
                     asn=r["asn"],
                     asn_org=r["asn_org"],
                     country=r["country"],

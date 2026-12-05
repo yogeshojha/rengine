@@ -431,6 +431,7 @@ export interface SubdomainCorrelation {
 
 export interface IpGroupRead {
 	targets?: string[];
+	target_ids?: string[];
 	ip: string;
 	version: number;
 	asn: number | null;

@@ -12,9 +12,11 @@
 	import SectionHead from '$lib/components/section-head.svelte';
 	import TechIcon from '$lib/components/scans/results/tech-icon.svelte';
 	import NewBadge from '$lib/components/new-badge.svelte';
-	import { SHEET_HEAD } from '../sheet';
+	import { SHEET_HEAD, sheetStep } from '../sheet';
 	import SheetTop from '../sheet-top.svelte';
 	import SheetBar from '../sheet-bar.svelte';
+	import NotesButton from '$lib/components/notes/notes-button.svelte';
+	import { SurfaceDimension } from '$lib/config/surface';
 	import { BAND_TEXT, kindIcon, sourceChipClass } from '$lib/config/interest';
 	import { interestCatalog } from '$lib/stores/interest-catalog.svelte';
 	import { INTEREST_SOURCE, type InterestRow } from '$lib/types/interest';
@@ -23,17 +25,36 @@
 		row: InterestRow | null;
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
+		scanId?: string | null;
+		index?: number;
+		pageOffset?: number;
+		total?: number;
+		onStep?: (dir: -1 | 1) => void;
 		onDismiss?: (row: InterestRow) => void;
 		onOpenAssets: (row: InterestRow) => void;
 		/** where focus goes when the sheet closes; the table hands it to its cursor row */
 		onCloseAutoFocus?: (e: Event) => void;
 	}
 
-	let { row, open, onOpenChange, onDismiss, onOpenAssets, onCloseAutoFocus }: Props = $props();
+	let {
+		row,
+		open,
+		onOpenChange,
+		scanId = null,
+		index = 0,
+		pageOffset = 0,
+		total = 0,
+		onStep,
+		onDismiss,
+		onOpenAssets,
+		onCloseAutoFocus
+	}: Props = $props();
 
 	let ordered = $derived(row ? [...row.signals].sort((a, b) => b.weight - a.weight) : []);
 	let contentEl = $state<HTMLElement | null>(null);
 </script>
+
+<svelte:window onkeydown={(e) => sheetStep(e, open, onStep)} />
 
 <Sheet.Root {open} {onOpenChange}>
 	<Sheet.Content
@@ -50,14 +71,14 @@
 	>
 		{#if row}
 			<Sheet.Header class={SHEET_HEAD}>
-				<SheetTop noun="exposure">
+				<SheetTop noun="exposure" {index} {pageOffset} {total} {onStep}>
 					<span class="text-xs font-medium {BAND_TEXT[row.band] ?? ''}"
 						>{interestCatalog.bandLabel(row.band)}</span
 					>
 					{#if row.http_status != null}
-						<span class="font-mono text-xs text-muted-foreground tabular-nums"
-							>{row.http_status}</span
-						>
+						<span class="text-xs text-muted-foreground">
+							HTTP <span class="font-mono">{row.http_status}</span>
+						</span>
 					{/if}
 				</SheetTop>
 				<div class="flex min-w-0 items-center gap-1">
@@ -86,6 +107,16 @@
 			</Sheet.Header>
 
 			<SheetBar>
+				<NotesButton
+					anchor={{
+						targetId: row.target_id,
+						scanId,
+						dimension: SurfaceDimension.WEB_ASSETS,
+						assetKey: row.host,
+						assetLabel: row.host
+					}}
+					class="h-8"
+				/>
 				{#if onDismiss}
 					<Button
 						variant="outline"

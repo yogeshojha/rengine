@@ -72,6 +72,7 @@ class IpGroupRead(BaseModel):
     ip: str
     version: int
     targets: list[str] = Field(default_factory=list)
+    target_ids: list[uuid.UUID] = Field(default_factory=list)
     asn: int | None = None
     asn_org: str | None = None
     country: str | None = None
