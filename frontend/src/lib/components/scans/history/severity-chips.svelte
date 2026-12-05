@@ -1,7 +1,6 @@
 <script lang="ts">
 	import * as HoverCard from '$lib/components/ui/hover-card';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import Hint from '$lib/components/hint.svelte';
 	import { SEVERITY_CHIP, SEVERITY_LABELS } from '$lib/config/vulnerabilities';
 	import { evidenceLabel } from '$lib/config/evidence';
 	import type { ScanFindings } from '$lib/types/scan';
@@ -46,19 +45,7 @@
 {:else}
 	<div class="flex items-center gap-1">
 		{#each counts as c (c.sev)}
-			{#if c.n === 0}
-				<Hint text="No {SEVERITY_LABELS[c.sev].toLowerCase()} findings">
-					{#snippet child(props)}
-						<span
-							{...props}
-							class="inline-flex h-6 min-w-8 items-center justify-center rounded-md border border-dashed border-border px-1.5 font-mono text-xs text-muted-foreground"
-							aria-label="No {SEVERITY_LABELS[c.sev].toLowerCase()} findings"
-						>
-							0
-						</span>
-					{/snippet}
-				</Hint>
-			{:else}
+			{#if c.n > 0}
 				<HoverCard.Root openDelay={250} closeDelay={80} onOpenChange={(o) => o && load(c.sev)}>
 					<HoverCard.Trigger
 						href={findingsHref(scanId, [c.sev])}

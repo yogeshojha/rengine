@@ -1470,10 +1470,20 @@
 							<X class="h-4 w-4" /> Clear filter
 						</Button>
 					</EmptyState>
-				{:else if filtered || (view === 'gallery' && onlyShots)}
+				{:else if filtered}
 					<EmptyState bare icon={SearchX} title="No web assets match">
 						<Button size="sm" variant="outline" onclick={() => setQuery(emptyQuery())}>
 							<X class="h-4 w-4" /> Clear filters
+						</Button>
+					</EmptyState>
+				{:else if view === 'gallery' && onlyShots}
+					<EmptyState
+						bare
+						icon={Images}
+						title={projectWide ? 'No screenshots' : 'No screenshots in this scan'}
+					>
+						<Button size="sm" variant="outline" onclick={() => setShots(false)}>
+							Show all web assets
 						</Button>
 					</EmptyState>
 				{:else if view === RENDERS_VIEW}

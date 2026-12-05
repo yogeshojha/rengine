@@ -21,8 +21,8 @@ export const CVE_COLUMNS: TableColumn[] = [
 	{ key: 'epss', label: 'EPSS', sort: 'epss', width: 'w-20', align: 'right' },
 	{ key: 'assets', label: 'Assets', sort: 'assets', width: 'w-20', align: 'right' },
 	{ key: 'targets', label: 'Targets', sort: 'targets', width: 'w-20', align: 'right' },
-	{ key: 'evidence', label: 'Evidence', width: 'min-w-0 w-56', grow: true },
-	{ key: 'first_seen', label: 'First seen', sort: 'first_seen', width: 'w-28' }
+	{ key: 'evidence', label: 'Evidence', width: 'min-w-40', grow: true },
+	{ key: 'first_seen', label: 'First seen', sort: 'first_seen', width: 'w-24' }
 ];
 
 export const CVE_SORTS: SortOption[] = [

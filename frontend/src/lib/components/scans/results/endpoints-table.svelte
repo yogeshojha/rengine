@@ -299,6 +299,7 @@
 			!atEstate && !isTree
 		)
 	);
+	let shownKeys = $derived(shownColumns.map((c) => c.key));
 	let foldedColumns = $derived(
 		chosenColumns.filter((c) => !shownColumns.includes(c)).map((c) => c.key)
 	);
@@ -1735,7 +1736,7 @@
 									<EndpointRow
 										endpoint={e}
 										{terms}
-										columns={visible}
+										columns={shownKeys}
 										active={drawerOpen && selected?.id === e.id}
 										focused={rowCursor.index === i}
 										pad={rowPad}

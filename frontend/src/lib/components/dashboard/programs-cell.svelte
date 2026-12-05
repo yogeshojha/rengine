@@ -60,7 +60,7 @@
 >
 	<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
 		{#each totals as t (t.key)}
-			<Stat boxed size="sm" label={t.label} value={t.count} dot={t.color} />
+			<Stat boxed size="sm" label={t.label} value={t.count} numberClass="mt-auto" dot={t.color} />
 		{/each}
 	</div>
 	{#if inWindow > 0}

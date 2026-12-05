@@ -12,7 +12,7 @@ export const TCOL = {
 	target: 'min-w-0 flex-1',
 	run: 'flex w-[132px] shrink-0',
 	findings: 'flex w-[150px] shrink-0',
-	assets: 'flex w-[208px] shrink-0',
+	assets: 'flex w-[240px] shrink-0',
 	change: 'flex w-[96px] shrink-0',
 	organizations: 'flex w-[150px] shrink-0',
 	tags: 'flex w-[150px] shrink-0',
@@ -26,7 +26,7 @@ export const TNARROW = {
 export const TCOL_PX: Record<TargetColumn, number> = {
 	run: 132,
 	findings: 150,
-	assets: 208,
+	assets: 240,
 	change: 96,
 	organizations: 150,
 	tags: 150

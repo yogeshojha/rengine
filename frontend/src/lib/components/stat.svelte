@@ -77,17 +77,21 @@
 	)}
 >
 	<span
-		class="flex max-w-full min-w-0 items-center gap-1.5 text-2xs tracking-wide text-muted-foreground uppercase"
+		class="flex max-w-full min-w-0 items-start gap-1.5 text-2xs leading-4 tracking-wide text-muted-foreground uppercase"
 	>
 		{#if ring}
-			<span class="size-2 shrink-0 rounded-full border-[1.5px] border-destructive"></span>
+			<span class="flex h-4 shrink-0 items-center">
+				<span class="size-2 rounded-full border-[1.5px] border-destructive"></span>
+			</span>
 		{:else if dot || dotClass}
-			<span
-				class="size-2 shrink-0 rounded-full {dotClass ?? ''}"
-				style={dot ? `background:${dot}` : undefined}
-			></span>
+			<span class="flex h-4 shrink-0 items-center">
+				<span
+					class="size-2 rounded-full {dotClass ?? ''}"
+					style={dot ? `background:${dot}` : undefined}
+				></span>
+			</span>
 		{/if}
-		<span class="truncate">{label}</span>
+		<span class="min-w-0 wrap-break-word">{label}</span>
 	</span>
 	<span
 		class={cn(

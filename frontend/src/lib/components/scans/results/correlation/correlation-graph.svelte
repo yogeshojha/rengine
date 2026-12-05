@@ -421,22 +421,42 @@
 		// labels
 		ctx.font = `500 ${11 / k}px ${font}`;
 		ctx.textBaseline = 'middle';
-		for (const n of nodes) {
-			const on = !dim || lit.has(n.id);
-			const isFocus = n.id === focus?.id;
-			const showHost = n.kind === 'host' && (k >= LABEL_ZOOM || isFocus || (dim && on));
-			const showHub =
-				n.kind === 'hub' &&
-				((n.hub?.count ?? 0) >= LABEL_MIN_COUNT || k >= LABEL_ZOOM || isFocus || (dim && on));
-			if (!showHost && !showHub) continue;
+		const padX = 6 / k;
+		const h = 18 / k;
+		const view = {
+			left: -transform.x / k,
+			top: -transform.y / k,
+			right: (width - transform.x) / k,
+			bottom: (height - transform.y) / k
+		};
+		const rank = (n: GraphNode) =>
+			(n.id === focus?.id ? 4 : 0) + (dim && lit.has(n.id) ? 2 : 0) + (n.kind === 'hub' ? 1 : 0);
+		const wanted = nodes
+			.filter((n) => {
+				if (n.x > view.right || n.y < view.top - h || n.y > view.bottom + h) return false;
+				const pinned = rank(n) >= 2;
+				if (n.kind === 'host') return k >= LABEL_ZOOM || pinned;
+				return (n.hub?.count ?? 0) >= LABEL_MIN_COUNT || k >= LABEL_ZOOM || pinned;
+			})
+			.sort((a, b) => rank(b) - rank(a) || (b.hub?.count ?? 0) - (a.hub?.count ?? 0));
+		const drawn: { n: GraphNode; text: string; x: number; y: number; box: number }[] = [];
+		for (const n of wanted) {
 			const text = n.label.length > 30 ? `${n.label.slice(0, 29)}…` : n.label;
 			const w = ctx.measureText(text).width;
-			const padX = 6 / k;
-			const h = 18 / k;
 			const x = n.x + n.r + 6 / k;
 			const y = n.y - h / 2;
+			const box = w + padX * 2 + (n.kind === 'hub' ? 10 / k : 0);
+			if (x + box < view.left) continue;
+			const covered = drawn.some(
+				(d) => x < d.x + d.box && d.x < x + box && y < d.y + h && d.y < y + h
+			);
+			if (covered && rank(n) < 2) continue;
+			drawn.push({ n, text, x, y, box });
+		}
+		for (const { n, text, x, y, box } of drawn.reverse()) {
+			const on = !dim || lit.has(n.id);
 			ctx.globalAlpha = on ? 1 : 0.2;
-			roundRect(ctx, x, y, w + padX * 2 + (n.kind === 'hub' ? 10 / k : 0), h, 6 / k);
+			roundRect(ctx, x, y, box, h, 6 / k);
 			ctx.fillStyle = colors.card;
 			ctx.fill();
 			ctx.lineWidth = 1 / k;

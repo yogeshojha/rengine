@@ -81,6 +81,7 @@
 				label={t.label}
 				value={t.n}
 				onclick={t.go ?? undefined}
+				numberClass="mt-auto"
 				class="bg-card px-4 py-2.5"
 			/>
 		{/each}
