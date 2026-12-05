@@ -4,21 +4,18 @@
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import CompassIcon from '@lucide/svelte/icons/compass';
-	import PlusIcon from '@lucide/svelte/icons/plus';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
-	import XIcon from '@lucide/svelte/icons/x';
-	import CheckIcon from '@lucide/svelte/icons/check';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
-	import LoadingButton from '$lib/components/loading-button.svelte';
-	import Hint from '$lib/components/hint.svelte';
+	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
+	import ListHeader from '$lib/components/scans/results/table/list-header.svelte';
+	import DomainRow from './domain-row.svelte';
+	import { DOMAIN_COLUMNS, DOMAIN_LEAD_COLUMNS, DOMAIN_REASON_COLUMN } from './columns';
 	import { connectorsApi } from '$lib/api/connectors';
 	import { connectors } from '$lib/stores/connectors.svelte';
 	import { targetsStore } from '$lib/stores/targets.svelte';
-	import { relativeTime } from '$lib/utilities/dates';
-	import { plural } from '$lib/utilities/strings';
 	import type { Connector, TargetAdded } from '$lib/types/connector';
 
 	let { connector, projectId }: { connector: Connector; projectId: string } = $props();
@@ -32,6 +29,8 @@
 
 	const connectorId = $derived(connector.id);
 	const rows = $derived(connectors.discovered);
+	const mixed = $derived(new Set(rows.map((row) => row.reason)).size > 1);
+	const columns = $derived(mixed ? [DOMAIN_REASON_COLUMN, ...DOMAIN_COLUMNS] : DOMAIN_COLUMNS);
 
 	$effect(() => {
 		const id = connectorId;
@@ -106,70 +105,24 @@
 {:else if rows.length === 0}
 	<EmptyState bare icon={CompassIcon} title="No new domains" />
 {:else}
-	<div class="divide-y">
-		{#each rows as row (row.domain)}
-			<div class="flex flex-wrap items-start gap-4 px-4 py-4">
-				<div class="min-w-0 flex-1 space-y-1">
-					<div class="flex flex-wrap items-baseline gap-2">
-						<span class="font-mono text-sm">{row.domain}</span>
-						{#if row.out_of_scope}
-							<span class="text-destructive flex items-center gap-1 text-2xs font-medium">
-								<TriangleAlertIcon class="size-3" />
-								Out of scope for {row.program}
-							</span>
-						{/if}
-						<Hint text={row.reason_detail}>
-							{#snippet child(props)}
-								<span {...props} class="text-muted-foreground text-2xs">{row.reason_label}</span>
-							{/snippet}
-						</Hint>
-					</div>
-					<p class="text-muted-foreground font-mono text-xs wrap-anywhere">
-						{row.hostnames.join(', ')}
-					</p>
-					<p class="text-muted-foreground text-2xs tabular-nums">
-						{plural(row.hostname_count, 'host')} · {plural(row.requests, 'request')} · first seen
-						{relativeTime(row.first_seen_at)}
-					</p>
-				</div>
-				<div class="flex shrink-0 items-center gap-2">
-					{#if added.has(row.domain)}
-						{@const result = added.get(row.domain)!}
-						<div class="flex items-center gap-2">
-							<span class="text-success flex items-center gap-1 text-xs">
-								<CheckIcon class="size-3.5" />
-								Added{result.attached ? ` · ${result.attached} attached` : ''}
-							</span>
-						</div>
-					{:else}
-						{#if may(Feature.TRIAGE)}
-							<Button
-								variant="ghost"
-								size="sm"
-								disabled={working?.domain === row.domain}
-								onclick={() => (pending = { domain: row.domain, action: 'dismiss' })}
-							>
-								<XIcon class="size-3.5" />
-								Dismiss
-							</Button>
-						{/if}
-						{#if !row.out_of_scope && may(Feature.TARGETS)}
-							<LoadingButton
-								loading={working?.domain === row.domain && working.action === 'add'}
-								loadingLabel="Adding"
-								disabled={working?.domain === row.domain}
-								size="sm"
-								onclick={() => (pending = { domain: row.domain, action: 'add' })}
-							>
-								<PlusIcon class="size-3.5" />
-								Add as target
-							</LoadingButton>
-						{/if}
-					{/if}
-				</div>
-			</div>
-		{/each}
-	</div>
+	<ScrollArea orientation="horizontal">
+		<div role="table" aria-label="New domains">
+			<ListHeader lead={DOMAIN_LEAD_COLUMNS} {columns} sortKey="" sortDir={1} onSort={() => {}} />
+			{#each rows as row (row.domain)}
+				<DomainRow
+					{row}
+					{columns}
+					added={added.get(row.domain) ?? null}
+					busy={working?.domain === row.domain}
+					adding={working?.domain === row.domain && working.action === 'add'}
+					canDismiss={may(Feature.TRIAGE)}
+					canAdd={may(Feature.TARGETS)}
+					onDismiss={() => (pending = { domain: row.domain, action: 'dismiss' })}
+					onAdd={() => (pending = { domain: row.domain, action: 'add' })}
+				/>
+			{/each}
+		</div>
+	</ScrollArea>
 {/if}
 
 <ConfirmDialog

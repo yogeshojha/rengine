@@ -1,4 +1,5 @@
 import { API_PREFIX } from '$lib/api/client';
+import type { BadgeVariant } from '$lib/components/ui/badge';
 import type { CandidateState, ConnectorState, SourceTool } from '$lib/types/connector';
 
 export const CONNECTOR_POLL_MS = 10_000;
@@ -102,17 +103,26 @@ export const NOTICE_HELP: Record<string, string> = {
 	out_of_scope: 'A bug bounty program lists this host as out of scope.'
 };
 
-const NOTICE_TONE: Record<string, string> = {
-	out_of_scope: 'text-destructive font-medium',
-	sensitive: 'text-destructive',
-	server_error: 'text-destructive',
-	admin: 'text-warning',
-	unseen_by_scans: 'text-info',
-	new_params: 'text-info'
+const NOTICE_BADGE: Record<string, BadgeVariant> = {
+	out_of_scope: 'destructive',
+	sensitive: 'destructive',
+	server_error: 'destructive',
+	admin: 'warning',
+	unseen_by_scans: 'info',
+	new_params: 'info'
 };
 
-export function noticeTone(notice: string): string {
-	return NOTICE_TONE[notice] ?? 'text-muted-foreground';
+export function noticeBadge(notice: string): BadgeVariant {
+	return NOTICE_BADGE[notice] ?? 'outline';
+}
+
+export const SENSITIVE_NOTICE = 'sensitive';
+
+// mirrors shared/definitions/connectors.py:SAFE_METHODS
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+export function changesState(methods: string[]): boolean {
+	return methods.some((method) => !SAFE_METHODS.has(method.toUpperCase()));
 }
 
 const INGEST_PATH = `${API_PREFIX}/connectors/ingest`;

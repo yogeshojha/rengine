@@ -15,22 +15,19 @@
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import RadarIcon from '@lucide/svelte/icons/radar';
 	import EyeOffIcon from '@lucide/svelte/icons/eye-off';
-	import LockIcon from '@lucide/svelte/icons/lock';
-	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
-	import ListTreeIcon from '@lucide/svelte/icons/list-tree';
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import * as InputGroup from '$lib/components/ui/input-group/index.js';
-	import * as Select from '$lib/components/ui/select/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
-	import * as Table from '$lib/components/ui/table/index.js';
 	import { selectAllState } from '$lib/components/scans/results/table/columns';
+	import FilterToolbar from '$lib/components/scans/results/table/filter-toolbar.svelte';
+	import ListHeader from '$lib/components/scans/results/table/list-header.svelte';
+	import type { FacetSpec } from '$lib/components/scans/results/table/filter-toolbar';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import LoadingButton from '$lib/components/loading-button.svelte';
-	import Hint from '$lib/components/hint.svelte';
 	import SelectionActionBar from '$lib/components/selection-action-bar.svelte';
 	import { writeClipboard } from '$lib/utilities/clipboard';
 	import ResultsPagination from '$lib/components/scans/results/table/results-pagination.svelte';
@@ -42,9 +39,10 @@
 		handoffToProxy,
 		proxyName
 	} from '$lib/components/scans/results/endpoints/proxy';
-	import RequestDialog from './request-dialog.svelte';
+	import RequestRow from './request-row.svelte';
+	import RequestSheet from './request-sheet.svelte';
+	import { REQUEST_COLUMNS, REQUEST_LEAD_COLUMNS } from './columns';
 	import { proxyTool } from '$lib/stores/proxy-tool.svelte';
-	import SendIcon from '@lucide/svelte/icons/send';
 	import {
 		ACTION_KIND_LABELS,
 		CONNECTOR_POLL_MS,
@@ -53,18 +51,11 @@
 		MAX_HANDOFF,
 		type ActionKind,
 		CANDIDATE_STATES,
-		CANDIDATE_STATE_LABELS,
-		NOTICE_HELP,
-		NOTICE_LABELS,
-		SOURCE_TOOL_LABELS,
-		noticeTone
+		CANDIDATE_STATE_LABELS
 	} from '$lib/config/connectors';
 	import { ROUTES } from '$lib/config/routes';
-	import { relativeTime } from '$lib/utilities/dates';
 	import { afterPause } from '$lib/utilities/debounce';
-	import { httpStatusTextClass } from '$lib/utilities/scan-correlation';
-	import { plural, pluralWord } from '$lib/utilities/strings';
-	import { externalHref } from '$lib/utilities/links';
+	import { pluralWord } from '$lib/utilities/strings';
 	import type {
 		Candidate,
 		CandidateQuery,
@@ -99,7 +90,6 @@
 	};
 
 	const PAGE_SIZE = 50;
-	const PARAMS_SHOWN = 3;
 
 	const landed = new URLSearchParams(browser ? location.search : route.url.search);
 	const landedState = landed.get('state') ?? '';
@@ -138,6 +128,45 @@
 	const sendLabel = $derived(
 		`Send to ${proxyName(connector, connectors.catalog)} ${ACTION_KIND_LABELS[proxyTool.kind]}`
 	);
+	const implied = $derived(VIEW_QUERY[view].notice ?? null);
+	const columns = $derived(
+		host || hosts.length < 2 ? REQUEST_COLUMNS.filter((c) => c.key !== 'host') : REQUEST_COLUMNS
+	);
+	const facets = $derived<FacetSpec[]>([
+		{
+			key: 'host',
+			label: 'Host',
+			options: hosts.map((row) => ({ value: row.host, label: row.host, count: row.count })),
+			selected: host ? [host] : [],
+			mono: true,
+			single: true,
+			onChange: (next) => setHost(next[0] ?? '')
+		},
+		{
+			key: 'state',
+			label: 'State',
+			options: CANDIDATE_STATES.map((s) => ({ value: s, label: CANDIDATE_STATE_LABELS[s] })),
+			selected: stateFilter ? [stateFilter] : [],
+			single: true,
+			onChange: (next) => {
+				stateFilter = next[0] ?? '';
+				pageNumber = 0;
+			}
+		}
+	]);
+
+	function setHost(next: string) {
+		host = next;
+		pageNumber = 0;
+	}
+
+	function clearFilters() {
+		host = '';
+		stateFilter = '';
+		search = '';
+		applied = '';
+		pageNumber = 0;
+	}
 
 	$effect(() => {
 		const next = view;
@@ -306,62 +335,21 @@
 	}
 </script>
 
-<div class="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-	<InputGroup.Root class="h-8 min-w-52 flex-1">
-		<InputGroup.Addon><SearchIcon class="size-4" /></InputGroup.Addon>
-		<InputGroup.Input bind:value={search} placeholder="Filter by URL" aria-label="Filter by URL" />
-	</InputGroup.Root>
-	{#if hosts.length > 1 || host}
-		<Select.Root
-			type="single"
-			value={host}
-			onValueChange={(v) => {
-				host = v ?? '';
-				pageNumber = 0;
-			}}
-		>
-			<Select.Trigger size="sm" class="w-64" aria-label="Host">
-				{host || `All hosts · ${hosts.length}`}
-			</Select.Trigger>
-			<Select.Content>
-				<Select.Item value="">All hosts</Select.Item>
-				{#each hosts as row (row.host)}
-					<Select.Item value={row.host}>{row.host} · {row.count}</Select.Item>
-				{/each}
-			</Select.Content>
-		</Select.Root>
-	{/if}
-	<Select.Root
-		type="single"
-		value={stateFilter}
-		onValueChange={(v) => {
-			stateFilter = v ?? '';
-			pageNumber = 0;
-		}}
-	>
-		<Select.Trigger size="sm" class="w-36" aria-label="State">
-			{stateFilter ? CANDIDATE_STATE_LABELS[stateFilter as Candidate['state']] : 'Any state'}
-		</Select.Trigger>
-		<Select.Content>
-			<Select.Item value="">Any state</Select.Item>
-			{#each CANDIDATE_STATES as s (s)}
-				<Select.Item value={s}>{CANDIDATE_STATE_LABELS[s]}</Select.Item>
-			{/each}
-		</Select.Content>
-	</Select.Root>
-	<span class="text-muted-foreground text-xs tabular-nums">
-		{plural(page?.total ?? 0, 'request')}
-	</span>
-	{#if live}
-		<span class="flex items-center gap-1.5 text-xs">
-			<span class="bg-success size-1.5 rounded-full" aria-hidden="true"></span>
-			Live
-		</span>
-	{/if}
-</div>
+<FilterToolbar {facets} onClear={clearFilters}>
+	{#snippet tools()}
+		<InputGroup.Root class="h-8 w-40 sm:w-72">
+			<InputGroup.Addon><SearchIcon /></InputGroup.Addon>
+			<InputGroup.Input
+				bind:value={search}
+				placeholder="Filter by URL"
+				aria-label="Filter by URL"
+			/>
+		</InputGroup.Root>
+	{/snippet}
+</FilterToolbar>
 
 {#if connector.unassigned > 0 && connector.unassigned === connector.candidates}
-	<p class="text-muted-foreground border-b px-4 py-2 text-xs">No target covers these requests.</p>
+	<p class="border-b px-4 py-2 text-xs text-muted-foreground">No target covers these requests.</p>
 {/if}
 
 {#if connectors.queueLoading && rows.length === 0}
@@ -388,178 +376,37 @@
 {:else if rows.length === 0}
 	<EmptyState bare icon={RadarIcon} title={VIEW_EMPTY[view]} />
 {:else}
-	<Table.Root class="min-w-[760px] table-fixed">
-		<Table.Header>
-			<Table.Row>
-				<Table.Head class="w-10">
-					<Checkbox
-						checked={selectAll === true}
-						indeterminate={selectAll === 'indeterminate'}
-						onCheckedChange={toggleAll}
-						aria-label="Select all"
-					/>
-				</Table.Head>
-				<Table.Head class="w-16">Method</Table.Head>
-				<Table.Head>Shape</Table.Head>
-				<Table.Head class="w-32">Parameters</Table.Head>
-				<Table.Head class="w-16 text-right">Status</Table.Head>
-				<Table.Head class="w-12 text-right">Hits</Table.Head>
-				<Table.Head class="w-20">Source</Table.Head>
-				<Table.Head class="w-20 text-right">Seen</Table.Head>
-				<Table.Head class="w-24"><span class="sr-only">Actions</span></Table.Head>
-			</Table.Row>
-		</Table.Header>
-		<Table.Body>
+	<ScrollArea orientation="horizontal">
+		<div role="table" aria-label="Requests">
+			<ListHeader
+				lead={REQUEST_LEAD_COLUMNS}
+				{columns}
+				selectAllChecked={selectAll}
+				selectAllLabel="Select all"
+				onSelectAll={toggleAll}
+				sortKey=""
+				sortDir={1}
+				onSort={() => {}}
+			/>
 			{#each rows as row (row.id)}
-				<Table.Row data-state={picked.has(row.id) ? 'selected' : undefined}>
-					<Table.Cell class="align-top">
-						<span class="flex h-5 items-center">
-							<Checkbox
-								checked={picked.has(row.id)}
-								onCheckedChange={() => toggle(row.id)}
-								aria-label={row.url}
-							/>
-						</span>
-					</Table.Cell>
-					<Table.Cell
-						class="text-muted-foreground align-top font-mono text-2xs leading-5 whitespace-nowrap"
-					>
-						{row.methods.join(' ') || 'GET'}
-					</Table.Cell>
-					<Table.Cell class="align-top whitespace-normal">
-						<div class="flex min-w-0 items-center gap-1.5">
-							{#if row.authenticated}
-								<Hint text="Session present">
-									{#snippet child(props)}
-										<span {...props} class="flex h-5 shrink-0 items-center">
-											<LockIcon class="text-muted-foreground size-3" />
-										</span>
-									{/snippet}
-								</Hint>
-							{/if}
-							<button
-								type="button"
-								class="hover:text-primary min-w-0 text-left font-mono text-xs leading-5 wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-								onclick={() => (openedId = row.id)}
-							>
-								{row.path}
-							</button>
-							{#if fresh(row)}
-								<span class="text-info shrink-0 text-2xs font-medium">New</span>
-							{/if}
-						</div>
-						{#if row.notices.length > 0 || row.title || (!host && hosts.length > 1)}
-							<div class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2">
-								{#if !host && hosts.length > 1}
-									<span class="text-muted-foreground min-w-0 font-mono text-2xs wrap-anywhere"
-										>{row.host}</span
-									>
-								{/if}
-								{#each row.notices as item (item)}
-									<Hint text={NOTICE_HELP[item] ?? ''}>
-										{#snippet child(props)}
-											<span {...props} class="text-2xs whitespace-nowrap {noticeTone(item)}">
-												{NOTICE_LABELS[item] ?? item}
-											</span>
-										{/snippet}
-									</Hint>
-								{/each}
-								{#if row.title}
-									<span class="text-muted-foreground min-w-0 text-2xs wrap-anywhere"
-										>{row.title}</span
-									>
-								{/if}
-							</div>
-						{/if}
-					</Table.Cell>
-					<Table.Cell class="align-top whitespace-normal">
-						{#if row.param_count > 0}
-							<Hint text={row.params.join(', ')}>
-								{#snippet child(props)}
-									<span {...props} class="block truncate font-mono text-2xs leading-5">
-										{row.params.slice(0, PARAMS_SHOWN).join(' ')}{row.param_count > PARAMS_SHOWN
-											? ` +${row.param_count - PARAMS_SHOWN}`
-											: ''}
-									</span>
-								{/snippet}
-							</Hint>
-						{:else}
-							<span class="text-muted-foreground text-2xs leading-5">—</span>
-						{/if}
-					</Table.Cell>
-					<Table.Cell
-						class="text-right align-top font-mono text-xs leading-5 tabular-nums {httpStatusTextClass(
-							row.status_code
-						)}">{row.status_code ?? '—'}</Table.Cell
-					>
-					<Table.Cell
-						class="text-muted-foreground text-right align-top text-2xs leading-5 tabular-nums"
-						>{row.hits > 1 ? row.hits : ''}</Table.Cell
-					>
-					<Table.Cell class="text-muted-foreground align-top text-2xs leading-5"
-						>{SOURCE_TOOL_LABELS[row.source_tool] ?? row.source_tool}</Table.Cell
-					>
-					<Table.Cell
-						class="text-muted-foreground text-right align-top text-2xs leading-5 whitespace-nowrap"
-						>{relativeTime(row.last_seen_at)}</Table.Cell
-					>
-					<Table.Cell class="px-2 py-1.5 align-top">
-						<span class="flex h-7 items-center justify-end gap-0.5">
-							{#if !connector.paused && may(Feature.BURP)}
-								<Hint text={sendLabel}>
-									{#snippet child(props)}
-										<Button
-											{...props}
-											variant="ghost"
-											size="icon"
-											class="size-7"
-											aria-label={sendLabel}
-											disabled={sending.has(row.id)}
-											onclick={() => sendRow(row)}
-										>
-											<SendIcon class="size-3.5" />
-										</Button>
-									{/snippet}
-								</Hint>
-							{/if}
-							{#if row.target_id}
-								<Hint text="Open in Endpoints">
-									{#snippet child(props)}
-										<Button
-											{...props}
-											variant="ghost"
-											size="icon"
-											class="size-7"
-											aria-label="Open in Endpoints"
-											href={endpointsLink(row)}
-										>
-											<ListTreeIcon class="size-3.5" />
-										</Button>
-									{/snippet}
-								</Hint>
-							{/if}
-							<Hint text="Open in a new tab">
-								{#snippet child(props)}
-									<Button
-										{...props}
-										variant="ghost"
-										size="icon"
-										class="size-7"
-										aria-label="Open in a new tab"
-										href={externalHref(row.url)}
-										target="_blank"
-										rel="noopener noreferrer"
-									>
-										<ExternalLinkIcon class="size-3.5" />
-									</Button>
-								{/snippet}
-							</Hint>
-						</span>
-					</Table.Cell>
-				</Table.Row>
+				<RequestRow
+					{row}
+					{columns}
+					{implied}
+					fresh={fresh(row)}
+					active={openedId === row.id}
+					checked={picked.has(row.id)}
+					sendLabel={!connector.paused && may(Feature.BURP) ? sendLabel : null}
+					sending={sending.has(row.id)}
+					endpointsHref={row.target_id ? endpointsLink(row) : null}
+					onCheck={() => toggle(row.id)}
+					onOpen={() => (openedId = row.id)}
+					onSend={() => sendRow(row)}
+					onHost={setHost}
+				/>
 			{/each}
-		</Table.Body>
-	</Table.Root>
+		</div>
+	</ScrollArea>
 	<ResultsPagination
 		total={page?.total ?? 0}
 		page={pageNumber}
@@ -610,7 +457,7 @@
 	{/if}
 </SelectionActionBar>
 
-<RequestDialog
+<RequestSheet
 	row={openedRow}
 	{connector}
 	onClose={() => (openedId = null)}
