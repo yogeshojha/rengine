@@ -35,13 +35,13 @@ export const USER_COL = {
 } as const;
 
 export const CALL_COL = {
-	when: 'w-[72px] shrink-0',
-	feature: 'min-w-0 flex-1',
-	model: 'hidden min-w-0 flex-1 @2xl/calls:block',
+	when: 'w-[60px] shrink-0',
+	mark: 'w-3 shrink-0',
+	call: 'min-w-0 flex-1',
 	input: 'hidden w-[104px] shrink-0 text-right @xl/calls:block',
 	output: 'hidden w-[104px] shrink-0 text-right @xl/calls:block',
-	cost: 'w-[56px] shrink-0 text-right',
-	outcome: 'w-[56px] shrink-0'
+	duration: 'hidden w-[64px] shrink-0 text-right @xl/calls:block',
+	cost: 'w-[76px] shrink-0 text-right'
 } as const;
 
 export const CONNECTION_COL = {
@@ -56,10 +56,10 @@ export const USAGE_COL = {
 	feature: 'min-w-0 flex-1',
 	calls: 'w-[64px] shrink-0 text-right',
 	cached: 'hidden w-[64px] shrink-0 text-right @2xl/usage:block',
-	failed: 'hidden w-[64px] shrink-0 text-right @2xl/usage:block',
+	failed: 'w-[56px] shrink-0 text-right',
 	input: 'hidden w-[104px] shrink-0 text-right @xl/usage:block',
-	output: 'hidden w-[104px] shrink-0 text-right @xl/usage:block',
-	cost: 'w-[72px] shrink-0 text-right'
+	output: 'hidden w-[96px] shrink-0 text-right @xl/usage:block',
+	cost: 'w-[76px] shrink-0 text-right'
 } as const;
 
 export const HEAD_ROW =

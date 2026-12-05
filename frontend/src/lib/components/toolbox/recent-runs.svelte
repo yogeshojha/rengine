@@ -3,7 +3,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import Hint from '$lib/components/hint.svelte';
-	import { TONE_DOT } from '$lib/config/toolbox';
+	import OutcomeMark from '$lib/components/outcome-mark.svelte';
 	import { relativeTime } from '$lib/utilities/dates';
 	import { cn } from '$lib/utils';
 	import type { ToolRun } from '$lib/types/toolbox';
@@ -92,17 +92,13 @@
 				type="button"
 				onclick={() => onOpen(run)}
 				class={cn(
-					'flex w-full items-center gap-2 rounded-md px-2 py-1 text-left transition-colors',
+					'flex w-full items-start gap-2 rounded-md px-2 py-1 text-left transition-colors',
 					activeId === run.id ? 'bg-accent' : 'hover:bg-accent/50'
 				)}
 			>
-				<span
-					class="size-1.5 shrink-0 rounded-full {run.status === 'failed'
-						? TONE_DOT.critical
-						: TONE_DOT.muted}"
-				></span>
-				<span class="min-w-0 flex-1 truncate font-mono text-2xs">{run.label}</span>
-				<span class="shrink-0 text-2xs text-muted-foreground">
+				<OutcomeMark outcome={run.status === 'failed' ? 'failed' : 'quiet'} />
+				<span class="min-w-0 flex-1 font-mono text-2xs leading-5 wrap-anywhere">{run.label}</span>
+				<span class="shrink-0 text-2xs leading-5 text-muted-foreground">
 					{relativeTime(run.finished_at ?? run.queued_at)}
 				</span>
 			</button>

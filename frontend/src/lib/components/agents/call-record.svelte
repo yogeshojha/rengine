@@ -2,10 +2,10 @@
 	import ActivityIcon from '@lucide/svelte/icons/activity';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
-	import XIcon from '@lucide/svelte/icons/x';
 	import * as Accordion from '$lib/components/ui/accordion';
 	import { Button } from '$lib/components/ui/button';
 	import EmptyState from '$lib/components/empty-state.svelte';
+	import OutcomeMark, { type Outcome } from '$lib/components/outcome-mark.svelte';
 	import {
 		groupBursts,
 		inAppHref,
@@ -50,8 +50,8 @@
 	const bursts = $derived(groupBursts(kept));
 	const page = $derived(bursts.slice(0, shown));
 
-	const dot = (c: McpCall) =>
-		c.capability === 'plan' ? 'bg-info' : isChange(c) ? 'bg-warning' : 'bg-muted-foreground/50';
+	const outcome = (c: McpCall): Outcome =>
+		!c.ok ? 'failed' : c.capability === 'plan' ? 'info' : isChange(c) ? 'warning' : 'quiet';
 	const effect = (c: McpCall) =>
 		TOUCHES_TARGETS.includes(c.capability as McpCapability) ? 'sent traffic' : 'changed data';
 
@@ -79,7 +79,7 @@
 			>
 				<span class="text-muted-foreground">{f.label}</span>
 				<span
-					class="font-mono font-semibold tabular-nums {n && f.key === 'changes'
+					class="font-semibold tabular-nums {n && f.key === 'changes'
 						? 'text-warning'
 						: n && f.key === 'failed'
 							? 'text-destructive'
@@ -138,16 +138,10 @@
 								<div
 									class="grid grid-cols-[5rem_0.75rem_minmax(0,1fr)_auto] items-start gap-x-2.5 border-t border-border/60 py-2 first:border-t-0"
 								>
-									<span class="font-mono text-2xs leading-5 text-muted-foreground tabular-nums">
+									<span class="text-xs leading-5 text-muted-foreground tabular-nums">
 										{timeWithSeconds(call.at)}
 									</span>
-									<span class="flex h-5 items-center justify-center">
-										{#if call.ok}
-											<span class="size-1.5 rounded-full {dot(call)}" aria-hidden="true"></span>
-										{:else}
-											<XIcon class="size-3 text-destructive" aria-label="Failed" />
-										{/if}
-									</span>
+									<OutcomeMark outcome={outcome(call)} />
 									<span class="flex min-w-0 flex-col gap-0.5">
 										<span class="flex flex-wrap items-baseline gap-x-2 gap-y-1 leading-5">
 											<span class="text-sm {isChange(call) ? 'font-medium' : ''}">{title}</span>

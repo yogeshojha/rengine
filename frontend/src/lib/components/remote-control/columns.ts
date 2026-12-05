@@ -8,8 +8,9 @@ export const CHAT_COL = {
 } as const;
 
 export const CALL_COL = {
-	time: 'w-[84px] shrink-0',
-	chat: 'hidden w-[150px] shrink-0 @xl/calls:block',
+	time: 'w-[72px] shrink-0',
+	mark: 'w-3 shrink-0',
 	command: 'min-w-0 flex-1',
-	result: 'hidden w-[280px] shrink-0 @2xl/calls:flex'
+	chat: 'hidden w-[180px] shrink-0 @xl/calls:block',
+	duration: 'hidden w-[72px] shrink-0 text-right @md/calls:block'
 } as const;

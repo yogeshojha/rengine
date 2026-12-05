@@ -6,6 +6,8 @@ import {
 	callCursor,
 	connectionName,
 	costHint,
+	costShare,
+	formatCallCost,
 	formatCost,
 	formatRate,
 	ratePair,
@@ -52,6 +54,22 @@ describe('prices', () => {
 		expect(formatCost(0.000225)).toBe('<$0.01');
 		expect(formatCost(0)).toBe('$0.00');
 		expect(formatCost(null)).toBe('—');
+	});
+
+	it('prints one call to a hundredth of a cent', () => {
+		expect(formatCallCost(0.0731)).toBe('$0.0731');
+		expect(formatCallCost(0.31)).toBe('$0.31');
+		expect(formatCallCost(0.00004)).toBe('<$0.0001');
+		expect(formatCallCost(0)).toBe('$0.00');
+		expect(formatCallCost(12.5)).toBe('$12.50');
+	});
+
+	it('reads a feature cost as a share of the total', () => {
+		expect(costShare(25, 100)).toBe(25);
+		expect(costShare(null, 100)).toBe(0);
+		expect(costShare(5, 0)).toBe(0);
+		expect(costShare(5, null)).toBe(0);
+		expect(costShare(120, 100)).toBe(100);
 	});
 });
 

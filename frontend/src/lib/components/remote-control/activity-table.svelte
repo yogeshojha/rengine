@@ -2,8 +2,12 @@
 	import { BODY_ROW, HEAD_ROW } from '$lib/components/settings/columns';
 	import ActivityIcon from '@lucide/svelte/icons/activity';
 	import EmptyState from '$lib/components/empty-state.svelte';
-	import { relativeTime } from '$lib/utilities/dates';
+	import Hint from '$lib/components/hint.svelte';
+	import OutcomeMark from '$lib/components/outcome-mark.svelte';
+	import { formatDateTime, relativeTime } from '$lib/utilities/dates';
 	import { formatMilliseconds } from '$lib/utilities/format';
+	import { formatCount } from '$lib/utilities/numbers';
+	import { cn } from '$lib/utils';
 	import {
 		chatName,
 		commandFor,
@@ -25,6 +29,7 @@
 	const rows = $derived(failedOnly ? failed : calls);
 	const FILTER =
 		'inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
+	const ROW = cn(BODY_ROW, 'items-start');
 </script>
 
 {#if !calls.length}
@@ -43,8 +48,8 @@
 				onclick={() => (failedOnly = f.on)}
 			>
 				<span class="text-muted-foreground">{f.label}</span>
-				<span class="font-mono font-semibold tabular-nums {f.on && f.n ? 'text-destructive' : ''}"
-					>{f.n}</span
+				<span class="font-semibold tabular-nums {f.on && f.n ? 'text-destructive' : ''}"
+					>{formatCount(f.n)}</span
 				>
 			</button>
 		{/each}
@@ -52,39 +57,52 @@
 
 	<div class="@container/calls w-full" role="table" aria-label="Commands">
 		<div class={HEAD_ROW} role="row">
-			<div class={CALL_COL.time} role="columnheader">Time</div>
-			<div class={CALL_COL.chat} role="columnheader">Chat</div>
+			<div class={CALL_COL.time} role="columnheader">When</div>
+			<div class={CALL_COL.mark} role="columnheader"><span class="sr-only">Outcome</span></div>
 			<div class={CALL_COL.command} role="columnheader">Command</div>
-			<div class={CALL_COL.result} role="columnheader">Result</div>
+			<div class={CALL_COL.chat} role="columnheader">Chat</div>
+			<div class={CALL_COL.duration} role="columnheader">Time</div>
 		</div>
 		{#each rows as call, i (call.at + call.tool + i)}
-			<div class={BODY_ROW} role="row">
-				<div
-					class="{CALL_COL.time} text-xs leading-5 text-muted-foreground tabular-nums"
-					role="cell"
-				>
-					{relativeTime(call.at)}
+			<div class={ROW} role="row">
+				<Hint text={formatDateTime(call.at)}>
+					{#snippet child(props)}
+						<div
+							{...props}
+							class="{CALL_COL.time} text-xs leading-5 whitespace-nowrap text-muted-foreground tabular-nums"
+							role="cell"
+						>
+							{relativeTime(call.at)}
+						</div>
+					{/snippet}
+				</Hint>
+				<div class={CALL_COL.mark} role="cell">
+					<OutcomeMark
+						outcome={call.ok ? 'done' : 'failed'}
+						label={call.ok ? 'Completed' : 'Failed'}
+					/>
+				</div>
+				<div class={CALL_COL.command} role="cell">
+					<div class="font-mono text-xs leading-5 wrap-anywhere">
+						{call.command ?? `/${commandFor(call.tool, commands)}`}
+					</div>
+					{#if !call.ok}
+						<div class="text-xs leading-5 wrap-anywhere text-destructive">
+							{call.detail ?? 'Failed'}
+						</div>
+					{/if}
+					<div class="text-xs leading-5 wrap-anywhere text-muted-foreground @xl/calls:hidden">
+						{chatName(call.token_name)}
+					</div>
 				</div>
 				<div class="{CALL_COL.chat} text-sm leading-5 wrap-anywhere" role="cell">
 					{chatName(call.token_name)}
 				</div>
-				<div class="{CALL_COL.command} font-mono text-xs leading-5 wrap-anywhere" role="cell">
-					{call.command ?? `/${commandFor(call.tool, commands)}`}
-				</div>
-				<div class="{CALL_COL.result} items-start gap-2 text-xs leading-5" role="cell">
-					<span class="flex h-5 shrink-0 items-center">
-						<span
-							class="size-1.5 rounded-full {call.ok ? 'bg-success' : 'bg-destructive'}"
-							aria-hidden="true"
-						></span>
-					</span>
-					{#if call.ok}
-						<span class="text-muted-foreground tabular-nums"
-							>{formatMilliseconds(call.duration_ms)}</span
-						>
-					{:else}
-						<span class="text-destructive wrap-anywhere">{call.detail ?? 'Failed'}</span>
-					{/if}
+				<div
+					class="{CALL_COL.duration} text-xs leading-5 text-muted-foreground tabular-nums"
+					role="cell"
+				>
+					{call.ok ? formatMilliseconds(call.duration_ms) : ''}
 				</div>
 			</div>
 		{/each}

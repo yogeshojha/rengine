@@ -14,7 +14,7 @@ export const MAX_CONNECTION_NAME = 60;
 
 /** Mirror of shared/definitions/ai.py:MAX_CALLS_PAGE. */
 export const CALLS_PAGE = 50;
-export const RECENT_CALLS = 5;
+export const RECENT_CALLS = 10;
 
 /** Mirror of shared/definitions/ai.py:CostSource. */
 export const CostSource = {
@@ -34,6 +34,7 @@ const RATE = new Intl.NumberFormat('en-US', {
 });
 const COST = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const SMALLEST_COST = 0.005;
+const SMALLEST_CALL_COST = 0.0001;
 
 export function formatRate(perMtok: number | null): string {
 	return perMtok === null ? '' : RATE.format(perMtok);
@@ -43,6 +44,18 @@ export function formatCost(usd: number | null): string {
 	if (usd === null) return '—';
 	if (usd > 0 && usd < SMALLEST_COST) return '<$0.01';
 	return COST.format(usd);
+}
+
+/** One call's cost, to a hundredth of a cent. */
+export function formatCallCost(usd: number): string {
+	if (usd > 0 && usd < SMALLEST_CALL_COST) return '<$0.0001';
+	return usd < 1 ? RATE.format(usd) : COST.format(usd);
+}
+
+/** A feature's part of the total cost, 0 to 100. */
+export function costShare(usd: number | null, total: number | null): number {
+	if (!usd || !total || total <= 0) return 0;
+	return Math.min(100, (usd / total) * 100);
 }
 
 /** Where a call's cost came from. */

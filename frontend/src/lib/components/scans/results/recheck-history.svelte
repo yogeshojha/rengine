@@ -12,6 +12,8 @@
 		recheckPaused
 	} from '$lib/utilities/rechecks';
 	import { formatSeconds } from '$lib/utilities/format';
+	import { plural } from '$lib/utilities/strings';
+	import OutcomeMark, { type Outcome } from '$lib/components/outcome-mark.svelte';
 
 	interface Props {
 		scanId: string;
@@ -22,46 +24,39 @@
 
 	let entries = $derived(rechecks.history(scanId, assetKey));
 
-	const dot = (r: Recheck) =>
+	const mark = (r: Recheck): Outcome =>
 		isRecheckLive(r)
-			? 'bg-primary'
+			? 'live'
 			: recheckFailed(r)
-				? 'bg-destructive'
-				: recheckPaused(r)
-					? 'bg-muted-foreground/50'
-					: r.changed
-						? 'bg-primary'
-						: 'bg-muted-foreground/50';
+				? 'failed'
+				: !recheckPaused(r) && r.changed
+					? 'info'
+					: 'quiet';
 </script>
 
 {#if entries.length}
 	<div class="flex flex-col">
 		{#each entries as entry (entry.scan_id + entry.asset_key)}
 			<div class="border-b px-1 py-3 last:border-b-0">
-				<div class="flex flex-wrap items-center gap-2 text-sm">
-					<span class="flex h-5 shrink-0 items-center">
-						<span class="size-2 rounded-full {dot(entry)}"></span>
-					</span>
+				<div class="flex flex-wrap items-start gap-x-2 gap-y-1 text-sm leading-5">
+					<OutcomeMark outcome={mark(entry)} />
 					<span class="font-medium">
 						{isRecheckLive(entry) ? 'Rechecking now' : relativeTime(entry.created_at)}
 					</span>
 					{#if isRecheckLive(entry)}
-						<RefreshCw class="size-3 animate-spin text-primary" />
-					{:else if recheckFailed(entry)}
-						<span class="text-xs font-medium text-destructive">recheck failed</span>
-					{:else if recheckPaused(entry)}
-						<span class="text-xs text-muted-foreground">recheck paused</span>
-					{:else if entry.changed}
-						<span
-							class="rounded-full border border-primary/40 bg-primary/10 px-1.5 text-2xs font-semibold text-primary"
-						>
-							{realChanges(entry).length}
-							{realChanges(entry).length === 1 ? 'change' : 'changes'}
+						<span class="flex h-5 items-center">
+							<RefreshCw class="size-3 animate-spin text-primary" />
 						</span>
+					{:else if recheckFailed(entry)}
+						<span class="text-destructive">Recheck failed</span>
+					{:else if recheckPaused(entry)}
+						<span class="text-muted-foreground">Paused</span>
+					{:else if entry.changed}
+						<span>{plural(realChanges(entry).length, 'change')}</span>
 					{:else}
-						<span class="text-xs text-muted-foreground">no change</span>
+						<span class="text-muted-foreground">No change</span>
 					{/if}
-					<span class="ml-auto text-xs text-muted-foreground">
+					<span class="ml-auto text-xs leading-5 text-muted-foreground">
 						{entry.stage_titles.join(' · ')}{entry.duration_seconds != null
 							? ` · ${formatSeconds(entry.duration_seconds)}`
 							: ''}
@@ -69,7 +64,7 @@
 				</div>
 
 				{#if entry.changes.length}
-					<dl class="mt-2 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-1 pl-4">
+					<dl class="mt-2 grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-1 pl-5">
 						{#each entry.changes as change (change.field)}
 							<dt class="text-xs text-muted-foreground">{change.label}</dt>
 							<dd class="font-mono text-xs break-all">
@@ -90,7 +85,7 @@
 				{#if !isRecheckLive(entry)}
 					<a
 						href={ROUTES.scan(entry.scan_id)}
-						class="mt-2 ml-4 inline-flex items-center gap-1 text-xs font-medium text-primary hover:text-primary/80"
+						class="mt-2 ml-5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:text-primary/80"
 					>
 						Open focused scan <ArrowUpRight class="size-3" />
 					</a>

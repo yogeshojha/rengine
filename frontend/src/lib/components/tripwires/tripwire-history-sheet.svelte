@@ -11,6 +11,7 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import CountTabs from '$lib/components/count-tabs.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
+	import OutcomeMark, { type Outcome as Mark } from '$lib/components/outcome-mark.svelte';
 	import RowSkeleton from '$lib/components/skeleton/row-skeleton.svelte';
 	import ResultsPagination from '$lib/components/scans/results/table/results-pagination.svelte';
 	import SeverityMark from '$lib/components/scans/results/vulnerabilities/severity-mark.svelte';
@@ -165,10 +166,10 @@
 		if (tripwire) void load(tripwire.id);
 	}
 
-	function outcomeTone(o: Outcome): string {
-		if (o.status === OutcomeStatus.Done) return 'bg-success';
-		if (o.status === OutcomeStatus.Failed) return 'bg-destructive';
-		return 'border border-muted-foreground/50';
+	function outcomeMark(o: Outcome): Mark {
+		if (o.status === OutcomeStatus.Done) return 'done';
+		if (o.status === OutcomeStatus.Failed) return 'failed';
+		return 'hollow';
 	}
 
 	function resultsHref(run: TripwireRun): string {
@@ -279,7 +280,7 @@
 										>
 									</span>
 									<span class="flex min-w-0 flex-col gap-0.5">
-										<span class="truncate font-mono text-sm">{run.target_value}</span>
+										<span class="font-mono text-sm wrap-anywhere">{run.target_value}</span>
 										<span class="text-xs text-muted-foreground">
 											{#if fired && daily}
 												{formatCount(run.fired)}
@@ -314,16 +315,17 @@
 										{#if run.rows.length > 0}
 											<div class="flex flex-col divide-y divide-border/60 rounded-md border">
 												{#each run.rows.slice(0, 50) as row (row.key)}
-													<div
-														class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-2.5 py-1.5 text-xs"
-													>
-														<span class="truncate font-mono">{row.label}</span>
+													<div class="flex items-start justify-between gap-3 px-2.5 py-1.5 text-xs">
+														<span class="min-w-0 flex-1 font-mono wrap-anywhere">{row.label}</span>
 														{#if row.severity}
 															<SeverityMark severity={row.severity} />
 														{:else if daily}
 															<span class="text-muted-foreground">{row.detail}</span>
 														{:else}
-															<span class="truncate text-muted-foreground">{row.detail}</span>
+															<span
+																class="max-w-[50%] text-right wrap-anywhere text-muted-foreground"
+																>{row.detail}</span
+															>
 														{/if}
 													</div>
 												{/each}
@@ -337,16 +339,18 @@
 										{#if run.outcomes.length > 0}
 											<div class="flex flex-col gap-1.5">
 												{#each run.outcomes as outcome, i (i)}
-													<div class="flex items-center gap-2 text-xs">
+													<div class="flex items-start gap-2 text-xs">
+														<OutcomeMark outcome={outcomeMark(outcome)} />
 														<span
-															class="size-2 shrink-0 rounded-full {outcomeTone(outcome)}"
-															aria-hidden="true"
-														></span>
-														<span class="min-w-0 truncate">{outcome.detail}</span>
+															class="min-w-0 leading-5 wrap-anywhere {outcome.status ===
+															OutcomeStatus.Failed
+																? 'text-destructive'
+																: ''}">{outcome.detail}</span
+														>
 														{#if outcome.scan_id}
 															<a
 																href={ROUTES.scan(outcome.scan_id)}
-																class="ml-auto shrink-0 text-muted-foreground hover:text-primary"
+																class="hit-24 ml-auto flex h-5 shrink-0 items-center text-muted-foreground hover:text-primary"
 																aria-label="Open run"
 															>
 																<ArrowUpRight class="size-3.5" />
