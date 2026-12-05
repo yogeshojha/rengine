@@ -66,7 +66,7 @@
 						{WORDLIST_ORIGIN_LABELS[wordlist.origin]}
 					</Badge>
 					<Badge variant="outline">{WORDLIST_KIND_LABELS[wordlist.kind]}</Badge>
-					<span class="font-mono text-xs tabular-nums text-muted-foreground">
+					<span class="text-xs tabular-nums text-muted-foreground">
 						{formatCount(wordlist.words)} words
 					</span>
 				</div>

@@ -80,9 +80,7 @@
 			{#if block.kind === 'item'}
 				<div class="flex gap-2 text-sm leading-relaxed">
 					<span class="flex h-lh w-4 shrink-0 items-center"
-						><span class="font-mono text-xs text-muted-foreground tabular-nums"
-							>{block.n ?? '·'}</span
-						></span
+						><span class="text-xs text-muted-foreground tabular-nums">{block.n ?? '·'}</span></span
 					>
 					<div class="min-w-0 flex-1">{@render spans(block.spans, i)}</div>
 				</div>

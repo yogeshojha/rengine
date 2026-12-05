@@ -112,7 +112,8 @@
 			{@const spec = reportCatalog.section(entry.section)}
 			<Collapsible.Root open={openConfig === index} class="border-b last:border-b-0">
 				<div class="flex items-center gap-3 px-3 py-2.5" class:opacity-60={!entry.enabled}>
-					<span class="w-6 text-center font-mono text-xs text-muted-foreground">{index + 1}</span>
+					<span class="w-6 text-center text-xs text-muted-foreground tabular-nums">{index + 1}</span
+					>
 					<Switch
 						checked={entry.enabled}
 						aria-label="Include {entry.title || spec?.title || entry.section}"

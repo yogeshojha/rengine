@@ -144,7 +144,7 @@
 				style="left: {((hover! + 0.5) / days.length) * 100}%"
 			>
 				<div class="font-medium">{formatShortDate(tip.day, true)}</div>
-				<div class="font-mono text-muted-foreground">
+				<div class="text-muted-foreground tabular-nums">
 					{plural(tip.runs, 'scan')}{tip.failed ? ` · ${tip.failed} failed` : ''}
 					{#each historyPrefs.severities as s (s)}
 						{#if tip[s as 'critical']}<span class={SEVERITY_CHIP[s].ink}>
@@ -158,7 +158,7 @@
 	<span class="sr-only" aria-live="polite">
 		{tip ? `${formatShortDate(tip.day, true)}, ${plural(tip.runs, 'scan')}` : ''}
 	</span>
-	<div class="flex justify-between font-mono text-2xs text-muted-foreground">
+	<div class="flex justify-between text-2xs text-muted-foreground">
 		<span>{days.length ? formatShortDate(days[0].day, true) : ''}</span>
 		<span>max {plural(max, 'scan')} a day</span>
 		<span>Today</span>

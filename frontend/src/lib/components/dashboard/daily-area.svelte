@@ -103,7 +103,7 @@
 								<span class="size-2.5 rounded-[2px]" style="background:{item.color}"></span>
 								{name}
 							</span>
-							<span class="font-mono font-medium tabular-nums">{fmtValue(value)}</span>
+							<span class="font-medium tabular-nums">{fmtValue(value)}</span>
 						</span>
 					{/snippet}
 					{#snippet footer({ payload })}
@@ -113,15 +113,15 @@
 								{#if row.runs}
 									<span class="flex justify-between gap-4">
 										<span class="text-muted-foreground">Added</span>
-										<span class="font-mono tabular-nums">+{formatCount(row.added)}</span>
+										<span class="tabular-nums">+{formatCount(row.added)}</span>
 									</span>
 									<span class="flex justify-between gap-4">
 										<span class="text-muted-foreground">Retired</span>
-										<span class="font-mono tabular-nums">−{formatCount(row.retired)}</span>
+										<span class="tabular-nums">−{formatCount(row.retired)}</span>
 									</span>
 									<span class="flex justify-between gap-4">
 										<span class="text-muted-foreground">Runs</span>
-										<span class="font-mono tabular-nums">{row.runs}</span>
+										<span class="tabular-nums">{row.runs}</span>
 									</span>
 								{:else}
 									<span class="text-muted-foreground">No runs</span>

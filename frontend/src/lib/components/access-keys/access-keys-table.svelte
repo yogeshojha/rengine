@@ -61,8 +61,9 @@
 							<span {...props}>{relativeTime(key.last_used_at)}</span>
 						{/snippet}
 					</Hint>
-					<div class="font-mono text-2xs text-muted-foreground tabular-nums wrap-anywhere">
-						{key.last_used_ip ?? ''}{key.last_used_ip ? ' · ' : ''}{plural(key.use_count, 'call')}
+					<div class="text-2xs wrap-anywhere text-muted-foreground tabular-nums">
+						{#if key.last_used_ip}<span class="font-mono">{key.last_used_ip}</span> ·
+						{/if}{plural(key.use_count, 'call')}
 					</div>
 				{:else}
 					<span class="text-muted-foreground">Never</span>

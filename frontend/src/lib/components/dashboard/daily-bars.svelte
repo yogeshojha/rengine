@@ -95,7 +95,7 @@
 								<span class="size-2.5 rounded-[2px]" style="background:{item.color}"></span>
 								{name}
 							</span>
-							<span class="font-mono font-medium tabular-nums">{fmtValue(value)}</span>
+							<span class="font-medium tabular-nums">{fmtValue(value)}</span>
 						</span>
 					{/snippet}
 				</Chart.Tooltip>

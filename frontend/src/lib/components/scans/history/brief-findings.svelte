@@ -118,7 +118,7 @@
 		<span class="size-2 rounded-full bg-sev-medium" aria-hidden="true"></span>
 		Show medium
 		{#if findings?.covered}
-			<span class="font-mono text-muted-foreground tabular-nums">{findings.medium}</span>
+			<span class="text-muted-foreground tabular-nums">{findings.medium}</span>
 		{/if}
 	</label>
 </div>
@@ -166,7 +166,7 @@
 				].ink}"
 			>
 				{SEVERITY_LABELS[g.sev]}
-				<span class="font-mono tabular-nums"
+				<span class="tabular-nums"
 					>{(findings?.[g.sev as keyof ScanFindings] as number) ?? g.rows.length}</span
 				>
 			</div>
@@ -197,7 +197,7 @@
 							{/if}
 							{#if f.epss_score != null}
 								<span
-									class="rounded border border-border px-1 font-mono text-2xs text-muted-foreground"
+									class="rounded border border-border px-1 text-2xs text-muted-foreground tabular-nums"
 								>
 									EPSS {epssLabel(f.epss_score)}
 								</span>

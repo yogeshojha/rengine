@@ -135,18 +135,18 @@
 						</Table.Cell>
 						<Table.Cell><ChangeBar delta={d} /></Table.Cell>
 						<Table.Cell
-							class="text-right font-mono tabular-nums {d.appeared
+							class="text-right tabular-nums {d.appeared
 								? 'font-semibold'
 								: 'text-muted-foreground'}"
 							>{!both ? '' : d.appeared ? `+${n(d.appeared)}` : '0'}</Table.Cell
 						>
-						<Table.Cell class="text-right font-mono text-muted-foreground tabular-nums"
+						<Table.Cell class="text-right text-muted-foreground tabular-nums"
 							>{both ? n(d.changed) : ''}</Table.Cell
 						>
-						<Table.Cell class="text-right font-mono text-muted-foreground tabular-nums"
+						<Table.Cell class="text-right text-muted-foreground tabular-nums"
 							>{!both ? '' : d.disappeared ? `−${n(d.disappeared)}` : '0'}</Table.Cell
 						>
-						<Table.Cell class="text-right font-mono tabular-nums"
+						<Table.Cell class="text-right tabular-nums"
 							>{d.verdict.covered_current ? n(d.total_current) : 'Not scanned'}</Table.Cell
 						>
 					</Table.Row>

@@ -76,7 +76,7 @@
 				{notification.title}
 			</p>
 			<span
-				class="flex h-5 shrink-0 items-center font-mono text-2xs text-muted-foreground tabular-nums transition-opacity group-hover:opacity-0 group-focus-within:opacity-0"
+				class="flex h-5 shrink-0 items-center text-2xs text-muted-foreground tabular-nums transition-opacity group-hover:opacity-0 group-focus-within:opacity-0"
 			>
 				{relativeTime(notification.created_at)}
 			</span>

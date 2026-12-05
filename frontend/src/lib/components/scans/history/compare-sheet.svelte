@@ -132,13 +132,13 @@
 							{#each data.dimensions as d (d.dimension)}
 								<Table.Row>
 									<Table.Cell>{d.label}</Table.Cell>
-									<Table.Cell class="text-right font-mono text-muted-foreground tabular-nums"
+									<Table.Cell class="text-right text-muted-foreground tabular-nums"
 										>{d.verdict.covered_baseline ? n(d.total_baseline) : 'Not scanned'}</Table.Cell
 									>
-									<Table.Cell class="text-right font-mono tabular-nums"
+									<Table.Cell class="text-right tabular-nums"
 										>{d.verdict.covered_current ? n(d.total_current) : 'Not scanned'}</Table.Cell
 									>
-									<Table.Cell class="text-right font-mono font-semibold tabular-nums"
+									<Table.Cell class="text-right font-semibold tabular-nums"
 										>{d.verdict.covered_baseline && d.verdict.covered_current
 											? delta(d.total_baseline, d.total_current)
 											: ''}</Table.Cell

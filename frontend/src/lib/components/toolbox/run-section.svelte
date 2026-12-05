@@ -63,7 +63,7 @@
 			{/if}
 		</span>
 		{#if !pending}
-			{#if took}<span class="font-mono text-2xs text-muted-foreground">{took}</span>{/if}
+			{#if took}<span class="text-2xs text-muted-foreground tabular-nums">{took}</span>{/if}
 			{#if run.raw}
 				<span class="flex h-5 shrink-0 items-center">
 					<CopyButton value={JSON.stringify(run.raw, null, 2)} />

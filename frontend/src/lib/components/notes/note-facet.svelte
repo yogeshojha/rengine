@@ -101,7 +101,7 @@
 							>
 								{option.label}
 							</span>
-							<span class="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
+							<span class="shrink-0 text-xs text-muted-foreground tabular-nums">
 								{formatCount(option.count)}
 							</span>
 						</Command.Item>

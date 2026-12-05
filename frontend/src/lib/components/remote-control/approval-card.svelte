@@ -81,7 +81,7 @@
 						style="width: {span > 0 ? (left / span) * 100 : 0}%"
 					></div>
 				</div>
-				<span class="font-mono text-2xs text-muted-foreground tabular-nums">
+				<span class="text-2xs text-muted-foreground tabular-nums">
 					{left ? `expires in ${clock}` : 'expired'}
 				</span>
 			</div>

@@ -89,7 +89,7 @@
 			{#if status}
 				<span class="shrink-0 text-xs {STATUS[kind.tone]}">{status}</span>
 			{/if}
-			<span class="ml-auto shrink-0 pl-2 font-mono text-2xs text-muted-foreground tabular-nums">
+			<span class="ml-auto shrink-0 pl-2 text-2xs text-muted-foreground tabular-nums">
 				{time}
 			</span>
 		</div>

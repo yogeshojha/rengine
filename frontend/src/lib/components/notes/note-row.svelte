@@ -81,7 +81,7 @@
 								{#snippet child(props)}
 									<span
 										{...props}
-										class="rounded-sm bg-muted px-1.5 font-mono text-2xs leading-5 tabular-nums"
+										class="rounded-sm bg-muted px-1.5 text-2xs leading-5 tabular-nums"
 										>+{moreTags.length}</span
 									>
 								{/snippet}

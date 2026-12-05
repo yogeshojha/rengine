@@ -73,7 +73,7 @@
 						{SCAN_STATUS_LABEL[failureKind.run].toLowerCase()}
 					</span>
 				{/if}
-				<span class="shrink-0 font-mono text-2xs text-muted-foreground tabular-nums">
+				<span class="shrink-0 text-2xs text-muted-foreground tabular-nums">
 					{failureTime}
 				</span>
 			{:else}

@@ -188,7 +188,7 @@
 								<span class="opacity-50">·</span>
 								{c.label}
 							</dt>
-							<dd class="m-0 font-mono tabular-nums">
+							<dd class="m-0 tabular-nums">
 								<span class="text-muted-foreground">{c.baseline}</span>
 								<span class="px-1 text-muted-foreground">→</span>
 								<span class="font-medium">{c.current}</span>

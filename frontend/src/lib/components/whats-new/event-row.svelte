@@ -156,7 +156,7 @@
 	data-event-row={index}
 >
 	<span
-		class="hidden h-6 items-center pt-3 font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums sm:flex"
+		class="hidden h-6 items-center pt-3 text-xs whitespace-nowrap text-muted-foreground tabular-nums sm:flex"
 	>
 		{time}
 	</span>
@@ -189,7 +189,7 @@
 						: ''}"
 				/>
 				<Icon class="size-3.5 shrink-0 text-muted-foreground" />
-				<span class="font-mono text-xs text-muted-foreground tabular-nums sm:hidden">{time}</span>
+				<span class="text-xs text-muted-foreground tabular-nums sm:hidden">{time}</span>
 				{#if isRun}
 					<span class="text-muted-foreground">Rescan of</span>
 					<span class="font-mono font-medium wrap-anywhere">{subject.label}</span>

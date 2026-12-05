@@ -63,7 +63,7 @@
 	{#each parsed as block, i (i)}
 		{#if block.kind === 'item'}
 			<div class="flex gap-2 {size}">
-				<span class="w-4 shrink-0 pt-px font-mono text-xs text-muted-foreground tabular-nums"
+				<span class="w-4 shrink-0 pt-px text-xs text-muted-foreground tabular-nums"
 					>{block.n ?? '·'}</span
 				>
 				<div class="min-w-0 flex-1">{@render spans(block.spans)}</div>

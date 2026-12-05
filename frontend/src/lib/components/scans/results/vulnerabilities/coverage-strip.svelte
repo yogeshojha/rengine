@@ -181,27 +181,27 @@
 									<dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-2xs">
 										<div class="flex justify-between gap-2">
 											<dt class="text-muted-foreground">Checks</dt>
-											<dd class="font-mono tabular-nums">{n(row.checks) ?? '—'}</dd>
+											<dd class="tabular-nums">{n(row.checks) ?? '—'}</dd>
 										</div>
 										<div class="flex justify-between gap-2">
 											<dt class="text-muted-foreground">Batches</dt>
-											<dd class="font-mono tabular-nums">{n(row.batches)}</dd>
+											<dd class="tabular-nums">{n(row.batches)}</dd>
 										</div>
 										<div class="flex justify-between gap-2">
 											<dt class="text-muted-foreground">Targets</dt>
-											<dd class="font-mono tabular-nums">{n(row.targets)}</dd>
+											<dd class="tabular-nums">{n(row.targets)}</dd>
 										</div>
 										<div class="flex justify-between gap-2">
 											<dt class="text-muted-foreground">Covered</dt>
-											<dd class="font-mono tabular-nums">{n(row.covered)}</dd>
+											<dd class="tabular-nums">{n(row.covered)}</dd>
 										</div>
 										<div class="flex justify-between gap-2">
 											<dt class="text-muted-foreground">Requests</dt>
-											<dd class="font-mono tabular-nums">{n(row.requests) ?? '—'}</dd>
+											<dd class="tabular-nums">{n(row.requests) ?? '—'}</dd>
 										</div>
 										<div class="flex justify-between gap-2">
 											<dt class="text-muted-foreground">Errors</dt>
-											<dd class="font-mono tabular-nums">{n(row.errors) ?? '—'}</dd>
+											<dd class="tabular-nums">{n(row.errors) ?? '—'}</dd>
 										</div>
 									</dl>
 									{#if row.unloaded}

@@ -123,7 +123,7 @@
 				style="left: {((hover! + 0.5) / months.length) * 100}%"
 			>
 				<div class="font-medium">{monthLabel(tip.month)}</div>
-				<div class="font-mono text-muted-foreground">
+				<div class="text-muted-foreground tabular-nums">
 					{total(tip)} submitted
 					{#each REPORT_STAGE_ORDER as stage (stage)}
 						{#if tip[stage]}
@@ -132,14 +132,14 @@
 					{/each}
 				</div>
 				{#if tip.awards && currency}
-					<div class="font-mono">
+					<div class="tabular-nums">
 						{formatMoney(tip.earned, currency)} · {plural(tip.awards, 'payment')}
 					</div>
 				{/if}
 			</div>
 		{/if}
 	</div>
-	<div class="flex justify-between gap-3 font-mono text-2xs text-muted-foreground">
+	<div class="flex justify-between gap-3 text-2xs text-muted-foreground">
 		<span>{months.length ? monthLabel(months[0].month) : ''}</span>
 		<span>{months.length ? monthLabel(months[months.length - 1].month) : ''}</span>
 	</div>

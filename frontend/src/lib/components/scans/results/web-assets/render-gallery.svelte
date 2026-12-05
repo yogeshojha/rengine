@@ -111,7 +111,7 @@
 						{/if}
 						<Badge
 							variant={g.count > 1 ? 'secondary' : 'outline'}
-							class="absolute top-1.5 left-1.5 px-1.5 font-mono text-2xs tabular-nums backdrop-blur {g.count >
+							class="absolute top-1.5 left-1.5 px-1.5 text-2xs tabular-nums backdrop-blur {g.count >
 							1
 								? ''
 								: 'border-border/60 bg-background/90'}"

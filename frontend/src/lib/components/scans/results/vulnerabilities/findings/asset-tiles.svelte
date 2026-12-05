@@ -96,7 +96,7 @@
 				onclick={() => t.go?.()}
 			>
 				<Icon class="size-3.5 text-muted-foreground" />
-				<span class="font-mono text-sm font-semibold tabular-nums">{formatCount(t.n)}</span>
+				<span class="text-sm font-semibold tabular-nums">{formatCount(t.n)}</span>
 				<span class="text-xs text-muted-foreground">{t.label}</span>
 			</button>
 		{/each}

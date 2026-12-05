@@ -178,7 +178,7 @@
 
 					<span class="flex w-32 flex-col leading-tight">
 						{#if watch.last_certificate_at}
-							<span class="font-mono text-xs">{relativeTime(watch.last_certificate_at)}</span>
+							<span class="text-xs tabular-nums">{relativeTime(watch.last_certificate_at)}</span>
 							<span class="text-2xs tabular-nums text-muted-foreground">
 								{watch.hosts_seen} seen · {watch.hosts_alerted} alerted
 							</span>

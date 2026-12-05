@@ -253,7 +253,7 @@
 <div class="flex flex-col gap-6">
 	<div class="flex flex-wrap items-end justify-between gap-3">
 		<div class="flex min-w-0 flex-col gap-1.5">
-			<span class="font-mono text-2xs tracking-wide text-muted-foreground uppercase">
+			<span class="text-2xs tracking-wide text-muted-foreground uppercase tabular-nums">
 				{activeProject?.name ??
 					routeLabels.dashboard}{#if overview}{` · ${plural(overview.targets_total, 'target', 'targets')} · ${days} days`}{/if}
 			</span>

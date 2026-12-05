@@ -149,7 +149,7 @@
 								</span>
 							</div>
 							{#if item.value !== undefined}
-								<span class="text-foreground font-mono font-medium tabular-nums">
+								<span class="text-foreground font-medium tabular-nums">
 									{formatCount(item.value)}
 								</span>
 							{/if}

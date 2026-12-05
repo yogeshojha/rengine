@@ -168,9 +168,7 @@
 		{/if}
 		{#if historyPrefs.shows('duration')}
 			<div
-				class="{COL.duration} font-mono text-xs tabular-nums {live
-					? 'text-info'
-					: 'text-muted-foreground'}"
+				class="{COL.duration} text-xs tabular-nums {live ? 'text-info' : 'text-muted-foreground'}"
 				role="cell"
 			>
 				{durationLabel(scan, now)}

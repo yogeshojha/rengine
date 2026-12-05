@@ -776,7 +776,7 @@
 											closeOnSelect={false}
 										>
 											<span class="flex-1 truncate">{t.name}</span>
-											<span class="font-mono text-2xs text-muted-foreground">{t.count}</span>
+											<span class="text-2xs text-muted-foreground tabular-nums">{t.count}</span>
 										</DropdownMenu.CheckboxItem>
 									{/each}
 								</div>
@@ -812,7 +812,7 @@
 									closeOnSelect={false}
 								>
 									<span class="flex-1 truncate">{e.name}</span>
-									<span class="font-mono text-2xs text-muted-foreground">{e.count}</span>
+									<span class="text-2xs text-muted-foreground tabular-nums">{e.count}</span>
 								</DropdownMenu.CheckboxItem>
 							{/each}
 						</DropdownMenu.Content>

@@ -164,7 +164,7 @@
 				onclick={() => onSignal(on ? null : kind)}
 			>
 				<span>{KIND_LABELS[kind]}</span>
-				<span class="font-mono font-medium tabular-nums {counts[kind] ? 'text-foreground' : ''}"
+				<span class="font-medium tabular-nums {counts[kind] ? 'text-foreground' : ''}"
 					>{formatCount(counts[kind] ?? 0)}</span
 				>
 			</button>
@@ -306,7 +306,7 @@
 								<span class="size-2 rounded-full" style="background: {row.color}"></span>
 								{row.label}
 							</span>
-							<span class="font-mono tabular-nums">{formatCount(row.n)}</span>
+							<span class="tabular-nums">{formatCount(row.n)}</span>
 						</div>
 					{:else}
 						<div class="text-muted-foreground">Nothing new</div>

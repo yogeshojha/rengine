@@ -63,7 +63,7 @@
 			</span>
 			{#if elapsed}
 				<span
-					class="flex shrink-0 items-center gap-1 font-mono text-2xs text-muted-foreground tabular-nums transition-opacity group-hover/card:opacity-0 group-has-[button:focus-visible]/card:opacity-0"
+					class="flex shrink-0 items-center gap-1 text-2xs text-muted-foreground tabular-nums transition-opacity group-hover/card:opacity-0 group-has-[button:focus-visible]/card:opacity-0"
 				>
 					{elapsed}
 					{#if eta}
@@ -89,7 +89,7 @@
 						</Hint>
 					{/each}
 				</div>
-				<span class="shrink-0 font-mono text-2xs text-muted-foreground tabular-nums">
+				<span class="shrink-0 text-2xs text-muted-foreground tabular-nums">
 					{progress.done}/{progress.total}
 				</span>
 			</div>

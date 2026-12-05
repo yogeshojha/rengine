@@ -322,16 +322,16 @@
 				{/if}
 				{#if v.cvss_score != null}
 					<dt class="text-muted-foreground">CVSS</dt>
-					<dd class="font-mono">
+					<dd class="tabular-nums">
 						{v.cvss_score.toFixed(1)}
-						{#if v.cvss_metrics}<span class="text-muted-foreground break-all">
+						{#if v.cvss_metrics}<span class="font-mono break-all text-muted-foreground">
 								{v.cvss_metrics}</span
 							>{/if}
 					</dd>
 				{/if}
 				{#if v.epss_score != null}
 					<dt class="text-muted-foreground">EPSS</dt>
-					<dd class="flex items-baseline gap-1.5 font-mono">
+					<dd class="flex items-baseline gap-1.5 tabular-nums">
 						<span>{epssPercent(v.epss_score)}</span>
 						{#if v.epss_percentile != null}
 							<span class="text-muted-foreground"
@@ -358,7 +358,7 @@
 				{/if}
 				{#if v.exploit_score > 0}
 					<dt class="text-muted-foreground">Rank</dt>
-					<dd class="font-mono">{v.exploit_score} / 100</dd>
+					<dd class="tabular-nums">{v.exploit_score} / 100</dd>
 				{/if}
 				{#if !v.cve_ids.length && v.cvss_score == null && v.epss_score == null && !v.is_kev}
 					<dt class="text-muted-foreground">CVE</dt>

@@ -320,7 +320,7 @@
 					{/if}
 				</div>
 			{:else if column.key === 'size'}
-				<span class="font-mono text-xs tabular-nums text-muted-foreground">
+				<span class="text-xs tabular-nums text-muted-foreground">
 					{formatBytes(endpoint.content_length)}
 				</span>
 			{:else if column.key === 'sources'}

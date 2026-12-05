@@ -32,7 +32,7 @@
 		{@const Icon = spec.icon}
 		{@const live = spec.key === SurfaceDimension.WEB_ASSETS && ok !== null && n > 0}
 		<span
-			class="inline-flex h-6 items-stretch rounded-md border font-mono text-xs tabular-nums {live
+			class="inline-flex h-6 items-stretch rounded-md border text-xs tabular-nums {live
 				? 'border-success/30'
 				: 'border-border/70 hover:border-foreground/30'}"
 		>

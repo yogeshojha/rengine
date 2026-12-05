@@ -796,11 +796,11 @@
 					<span class="text-xs text-muted-foreground">—</span>
 				{/if}
 			{:else if col.key === 'size'}
-				<span class="font-mono text-xs text-muted-foreground tabular-nums">
+				<span class="text-xs text-muted-foreground tabular-nums">
 					{formatBytes(s.content_length)}
 				</span>
 			{:else if col.key === 'time'}
-				<span class="font-mono text-xs text-muted-foreground tabular-nums">
+				<span class="text-xs text-muted-foreground tabular-nums">
 					{formatResponseTime(s.response_time)}
 				</span>
 			{/if}

@@ -174,7 +174,7 @@
 				{#if cvss}
 					<Hint text={report.cvss_vector ?? 'CVSS base score'}>
 						{#snippet child(props)}
-							<span {...props} class="font-mono tabular-nums">CVSS {cvss}</span>
+							<span {...props} class="tabular-nums">CVSS {cvss}</span>
 						{/snippet}
 					</Hint>
 				{/if}

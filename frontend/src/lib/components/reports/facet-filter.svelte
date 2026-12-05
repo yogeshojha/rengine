@@ -43,7 +43,7 @@
 					closeOnSelect={false}
 				>
 					<span class="flex-1 truncate">{o.label}</span>
-					<span class="font-mono text-2xs text-muted-foreground">{o.count}</span>
+					<span class="text-2xs text-muted-foreground tabular-nums">{o.count}</span>
 				</DropdownMenu.CheckboxItem>
 			{/each}
 		</DropdownMenu.Content>

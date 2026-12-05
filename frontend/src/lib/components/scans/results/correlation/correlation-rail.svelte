@@ -109,9 +109,7 @@
 								></span>
 								<span class="min-w-0 flex-1 truncate font-mono text-xs">{host.name}</span>
 								{#if host.status !== null}
-									<span class="font-mono text-2xs text-muted-foreground tabular-nums"
-										>{host.status}</span
-									>
+									<span class="text-2xs text-muted-foreground tabular-nums">{host.status}</span>
 								{/if}
 							</button>
 						</li>

@@ -180,10 +180,7 @@
 			{#if v.cvss_score != null}
 				<Hint text="CVSS base score">
 					{#snippet child(props)}
-						<span
-							{...props}
-							class="w-full text-center font-mono text-2xs text-muted-foreground tabular-nums"
-						>
+						<span {...props} class="w-full text-center text-2xs text-muted-foreground tabular-nums">
 							{v.cvss_score?.toFixed(1)}
 						</span>
 					{/snippet}
@@ -450,7 +447,7 @@
 								<button
 									{...props}
 									type="button"
-									class="w-fit text-left font-mono text-2xs tabular-nums hover:text-primary"
+									class="w-fit text-left text-2xs tabular-nums hover:text-primary"
 									onclick={(e) => pivot(e, `exploit:>=${Math.max(10, v.exploit_score - 10)}`)}
 								>
 									<span class="text-muted-foreground">Rank</span>
@@ -466,7 +463,7 @@
 							{#snippet child(props)}
 								<span
 									{...props}
-									class="font-mono text-2xs tabular-nums {likely
+									class="text-2xs tabular-nums {likely
 										? 'font-semibold text-destructive'
 										: 'text-muted-foreground'}"
 								>

@@ -45,7 +45,7 @@
 						<Select.Item value={item.slug} label={item.name}>
 							<span class="flex w-full items-center justify-between gap-3">
 								<span class="truncate">{item.name}</span>
-								<span class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+								<span class="shrink-0 text-xs tabular-nums text-muted-foreground">
 									{formatCount(item.words)}
 								</span>
 							</span>

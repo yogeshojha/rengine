@@ -378,7 +378,7 @@
 					{#if cvss !== null}
 						<Hint text="CVSS base score">
 							{#snippet child(props)}
-								<span {...props} class="font-mono text-xs tabular-nums text-muted-foreground">
+								<span {...props} class="text-xs tabular-nums text-muted-foreground">
 									{cvss.toFixed(1)}
 								</span>
 							{/snippet}
@@ -389,9 +389,7 @@
 							{#snippet child(props)}
 								<span
 									{...props}
-									class="font-mono text-xs tabular-nums {likely
-										? 'text-warning'
-										: 'text-muted-foreground'}"
+									class="text-xs tabular-nums {likely ? 'text-warning' : 'text-muted-foreground'}"
 								>
 									{epssPercent(it.epss_score)}
 								</span>

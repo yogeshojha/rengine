@@ -90,7 +90,7 @@
 							{#each facts as [label, value] (label)}
 								<div class="flex items-center justify-between gap-3 px-3 py-1.5 text-xs">
 									<dt class="text-muted-foreground">{label}</dt>
-									<dd class="font-mono tabular-nums">{value}</dd>
+									<dd class="tabular-nums">{value}</dd>
 								</div>
 							{/each}
 						</dl>
@@ -104,7 +104,7 @@
 								{#each sources as [source, { label, read }] (source)}
 									<div class="flex items-center justify-between gap-3 px-3 py-1.5 text-xs">
 										<dt class="text-muted-foreground">{label}</dt>
-										<dd class="font-mono tabular-nums">{n(read)}</dd>
+										<dd class="tabular-nums">{n(read)}</dd>
 									</div>
 								{/each}
 							</dl>
@@ -119,7 +119,7 @@
 								{#each drops as [reason, count] (reason)}
 									<div class="flex items-center justify-between gap-3 px-3 py-1.5 text-xs">
 										<dt class="text-muted-foreground">{DROP_REASON_LABELS[reason] ?? reason}</dt>
-										<dd class="font-mono tabular-nums">{n(count)}</dd>
+										<dd class="tabular-nums">{n(count)}</dd>
 									</div>
 								{/each}
 							</dl>

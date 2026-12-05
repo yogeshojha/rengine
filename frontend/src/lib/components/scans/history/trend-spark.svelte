@@ -81,7 +81,7 @@
 						</g>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content class="font-mono text-2xs">
+				<Tooltip.Content class="text-2xs tabular-nums">
 					{formatDateTime(p.started_at)} · {p.critical} critical · {p.high} high{historyPrefs.showMedium
 						? ` · ${p.medium} medium`
 						: ''}

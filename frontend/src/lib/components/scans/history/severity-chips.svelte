@@ -63,7 +63,7 @@
 					<HoverCard.Trigger
 						href={findingsHref(scanId, [c.sev])}
 						onclick={(e: MouseEvent) => e.stopPropagation()}
-						class="inline-flex h-6 min-w-8 items-center justify-center rounded-md px-1.5 font-mono text-xs font-semibold tabular-nums transition-shadow focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {SEVERITY_CHIP[
+						class="inline-flex h-6 min-w-8 items-center justify-center rounded-md px-1.5 text-xs font-semibold tabular-nums transition-shadow focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {SEVERITY_CHIP[
 							c.sev
 						].chip} {highlight === c.sev ? 'ring-2 ring-current/40' : ''}"
 						aria-label="{c.n} {SEVERITY_LABELS[c.sev].toLowerCase()} {c.n === 1

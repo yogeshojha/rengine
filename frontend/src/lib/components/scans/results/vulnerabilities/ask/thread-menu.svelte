@@ -27,8 +27,7 @@
 				<History />
 				<span class="truncate">{active?.title ?? 'New thread'}</span>
 				{#if threads.length > 1}
-					<span class="font-mono text-2xs text-muted-foreground tabular-nums">{threads.length}</span
-					>
+					<span class="text-2xs text-muted-foreground tabular-nums">{threads.length}</span>
 				{/if}
 				<ChevronDown />
 			</Button>

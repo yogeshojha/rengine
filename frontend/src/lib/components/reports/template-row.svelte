@@ -118,9 +118,7 @@
 		</div>
 		<div class="flex flex-col lg:items-end">
 			{@render cell('Used')}
-			<span
-				class="font-mono text-xs tabular-nums {template.used_count ? '' : 'text-muted-foreground'}"
-			>
+			<span class="text-xs tabular-nums {template.used_count ? '' : 'text-muted-foreground'}">
 				{template.used_count || '—'}
 			</span>
 		</div>

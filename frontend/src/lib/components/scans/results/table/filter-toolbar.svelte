@@ -162,7 +162,8 @@
 						<ListFilter class="size-4" />
 						Filter
 						{#if chips.length}
-							<Badge variant="secondary" class="h-5 px-1.5 font-mono text-2xs">{chips.length}</Badge
+							<Badge variant="secondary" class="h-5 px-1.5 text-2xs tabular-nums"
+								>{chips.length}</Badge
 							>
 						{/if}
 					</Button>
@@ -258,7 +259,7 @@
 										>
 											<span class="truncate">{facet.label}</span>
 											{#if facet.selected.length}
-												<Badge variant="secondary" class="ml-auto h-5 px-1.5 font-mono text-2xs">
+												<Badge variant="secondary" class="ml-auto h-5 px-1.5 text-2xs tabular-nums">
 													{facet.selected.length}
 												</Badge>
 												<ChevronRight class="size-3.5" />

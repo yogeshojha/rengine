@@ -114,13 +114,14 @@
 	<div class="flex flex-col gap-2 py-2">
 		<div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground">
 			<span
-				><span class="font-mono text-foreground"
+				><span class="text-foreground tabular-nums"
 					>{rows.filter((r) => r.a.status === 'success').length}</span
 				> completed</span
 			>
-			{#if short}<span><span class="font-mono text-warning">{short}</span> partial or failed</span
+			{#if short}<span
+					><span class="text-warning tabular-nums">{short}</span> partial or failed</span
 				>{/if}
-			{#if skipped}<span><span class="font-mono">{skipped}</span> skipped</span>{/if}
+			{#if skipped}<span><span class="tabular-nums">{skipped}</span> skipped</span>{/if}
 			{#if run?.message}<span class="truncate">{run.message}</span>{/if}
 		</div>
 		<ul class="flex flex-col">
@@ -140,7 +141,7 @@
 							style="left: {r.left}%; width: {r.width}%"
 						></span>
 					</div>
-					<div class="text-right font-mono text-2xs tabular-nums {activityStatusClass(r.a.status)}">
+					<div class="text-right text-2xs tabular-nums {activityStatusClass(r.a.status)}">
 						{r.a.status === 'success'
 							? formatSeconds(r.a.duration_seconds)
 							: ACTIVITY_STATUS_LABEL[r.a.status]}

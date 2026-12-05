@@ -180,7 +180,7 @@
 							type="number"
 							min={RATE_LIMIT_MIN}
 							max={RATE_LIMIT_MAX}
-							class="h-8 w-20 text-right font-mono text-xs tabular-nums"
+							class="h-8 w-20 text-right text-xs tabular-nums"
 							value={rate}
 							oninput={(e) => (rateDraft = e.currentTarget.value)}
 							onblur={commitRate}

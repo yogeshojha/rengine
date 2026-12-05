@@ -308,7 +308,7 @@
 										</span>
 									{/snippet}
 								</Hint>
-								<span class="text-right font-mono text-xs tabular-nums">{h.total}</span>
+								<span class="text-right text-xs tabular-nums">{h.total}</span>
 							</button>
 						</li>
 					{/each}

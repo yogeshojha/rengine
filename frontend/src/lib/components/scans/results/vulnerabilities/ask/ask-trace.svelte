@@ -46,7 +46,7 @@
 						>
 					{/if}
 				</div>
-				<span class="font-mono text-2xs leading-5 text-muted-foreground tabular-nums">
+				<span class="text-2xs leading-5 text-muted-foreground tabular-nums">
 					{#if step.status === TraceStatus.RUNNING}
 						reading
 					{:else if step.pivot && step.rows != null}

@@ -38,17 +38,17 @@
 		</div>
 		<div class="flex flex-col">
 			{@render cell('Weights')}
-			<span class="font-mono text-xs text-muted-foreground tabular-nums">
+			<span class="text-xs text-muted-foreground tabular-nums">
 				{font.weights.length ? font.weights.join(', ') : '—'}
 			</span>
 		</div>
 		<div class="flex flex-col lg:items-end">
 			{@render cell('Faces')}
-			<span class="font-mono text-xs tabular-nums">{font.faces.length || '—'}</span>
+			<span class="text-xs tabular-nums">{font.faces.length || '—'}</span>
 		</div>
 		<div class="flex flex-col lg:items-end">
 			{@render cell('Size')}
-			<span class="font-mono text-xs text-muted-foreground tabular-nums">
+			<span class="text-xs text-muted-foreground tabular-nums">
 				{font.bytes ? formatBytes(font.bytes) : '—'}
 			</span>
 		</div>

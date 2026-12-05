@@ -46,7 +46,7 @@
 					style="width: {Math.max(progress.percent, 4)}%"
 				></div>
 			</div>
-			<span class="font-mono text-2xs text-muted-foreground tabular-nums"
+			<span class="text-2xs text-muted-foreground tabular-nums"
 				>{progress.done}/{progress.total}</span
 			>
 		</div>

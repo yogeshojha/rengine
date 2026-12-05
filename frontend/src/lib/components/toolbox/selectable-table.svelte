@@ -177,7 +177,7 @@
 				<InputGroup.Input bind:value={query} placeholder="Filter" aria-label="Filter rows" />
 			</InputGroup.Root>
 			{#if needle}
-				<span class="font-mono text-2xs text-muted-foreground">
+				<span class="text-2xs text-muted-foreground tabular-nums">
 					{filtered.length} of {entries.length}
 				</span>
 			{/if}

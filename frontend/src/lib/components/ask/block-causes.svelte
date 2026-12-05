@@ -93,7 +93,9 @@
 										<span
 											{...props}
 											class="pointer-events-auto relative font-mono text-2xs wrap-anywhere"
-											>{d.label}<span class="text-muted-foreground"> ×{d.count}</span></span
+											>{d.label}<span class="font-sans text-muted-foreground tabular-nums">
+												×{d.count}</span
+											></span
 										>
 									{/snippet}
 								</Hint>
