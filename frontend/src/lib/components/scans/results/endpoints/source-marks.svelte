@@ -33,7 +33,7 @@
 		{@const detail = byName.get(source)}
 		<Tooltip.Root>
 			<Tooltip.Trigger
-				class="flex h-5 shrink-0 items-center"
+				class="hit-24 flex h-5 shrink-0 items-center"
 				aria-label={SOURCE_LABELS[source] ?? source}
 			>
 				<span

@@ -106,12 +106,12 @@
 			<span class="text-sm text-muted-foreground">No failing checks</span>
 		{/if}
 	{:else if rows.length}
-		<ul class="flex flex-col gap-1.5">
+		<ul class="flex flex-col gap-0.5">
 			{#each rows as r (r.spec.key)}
 				<li>
 					<a
 						href={r.href}
-						class="grid grid-cols-[7.5rem_1fr_2.75rem] items-center gap-2.5 text-xs hover:text-foreground"
+						class="grid min-h-6 grid-cols-[7.5rem_1fr_2.75rem] items-center gap-2.5 text-xs hover:text-foreground"
 					>
 						<span class="truncate text-muted-foreground">{r.spec.label}</span>
 						<span class="h-1.5 overflow-hidden rounded-full bg-muted">

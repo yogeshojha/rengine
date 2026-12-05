@@ -196,7 +196,7 @@
 					<Button
 						variant="link"
 						size="sm"
-						class="mt-auto h-auto gap-1 self-start px-0 text-xs max-sm:max-w-full max-sm:text-left max-sm:whitespace-normal"
+						class="hit-24 mt-auto h-auto gap-1 self-start px-0 text-xs max-sm:max-w-full max-sm:text-left max-sm:whitespace-normal"
 						onclick={() => pick(QUIET_FILTER)}
 					>
 						{plural(exposure.web_services - exposure.answering_http, 'web port', 'web ports')} with no
@@ -244,7 +244,7 @@
 						<Button
 							variant="link"
 							size="sm"
-							class="mt-auto h-auto gap-1 self-start px-0 text-xs max-sm:max-w-full max-sm:text-left max-sm:whitespace-normal"
+							class="hit-24 mt-auto h-auto gap-1 self-start px-0 text-xs max-sm:max-w-full max-sm:text-left max-sm:whitespace-normal"
 							onclick={() => pick(PASSIVE_FILTER)}
 						>
 							{plural(unconfirmed, 'unconfirmed port', 'unconfirmed ports')} reported by external scanners

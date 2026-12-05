@@ -432,7 +432,7 @@
 			type="button"
 			variant="link"
 			size="sm"
-			class="h-auto self-start p-0 text-muted-foreground"
+			class="hit-24 h-auto self-start p-0 text-muted-foreground"
 			disabled={disableWorking}
 			onclick={switchDisableMode}
 		>

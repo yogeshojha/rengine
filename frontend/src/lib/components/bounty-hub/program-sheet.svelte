@@ -466,7 +466,7 @@
 					<div class="flex w-full items-center justify-between gap-2">
 						<div class="flex items-center gap-3 text-xs text-muted-foreground">
 							<span class="tabular-nums">{selected.size} selected</span>
-							<Button variant="link" size="sm" class="h-auto p-0" onclick={selectAllVisible}>
+							<Button variant="link" size="sm" class="hit-24 h-auto p-0" onclick={selectAllVisible}>
 								Select all shown
 							</Button>
 						</div>

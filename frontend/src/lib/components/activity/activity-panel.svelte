@@ -289,7 +289,7 @@
 		<a
 			href={ROUTES.scans}
 			onclick={onNavigate}
-			class="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+			class="hit-24 inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
 		>
 			All scans
 			<ArrowRight class="size-3" />

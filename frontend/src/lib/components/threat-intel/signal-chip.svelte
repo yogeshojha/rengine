@@ -26,7 +26,7 @@
 		<button
 			{...props}
 			type="button"
-			class="flex h-5 shrink-0 items-center"
+			class="hit-24 flex h-5 shrink-0 items-center"
 			disabled={!onFilter}
 			onclick={(e) => {
 				e.stopPropagation();

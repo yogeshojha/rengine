@@ -97,7 +97,7 @@
 		<span>·</span>
 		<button
 			type="button"
-			class="rounded-sm text-primary hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+			class="hit-24 rounded-sm text-primary hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 			onclick={onShowStatic}
 		>
 			{n(hidden)} static hidden
@@ -107,7 +107,7 @@
 		<span>·</span>
 		<button
 			type="button"
-			class="rounded-sm text-primary hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+			class="hit-24 rounded-sm text-primary hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 			onclick={onShowRootOnly}
 		>
 			{n(rootOnly)} root-only {pluralWord(rootOnly, 'web asset')} hidden
@@ -117,7 +117,7 @@
 		<span>·</span>
 		<button
 			type="button"
-			class="rounded-sm text-info hover:text-info/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+			class="hit-24 rounded-sm text-info hover:text-info/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 			onclick={onShowNew}
 		>
 			{n(summary.new)} new

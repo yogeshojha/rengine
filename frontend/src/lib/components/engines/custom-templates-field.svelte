@@ -52,7 +52,12 @@
 	<div class="w-[280px] max-w-full text-right">
 		<p class="text-2xs text-muted-foreground">No custom checks.</p>
 		{#if isAdmin}
-			<Button variant="link" size="sm" class="h-auto px-0 text-2xs" href={ROUTES.arsenal('nuclei')}>
+			<Button
+				variant="link"
+				size="sm"
+				class="hit-24 h-auto px-0 text-2xs"
+				href={ROUTES.arsenal('nuclei')}
+			>
 				Upload in Arsenal
 			</Button>
 		{/if}

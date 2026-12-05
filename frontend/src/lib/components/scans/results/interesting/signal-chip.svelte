@@ -22,7 +22,7 @@
 			<button
 				{...props}
 				type="button"
-				class="inline-flex items-center gap-1 rounded border px-1.5 py-px text-2xs font-medium {sourceChipClass(
+				class="hit-24 inline-flex items-center gap-1 rounded border px-1.5 py-px text-2xs font-medium {sourceChipClass(
 					signal.source
 				)}"
 				onclick={(e) => {

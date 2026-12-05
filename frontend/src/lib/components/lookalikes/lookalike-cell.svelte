@@ -48,12 +48,12 @@
 		</Button>
 	{/snippet}
 	{#if lines.length}
-		<ul class="flex flex-col gap-1.5">
+		<ul class="flex flex-col gap-0.5">
 			{#each lines as l (l.key)}
 				<li>
 					<button
 						type="button"
-						class="grid w-full grid-cols-[7.5rem_1fr_2.75rem] items-center gap-2.5 rounded-sm text-left text-xs hover:text-foreground"
+						class="grid min-h-6 w-full grid-cols-[7.5rem_1fr_2.75rem] items-center gap-2.5 rounded-sm text-left text-xs hover:text-foreground"
 						onclick={() => show(l.key)}
 					>
 						<span class="truncate text-muted-foreground">{l.label}</span>

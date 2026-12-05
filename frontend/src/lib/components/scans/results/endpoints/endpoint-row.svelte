@@ -252,7 +252,7 @@
 			{#if column.key === 'host'}
 				<button
 					type="button"
-					class="block w-full truncate text-left text-xs hover:text-primary"
+					class="hit-24 block w-full text-left text-xs wrap-anywhere hover:text-primary"
 					onclick={(e) => {
 						e.stopPropagation();
 						onFilter?.(filterToken('host', endpoint.host));
@@ -273,7 +273,7 @@
 						{#each endpoint.params.slice(0, 3) as name (name)}
 							<button
 								type="button"
-								class="rounded bg-muted px-1 font-mono text-2xs hover:bg-muted/70"
+								class="hit-24 rounded bg-muted px-1 font-mono text-2xs hover:bg-muted/70"
 								onclick={(e) => {
 									e.stopPropagation();
 									onFilter?.(filterToken('param', name));

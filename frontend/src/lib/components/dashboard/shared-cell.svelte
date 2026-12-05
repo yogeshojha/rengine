@@ -32,12 +32,12 @@
 
 <Cell id="shared" loading={loading && !graph} class={className}>
 	{#if hubs.length}
-		<ul class="flex flex-col gap-1.5">
+		<ul class="flex flex-col gap-0.5">
 			{#each hubs as h (h.id)}
 				<li>
 					<a
 						href={routes.surface(WEB.tab, { [WEB.queryParam]: h.query })}
-						class="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-baseline gap-2.5 text-xs hover:text-foreground"
+						class="grid min-h-6 grid-cols-[4.5rem_minmax(0,1fr)_auto] content-center items-baseline gap-2.5 text-xs hover:text-foreground"
 					>
 						<span class="truncate text-2xs text-muted-foreground"
 							>{labels.get(h.kind) ?? h.kind}</span

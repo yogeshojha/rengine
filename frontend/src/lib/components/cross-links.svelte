@@ -47,7 +47,7 @@
 			closeDelay={140}
 			onclick={stop}
 			onkeydown={stop}
-			class="inline-flex h-5 shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-primary/30 px-1.5 text-2xs text-primary hover:bg-primary/5"
+			class="hit-24 inline-flex h-5 shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-primary/30 px-1.5 text-2xs text-primary hover:bg-primary/5"
 			aria-label={heading}
 		>
 			<Waypoints class="size-2.5" />

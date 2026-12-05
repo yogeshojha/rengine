@@ -58,7 +58,7 @@
 		{label} · {range}
 		<span class="flex-1"></span>
 		{#if onOpen}
-			<Button variant="link" size="sm" class="h-auto p-0 text-2xs" onclick={onOpen}
+			<Button variant="link" size="sm" class="hit-24 h-auto p-0 text-2xs" onclick={onOpen}
 				>Open evidence</Button
 			>
 		{/if}

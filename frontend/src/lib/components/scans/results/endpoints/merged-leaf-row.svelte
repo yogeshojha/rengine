@@ -116,7 +116,7 @@
 								<button
 									{...props}
 									type="button"
-									class="text-2xs text-muted-foreground hover:text-primary"
+									class="hit-24 text-2xs text-muted-foreground hover:text-primary"
 									onclick={(e) => e.stopPropagation()}
 								>
 									on {plural(leaf.hosts, 'web asset')}
@@ -167,7 +167,7 @@
 				{:else if leaf.host_names[0]}
 					<button
 						type="button"
-						class="font-mono text-2xs text-muted-foreground hover:text-primary"
+						class="hit-24 text-left font-mono text-2xs wrap-anywhere text-muted-foreground hover:text-primary"
 						onclick={(e) => {
 							e.stopPropagation();
 							onHost(leaf.host_names[0]);
@@ -228,7 +228,7 @@
 						{#each leaf.params.slice(0, 3) as name (name)}
 							<button
 								type="button"
-								class="rounded bg-muted px-1 font-mono text-2xs hover:bg-muted/70"
+								class="hit-24 rounded bg-muted px-1 font-mono text-2xs hover:bg-muted/70"
 								onclick={(e) => {
 									e.stopPropagation();
 									onFilter(filterToken('param', name));

@@ -141,7 +141,7 @@
 			/>
 		</div>
 		{#if identity && (identity.status_code !== null || identity.title)}
-			<div class="mt-0.5 ml-7 truncate text-xs text-muted-foreground">
+			<div class="mt-0.5 ml-7 text-xs wrap-anywhere text-muted-foreground">
 				{#if identity.status_code !== null}
 					<span class="font-mono tabular-nums">{identity.status_code}</span>
 				{/if}

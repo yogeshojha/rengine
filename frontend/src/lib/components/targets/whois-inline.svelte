@@ -120,7 +120,7 @@
 				<button
 					{...props}
 					type="button"
-					class="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer max-w-full"
+					class="hit-24 flex max-w-full cursor-pointer items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
 					onclick={handleClick}
 				>
 					<span class="truncate">{inlineSummary}</span>

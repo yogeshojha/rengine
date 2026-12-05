@@ -5,6 +5,7 @@
 	import topology from '$lib/data/land-110m.json';
 	import { countryGeo } from '$lib/config/country-geo';
 	import { cn } from '$lib/utils';
+	import { plural } from '$lib/utilities/strings';
 
 	interface GlobeEntry {
 		code: string;
@@ -33,7 +34,7 @@
 	const MAX_FRAME_MS = 100;
 	const MIN_R = 2.25;
 	const MAX_R = 5.5;
-	const HIT_R = 9;
+	const HIT_R = 14;
 	const INSET = 10;
 	const DEFAULT_VIEW: [number, number] = [-20, 25];
 	const RING_STEP = 3;
@@ -192,7 +193,7 @@
 			class="cursor-pointer"
 			role="button"
 			tabindex="0"
-			aria-label="{dot.name}, {dot.count} addresses"
+			aria-label="{dot.name}, {plural(dot.count, 'address', 'addresses')}"
 			onclick={() => onPick?.(dot.code)}
 			onkeydown={(e) => {
 				if (e.key === 'Enter' || e.key === ' ') {

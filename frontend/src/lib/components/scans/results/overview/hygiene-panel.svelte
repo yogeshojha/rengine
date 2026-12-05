@@ -88,7 +88,7 @@
 					<Button
 						variant="link"
 						size="sm"
-						class="h-auto gap-1 px-0 text-xs"
+						class="hit-24 h-auto gap-1 px-0 text-xs"
 						onclick={() => onFilter(hygieneQuery(HYGIENE_NONE))}
 					>
 						{plural(summary.clean, 'web asset passes', 'web assets pass')} every applicable check

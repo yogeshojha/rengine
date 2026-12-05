@@ -143,7 +143,7 @@
 			<Button
 				variant="link"
 				size="sm"
-				class="mt-2 h-auto gap-1 self-start px-2.5 text-xs"
+				class="hit-24 mt-2 h-auto gap-1 self-start px-2.5 text-xs"
 				href={ROUTES.scansForTarget(current.target_id)}
 			>
 				View all scans <ChevronRight class="size-3.5" />

@@ -64,7 +64,7 @@
 		<HoverCard.Trigger
 			href={ROUTES.results(WEB.tab, scan.id, { [WEB.queryParam]: 'is:new' })}
 			onclick={(e: MouseEvent) => e.stopPropagation()}
-			class="inline-flex items-center gap-2 rounded text-xs tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+			class="hit-24 inline-flex items-center gap-2 rounded text-xs tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 			aria-label="{added} new and {gone} gone {WEB.nounPlural}"
 		>
 			{#if added}

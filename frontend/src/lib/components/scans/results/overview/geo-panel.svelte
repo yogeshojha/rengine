@@ -110,7 +110,7 @@
 			<Button
 				variant="link"
 				size="sm"
-				class="h-auto gap-1 self-start px-0 text-xs"
+				class="hit-24 h-auto gap-1 self-start px-0 text-xs"
 				onclick={() => onPick('')}
 			>
 				View all addresses <ChevronRight class="size-3.5" />

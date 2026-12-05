@@ -214,7 +214,7 @@
 				<button
 					{...props}
 					type="button"
-					class="inline-flex items-center gap-1 rounded border px-1.5 py-px text-xs font-medium {cls}"
+					class="hit-24 inline-flex items-center gap-1 rounded border px-1.5 py-px text-xs font-medium {cls}"
 					onclick={(e) => pivot(e, token)}
 				>
 					<Icon class="size-3" />
@@ -308,7 +308,7 @@
 						<button
 							{...props}
 							type="button"
-							class="flex h-5 shrink-0 items-center gap-1 rounded border border-border px-1 text-2xs tabular-nums transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+							class="hit-24 flex h-5 shrink-0 items-center gap-1 rounded border border-border px-1 text-2xs tabular-nums transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 							aria-label="Filter to AI services"
 							onclick={(e) => pivot(e, aiQuery(aiServices.length === 1 ? aiServices[0] : AI_YES))}
 						>
@@ -324,7 +324,7 @@
 						<button
 							{...props}
 							type="button"
-							class="flex h-5 shrink-0 items-center gap-1 rounded border border-border px-1.5 text-2xs tabular-nums text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+							class="hit-24 flex h-5 shrink-0 items-center gap-1 rounded border border-border px-1.5 text-2xs tabular-nums text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 							aria-label="Open structure of {s.name}"
 							onclick={(e) => {
 								e.stopPropagation();
@@ -343,7 +343,7 @@
 						<button
 							{...props}
 							type="button"
-							class="flex h-5 shrink-0 items-center gap-1 rounded border px-1 text-2xs hover:bg-accent"
+							class="hit-24 flex h-5 shrink-0 items-center gap-1 rounded border px-1 text-2xs hover:bg-accent"
 							style="border-color:color-mix(in oklch, {SEVERITY_FILL[
 								worstSeverity
 							]} 45%, transparent)"
@@ -407,7 +407,7 @@
 								<button
 									{...props}
 									type="button"
-									class="inline-flex shrink-0 items-center gap-1 rounded border border-border px-1 text-2xs hover:bg-accent hover:text-foreground"
+									class="hit-24 inline-flex shrink-0 items-center gap-1 rounded border border-border px-1 text-2xs hover:bg-accent hover:text-foreground"
 									onclick={(e) => pivot(e, filterToken('cname', provider.suffix))}
 								>
 									<TechIcon name={provider.label} class="size-3">
@@ -429,7 +429,7 @@
 						<button
 							{...props}
 							type="button"
-							class="min-w-0 truncate font-mono text-2xs hover:text-foreground"
+							class="hit-24 min-w-0 text-left font-mono text-2xs wrap-anywhere hover:text-foreground"
 							onclick={(e) => pivot(e, cnameToken)}
 						>
 							{s.cname}
@@ -442,7 +442,9 @@
 				<CornerDownRight class="size-3 shrink-0" />
 				<Hint text={s.final_url}>
 					{#snippet child(props)}
-						<span {...props} class="min-w-0 truncate font-mono text-2xs">{s.final_url}</span>
+						<span {...props} class="line-clamp-2 min-w-0 font-mono text-2xs wrap-anywhere"
+							>{s.final_url}</span
+						>
 					{/snippet}
 				</Hint>
 			</div>
@@ -518,7 +520,7 @@
 						<button
 							{...props}
 							type="button"
-							class="inline-flex items-center gap-1 font-mono text-xs hover:text-primary {httpStatusTextClass(
+							class="hit-24 inline-flex items-center gap-1 font-mono text-xs hover:text-primary {httpStatusTextClass(
 								code
 							)}"
 							onclick={(e) => pivot(e, `status:${code}`)}
@@ -572,7 +574,7 @@
 										<button
 											{...props}
 											type="button"
-											class="flex max-w-full min-w-0"
+											class="hit-24 flex max-w-full min-w-0"
 											onclick={(e) => pivot(e, filterToken('tech', t))}
 										>
 											<Badge
@@ -611,7 +613,7 @@
 									<button
 										{...props}
 										type="button"
-										class="max-w-full truncate text-left font-mono text-xs hover:text-primary {isPrivateIp(
+										class="hit-24 max-w-full text-left font-mono text-xs wrap-anywhere hover:text-primary {isPrivateIp(
 											ip
 										)
 											? 'text-warning'
@@ -641,7 +643,7 @@
 							<button
 								{...props}
 								type="button"
-								class="mt-0.5 max-w-full truncate text-left text-2xs text-muted-foreground hover:text-foreground"
+								class="hit-24 mt-0.5 max-w-full text-left text-2xs wrap-anywhere text-muted-foreground hover:text-foreground"
 								onclick={(e) => pivot(e, filterToken('asn', String(asn)))}
 							>
 								<span class="font-mono">AS{asn}</span>{#if s.asn_org}
@@ -677,7 +679,7 @@
 								<button type="button" onclick={(e) => pivot(e, filterToken('port', String(p)))}>
 									<Badge
 										variant="outline"
-										class="cursor-pointer px-1 font-mono text-2xs font-normal hover:bg-accent {isSensitivePort(
+										class="min-w-6 cursor-pointer px-1 font-mono text-2xs font-normal hover:bg-accent {isSensitivePort(
 											p
 										)
 											? 'border-warning/40 text-warning'
@@ -709,7 +711,7 @@
 										<button
 											{...props}
 											type="button"
-											class="flex max-w-full min-w-0"
+											class="hit-24 flex max-w-full min-w-0"
 											onclick={(e) => pivot(e, hygieneQuery(key))}
 										>
 											<Badge

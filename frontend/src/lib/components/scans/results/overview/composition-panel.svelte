@@ -178,7 +178,7 @@
 							<Button
 								variant="link"
 								size="sm"
-								class="mt-auto h-auto gap-1 self-start px-0 text-xs"
+								class="hit-24 mt-auto h-auto gap-1 self-start px-0 text-xs"
 								onclick={more.action}
 							>
 								{more.label}

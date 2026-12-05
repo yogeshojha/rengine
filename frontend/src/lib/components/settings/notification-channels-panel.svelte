@@ -625,7 +625,7 @@
 							<Button
 								variant="link"
 								size="sm"
-								class="h-auto px-0 text-xs"
+								class="hit-24 h-auto px-0 text-xs"
 								onclick={toggleAll}
 								disabled={saving}
 							>

@@ -124,7 +124,7 @@
 			<span class="flex h-5 shrink-0 items-center">
 				<button
 					type="button"
-					class="flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {node.child_count ||
+					class="hit-24 flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {node.child_count ||
 					node.direct_count
 						? ''
 						: 'invisible'}"
@@ -148,7 +148,7 @@
 			</Hint>
 			<button
 				type="button"
-				class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-left"
+				class="hit-24 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-left"
 				onclick={onToggle}
 			>
 				<span

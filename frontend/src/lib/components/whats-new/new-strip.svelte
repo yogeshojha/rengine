@@ -52,7 +52,7 @@
 		<span class="text-muted-foreground">Activity not loaded</span>
 		{#if onRetry}
 			<span class="text-muted-foreground" aria-hidden="true">·</span>
-			<Button variant="link" size="sm" class="h-auto p-0" onclick={onRetry}>Retry</Button>
+			<Button variant="link" size="sm" class="hit-24 h-auto p-0" onclick={onRetry}>Retry</Button>
 		{/if}
 	</div>
 {:else if !feed}

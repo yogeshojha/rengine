@@ -119,7 +119,7 @@
 	{/if}
 	{#snippet footer()}
 		{#if exposure.sensitive > 0}
-			<a href={link('is:sensitive')} class="font-medium text-foreground">
+			<a href={link('is:sensitive')} class="hit-24 font-medium text-foreground">
 				{formatCount(exposure.sensitive)} sensitive{#if !scanId}{` on ${plural(exposure.sensitive_targets, 'target')}`}{/if}
 			</a>
 		{:else}
