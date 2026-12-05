@@ -1,9 +1,9 @@
 <script lang="ts">
+	import NewBadge from '$lib/components/new-badge.svelte';
 	import { formatCount } from '$lib/utilities/numbers';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import CopyButton from '$lib/components/copy-button.svelte';
 	import Hint from '$lib/components/hint.svelte';
@@ -99,7 +99,7 @@
 						{#if isNew(h) && h.first_seen}
 							<Hint text="First listed {formatDateTime(h.first_seen)}">
 								{#snippet child(props)}
-									<Badge {...props} variant="outline" class="text-2xs font-normal">New</Badge>
+									<span {...props} class="flex h-5 items-center"><NewBadge /></span>
 								{/snippet}
 							</Hint>
 						{/if}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import NewBadge from '$lib/components/new-badge.svelte';
+	import KevBadge from '$lib/components/kev-badge.svelte';
 	import { formatCount } from '$lib/utilities/numbers';
 	import { useScopedRoutes } from './scope-links';
 	import Cell from './cell.svelte';
@@ -85,13 +87,13 @@
 									>
 										<span class="truncate">{id(f)}</span>
 										{#if f.is_kev}
-											<Badge variant="destructive" class="px-1.5 py-0 text-2xs">KEV</Badge>
+											<KevBadge />
 										{:else if f.evidence === Evidence.PROVEN}
 											<Badge variant="secondary" class="px-1.5 py-0 text-2xs">
 												{EVIDENCE_LABELS[Evidence.PROVEN]}
 											</Badge>
 										{:else if f.is_new}
-											<Badge variant="info" class="px-1.5 py-0 text-2xs">New</Badge>
+											<NewBadge />
 										{:else if f.evidence && f.evidence !== Evidence.OBSERVED}
 											<Badge variant="secondary" class="px-1.5 py-0 text-2xs">
 												{evidenceLabel(f.evidence)}

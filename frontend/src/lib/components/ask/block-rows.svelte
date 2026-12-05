@@ -1,7 +1,7 @@
 <script lang="ts">
+	import KevBadge from '$lib/components/kev-badge.svelte';
 	import Flame from '@lucide/svelte/icons/flame';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
-	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import * as Table from '$lib/components/ui/table';
 	import Hint from '$lib/components/hint.svelte';
@@ -89,9 +89,7 @@
 		{#if c.value}<EvidenceMark evidence={c.value} />{/if}
 	{:else if c.kind === 'kev'}
 		{#if c.on}
-			<Badge variant="destructive" class="gap-1 px-1.5 text-2xs font-normal">
-				<Flame class="size-2.5" /> KEV
-			</Badge>
+			<KevBadge />
 		{/if}
 	{/if}
 {/snippet}

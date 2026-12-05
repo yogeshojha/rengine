@@ -1,4 +1,5 @@
 <script lang="ts">
+	import KevBadge from '$lib/components/kev-badge.svelte';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
 	import { toast } from 'svelte-sonner';
@@ -11,7 +12,6 @@
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Filter from '@lucide/svelte/icons/filter';
 	import CheckCheck from '@lucide/svelte/icons/check-check';
-	import Flame from '@lucide/svelte/icons/flame';
 	import Globe from '@lucide/svelte/icons/globe';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { Badge } from '$lib/components/ui/badge';
@@ -24,6 +24,7 @@
 	import {
 		CROSS_CHECKED_TOKEN,
 		EVIDENCE_HELP,
+		EVIDENCE_LABELS,
 		Evidence,
 		evidenceToken
 	} from '$lib/config/evidence';
@@ -203,12 +204,10 @@
 							<button
 								{...props}
 								type="button"
-								class="flex h-5 shrink-0 items-center"
+								class="hit-24 flex h-5 shrink-0 items-center"
 								onclick={(e) => pivot(e, 'is:kev')}
 							>
-								<Badge variant="destructive" class="gap-1 px-1.5 text-2xs font-normal">
-									<Flame class="size-2.5" /> KEV
-								</Badge>
+								<KevBadge />
 							</button>
 						{/snippet}
 					</Hint>
@@ -223,7 +222,7 @@
 							<button
 								{...props}
 								type="button"
-								class="flex h-5 shrink-0 items-center"
+								class="hit-24 flex h-5 shrink-0 items-center"
 								onclick={(e) => pivot(e, 'is:new')}
 							>
 								<NewBadge count={it.new_count === it.findings ? null : it.new_count} />
@@ -241,14 +240,14 @@
 							<button
 								{...props}
 								type="button"
-								class="flex h-5 shrink-0 items-center"
+								class="hit-24 flex h-5 shrink-0 items-center"
 								onclick={(e) => pivot(e, CROSS_CHECKED_TOKEN)}
 							>
 								<Badge variant="secondary" class="gap-1 px-1 text-2xs font-normal">
 									<CheckCheck class="size-2.5" />
 									{it.corroborated === it.findings
-										? 'cross-checked'
-										: `${it.corroborated} cross-checked`}
+										? EVIDENCE_LABELS[Evidence.CROSS_CHECKED]
+										: `${it.corroborated} ${EVIDENCE_LABELS[Evidence.CROSS_CHECKED].toLowerCase()}`}
 								</Badge>
 							</button>
 						{/snippet}
@@ -264,11 +263,13 @@
 							<button
 								{...props}
 								type="button"
-								class="flex h-5 shrink-0 items-center"
+								class="hit-24 flex h-5 shrink-0 items-center"
 								onclick={(e) => pivot(e, evidenceToken(Evidence.PROVEN))}
 							>
 								<Badge variant="outline" class="px-1 text-2xs font-normal">
-									{it.proven === it.findings ? 'proven' : `${it.proven} proven`}
+									{it.proven === it.findings
+										? EVIDENCE_LABELS[Evidence.PROVEN]
+										: `${it.proven} ${EVIDENCE_LABELS[Evidence.PROVEN].toLowerCase()}`}
 								</Badge>
 							</button>
 						{/snippet}
@@ -317,21 +318,21 @@
 							</span>
 						{/if}
 					</span>
-					<div class="flex min-w-0 flex-nowrap items-center gap-1">
+					<div class="flex min-w-0 flex-wrap items-center gap-1">
 						{#each it.sample_hosts.slice(0, MAX_HOSTS) as host (host)}
 							<Hint text="Filter to {host}">
 								{#snippet child(props)}
 									<button
 										{...props}
 										type="button"
-										class="min-w-0 shrink"
+										class="hit-24 max-w-full min-w-0"
 										onclick={(e) => pivot(e, exactToken('host', host))}
 									>
 										<Badge
 											variant="outline"
-											class="max-w-full px-1 font-mono text-2xs font-normal hover:bg-accent"
+											class="h-auto max-w-full px-1 text-left font-mono text-2xs font-normal whitespace-normal hover:bg-accent"
 										>
-											<span class="truncate">{host}</span>
+											<span class="wrap-anywhere">{host}</span>
 										</Badge>
 									</button>
 								{/snippet}
@@ -352,7 +353,7 @@
 								<a
 									{...props}
 									href={ROUTES.cve(it.cve_ids[0])}
-									class="flex h-4 items-center"
+									class="hit-24 flex h-4 items-center"
 									onclick={stopProp}
 								>
 									<Badge

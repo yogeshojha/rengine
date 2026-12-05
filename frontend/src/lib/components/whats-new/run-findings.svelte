@@ -1,4 +1,5 @@
 <script lang="ts">
+	import KevBadge from '$lib/components/kev-badge.svelte';
 	import { formatCount } from '$lib/utilities/numbers';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
@@ -74,7 +75,7 @@
 						<SeverityMark severity={v.severity} class="hidden w-20 shrink-0 sm:flex" />
 						<SeverityMark severity={v.severity} showLabel={false} class="shrink-0 sm:hidden" />
 						<span class="min-w-0 flex-1 text-sm wrap-anywhere">{v.template_name}</span>
-						{#if v.is_kev}<Badge variant="destructive">KEV</Badge>{/if}
+						{#if v.is_kev}<KevBadge />{/if}
 						{#if v.evidence === Evidence.PROVEN}<Badge variant="outline"
 								>{EVIDENCE_LABELS[Evidence.PROVEN]}</Badge
 							>{/if}

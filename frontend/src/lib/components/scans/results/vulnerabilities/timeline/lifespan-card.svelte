@@ -1,13 +1,15 @@
 <script lang="ts">
-	import Flame from '@lucide/svelte/icons/flame';
+	import KevBadge from '$lib/components/kev-badge.svelte';
 	import Hint from '$lib/components/hint.svelte';
+	import { Badge } from '$lib/components/ui/badge';
+	import SeverityMark from '../severity-mark.svelte';
 	import {
 		FINDING_STATE_LABELS,
 		FindingGroup,
 		FindingState,
 		PRESENT_STATES
 	} from '$lib/config/timeline';
-	import { SEVERITY_CHIP, SEVERITY_FILL, severityLabel } from '$lib/config/vulnerabilities';
+	import { SEVERITY_CHIP, SEVERITY_FILL } from '$lib/config/vulnerabilities';
 	import { VULN_STATE_LABELS } from '$lib/config/vulnerabilities';
 	import { EVIDENCE_HELP, EVIDENCE_LABELS, Evidence } from '$lib/config/evidence';
 	import { shortKey } from '$lib/config/issue-trackers';
@@ -128,36 +130,31 @@
 		<div class="min-w-0 shrink-0" style="width: {WHO_PX}px">
 			<button
 				type="button"
-				class="block max-w-full truncate text-left text-sm font-semibold outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/70"
+				class="hit-24 block max-w-full text-left text-sm font-semibold wrap-anywhere outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/70"
 				onclick={() => onOpen()}
 			>
 				{v.template_name}
 			</button>
-			<div class="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-				{#if location}<code class="truncate font-mono text-2xs">{location}</code>{/if}
-				<span class="shrink-0 rounded px-1 text-2xs font-semibold {chip.chip}">
-					{severityLabel(sev)}
-				</span>
+			<div
+				class="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground"
+			>
+				{#if location}<code class="min-w-0 font-mono text-2xs wrap-anywhere">{location}</code>{/if}
+				<SeverityMark severity={sev} class="shrink-0" />
 				{#if v.evidence === Evidence.PROVEN}
 					<Hint text={EVIDENCE_HELP[Evidence.PROVEN]}>
 						{#snippet child(props)}
-							<span
-								{...props}
-								class="shrink-0 rounded px-1 text-2xs font-semibold ring-1 ring-foreground/40 ring-inset"
-								>{EVIDENCE_LABELS[Evidence.PROVEN]}</span
-							>
+							<span {...props} class="flex h-5 shrink-0 items-center">
+								<Badge variant="outline" class="px-1 text-2xs font-normal">
+									{EVIDENCE_LABELS[Evidence.PROVEN]}
+								</Badge>
+							</span>
 						{/snippet}
 					</Hint>
 				{/if}
 				{#if v.is_kev}
 					<Hint text="Listed in CISA KEV">
 						{#snippet child(props)}
-							<span
-								{...props}
-								class="inline-flex shrink-0 items-center gap-0.5 rounded bg-destructive/10 px-1 text-2xs font-semibold text-destructive"
-							>
-								<Flame class="size-2.5" /> KEV
-							</span>
+							<span {...props} class="flex h-5 shrink-0 items-center"><KevBadge /></span>
 						{/snippet}
 					</Hint>
 				{/if}

@@ -1,7 +1,8 @@
 <script lang="ts">
-	import Flame from '@lucide/svelte/icons/flame';
+	import KevBadge from '$lib/components/kev-badge.svelte';
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import Hint from '$lib/components/hint.svelte';
+	import SeverityMark from '../severity-mark.svelte';
 	import {
 		CHECK_CELL,
 		CHECK_STATE_LABELS,
@@ -10,7 +11,7 @@
 		FINDING_OBSERVATION_LABELS,
 		Observation
 	} from '$lib/config/timeline';
-	import { SEVERITY_CHIP, SEVERITY_FILL, severityLabel } from '$lib/config/vulnerabilities';
+	import { SEVERITY_FILL } from '$lib/config/vulnerabilities';
 	import type { CheckCell, CheckRow, TimelineScan } from '$lib/types/timeline';
 	import { formatDateTime, formatMonthDay } from '$lib/utilities/dates';
 	import { plural } from '$lib/utilities/strings';
@@ -37,7 +38,6 @@
 	let last = $derived(n - 1);
 	let width = $derived(stripWidth(n, MATRIX_CELL_PX));
 	let fill = $derived(SEVERITY_FILL[row.severity] ?? SEVERITY_FILL.unknown);
-	let chip = $derived(SEVERITY_CHIP[row.severity] ?? SEVERITY_CHIP.unknown);
 	let hovered = $state(-1);
 	let open = $state(false);
 	let anchor = $state<HTMLElement | null>(null);
@@ -139,25 +139,20 @@
 	>
 		<button
 			type="button"
-			class="block max-w-full truncate text-left text-sm font-semibold outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/70"
+			class="hit-24 block max-w-full text-left text-sm font-semibold wrap-anywhere outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/70"
 			onclick={() => onOpen(row.template_id)}
 		>
 			{row.template_name}
 		</button>
-		<div class="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-			<code class="truncate font-mono text-2xs">{row.template_id}</code>
-			<span class="shrink-0 rounded px-1 text-2xs font-semibold {chip.chip}">
-				{severityLabel(row.severity)}
-			</span>
+		<div
+			class="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground"
+		>
+			<code class="min-w-0 font-mono text-2xs wrap-anywhere">{row.template_id}</code>
+			<SeverityMark severity={row.severity} class="shrink-0" />
 			{#if row.is_kev}
 				<Hint text="Listed in CISA KEV">
 					{#snippet child(props)}
-						<span
-							{...props}
-							class="inline-flex shrink-0 items-center gap-0.5 rounded bg-destructive/10 px-1 text-2xs font-semibold text-destructive"
-						>
-							<Flame class="size-2.5" /> KEV
-						</span>
+						<span {...props} class="flex h-5 shrink-0 items-center"><KevBadge /></span>
 					{/snippet}
 				</Hint>
 			{/if}

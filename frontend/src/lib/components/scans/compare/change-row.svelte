@@ -14,7 +14,7 @@
 </script>
 
 <script lang="ts">
-	import Flame from '@lucide/svelte/icons/flame';
+	import KevBadge from '$lib/components/kev-badge.svelte';
 	import { cn } from '$lib/utils';
 	import { Badge } from '$lib/components/ui/badge';
 	import SeverityMark from '$lib/components/scans/results/vulnerabilities/severity-mark.svelte';
@@ -56,9 +56,7 @@
 			{/if}
 			<span class="min-w-0 text-sm {titleClass(row.dimension)}">{row.title}</span>
 			{#if row.is_kev}
-				<Badge variant="destructive" class="px-1.5 py-0 text-2xs">
-					<Flame class="size-2.5" /> KEV
-				</Badge>
+				<KevBadge />
 			{/if}
 			{#if row.sensitive}
 				<Badge variant="warning" class="px-1.5 py-0 text-2xs">{SENSITIVE_LABEL}</Badge>

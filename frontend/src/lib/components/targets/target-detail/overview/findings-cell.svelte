@@ -1,10 +1,11 @@
 <script lang="ts">
+	import NewBadge from '$lib/components/new-badge.svelte';
+	import KevBadge from '$lib/components/kev-badge.svelte';
 	import { formatCount } from '$lib/utilities/numbers';
 	import StatTile from '$lib/components/stat.svelte';
 	import { goto } from '$app/navigation';
 	import Cell from '$lib/components/cell.svelte';
 	import Hint from '$lib/components/hint.svelte';
-	import { Badge } from '$lib/components/ui/badge';
 	import SeverityBar from '$lib/components/scans/results/vulnerabilities/severity-bar.svelte';
 	import { ROUTES } from '$lib/config/routes';
 	import { epssLabel } from '$lib/config/threat-intel';
@@ -133,9 +134,9 @@
 										{/snippet}
 									</Hint>
 									{#if f.is_kev}
-										<Badge variant="destructive" class="px-1.5 py-0 text-2xs">KEV</Badge>
+										<KevBadge />
 									{:else if f.is_new}
-										<Badge variant="info" class="px-1.5 py-0 text-2xs">New</Badge>
+										<NewBadge />
 									{/if}
 								</span>
 								<span

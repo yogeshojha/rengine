@@ -2,7 +2,7 @@
 	import CheckCheck from '@lucide/svelte/icons/check-check';
 	import { Badge } from '$lib/components/ui/badge';
 	import Hint from '$lib/components/hint.svelte';
-	import { CROSS_CHECKED_TOKEN } from '$lib/config/evidence';
+	import { CROSS_CHECKED_TOKEN, EVIDENCE_LABELS, Evidence } from '$lib/config/evidence';
 	import { CORROBORATION_BASIS_LABELS } from '$lib/config/vulnerabilities';
 	import type { Corroboration } from '$lib/utilities/vulns';
 
@@ -38,20 +38,22 @@
 				<button
 					{...props}
 					type="button"
-					class="flex h-5 shrink-0 items-center"
+					class="hit-24 flex h-5 shrink-0 items-center"
 					onclick={(e) => {
 						e.stopPropagation();
 						onFilter(CROSS_CHECKED_TOKEN);
 					}}
 				>
 					<Badge variant="secondary" class="gap-1 px-1 text-2xs font-normal">
-						<CheckCheck class="size-2.5" /> cross-checked
+						<CheckCheck class="size-2.5" />
+						{EVIDENCE_LABELS[Evidence.CROSS_CHECKED]}
 					</Badge>
 				</button>
 			{:else}
 				<span {...props} class="flex h-4 shrink-0 items-center">
 					<Badge variant="secondary" class="gap-1 px-1 text-2xs font-normal">
-						<CheckCheck class="size-2.5" /> cross-checked
+						<CheckCheck class="size-2.5" />
+						{EVIDENCE_LABELS[Evidence.CROSS_CHECKED]}
 					</Badge>
 				</span>
 			{/if}

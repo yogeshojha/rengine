@@ -1,4 +1,5 @@
 <script lang="ts">
+	import NewBadge from '$lib/components/new-badge.svelte';
 	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -179,7 +180,7 @@
 						{ENDPOINT_CLASS_LABELS[endpoint.endpoint_class] ?? endpoint.endpoint_class}
 					</Badge>
 					{#if endpoint.is_new}
-						<Badge variant="info" class="text-2xs">New</Badge>
+						<NewBadge size="sm" />
 					{/if}
 				</SheetTop>
 				<div class="flex min-w-0 items-start gap-1">
