@@ -168,20 +168,17 @@
 	const sortLabel = $derived(sort?.label ?? '');
 </script>
 
-<div class="border-b px-3 py-2">
-	<InputGroup.Root class="h-8">
-		<InputGroup.Addon><SearchIcon /></InputGroup.Addon>
-		<InputGroup.Input
-			value={draft}
-			oninput={(e) => onSearch(e.currentTarget.value)}
-			placeholder="Search programs"
-			aria-label="Search programs"
-		/>
-	</InputGroup.Root>
-</div>
-
 <FilterToolbar {facets} {signals} onClear={clearAll}>
 	{#snippet tools()}
+		<InputGroup.Root class="h-8 w-40 sm:w-72">
+			<InputGroup.Addon><SearchIcon /></InputGroup.Addon>
+			<InputGroup.Input
+				value={draft}
+				oninput={(e) => onSearch(e.currentTarget.value)}
+				placeholder="Search programs"
+				aria-label="Search programs"
+			/>
+		</InputGroup.Root>
 		<Select.Root
 			type="single"
 			value={sort?.value ?? DEFAULT_PROGRAM_SORT}

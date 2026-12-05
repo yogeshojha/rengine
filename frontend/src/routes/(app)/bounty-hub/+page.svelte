@@ -26,6 +26,14 @@
 	import ConnectAlert from '$lib/components/bounty-hub/connect-alert.svelte';
 	import UpdatesFeed from '$lib/components/bounty-hub/updates-feed.svelte';
 	import ProgramRow from '$lib/components/bounty-hub/program-row.svelte';
+	import {
+		PROGRAM_COLUMNS,
+		PROGRAM_LEAD_COLUMNS,
+		PROGRAM_SORT_DIR
+	} from '$lib/components/bounty-hub/columns';
+	import ListHeader from '$lib/components/scans/results/table/list-header.svelte';
+	import { fitColumns, trackWidth } from '$lib/components/scans/results/table/columns';
+	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import ProgramSheet from '$lib/components/bounty-hub/program-sheet.svelte';
 	import WatchingTab from '$lib/components/bounty-hub/watching-tab.svelte';
 	import WatchSheet from '$lib/components/bounty-hub/watch-sheet.svelte';
@@ -124,6 +132,16 @@
 	let total = $state(0);
 	let pageIndex = $state(arrival.pageIndex);
 	let pageSize = $state(arrival.pageSize);
+	let tableWidth = $state(0);
+	const dated = $derived(programs.some((p) => p.started_accepting_at));
+	const columns = $derived(
+		fitColumns(
+			dated ? PROGRAM_COLUMNS : PROGRAM_COLUMNS.filter((c) => c.key !== 'since'),
+			tableWidth,
+			PROGRAM_LEAD_COLUMNS,
+			false
+		)
+	);
 	let loading = $state(true);
 	let programsSeq = 0;
 	let syncing = $state(false);
@@ -549,7 +567,7 @@
 			{:else if tab === 'updates'}
 				<UpdatesFeed onOpenProgram={openProgram} />
 			{:else}
-				<Card.Root class="gap-0 overflow-hidden py-0">
+				<Card.Root class="gap-0 overflow-hidden py-0" {@attach trackWidth((w) => (tableWidth = w))}>
 					<FilterBar
 						{filters}
 						platforms={status?.platforms ?? []}
@@ -601,9 +619,25 @@
 					{:else if programs.length === 0}
 						<EmptyState bare icon={TargetIcon} title="No programs match these filters" />
 					{:else}
-						{#each programs as program (program.id)}
-							<ProgramRow {program} onOpen={open} />
-						{/each}
+						<ScrollArea orientation="horizontal">
+							<div role="table" aria-label="Programs">
+								<ListHeader
+									lead={PROGRAM_LEAD_COLUMNS}
+									{columns}
+									sortKey={filters.sort ?? DEFAULT_PROGRAM_SORT}
+									sortDir={PROGRAM_SORT_DIR[filters.sort ?? DEFAULT_PROGRAM_SORT] ?? -1}
+									onSort={(key) => onFilters({ ...filters, sort: key })}
+								/>
+								{#each programs as program (program.id)}
+									<ProgramRow
+										{program}
+										{columns}
+										active={sheetOpen && selected?.id === program.id}
+										onOpen={open}
+									/>
+								{/each}
+							</div>
+						</ScrollArea>
 					{/if}
 
 					{#if total > pageSize}

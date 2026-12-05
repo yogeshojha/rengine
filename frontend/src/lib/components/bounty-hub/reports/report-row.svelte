@@ -92,7 +92,7 @@
 >
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<div
-		class="flex cursor-pointer items-center gap-3 px-4 {rowPadding(
+		class="flex cursor-pointer items-start gap-3 px-4 {rowPadding(
 			compact ? 'compact' : 'cozy'
 		)} hover:bg-muted/30"
 		role="row"
@@ -101,56 +101,35 @@
 	>
 		<div role="cell" class={RCOL.report}>
 			<div class="flex min-w-0 items-center gap-1.5">
-				<Hint text={report.title}>
-					{#snippet child(props)}
-						<span {...props} class="truncate text-sm font-medium">{report.title}</span>
-					{/snippet}
-				</Hint>
+				<span class="text-sm leading-5 font-medium wrap-anywhere">{report.title}</span>
 			</div>
 			<div
 				class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-2xs text-muted-foreground"
 			>
 				<span class="font-mono">#{report.external_id}</span>
 				{#if report.weakness}
-					<Hint text={report.weakness}>
-						{#snippet child(props)}
-							<span {...props} class="truncate">{report.weakness}</span>
-						{/snippet}
-					</Hint>
+					<span class="wrap-anywhere">{report.weakness}</span>
 				{/if}
 				{#if report.asset_identifier}
-					<Hint text={report.asset_identifier}>
-						{#snippet child(props)}
-							<span {...props} class="truncate font-mono">{report.asset_identifier}</span>
-						{/snippet}
-					</Hint>
+					<span class="font-mono wrap-anywhere">{report.asset_identifier}</span>
 				{/if}
-				<Hint text={programName}>
-					{#snippet child(props)}
-						<span {...props} class="truncate md:hidden">{programName}</span>
-					{/snippet}
-				</Hint>
+				<span class="wrap-anywhere md:hidden">{programName}</span>
 			</div>
 		</div>
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<div role="cell" class={RCOL.program} onclick={(e) => e.stopPropagation()}>
 			{#if programHref}
-				<Hint text={programName}>
-					{#snippet child(props)}
-						<a
-							{...props}
-							href={programHref}
-							target={report.program_in_hub ? undefined : '_blank'}
-							rel={report.program_in_hub ? undefined : 'noopener noreferrer'}
-							class="block truncate text-sm hover:text-primary"
-						>
-							{programName}
-						</a>
-					{/snippet}
-				</Hint>
+				<a
+					href={programHref}
+					target={report.program_in_hub ? undefined : '_blank'}
+					rel={report.program_in_hub ? undefined : 'noopener noreferrer'}
+					class="block text-sm wrap-anywhere hover:text-primary"
+				>
+					{programName}
+				</a>
 				<button
 					type="button"
-					class="flex max-w-full items-center gap-1 truncate font-mono text-2xs text-muted-foreground hover:text-foreground"
+					class="flex max-w-full items-center gap-1 text-left font-mono text-2xs wrap-anywhere text-muted-foreground hover:text-foreground"
 					aria-label="Filter to {programName}"
 					onclick={() => onProgram(report.program_handle!)}
 				>
@@ -159,10 +138,10 @@
 				</button>
 			{/if}
 		</div>
-		<div role="cell" class={RCOL.severity}>
+		<div role="cell" class="{RCOL.severity} flex h-5 items-center">
 			{#if sev}
 				<span
-					class="inline-flex h-6 items-center gap-1 rounded-md px-1.5 font-mono text-2xs font-semibold {SEVERITY_CHIP[
+					class="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-2xs font-semibold tabular-nums {SEVERITY_CHIP[
 						sev
 					].chip}"
 				>
@@ -189,14 +168,14 @@
 				</div>
 			{/if}
 		</div>
-		<div role="cell" class="{RCOL.bounty} font-mono text-sm tabular-nums">
+		<div role="cell" class="{RCOL.bounty} text-sm tabular-nums">
 			{#if report.awarded.length}
 				<span class="font-semibold">{formatMonies(report.awarded)}</span>
 			{:else}
 				<span class="text-muted-foreground">·</span>
 			{/if}
 		</div>
-		<div role="cell" class="{RCOL.submitted} text-xs text-muted-foreground tabular-nums">
+		<div role="cell" class="{RCOL.submitted} text-xs leading-5 text-muted-foreground tabular-nums">
 			{#if report.submitted_at}
 				<Hint text={formatShortDate(report.submitted_at)}>
 					{#snippet child(props)}
@@ -208,7 +187,7 @@
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<div
 			role="cell"
-			class="{RCOL.actions} items-center gap-0.5"
+			class="{RCOL.actions} -my-1 items-center gap-0.5"
 			onclick={(e) => e.stopPropagation()}
 		>
 			<Button
@@ -273,12 +252,8 @@
 									<span class="size-[7px] rounded-full" style="background: {s.tone}"></span>
 								</span>
 								<span class="flex min-w-0 flex-1 items-baseline justify-between gap-3 text-sm">
-									<Hint text={s.label}>
-										{#snippet child(props)}
-											<span {...props} class="truncate">{s.label}</span>
-										{/snippet}
-									</Hint>
-									<span class="shrink-0 font-mono text-2xs text-muted-foreground">
+									<span class="min-w-0 wrap-anywhere">{s.label}</span>
+									<span class="shrink-0 text-2xs text-muted-foreground tabular-nums">
 										{formatShortDate(s.at!)}
 									</span>
 								</span>
@@ -297,18 +272,13 @@
 					{#if report.program_handle}
 						<div class="flex min-w-0 flex-col">
 							{#if programHref}
-								<Hint text={programName}>
-									{#snippet child(props)}
-										<a
-											{...props}
-											href={programHref}
-											target={report.program_in_hub ? undefined : '_blank'}
-											rel={report.program_in_hub ? undefined : 'noopener noreferrer'}
-											class="hit-line truncate text-sm font-medium hover:text-primary"
-											>{programName}</a
-										>
-									{/snippet}
-								</Hint>
+								<a
+									href={programHref}
+									target={report.program_in_hub ? undefined : '_blank'}
+									rel={report.program_in_hub ? undefined : 'noopener noreferrer'}
+									class="w-fit text-sm font-medium wrap-anywhere hover:text-primary"
+									>{programName}</a
+								>
 							{/if}
 							<span class="font-mono text-2xs text-muted-foreground">@{report.program_handle}</span>
 						</div>
@@ -317,7 +287,7 @@
 								{#each [{ k: 'Reports', v: String(program.reports) }, { k: 'Resolved', v: String(program.resolved) }, { k: 'Earned', v: program.earned.length ? formatMonies(program.earned) : '0' }] as cell (cell.k)}
 									<div class="rounded-md bg-muted/30 px-1 py-1.5">
 										<dt class="text-2xs text-muted-foreground">{cell.k}</dt>
-										<dd class="font-mono text-sm font-semibold tabular-nums">{cell.v}</dd>
+										<dd class="text-sm font-semibold tabular-nums">{cell.v}</dd>
 									</div>
 								{/each}
 							</dl>
@@ -348,32 +318,22 @@
 						{#if report.weakness}
 							<dt class="text-muted-foreground">Weakness</dt>
 							<dd class="min-w-0">
-								<Hint text={report.weakness}>
-									{#snippet child(props)}
-										<button
-											{...props}
-											type="button"
-											class="truncate text-left hover:text-primary"
-											onclick={() => onSearch(report.weakness!)}>{report.weakness}</button
-										>
-									{/snippet}
-								</Hint>
+								<button
+									type="button"
+									class="text-left wrap-anywhere hover:text-primary"
+									onclick={() => onSearch(report.weakness!)}>{report.weakness}</button
+								>
 							</dd>
 						{/if}
 						{#if report.asset_identifier}
 							<dt class="text-muted-foreground">Asset</dt>
 							<dd class="flex min-w-0 items-center gap-1">
-								<Hint text={report.asset_identifier}>
-									{#snippet child(props)}
-										<button
-											{...props}
-											type="button"
-											class="truncate text-left font-mono text-xs hover:text-primary"
-											onclick={() => onSearch(report.asset_identifier!)}
-											>{report.asset_identifier}</button
-										>
-									{/snippet}
-								</Hint>
+								<button
+									type="button"
+									class="text-left font-mono text-xs wrap-anywhere hover:text-primary"
+									onclick={() => onSearch(report.asset_identifier!)}
+									>{report.asset_identifier}</button
+								>
 								<CopyButton value={report.asset_identifier} class="shrink-0" />
 							</dd>
 						{/if}

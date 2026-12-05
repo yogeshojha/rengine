@@ -1,13 +1,27 @@
 <script lang="ts">
 	import BookmarkCheckIcon from '@lucide/svelte/icons/bookmark-check';
-	import CheckIcon from '@lucide/svelte/icons/check';
-	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
+	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 	import RadarIcon from '@lucide/svelte/icons/radar';
 	import { Badge } from '$lib/components/ui/badge';
+	import { Button } from '$lib/components/ui/button';
 	import Hint from '$lib/components/hint.svelte';
+	import {
+		ACTIONS_BODY,
+		ACTIONS_PIN,
+		REVEAL,
+		columnCell,
+		pinTone,
+		rowTone,
+		type TableColumn
+	} from '$lib/components/scans/results/table/columns';
 	import ProgramAvatar from './program-avatar.svelte';
+	import { PROGRAM_LEAD_COLUMNS } from './columns';
 	import { SUBMISSION_STATE_LABELS, formatPayout } from '$lib/config/bounty-programs';
+	import { stopProp } from '$lib/utilities';
 	import { formatShortDate } from '$lib/utilities/dates';
+	import { externalHref } from '$lib/utilities/links';
+	import { formatCount } from '$lib/utilities/numbers';
+	import { plural } from '$lib/utilities/strings';
 	import {
 		ProgramState,
 		ScopeAccess,
@@ -17,10 +31,14 @@
 
 	interface Props {
 		program: BountyProgram;
+		columns: TableColumn[];
+		active?: boolean;
 		onOpen: (program: BountyProgram) => void;
 	}
 
-	let { program, onOpen }: Props = $props();
+	let { program, columns, active = false, onOpen }: Props = $props();
+
+	const TAG = 'h-4 gap-1 px-1.5 text-2xs';
 
 	const isPrivate = $derived(program.program_state === ProgramState.Private);
 	const isOpen = $derived(program.submission_state === SubmissionState.Open);
@@ -28,93 +46,159 @@
 	const payout = $derived(
 		formatPayout(program.min_payout, program.max_payout, program.payout_currency)
 	);
-	const scopeKnown = $derived(program.scopes_synced_at !== null);
-	const scopeDenied = $derived(program.scope_access === ScopeAccess.Denied);
+	const reward = $derived(payout ?? (program.offers_bounties ? 'Bounty' : 'VDP'));
 	const scopeTotal = $derived(program.in_scope_count + program.out_of_scope_count);
+	const scopeGap = $derived(
+		program.scope_access === ScopeAccess.Denied
+			? 'Not shared'
+			: program.scopes_synced_at === null
+				? 'Not fetched'
+				: scopeTotal === 0
+					? 'None'
+					: null
+	);
+	const tagged = $derived(
+		program.watched ||
+			program.imported_count > 0 ||
+			isPrivate ||
+			program.joined ||
+			(stateKnown && !isOpen)
+	);
+	const href = $derived(externalHref(program.url));
 </script>
 
-<button
-	type="button"
-	onclick={() => onOpen(program)}
-	class="group flex w-full items-center gap-3 border-b px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-muted/40"
->
-	<ProgramAvatar name={program.name} picture={program.profile_picture} />
+{#snippet count(n: number)}
+	<span class="text-xs leading-5 tabular-nums {n ? '' : 'text-muted-foreground'}">
+		{formatCount(n)}
+	</span>
+{/snippet}
 
-	<span class="flex min-w-0 flex-1 flex-col gap-1">
-		<span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-			<span class="truncate text-sm font-medium">{program.name}</span>
-			<span class="truncate font-mono text-xs text-muted-foreground">@{program.handle}</span>
-			{#if program.bookmarked && program.follow_label}
-				<Hint text={program.follow_label}>
+<div
+	class="group flex items-start gap-3 border-b px-4 py-3 text-sm transition-colors last:border-b-0 {rowTone(
+		active,
+		false
+	)}"
+	role="row"
+	tabindex="0"
+	onclick={() => onOpen(program)}
+	onkeydown={(e) => {
+		if (e.target !== e.currentTarget) return;
+		if (e.key === 'Enter' || e.key === ' ') {
+			e.preventDefault();
+			onOpen(program);
+		}
+	}}
+>
+	<div role="cell" class="flex min-w-0 flex-1 items-start gap-3 {PROGRAM_LEAD_COLUMNS[0].width}">
+		<ProgramAvatar name={program.name} picture={program.profile_picture} />
+		<div class="min-w-0 flex-1">
+			<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-5">
+				<span class="text-sm font-medium wrap-anywhere">{program.name}</span>
+				<span class="font-mono text-xs wrap-anywhere text-muted-foreground">@{program.handle}</span>
+				{#if program.bookmarked && program.follow_label}
+					<Hint text={program.follow_label}>
+						{#snippet child(props)}
+							<span {...props} class="flex h-5 items-center">
+								<BookmarkCheckIcon
+									class="size-3.5 text-warning"
+									aria-label={program.follow_label}
+								/>
+							</span>
+						{/snippet}
+					</Hint>
+				{/if}
+			</div>
+			{#if tagged}
+				<div class="mt-1 flex flex-wrap items-center gap-1.5">
+					{#if program.watched}
+						<Badge variant="info" class={TAG}>
+							<RadarIcon class="size-2.5" />
+							Watching
+						</Badge>
+					{/if}
+					{#if program.imported_count > 0}
+						<Badge variant="success" class={TAG}>
+							{plural(program.imported_count, 'target')}
+						</Badge>
+					{/if}
+					{#if isPrivate}
+						<Badge variant="info" class={TAG}>{program.raw_state_label}</Badge>
+					{:else if program.joined}
+						<Badge variant="outline" class={TAG}>Joined</Badge>
+					{/if}
+					{#if stateKnown && !isOpen}
+						<Badge variant="outline" class={TAG}>
+							{SUBMISSION_STATE_LABELS[program.submission_state]}
+						</Badge>
+					{/if}
+				</div>
+			{/if}
+			<div class="mt-1 text-xs wrap-anywhere text-muted-foreground sm:hidden">
+				{program.platform_label} · {scopeGap
+					? `Scope ${scopeGap.toLowerCase()}`
+					: `${formatCount(program.in_scope_count)} in scope`} · {reward}
+			</div>
+		</div>
+	</div>
+
+	{#each columns as column (column.key)}
+		<div role="cell" class="{columnCell(column)} min-w-0">
+			{#if column.key === 'platform'}
+				<div class="min-w-0">
+					<div class="text-xs leading-5">{program.platform_label}</div>
+					{#if program.source_labels.length}
+						<div class="text-2xs text-muted-foreground">{program.source_labels.join(', ')}</div>
+					{/if}
+				</div>
+			{:else if column.key === 'in'}
+				{#if scopeGap}
+					<span class="text-xs leading-5 whitespace-nowrap text-muted-foreground">{scopeGap}</span>
+				{:else}
+					{@render count(program.in_scope_count)}
+				{/if}
+			{:else if column.key === 'out'}
+				{#if !scopeGap}{@render count(program.out_of_scope_count)}{/if}
+			{:else if column.key === 'scannable'}
+				{#if !scopeGap}{@render count(program.importable_count)}{/if}
+			{:else if column.key === 'reward'}
+				<span class="text-xs leading-5 tabular-nums {payout ? '' : 'text-muted-foreground'}">
+					{reward}
+				</span>
+			{:else if column.key === 'harbor'}
+				{#if program.safe_harbor}
+					<span class="text-xs leading-5 capitalize">{program.safe_harbor}</span>
+				{/if}
+			{:else if column.key === 'since'}
+				{#if program.started_accepting_at}
+					<span class="text-xs leading-5 whitespace-nowrap text-muted-foreground">
+						{formatShortDate(program.started_accepting_at)}
+					</span>
+				{/if}
+			{/if}
+		</div>
+	{/each}
+
+	<div role="cell" class="{ACTIONS_PIN} {pinTone(active, false)}">
+		<div class={ACTIONS_BODY}>
+			{#if href}
+				<Hint text="Open on {program.platform_label}">
 					{#snippet child(props)}
-						<span {...props} class="flex h-4 items-center">
-							<BookmarkCheckIcon class="size-3.5 text-warning" />
-						</span>
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon"
+							class="size-7 transition-opacity {REVEAL}"
+							aria-label="Open {program.name} on {program.platform_label}"
+							{href}
+							target="_blank"
+							rel="noopener noreferrer"
+							onclick={stopProp}
+						>
+							<ExternalLinkIcon class="size-4" />
+						</Button>
 					{/snippet}
 				</Hint>
 			{/if}
-		</span>
-
-		<span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-			{#if scopeDenied}
-				<span class="text-muted-foreground">Scope not shared</span>
-			{:else if !scopeKnown}
-				<span class="text-muted-foreground">Scope not fetched</span>
-			{:else if scopeTotal === 0}
-				<span class="text-muted-foreground">No structured scope</span>
-			{:else}
-				<span class="tabular-nums">
-					{program.in_scope_count} in scope
-				</span>
-				{#if program.out_of_scope_count > 0}
-					<span class="tabular-nums">{program.out_of_scope_count} out of scope</span>
-				{/if}
-				<span class="tabular-nums">
-					{program.importable_count} scannable
-				</span>
-			{/if}
-			<span class="text-muted-foreground">{program.platform_label}</span>
-			{#each program.source_labels as label (label)}
-				<span class="text-muted-foreground">{label}</span>
-			{/each}
-			{#if program.started_accepting_at}
-				<span>Since {formatShortDate(program.started_accepting_at)}</span>
-			{/if}
-			{#if program.safe_harbor}
-				<span class="capitalize">{program.safe_harbor} safe harbor</span>
-			{/if}
-		</span>
-	</span>
-
-	<span class="flex max-w-[45%] shrink-0 flex-wrap items-center justify-end gap-1.5 sm:max-w-none">
-		{#if program.watched}
-			<Badge variant="info" class="gap-1">
-				<RadarIcon class="size-3" />
-				Watching
-			</Badge>
-		{/if}
-		{#if program.imported_count > 0}
-			<Badge variant="success" class="gap-1">
-				<CheckIcon class="size-3" />
-				{program.imported_count}
-			</Badge>
-		{/if}
-		{#if isPrivate}
-			<Badge variant="info">{program.raw_state_label}</Badge>
-		{:else if program.joined}
-			<Badge variant="outline" class="text-muted-foreground">Joined</Badge>
-		{/if}
-		{#if payout}
-			<Badge variant="outline" class="tabular-nums">{payout}</Badge>
-		{/if}
-		<Badge variant={program.offers_bounties ? 'outline' : 'secondary'}>
-			{program.offers_bounties ? 'Bounty' : 'VDP'}
-		</Badge>
-		{#if stateKnown && !isOpen}
-			<Badge variant="outline" class="text-muted-foreground">
-				{SUBMISSION_STATE_LABELS[program.submission_state]}
-			</Badge>
-		{/if}
-		<ChevronRightIcon class="size-4 text-muted-foreground group-hover:text-foreground" />
-	</span>
-</button>
+		</div>
+	</div>
+</div>

@@ -130,21 +130,17 @@
 							href={href(p)}
 							target={p.in_hub ? undefined : '_blank'}
 							rel={p.in_hub ? undefined : 'noopener noreferrer'}
-							class="hit-line block truncate text-sm font-medium hover:text-primary">{p.name}</a
+							class="block w-fit text-sm font-medium wrap-anywhere hover:text-primary">{p.name}</a
 						>
 						<div class="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
-							<Hint text={`@${p.handle}`}>
-								{#snippet child(props)}
-									<span {...props} class="min-w-0 truncate font-mono">@{p.handle}</span>
-								{/snippet}
-							</Hint>
+							<span class="min-w-0 font-mono wrap-anywhere">@{p.handle}</span>
 							{#if !p.in_hub}<span class="shrink-0 whitespace-nowrap">Not in Bounty Hub</span>{/if}
 						</div>
 					</div>
 					<div role="cell" class="{PCOL.outcome} flex flex-col gap-1">
 						<div class="flex items-baseline justify-between gap-2 text-xs">
-							<span class="font-mono font-semibold tabular-nums">{p.reports}</span>
-							<span class="flex gap-2 font-mono text-2xs text-muted-foreground tabular-nums">
+							<span class="font-semibold tabular-nums">{p.reports}</span>
+							<span class="flex gap-2 text-2xs text-muted-foreground tabular-nums">
 								{#each REPORT_STAGE_ORDER as stage (stage)}
 									{#if p[stage]}
 										<Hint text="{p[stage]} {bountyVocabulary.stageLabel(stage).toLowerCase()}">
@@ -177,7 +173,7 @@
 									{#snippet child(props)}
 										<span
 											{...props}
-											class="inline-flex h-6 items-center gap-1 rounded-md px-1.5 font-mono text-2xs font-semibold {SEVERITY_CHIP[
+											class="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-2xs font-semibold tabular-nums {SEVERITY_CHIP[
 												c.sev
 											].chip}"
 										>
@@ -188,11 +184,11 @@
 							{/if}
 						{/each}
 					</div>
-					<div role="cell" class="{PCOL.paid} font-mono text-sm tabular-nums">
+					<div role="cell" class="{PCOL.paid} text-sm tabular-nums">
 						{#if p.paid_reports}{p.paid_reports}{:else}<span class="text-muted-foreground">·</span
 							>{/if}
 					</div>
-					<div role="cell" class="{PCOL.earned} font-mono text-sm font-semibold tabular-nums">
+					<div role="cell" class="{PCOL.earned} text-sm font-semibold tabular-nums">
 						{#if p.earned.length}{formatMonies(p.earned)}{:else}<span
 								class="font-normal text-muted-foreground">·</span
 							>{/if}

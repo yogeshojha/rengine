@@ -30,7 +30,6 @@
 	import * as InputGroup from '$lib/components/ui/input-group';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import { Button } from '$lib/components/ui/button';
-	import { Badge } from '$lib/components/ui/badge';
 	import { Kbd } from '$lib/components/ui/kbd';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
@@ -40,6 +39,12 @@
 	import Hint from '$lib/components/hint.svelte';
 	import TableSkeleton from '$lib/components/skeleton/table-skeleton.svelte';
 	import ResultsPagination from '$lib/components/scans/results/table/results-pagination.svelte';
+	import FilterToolbar from '$lib/components/scans/results/table/filter-toolbar.svelte';
+	import type {
+		ExtraChip,
+		FacetSpec,
+		SignalSpec
+	} from '$lib/components/scans/results/table/filter-toolbar';
 	import MonthChart from '$lib/components/bounty-hub/reports/month-chart.svelte';
 	import ReportRow from '$lib/components/bounty-hub/reports/report-row.svelte';
 	import ProgramsTable from '$lib/components/bounty-hub/reports/programs-table.svelte';
@@ -192,6 +197,74 @@
 	const savedOn = (v: (typeof REPORT_SAVED_VIEWS)[number]) =>
 		same(filters.states, v.states ?? []) && same(filters.severities, v.severities ?? []);
 
+	// totals hold only while nothing narrows the list
+	const unfiltered = $derived(!hasFilters && filters.tab === ALL_TAB);
+
+	const facets = $derived<FacetSpec[]>([
+		{
+			key: 'program',
+			label: 'Program',
+			options: programs.map((p) => ({
+				value: p.handle,
+				label: p.name,
+				count: unfiltered ? p.reports : undefined
+			})),
+			selected: filters.programs,
+			onChange: (next) => setList('program', next)
+		},
+		{
+			key: 'state',
+			label: 'State',
+			options: (summary?.states ?? []).map((st) => ({
+				value: st.state,
+				label: st.label,
+				count: unfiltered ? st.count : undefined
+			})),
+			selected: filters.states,
+			onChange: (next) => setList('state', next)
+		},
+		{
+			key: 'severity',
+			label: 'Severity',
+			options: (summary?.severities ?? []).map((sv) => ({
+				value: sv.severity,
+				label: severityLabel(sv.severity),
+				count: unfiltered ? sv.count : undefined
+			})),
+			selected: filters.severities,
+			onChange: (next) => setList('severity', next)
+		}
+	]);
+
+	const signals = $derived<SignalSpec[]>(
+		REPORT_SAVED_VIEWS.map((v) => ({
+			key: v.label,
+			label: v.label,
+			on: savedOn(v),
+			quiet: true,
+			onToggle: () => applyView(v)
+		}))
+	);
+
+	const extras = $derived<ExtraChip[]>([
+		...(filters.q ? [{ id: 'q', label: `“${filters.q}”`, onRemove: () => search('') }] : []),
+		...(filters.from
+			? [
+					{
+						id: 'submitted',
+						label: filters.to
+							? `Submitted ${formatShortDate(filters.from, true)} to ${formatShortDate(new Date(new Date(filters.to).getTime() - 1), true)}`
+							: `Submitted from ${formatShortDate(filters.from, true)}`,
+						onRemove: () =>
+							update((s) => {
+								s.delete('from');
+								s.delete('to');
+							})
+					}
+				]
+			: [])
+	]);
+
 	// ---------- loading ----------
 	async function loadAccount(p: string) {
 		accountFailed = null;
@@ -309,9 +382,6 @@
 
 	// ---------- derived ----------
 	let programMap = $derived(new Map(programs.map((p) => [p.handle, p])));
-	let programName = (h: string) => programMap.get(h)?.name ?? h;
-	let stateLabel = (s: string) =>
-		bountyVocabulary.vocabulary?.report_states.find((x) => x.key === s)?.label ?? s;
 	let severityLabel = (s: string) => SEVERITY_LABELS[REPORT_SEVERITY_KEY[s] ?? s] ?? s;
 	let payments = $derived((summary?.earned ?? []).reduce((n, m) => n + m.awards, 0));
 	let resolvedShare = $derived(
@@ -484,15 +554,13 @@
 					{#if summary?.reputation != null}
 						<span>
 							Reputation
-							<span class="font-mono font-medium text-foreground tabular-nums"
-								>{summary.reputation}</span
-							>
+							<span class="font-medium text-foreground tabular-nums">{summary.reputation}</span>
 						</span>
 					{/if}
 					{#if summary?.signal != null}
 						<span>
 							Signal
-							<span class="font-mono font-medium text-foreground tabular-nums"
+							<span class="font-medium text-foreground tabular-nums"
 								>{summary.signal.toFixed(2)}</span
 							>
 						</span>
@@ -500,7 +568,7 @@
 					{#if summary?.impact != null}
 						<span>
 							Impact
-							<span class="font-mono font-medium text-foreground tabular-nums"
+							<span class="font-medium text-foreground tabular-nums"
 								>{summary.impact.toFixed(2)}</span
 							>
 						</span>
@@ -645,235 +713,48 @@
 				</ToggleGroup.Root>
 			</div>
 
-			<!-- filters -->
-			<div class="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-				<InputGroup.Root class="h-8 w-auto min-w-[240px] flex-1">
-					<InputGroup.Addon>
-						<Search />
-					</InputGroup.Addon>
-					<InputGroup.Input
-						bind:ref={searchEl}
-						placeholder={view === ReportView.Reports
-							? 'Title, report ID, program, weakness or asset'
-							: 'Program name or handle'}
-						value={view === ReportView.Reports ? queryText : programQuery}
-						oninput={(e) => {
-							if (view === ReportView.Reports) queryText = e.currentTarget.value;
-							else programQuery = e.currentTarget.value;
-						}}
-						onkeydown={(e) => {
-							if (e.key === 'Enter' && view === ReportView.Reports) search(queryText);
-							if (e.key === 'Escape') e.currentTarget.blur();
-						}}
-						aria-label={view === ReportView.Reports ? 'Search reports' : 'Search programs'}
-					/>
-					<InputGroup.Addon align="inline-end">
-						{#if view === ReportView.Reports ? queryText : programQuery}
-							<InputGroup.Button
-								size="icon-xs"
-								aria-label="Clear search"
-								onclick={() => (view === ReportView.Reports ? search('') : (programQuery = ''))}
-							>
-								<X />
-							</InputGroup.Button>
-						{:else}
-							<Kbd class="hidden sm:inline-flex">/</Kbd>
-						{/if}
-					</InputGroup.Addon>
-				</InputGroup.Root>
-				{#if view === ReportView.Reports}
-					<DropdownMenu.Root>
-						<DropdownMenu.Trigger>
-							{#snippet child({ props })}
-								<Button
-									size="sm"
-									{...props}
-									variant="outline"
-									class={filters.programs.length ? 'border-primary/50 bg-primary/5' : ''}
-								>
-									Program
-									{#if filters.programs.length}
-										<Badge variant="secondary" class="h-5 px-1.5 text-xs"
-											>{filters.programs.length}</Badge
-										>
-									{/if}
-								</Button>
-							{/snippet}
-						</DropdownMenu.Trigger>
-						<DropdownMenu.Content align="end" class="max-h-none w-64 overflow-visible">
-							<ScrollArea class="[&_[data-slot=scroll-area-viewport]]:max-h-80">
-								{#each programs as p (p.handle)}
-									<DropdownMenu.CheckboxItem
-										checked={filters.programs.includes(p.handle)}
-										onCheckedChange={() => toggleIn('program', p.handle, filters.programs)}
-										closeOnSelect={false}
-									>
-										<span class="min-w-0 flex-1 wrap-anywhere">{p.name}</span>
-										<span class="font-mono text-2xs text-muted-foreground">{p.reports}</span>
-									</DropdownMenu.CheckboxItem>
-								{/each}
-							</ScrollArea>
-						</DropdownMenu.Content>
-					</DropdownMenu.Root>
-					<DropdownMenu.Root>
-						<DropdownMenu.Trigger>
-							{#snippet child({ props })}
-								<Button
-									size="sm"
-									{...props}
-									variant="outline"
-									class={filters.states.length ? 'border-primary/50 bg-primary/5' : ''}
-								>
-									State
-									{#if filters.states.length}
-										<Badge variant="secondary" class="h-5 px-1.5 text-xs"
-											>{filters.states.length}</Badge
-										>
-									{/if}
-								</Button>
-							{/snippet}
-						</DropdownMenu.Trigger>
-						<DropdownMenu.Content align="end" class="w-56">
-							{#each summary?.states ?? [] as s (s.state)}
-								<DropdownMenu.CheckboxItem
-									checked={filters.states.includes(s.state)}
-									onCheckedChange={() => toggleIn('state', s.state, filters.states)}
-									closeOnSelect={false}
-								>
-									<span class="flex-1">{s.label}</span>
-									<span class="font-mono text-2xs text-muted-foreground">{s.count}</span>
-								</DropdownMenu.CheckboxItem>
-							{/each}
-						</DropdownMenu.Content>
-					</DropdownMenu.Root>
-					<DropdownMenu.Root>
-						<DropdownMenu.Trigger>
-							{#snippet child({ props })}
-								<Button {...props} variant="outline" size="icon-sm" aria-label="Density">
-									<Rows3 class="size-4" />
-								</Button>
-							{/snippet}
-						</DropdownMenu.Trigger>
-						<DropdownMenu.Content align="end" class="w-44">
-							<DropdownMenu.RadioGroup
-								value={compact ? 'compact' : DEFAULT_DENSITY}
-								onValueChange={(v) => (compact = v === 'compact')}
-							>
-								<DropdownMenu.RadioItem value={DEFAULT_DENSITY}>Comfortable</DropdownMenu.RadioItem>
-								<DropdownMenu.RadioItem value="compact">Compact</DropdownMenu.RadioItem>
-							</DropdownMenu.RadioGroup>
-						</DropdownMenu.Content>
-					</DropdownMenu.Root>
-					<Hint text="Keyboard shortcuts">
-						{#snippet child(props)}
-							<Button
-								{...props}
-								variant="outline"
-								size="icon-sm"
-								class="hidden sm:inline-flex"
-								aria-label="Keyboard shortcuts"
-								onclick={() => (shortcutsOpen = true)}
-							>
-								<Keyboard class="size-4" />
-							</Button>
-						{/snippet}
-					</Hint>
-				{/if}
-			</div>
-
-			<!-- saved views and active filters -->
 			{#if view === ReportView.Reports}
-				<div class="flex flex-wrap items-center gap-1.5 border-b bg-muted/10 px-4 py-2">
-					<ToggleGroup.Root
-						type="single"
-						variant="outline"
-						size="sm"
-						spacing={1}
-						value={REPORT_SAVED_VIEWS.find((v) => savedOn(v))?.label ?? ''}
-						onValueChange={(next) => {
-							const v = REPORT_SAVED_VIEWS.find((x) => (x.label === next) !== savedOn(x));
-							if (v) applyView(v);
-						}}
-						aria-label="Saved views"
-						class="flex-wrap"
-					>
-						{#each REPORT_SAVED_VIEWS as v (v.label)}
-							<ToggleGroup.Item
-								value={v.label}
-								class="rounded-full font-normal data-[state=on]:border-primary/50 data-[state=on]:bg-primary/5"
-							>
-								{v.label}
-							</ToggleGroup.Item>
-						{/each}
-					</ToggleGroup.Root>
-					{#snippet chip(text: string, onRemove: () => void)}
-						<Badge
-							variant="outline"
-							class="max-w-full min-w-0 gap-1 overflow-visible bg-background pr-0.5 font-normal whitespace-normal"
-						>
-							<span class="min-w-0 wrap-anywhere">{text}</span>
-							<Button
-								variant="ghost"
-								size="icon-xs"
-								class="size-4 shrink-0 rounded-full text-muted-foreground hover:text-foreground"
-								aria-label="Remove {text}"
-								onclick={onRemove}
-							>
-								<X class="size-3" />
-							</Button>
-						</Badge>
+				<FilterToolbar {facets} {signals} {extras} onClear={clearFilters}>
+					{#snippet tools()}
+						{@render searchBox()}
+						<DropdownMenu.Root>
+							<DropdownMenu.Trigger>
+								{#snippet child({ props })}
+									<Button {...props} variant="outline" size="icon-sm" aria-label="Density">
+										<Rows3 class="size-4" />
+									</Button>
+								{/snippet}
+							</DropdownMenu.Trigger>
+							<DropdownMenu.Content align="end" class="w-44">
+								<DropdownMenu.RadioGroup
+									value={compact ? 'compact' : DEFAULT_DENSITY}
+									onValueChange={(v) => (compact = v === 'compact')}
+								>
+									<DropdownMenu.RadioItem value={DEFAULT_DENSITY}
+										>Comfortable</DropdownMenu.RadioItem
+									>
+									<DropdownMenu.RadioItem value="compact">Compact</DropdownMenu.RadioItem>
+								</DropdownMenu.RadioGroup>
+							</DropdownMenu.Content>
+						</DropdownMenu.Root>
+						<Hint text="Keyboard shortcuts">
+							{#snippet child(props)}
+								<Button
+									{...props}
+									variant="outline"
+									size="icon-sm"
+									class="hidden sm:inline-flex"
+									aria-label="Keyboard shortcuts"
+									onclick={() => (shortcutsOpen = true)}
+								>
+									<Keyboard class="size-4" />
+								</Button>
+							{/snippet}
+						</Hint>
 					{/snippet}
-					{#if hasFilters}<span class="mx-1 h-4 w-px bg-border"></span>{/if}
-					{#each filters.programs as h (h)}
-						{@render chip(programName(h), () =>
-							setList(
-								'program',
-								filters.programs.filter((x) => x !== h)
-							)
-						)}
-					{/each}
-					{#each filters.states as st (st)}
-						{@render chip(stateLabel(st), () =>
-							setList(
-								'state',
-								filters.states.filter((x) => x !== st)
-							)
-						)}
-					{/each}
-					{#each filters.severities as sv (sv)}
-						{@render chip(severityLabel(sv), () =>
-							setList(
-								'severity',
-								filters.severities.filter((x) => x !== sv)
-							)
-						)}
-					{/each}
-					{#if filters.q}
-						{@render chip(`“${filters.q}”`, () => search(''))}
-					{/if}
-					{#if filters.from}
-						{@render chip(
-							filters.to
-								? `Submitted ${formatShortDate(filters.from, true)} to ${formatShortDate(new Date(new Date(filters.to).getTime() - 1), true)}`
-								: `Submitted from ${formatShortDate(filters.from, true)}`,
-							() =>
-								update((s) => {
-									s.delete('from');
-									s.delete('to');
-								})
-						)}
-					{/if}
-					{#if hasFilters}
-						<Button
-							variant="ghost"
-							size="xs"
-							class="ml-auto text-muted-foreground"
-							onclick={clearFilters}
-						>
-							Clear all
-						</Button>
-					{/if}
-				</div>
+				</FilterToolbar>
+			{:else}
+				<div class="flex justify-end border-b px-3 py-2">{@render searchBox()}</div>
 			{/if}
 
 			{#if view === ReportView.Programs}
@@ -979,3 +860,40 @@
 		</dl>
 	</Dialog.Content>
 </Dialog.Root>
+
+{#snippet searchBox()}
+	<InputGroup.Root class="h-8 w-44 sm:w-80">
+		<InputGroup.Addon>
+			<Search />
+		</InputGroup.Addon>
+		<InputGroup.Input
+			bind:ref={searchEl}
+			placeholder={view === ReportView.Reports
+				? 'Title, ID, program, weakness or asset'
+				: 'Program name or handle'}
+			value={view === ReportView.Reports ? queryText : programQuery}
+			oninput={(e) => {
+				if (view === ReportView.Reports) queryText = e.currentTarget.value;
+				else programQuery = e.currentTarget.value;
+			}}
+			onkeydown={(e) => {
+				if (e.key === 'Enter' && view === ReportView.Reports) search(queryText);
+				if (e.key === 'Escape') e.currentTarget.blur();
+			}}
+			aria-label={view === ReportView.Reports ? 'Search reports' : 'Search programs'}
+		/>
+		<InputGroup.Addon align="inline-end">
+			{#if view === ReportView.Reports ? queryText : programQuery}
+				<InputGroup.Button
+					size="icon-xs"
+					aria-label="Clear search"
+					onclick={() => (view === ReportView.Reports ? search('') : (programQuery = ''))}
+				>
+					<X />
+				</InputGroup.Button>
+			{:else}
+				<Kbd class="hidden sm:inline-flex">/</Kbd>
+			{/if}
+		</InputGroup.Addon>
+	</InputGroup.Root>
+{/snippet}
