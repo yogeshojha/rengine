@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import FolderTree from '@lucide/svelte/icons/folder-tree';
 
 	import * as Dialog from '$lib/components/ui/dialog';
@@ -21,7 +22,7 @@
 
 	let summary = $state<EndpointSummary | null>(null);
 
-	const n = (value: number) => value.toLocaleString();
+	const n = (value: number) => formatCount(value);
 	let line = $derived.by(() => {
 		if (!summary || !summary.total) return 'Endpoint structure';
 		const parts = [plural(summary.total, 'endpoint'), `${n(summary.probed)} verified`];

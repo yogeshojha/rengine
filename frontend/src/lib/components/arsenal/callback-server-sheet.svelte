@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { toast } from 'svelte-sonner';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import CircleXIcon from '@lucide/svelte/icons/circle-x';
@@ -166,7 +167,7 @@
 			<Sheet.Title>{CALLBACK_SERVER}</Sheet.Title>
 			{#if settings}
 				<Sheet.Description class="tabular-nums">
-					{settings.checks.toLocaleString()} checks need a callback
+					{formatCount(settings.checks)} checks need a callback
 				</Sheet.Description>
 			{/if}
 		</Sheet.Header>
@@ -293,7 +294,7 @@
 
 					{#if settings.interactions > 0}
 						<section class="py-4 text-xs text-muted-foreground tabular-nums">
-							{settings.interactions.toLocaleString()}
+							{formatCount(settings.interactions)}
 							{settings.interactions === 1 ? 'finding' : 'findings'} with a callback
 							{#if settings.last_interaction_at}
 								· most recent {relativeTime(settings.last_interaction_at)}

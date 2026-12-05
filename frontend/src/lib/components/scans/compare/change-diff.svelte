@@ -59,17 +59,11 @@
 {#if loading}
 	<div class="px-6 py-5"><Skeleton class="h-72" /></div>
 {:else if error}
-	<EmptyState
-		icon={TriangleAlert}
-		title="Diff not loaded"
-		description={error}
-		class="m-4 sm:m-5"
-		compact
-	>
+	<EmptyState icon={TriangleAlert} title="Diff not loaded" description={error} bare compact>
 		<Button variant="outline" size="sm" onclick={() => (attempt += 1)}>Retry</Button>
 	</EmptyState>
 {:else if empty}
-	<EmptyState icon={CheckCheck} title="Nothing changed" class="m-4 sm:m-5" compact />
+	<EmptyState icon={CheckCheck} title="Nothing changed" bare compact />
 {:else}
 	<div class="px-6 py-5">
 		<CodeBlock

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { toast } from 'svelte-sonner';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -72,7 +73,7 @@
 			{#if stages.length}
 				· {stages.length} stages available
 			{/if}
-			· {readiness.checks_total.toLocaleString()} vulnerability checks indexed
+			· {formatCount(readiness.checks_total)} vulnerability checks indexed
 		</span>
 	</div>
 {:else}

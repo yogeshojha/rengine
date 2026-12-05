@@ -73,34 +73,36 @@
 </script>
 
 <ScrollArea orientation="horizontal">
-	<ListHeader {lead} {columns} {sortKey} {sortDir} {onSort} />
-	<div class="transition-opacity {loading && !pending ? 'opacity-60' : ''}">
-		{#if pending}
-			<TableSkeleton {lead} {columns} header={false} />
-		{:else if page}
-			{#each page.items as node, i (node.key)}
-				<div data-host-row-index={i}>
-					<HostRow
-						{node}
-						{columns}
-						{terms}
-						{pad}
-						{searching}
-						{connectors}
-						{catalog}
-						focused={cursor === i}
-						{onEnter}
-						{onEnterFolder}
-						{onCopy}
-						{onWordlist}
-						{onList}
-						{onVerify}
-						{onSend}
-						{onFilter}
-					/>
-				</div>
-			{/each}
-		{/if}
+	<div role="table" aria-label={WEB.nounPlural}>
+		<ListHeader {lead} {columns} {sortKey} {sortDir} {onSort} />
+		<div class="transition-opacity {loading && !pending ? 'opacity-60' : ''}">
+			{#if pending}
+				<TableSkeleton {lead} {columns} header={false} />
+			{:else if page}
+				{#each page.items as node, i (node.key)}
+					<div data-host-row-index={i}>
+						<HostRow
+							{node}
+							{columns}
+							{terms}
+							{pad}
+							{searching}
+							{connectors}
+							{catalog}
+							focused={cursor === i}
+							{onEnter}
+							{onEnterFolder}
+							{onCopy}
+							{onWordlist}
+							{onList}
+							{onVerify}
+							{onSend}
+							{onFilter}
+						/>
+					</div>
+				{/each}
+			{/if}
+		</div>
 	</div>
 </ScrollArea>
 

@@ -100,12 +100,7 @@
 {/snippet}
 
 {#if rows.length === 0}
-	<EmptyState
-		icon={SearchX}
-		title="No programs match"
-		compact
-		class="border-0 bg-transparent py-16"
-	/>
+	<EmptyState bare icon={SearchX} title="No programs match" />
 {:else}
 	<ScrollArea orientation="horizontal">
 		<div class="w-full min-w-[640px]" role="table" aria-label="Programs">
@@ -135,7 +130,7 @@
 							href={href(p)}
 							target={p.in_hub ? undefined : '_blank'}
 							rel={p.in_hub ? undefined : 'noopener noreferrer'}
-							class="block truncate text-sm font-medium hover:text-primary">{p.name}</a
+							class="hit-line block truncate text-sm font-medium hover:text-primary">{p.name}</a
 						>
 						<div class="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
 							<Hint text={`@${p.handle}`}>
@@ -194,13 +189,12 @@
 						{/each}
 					</div>
 					<div role="cell" class="{PCOL.paid} font-mono text-sm tabular-nums">
-						{#if p.paid_reports}{p.paid_reports}{:else}<span class="text-muted-foreground/50"
-								>·</span
+						{#if p.paid_reports}{p.paid_reports}{:else}<span class="text-muted-foreground">·</span
 							>{/if}
 					</div>
 					<div role="cell" class="{PCOL.earned} font-mono text-sm font-semibold tabular-nums">
 						{#if p.earned.length}{formatMonies(p.earned)}{:else}<span
-								class="font-normal text-muted-foreground/50">·</span
+								class="font-normal text-muted-foreground">·</span
 							>{/if}
 					</div>
 					<div role="cell" class="{PCOL.last} text-xs text-muted-foreground tabular-nums">

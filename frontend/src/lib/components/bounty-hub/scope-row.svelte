@@ -74,7 +74,7 @@
 			{#if scope.importable && scope.target_value !== scope.asset_identifier}
 				<span>Adds as <span class="font-mono">{scope.target_value}</span></span>
 			{:else if !scope.importable}
-				<span class="text-muted-foreground/70">Not scannable</span>
+				<span class="text-muted-foreground">Not scannable</span>
 			{/if}
 		</span>
 	</span>

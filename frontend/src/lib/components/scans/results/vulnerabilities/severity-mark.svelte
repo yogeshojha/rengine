@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { SEVERITY_FILL, severityLabel } from '$lib/config/vulnerabilities';
+	import { SEVERITY_FILL, SEVERITY_TEXT, severityLabel } from '$lib/config/vulnerabilities';
 
 	interface Props {
 		severity: string;
@@ -18,8 +18,8 @@
 	<span class="{dot} shrink-0 rounded-full" style="background:{fill}"></span>
 	{#if showLabel}
 		<span
-			class="text-2xs font-semibold tracking-wide uppercase"
-			style="color:color-mix(in oklch, {fill} 88%, var(--foreground))"
+			class="text-2xs font-semibold tracking-wide uppercase {SEVERITY_TEXT[severity] ??
+				SEVERITY_TEXT.unknown}"
 		>
 			{severityLabel(severity)}
 		</span>

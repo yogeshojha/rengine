@@ -8,7 +8,7 @@
 	import { isOpenStatus } from '$lib/utilities/scan-status';
 	import { CHANGE_VERB } from '$lib/types/compare';
 	import type { ScanRead } from '$lib/types/scan';
-	import { compactCount } from '$lib/utilities/numbers';
+	import { compactCount, formatCount } from '$lib/utilities/numbers';
 
 	const WEB = SURFACE[SurfaceDimension.WEB_ASSETS];
 	const PREVIEW = 6;
@@ -81,9 +81,7 @@
 		<HoverCard.Content class="w-80 p-0" align="start">
 			{#if added}
 				<div class="border-b px-3 py-2 text-xs font-medium">
-					{added.toLocaleString()} new {added === 1 ? WEB.noun : WEB.nounPlural}{open
-						? ' so far'
-						: ''}
+					{formatCount(added)} new {added === 1 ? WEB.noun : WEB.nounPlural}{open ? ' so far' : ''}
 				</div>
 				{#if failed}
 					<p class="px-3 py-2 text-xs text-muted-foreground">Names not loaded.</p>
@@ -100,7 +98,7 @@
 						{/each}
 						{#if added > names.length}
 							<li class="py-0.5 text-2xs text-muted-foreground">
-								{(added - names.length).toLocaleString()} more
+								{formatCount(added - names.length)} more
 							</li>
 						{/if}
 					</ul>
@@ -108,7 +106,7 @@
 			{/if}
 			{#if gone}
 				<div class="border-t px-3 py-2 text-xs">
-					<span class="font-medium">{gone.toLocaleString()} gone</span>
+					<span class="font-medium">{formatCount(gone)} gone</span>
 				</div>
 			{/if}
 			<div class="flex items-center gap-3 border-t px-3 py-2 text-2xs">

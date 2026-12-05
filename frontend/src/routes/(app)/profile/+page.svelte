@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ROLE_LABELS, roleLabel } from '$lib/config/users';
+	import { roleLabel } from '$lib/config/users';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -13,39 +13,33 @@
 	import { LIMIT_DETAIL, MAX_ACCESS_KEYS } from '$lib/config/access-keys';
 	import { Feature, FEATURE_GRANT_LABELS, featureLabels } from '$lib/config/features';
 	import { auth } from '$lib/stores/auth.svelte';
-	import ChangeUsernameCard from '$lib/components/profile/change-username-card.svelte';
-	import ChangePasswordCard from '$lib/components/profile/change-password-card.svelte';
-	import TwoFactorCard from '$lib/components/profile/two-factor-card.svelte';
+	import ChangeUsernameDialog from '$lib/components/profile/change-username-dialog.svelte';
+	import ChangePasswordDialog from '$lib/components/profile/change-password-dialog.svelte';
+	import TwoFactorSetting from '$lib/components/profile/two-factor-setting.svelte';
 	import AccessKeysPanel from '$lib/components/access-keys/access-keys-panel.svelte';
+	import SidebarCustomizeDialog from '$lib/components/layout/sidebar-customize-dialog.svelte';
+	import { useSidebarNav } from '$lib/components/layout/sidebar-nav.svelte';
+	import type { NavGroup } from '$lib/components/layout/nav-main.svelte';
+	import SettingRow from '$lib/components/settings/setting-row.svelte';
+	import SettingSection from '$lib/components/settings/setting-section.svelte';
 	import Hint from '$lib/components/hint.svelte';
 	import FeaturePage from '$lib/components/feature-page.svelte';
 	import { may } from '$lib/utilities/features';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import SectionTabs from '$lib/components/section-tabs.svelte';
-	import PanelHead from '$lib/components/panel-head.svelte';
 	import type { IconComponent } from '$lib/config/icons';
 	import UserIcon from '@lucide/svelte/icons/user';
-	import ShieldCheckIcon from '@lucide/svelte/icons/shield-check';
 	import KeyRoundIcon from '@lucide/svelte/icons/key-round';
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import SidebarItems from '$lib/components/layout/sidebar-items.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { sidebarLayout } from '$lib/stores/sidebar-layout.svelte';
 	import CopyButton from '$lib/components/copy-button.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import * as Card from '$lib/components/ui/card/index.js';
-	import * as Avatar from '$lib/components/ui/avatar/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
-	import MailIcon from '@lucide/svelte/icons/mail';
-	import CheckCircleIcon from '@lucide/svelte/icons/check-circle';
-	import CircleSlashIcon from '@lucide/svelte/icons/circle-slash';
 	import { formatDate } from '$lib/utilities/dates';
-	import { getInitials } from '$lib/utilities/strings';
 
 	const TAB_ICONS: Record<ProfileTab, IconComponent> = {
 		account: UserIcon,
-		'two-factor': ShieldCheckIcon,
 		'access-keys': KeyRoundIcon
 	};
 	const TABS = PROFILE_TABS.map((value) => ({
@@ -61,6 +55,18 @@
 
 	let creating = $state(false);
 	let keyCount = $state(0);
+	let usernameOpen = $state(false);
+	let passwordOpen = $state(false);
+	let sidebarOpen = $state(false);
+
+	const nav = useSidebarNav();
+	const entries = (groups: NavGroup[]) =>
+		groups.reduce(
+			(n, group) => n + group.items.reduce((m, item) => m + 1 + (item.items?.length ?? 0), 0),
+			0
+		);
+	const hiddenItems = $derived(entries(nav.all) - entries([...nav.main, ...nav.footer]));
+
 	const full = $derived(keyCount >= MAX_ACCESS_KEYS);
 	const heldFeatures = $derived(featureLabels(auth.user?.effective_features));
 
@@ -92,6 +98,10 @@
 	{/if}
 {/snippet}
 
+{#snippet fact(value: string | null | undefined)}
+	<span class="text-sm wrap-anywhere">{value}</span>
+{/snippet}
+
 <div class="flex w-full flex-col gap-6">
 	<PageHeader title={routeLabels.profile} />
 
@@ -103,118 +113,66 @@
 		<FeaturePage feature={Feature.API_ACCESS}>
 			<AccessKeysPanel bind:creating bind:count={keyCount} />
 		</FeaturePage>
-	{:else if tab === 'two-factor'}
-		<TwoFactorCard />
 	{:else}
 		<Card.Root class="gap-0 overflow-hidden py-0">
-			<div class="flex items-center gap-4 px-5 py-4">
-				<Avatar.Root class="size-10 rounded-md border">
-					<Avatar.Fallback
-						class="rounded-md bg-primary text-sm font-semibold text-primary-foreground"
-					>
-						{getInitials(auth.user?.username || 'U')}
-					</Avatar.Fallback>
-				</Avatar.Root>
-
-				<div class="flex min-w-0 flex-1 flex-col gap-0.5">
-					<div class="flex flex-wrap items-center gap-x-2">
-						<h2 class="text-base leading-6 font-semibold">{auth.user?.username}</h2>
-						{#if auth.user?.is_superuser}
-							<Badge variant="secondary">{ROLE_LABELS.admin}</Badge>
-						{/if}
-					</div>
-					<div class="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-						<span class="flex min-w-0 items-center gap-1.5 wrap-anywhere">
-							<MailIcon class="size-3.5 shrink-0" />
-							{auth.user?.email}
+			<SettingSection title="Account">
+				<SettingRow label="Username">
+					{@render fact(auth.user?.username)}
+					<Button variant="outline" size="sm" onclick={() => (usernameOpen = true)}>Change</Button>
+				</SettingRow>
+				<SettingRow label="Email address">
+					{@render fact(auth.user?.email)}
+				</SettingRow>
+				<SettingRow label="Role">
+					{@render fact(roleLabel(auth.user?.is_superuser ?? false))}
+				</SettingRow>
+				{#if auth.user && !auth.user.is_superuser}
+					<SettingRow label="Features" help="Granted by an administrator">
+						<span class="max-w-xl text-sm sm:text-right">
+							{heldFeatures.length ? heldFeatures.join(', ') : FEATURE_GRANT_LABELS.none}
 						</span>
-						<span class="flex items-center gap-1.5">
-							{#if auth.user?.is_active}
-								<CheckCircleIcon class="size-3.5 text-foreground" />
-								Active
-							{:else}
-								<CircleSlashIcon class="size-3.5" />
-								Inactive
-							{/if}
-						</span>
-					</div>
-				</div>
-			</div>
-		</Card.Root>
-
-		<div class="grid gap-6 md:grid-cols-2">
-			<ChangeUsernameCard />
-			<ChangePasswordCard />
-		</div>
-
-		<Card.Root class="gap-0 overflow-hidden py-0">
-			<PanelHead title="Sidebar" description="Applies to this account in this browser">
-				{#if sidebarLayout.customized}
-					<Button variant="ghost" size="sm" onclick={() => sidebarLayout.reset()}>Show all</Button>
+					</SettingRow>
 				{/if}
-			</PanelHead>
-			<div class="p-5">
-				<SidebarItems />
-			</div>
-		</Card.Root>
-
-		<Card.Root class="gap-0 overflow-hidden py-0">
-			<PanelHead title="Account information" />
-			<div class="p-5">
-				<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-					<div class="space-y-1">
-						<p class="text-xs text-muted-foreground">User ID</p>
-						<div class="flex items-center gap-1.5">
-							<p class="text-sm font-mono break-all">{auth.user?.id}</p>
-							{#if auth.user?.id}
-								<CopyButton value={auth.user.id} />
-							{/if}
-						</div>
-					</div>
-
-					<div class="space-y-1">
-						<p class="text-xs text-muted-foreground">Account type</p>
-						<p class="text-sm">
-							{roleLabel(auth.user?.is_superuser ?? false)}
-						</p>
-					</div>
-
-					<div class="space-y-1">
-						<p class="text-xs text-muted-foreground">Email address</p>
-						<p class="text-sm">{auth.user?.email}</p>
-					</div>
-
-					<div class="space-y-1">
-						<p class="text-xs text-muted-foreground">Account status</p>
-						<p class="text-sm">
-							{auth.user?.is_active ? 'Active' : 'Inactive'}
-						</p>
-					</div>
-
-					{#if auth.user?.created_at}
-						<div class="space-y-1">
-							<p class="text-xs text-muted-foreground">Member since</p>
-							<p class="text-sm">{formatDate(auth.user.created_at)}</p>
-						</div>
+				{#if auth.user?.created_at}
+					<SettingRow label="Member since">
+						{@render fact(formatDate(auth.user.created_at))}
+					</SettingRow>
+				{/if}
+				<SettingRow label="User ID">
+					<span class="font-mono text-xs wrap-anywhere text-muted-foreground">
+						{auth.user?.id}
+					</span>
+					{#if auth.user?.id}
+						<CopyButton value={auth.user.id} />
 					{/if}
+				</SettingRow>
+			</SettingSection>
 
-					{#if auth.user?.updated_at}
-						<div class="space-y-1">
-							<p class="text-xs text-muted-foreground">Last updated</p>
-							<p class="text-sm">{formatDate(auth.user.updated_at)}</p>
-						</div>
-					{/if}
+			<SettingSection title="Sign-in">
+				<SettingRow label="Password">
+					<Button variant="outline" size="sm" onclick={() => (passwordOpen = true)}>Change</Button>
+				</SettingRow>
+				<TwoFactorSetting />
+			</SettingSection>
 
-					{#if auth.user && !auth.user.is_superuser}
-						<div class="space-y-1 sm:col-span-2 lg:col-span-3">
-							<p class="text-xs text-muted-foreground">Features</p>
-							<p class="text-sm">
-								{heldFeatures.length ? heldFeatures.join(', ') : FEATURE_GRANT_LABELS.none}
-							</p>
-						</div>
-					{/if}
-				</div>
-			</div>
+			<SettingSection title="Interface">
+				<SettingRow label="Sidebar" help="Applies to this account in this browser">
+					<span class="text-sm text-muted-foreground tabular-nums">
+						{#if hiddenItems === 0}
+							All items shown
+						{:else}
+							{hiddenItems} {hiddenItems === 1 ? 'item' : 'items'} hidden
+						{/if}
+					</span>
+					<Button variant="outline" size="sm" onclick={() => (sidebarOpen = true)}>
+						Customize
+					</Button>
+				</SettingRow>
+			</SettingSection>
 		</Card.Root>
 	{/if}
 </div>
+
+<ChangeUsernameDialog bind:open={usernameOpen} />
+<ChangePasswordDialog bind:open={passwordOpen} />
+<SidebarCustomizeDialog bind:open={sidebarOpen} />

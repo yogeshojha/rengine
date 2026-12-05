@@ -193,7 +193,7 @@
 			{#if report.awarded.length}
 				<span class="font-semibold">{formatMonies(report.awarded)}</span>
 			{:else}
-				<span class="text-muted-foreground/50">·</span>
+				<span class="text-muted-foreground">·</span>
 			{/if}
 		</div>
 		<div role="cell" class="{RCOL.submitted} text-xs text-muted-foreground tabular-nums">
@@ -304,7 +304,8 @@
 											href={programHref}
 											target={report.program_in_hub ? undefined : '_blank'}
 											rel={report.program_in_hub ? undefined : 'noopener noreferrer'}
-											class="truncate text-sm font-medium hover:text-primary">{programName}</a
+											class="hit-line truncate text-sm font-medium hover:text-primary"
+											>{programName}</a
 										>
 									{/snippet}
 								</Hint>

@@ -45,12 +45,11 @@ export const CALL_COL = {
 } as const;
 
 export const CONNECTION_COL = {
-	use: 'flex w-4 shrink-0 items-center gap-2 @md/ai:w-[72px]',
 	provider: 'min-w-0 flex-1',
-	model: 'hidden w-[200px] shrink-0 @lg/ai:block',
+	model: 'hidden w-[220px] shrink-0 @lg/ai:block',
 	key: 'hidden w-[150px] shrink-0 @2xl/ai:block',
 	status: 'w-[112px] shrink-0',
-	actions: 'flex w-8 shrink-0 justify-end'
+	actions: 'flex w-8 shrink-0 items-center justify-end gap-1 @md/ai:w-[92px]'
 } as const;
 
 export const USAGE_COL = {

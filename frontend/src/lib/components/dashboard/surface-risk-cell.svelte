@@ -4,6 +4,7 @@
 	import SurfaceRiskRows from './surface-risk-rows.svelte';
 	import SurfaceRiskDialog from './surface-risk-dialog.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import Stat from '$lib/components/stat.svelte';
 	import {
 		ACTIONABLE_SEVERITIES,
 		SEVERITY_FILL,
@@ -14,6 +15,7 @@
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import type { DashboardSurfaceRisk } from '$lib/types/dashboard';
 	import type { TargetScope } from '$lib/utilities/surface-scope';
+	import { formatCount } from '$lib/utilities/numbers';
 	import { plural } from '$lib/utilities/strings';
 
 	const routes = useScopedRoutes();
@@ -44,8 +46,6 @@
 		})
 	);
 	let actHref = $derived(routes.results(VULNS.tab, undefined, { [VULNS.queryParam]: ACT_QUERY }));
-	const STAT = 'flex min-w-0 flex-col gap-0.5 rounded-lg border bg-muted/20 px-2.5 py-2';
-	const STAT_LINK = `${STAT} transition-colors hover:bg-muted/50`;
 </script>
 
 <Cell
@@ -58,39 +58,31 @@
 		{#if data}
 			<Button variant="outline" size="sm" class="h-7 text-xs" onclick={() => (open = true)}>
 				All targets
-				<span class="text-muted-foreground tabular-nums">{data.scanned.toLocaleString()}</span>
+				<span class="text-muted-foreground tabular-nums">{formatCount(data.scanned)}</span>
 			</Button>
 		{/if}
 	{/snippet}
 	{#if data}
 		<div class="grid grid-cols-3 gap-2">
-			<a href={liveHref} class={STAT_LINK}>
-				<span class="text-lg leading-none font-semibold tracking-tight tabular-nums">
-					{data.live.toLocaleString()}
-				</span>
-				<span class="text-2xs text-muted-foreground sm:truncate">live web assets</span>
-			</a>
-			<a href={findingsHref} class={STAT_LINK}>
-				<span class="text-lg leading-none font-semibold tracking-tight tabular-nums">
-					{data.findings.toLocaleString()}
-				</span>
-				<span class="text-2xs text-muted-foreground sm:truncate">open findings</span>
-			</a>
-			<div class={STAT}>
-				<a
-					href={actionableHref}
-					class="text-lg leading-none font-semibold tracking-tight tabular-nums hover:text-primary {data.actionable
-						? 'text-sev-critical-ink'
-						: ''}"
-				>
-					{data.actionable.toLocaleString()}
-				</a>
-				<span class="text-2xs text-muted-foreground sm:truncate">
-					actionable · <a href={actHref} class="hover:text-primary"
-						>{data.act.toLocaleString()} act now</a
+			<Stat boxed size="sm" label="Live web assets" value={data.live} href={liveHref} />
+			<Stat boxed size="sm" label="Open findings" value={data.findings} href={findingsHref} />
+			<Stat boxed size="sm" label="Actionable">
+				{#snippet number()}
+					<a
+						href={actionableHref}
+						class="hit-24 hover:text-primary {data.actionable
+							? 'text-sev-critical-ink'
+							: 'text-muted-foreground'}"
 					>
-				</span>
-			</div>
+						{formatCount(data.actionable)}
+					</a>
+				{/snippet}
+				{#snippet sub()}
+					<a href={actHref} class="hit-line truncate hover:text-primary"
+						>{formatCount(data.act)} act now</a
+					>
+				{/snippet}
+			</Stat>
 		</div>
 		{#if rows.length}
 			<SurfaceRiskRows {rows} onScope={onScope && ((id) => onScope({ targetIds: [id] }))} />

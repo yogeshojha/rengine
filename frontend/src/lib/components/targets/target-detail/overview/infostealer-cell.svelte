@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Cell from '$lib/components/cell.svelte';
 	import Hint from '$lib/components/hint.svelte';
 	import {
@@ -60,7 +61,7 @@
 					<c.icon class="size-3.5" strokeWidth={1.75} aria-hidden="true" />
 					{c.label}
 				</span>
-				<span class="text-lg leading-7 font-semibold tabular-nums">{c.value.toLocaleString()}</span>
+				<span class="text-lg leading-7 font-semibold tabular-nums">{formatCount(c.value)}</span>
 			</div>
 		{/each}
 	</div>
@@ -85,7 +86,7 @@
 						{/snippet}
 					</Hint>
 					<span class="min-w-0 flex-1 truncate font-mono">{t.host}</span>
-					<span class="shrink-0 font-medium tabular-nums">{t.count.toLocaleString()}</span>
+					<span class="shrink-0 font-medium tabular-nums">{formatCount(t.count)}</span>
 				</li>
 			{/each}
 		</ul>
@@ -96,7 +97,7 @@
 				{report.in_scan} of {report.host_count} hostnames in scan
 			</a>
 		{:else}
-			<span>{report.host_count.toLocaleString()} hostnames</span>
+			<span>{formatCount(report.host_count)} hostnames</span>
 		{/if}
 		<span>{SOURCE_NAME}</span>
 	{/snippet}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
 	import GrantedControl from '$lib/components/granted-control.svelte';
@@ -143,7 +144,7 @@
 					: 'text-muted-foreground'}"
 				role="cell"
 			>
-				{tripwire.recent_fired.toLocaleString()}
+				{formatCount(tripwire.recent_fired)}
 			</div>
 			<div class={TRIPWIRE_COL.enabled} role="cell">
 				<GrantedControl feature={Feature.TRIPWIRES}>

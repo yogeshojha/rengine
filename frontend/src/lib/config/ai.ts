@@ -1,3 +1,4 @@
+import { formatCount } from '$lib/utilities/numbers';
 import type { AiCall, AiProvider } from '$lib/types/ai';
 
 export const AIProvider = {
@@ -32,7 +33,6 @@ const RATE = new Intl.NumberFormat('en-US', {
 	maximumFractionDigits: 4
 });
 const COST = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-const COUNT = new Intl.NumberFormat('en-US');
 const SMALLEST_COST = 0.005;
 
 export function formatRate(perMtok: number | null): string {
@@ -63,13 +63,13 @@ export function ratePair(input: number, output: number): string {
 
 export function cacheHint(reads: number, writes: number): string | null {
 	const parts: string[] = [];
-	if (reads) parts.push(`${COUNT.format(reads)} read from cache`);
-	if (writes) parts.push(`${COUNT.format(writes)} written to cache`);
+	if (reads) parts.push(`${formatCount(reads)} read from cache`);
+	if (writes) parts.push(`${formatCount(writes)} written to cache`);
 	return parts.length ? parts.join(' · ') : null;
 }
 
 export function unpricedLabel(count: number): string | null {
-	return count ? `${COUNT.format(count)} unpriced` : null;
+	return count ? `${formatCount(count)} unpriced` : null;
 }
 
 export function callCursor(call: Pick<AiCall, 'at' | 'id'>): string {

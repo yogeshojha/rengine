@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { toast } from 'svelte-sonner';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -62,8 +63,11 @@
 	}
 </script>
 
-<div class="group flex items-center gap-3 px-4 py-2.5 transition-colors {rowTone(false, false)}">
-	<div class="flex flex-col gap-0.5 {HOST_COL.width}">
+<div
+	role="row"
+	class="group flex items-center gap-3 px-4 py-2.5 transition-colors {rowTone(false, false)}"
+>
+	<div role="cell" class="flex flex-col gap-0.5 {HOST_COL.width}">
 		<div class="flex min-w-0 items-center gap-1.5">
 			<Hint text={asset.name}>
 				{#snippet child(props)}
@@ -120,7 +124,7 @@
 		{/if}
 	</div>
 
-	<div class={STATUS_COL.width}>
+	<div role="cell" class={STATUS_COL.width}>
 		{#if asset.status_code == null}
 			<span class="text-xs text-muted-foreground">—</span>
 		{:else}
@@ -142,6 +146,7 @@
 			{#snippet child(props)}
 				<div
 					{...props}
+					role="cell"
 					class="hidden {grow('title')} {width(
 						'title'
 					)} truncate text-sm text-muted-foreground sm:block"
@@ -157,7 +162,7 @@
 	{/if}
 
 	{#if shown.has('tech')}
-		<div class="hidden {width('tech')} shrink-0 sm:flex sm:items-center sm:gap-1">
+		<div role="cell" class="hidden {width('tech')} shrink-0 sm:flex sm:items-center sm:gap-1">
 			{#each asset.tech.slice(0, MAX_TECH) as name (name)}
 				<Hint text={name}>
 					{#snippet child(props)}
@@ -178,7 +183,7 @@
 	{/if}
 
 	{#if shown.has('ip')}
-		<div class="hidden {width('ip')} shrink-0 flex-col sm:flex">
+		<div role="cell" class="hidden {width('ip')} shrink-0 flex-col sm:flex">
 			{#if asset.ip}
 				<span class="truncate font-mono text-xs">
 					<HighlightText text={asset.ip} terms={[term]} />
@@ -199,13 +204,17 @@
 	{/if}
 
 	{#if shown.has('scans')}
-		<div class="hidden {width('scans')} shrink-0 justify-end text-sm tabular-nums sm:flex">
-			{asset.scan_count.toLocaleString()}
+		<div
+			role="cell"
+			class="hidden {width('scans')} shrink-0 justify-end text-sm tabular-nums sm:flex"
+		>
+			{formatCount(asset.scan_count)}
 		</div>
 	{/if}
 
 	{#if shown.has('first_seen')}
 		<div
+			role="cell"
 			class="hidden {width(
 				'first_seen'
 			)} shrink-0 justify-end text-xs text-muted-foreground sm:flex"
@@ -220,6 +229,7 @@
 
 	{#if shown.has('last_seen')}
 		<div
+			role="cell"
 			class="hidden {width('last_seen')} shrink-0 justify-end text-xs text-muted-foreground sm:flex"
 		>
 			<Hint text={formatShortDate(asset.last_seen)}>
@@ -231,8 +241,8 @@
 	{/if}
 
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class="{ACTIONS_PIN} {pinTone(false, false)}" onclick={stopProp}>
+	<!-- svelte-ignore a11y_interactive_supports_focus -->
+	<div role="cell" class="{ACTIONS_PIN} {pinTone(false, false)}" onclick={stopProp}>
 		<div class={ACTIONS_BODY}>
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger>

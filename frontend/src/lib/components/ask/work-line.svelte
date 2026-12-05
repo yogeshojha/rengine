@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Copy from '@lucide/svelte/icons/copy';
@@ -56,7 +57,7 @@
 					{/if}
 				</span>
 				<span class="text-xs text-muted-foreground tabular-nums"
-					>{step.rows != null ? step.rows.toLocaleString() : ''}</span
+					>{step.rows != null ? formatCount(step.rows) : ''}</span
 				>
 			</li>
 		{/each}
@@ -79,7 +80,7 @@
 				{#if i > 0}<span aria-hidden="true">›</span>{/if}
 				<span
 					><b class="font-semibold text-foreground tabular-nums"
-						>{f.count.toLocaleString()}{f.capped ? '+' : ''}</b
+						>{formatCount(f.count)}{f.capped ? '+' : ''}</b
 					>
 					{f.label}</span
 				>

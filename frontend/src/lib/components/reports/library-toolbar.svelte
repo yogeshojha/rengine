@@ -26,7 +26,7 @@
 </div>
 
 <div class="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-	<InputGroup.Root class="w-auto min-w-[240px] flex-1">
+	<InputGroup.Root class="h-8 w-auto min-w-[240px] flex-1">
 		<InputGroup.Addon>
 			<Search />
 		</InputGroup.Addon>

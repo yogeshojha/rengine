@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { page } from '$app/state';
 	import { onDestroy, untrack } from 'svelte';
 	import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
@@ -39,11 +40,9 @@
 	import TableSkeleton from '$lib/components/skeleton/table-skeleton.svelte';
 	import type { TableColumn } from '$lib/components/scans/results/table/columns';
 	import * as Tabs from '$lib/components/ui/tabs';
+	import SectionTabs, { type SectionTab } from '$lib/components/section-tabs.svelte';
 	import { Separator } from '$lib/components/ui/separator';
-	import { ScrollArea } from '$lib/components/ui/scroll-area';
-	import * as Tooltip from '$lib/components/ui/tooltip';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
-	import { Kbd } from '$lib/components/ui/kbd';
 	import ScanStatusBadge from '$lib/components/scan-status-badge.svelte';
 	import { queueLabel } from '$lib/config/scan-admission';
 	import Hint from '$lib/components/hint.svelte';
@@ -130,8 +129,6 @@
 	let headerEl = $state<HTMLElement | null>(null);
 	let condensed = $state(false);
 	let tabsHeight = $state(0);
-	let tabViewport = $state<HTMLElement | null>(null);
-	let tabsScrolled = $state(false);
 	let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 	let now = $state(Date.now());
 	const initialSearch = (key: string) => page.url.searchParams.get(key) ?? '';
@@ -190,41 +187,6 @@
 		return v && (SCAN_TABS as readonly string[]).includes(v) ? (v as ScanTab) : 'overview';
 	}
 	let activeTab = $state<ScanTab>(resolveTab(page.url.searchParams.get('tab')));
-
-	// Keep the active tab clear of the 1.5rem edge fades.
-	function revealActiveTab(view: HTMLElement) {
-		const tab = view.querySelector<HTMLElement>('[role=tab][data-state=active]');
-		if (!tab) return;
-		const fade = 1.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-		const t = tab.getBoundingClientRect();
-		const v = view.getBoundingClientRect();
-		if (t.right > v.right - fade) view.scrollLeft += t.right - (v.right - fade);
-		else if (t.left < v.left + fade) view.scrollLeft -= v.left + fade - t.left;
-	}
-
-	$effect(() => {
-		const view = tabViewport;
-		const list = view?.querySelector('[role=tablist]');
-		if (!view || !list) return;
-		const sync = () => (tabsScrolled = view.scrollLeft > 0);
-		sync();
-		view.addEventListener('scroll', sync, { passive: true });
-		// Tab counts load after the strip renders and widen the tabs.
-		const resize = new ResizeObserver(() => revealActiveTab(view));
-		resize.observe(list);
-		return () => {
-			view.removeEventListener('scroll', sync);
-			resize.disconnect();
-		};
-	});
-
-	$effect(() => {
-		void activeTab;
-		const view = tabViewport;
-		if (!view) return;
-		const frame = requestAnimationFrame(() => revealActiveTab(view));
-		return () => cancelAnimationFrame(frame);
-	});
 
 	function setTab(v: string, params: Record<string, string> = {}) {
 		activeTab = v as ScanTab;
@@ -478,9 +440,16 @@
 	let plannedKinds = $derived(
 		new Set(scan ? plannedStages(scan, engineCatalogStore.stages).flatMap((st) => st.produces) : [])
 	);
+	const INTEREST_SPEC: SurfaceSpec = { ...SURFACE[SurfaceDimension.WEB_ASSETS], countColumns: [] };
 	function dimensionOn(spec: SurfaceSpec): boolean {
 		if (spec.countColumns.some((c) => ((scan?.[c] as number) ?? 0) > 0)) return true;
 		return spec.kinds.some((k) => plannedKinds.has(k));
+	}
+	function tabEarned(key: ScanTab, spec: SurfaceSpec): boolean {
+		const n = tabCounts[key];
+		if (n != null ? n > 0 : spec.countColumns.some((c) => ((scan?.[c] as number) ?? 0) > 0))
+			return true;
+		return !!scan && isOpenStatus(scan.status) && spec.kinds.some((k) => plannedKinds.has(k));
 	}
 	let defaultTabs = $derived(
 		new Set(
@@ -488,9 +457,9 @@
 				if (t.key === 'overview' || t.key === NOTES_TAB) return true;
 				if (t.key === CLOUD_STORAGE_TAB) return cloudPlanned || (cloudTotal ?? 0) > 0;
 				if (t.key === CORRELATION_TAB) return (scan?.subdomains_found ?? 0) >= 2;
-				if (t.key === INTEREST_TAB) return dimensionOn(SURFACE[SurfaceDimension.WEB_ASSETS]);
+				if (t.key === INTEREST_TAB) return tabEarned(t.key, INTEREST_SPEC);
 				const spec = SURFACE_ORDER.find((sp) => sp.tab === t.key);
-				return !!spec && dimensionOn(spec);
+				return !!spec && tabEarned(t.key, spec);
 			}).map((t) => t.key)
 		)
 	);
@@ -511,6 +480,15 @@
 		return scanTabs.visible(key, defaultTabs.has(key) || offered.has(key));
 	}
 	let visibleTabs = $derived(SCAN_TAB_DEFS.filter((t) => t.key === activeTab || tabOn(t.key)));
+	let sectionTabs = $derived<SectionTab[]>(
+		visibleTabs.map((t) => ({
+			value: t.key,
+			label: t.label,
+			icon: t.icon,
+			count: tabCounts[t.key],
+			capped: t.key === 'software' && softwareCapped
+		}))
+	);
 	let tabMenuRows = $derived(
 		SCAN_TAB_DEFS.map((t) => ({
 			...t,
@@ -812,7 +790,7 @@
 						toast.error(row.error || 'Export not written');
 						return;
 					}
-					toast.success(`${row.row_count.toLocaleString()} rows exported`);
+					toast.success(`${formatCount(row.row_count)} rows exported`);
 					window.location.href = exportsStore.downloadUrl(row.id);
 				}
 			);
@@ -1174,7 +1152,7 @@
 									<Button
 										variant="ghost"
 										size="sm"
-										class="h-7 gap-1.5 text-xs"
+										class="gap-1.5 text-xs"
 										onclick={() => (showRescan = true)}
 									>
 										<Play class="size-3.5" /> Rescan
@@ -1184,7 +1162,7 @@
 									<Button
 										variant="ghost"
 										size="sm"
-										class="h-7 gap-1.5 text-xs"
+										class="gap-1.5 text-xs"
 										href={ROUTES.compare(scan.id, comparable.id)}
 									>
 										<GitCompareArrows class="size-3.5" /> Compare
@@ -1193,41 +1171,7 @@
 							{/if}
 						</div>
 					{/if}
-					<ScrollArea
-						orientation="horizontal"
-						bind:viewportRef={tabViewport}
-						class="min-w-0 flex-1 mask-r-from-[calc(100%-1.5rem)] {tabsScrolled
-							? 'mask-l-from-[calc(100%-1.5rem)]'
-							: ''}"
-						scrollbarXClasses="h-1"
-					>
-						<Tabs.List variant="line" class="h-10 w-max justify-start pr-6">
-							{#each visibleTabs as t, i (t.key)}
-								{@const n = tabCounts[t.key]}
-								<Tooltip.Root>
-									<Tooltip.Trigger>
-										{#snippet child({ props })}
-											<Tabs.Trigger {...props} value={t.key} class="flex-none px-3">
-												<t.icon class="hidden size-3.5 2xl:block" />
-												{t.label}
-												{#if n != null}
-													<span class="text-xs text-muted-foreground tabular-nums"
-														>{n.toLocaleString()}{t.key === 'software' && softwareCapped
-															? '+'
-															: ''}</span
-													>
-												{/if}
-											</Tabs.Trigger>
-										{/snippet}
-									</Tooltip.Trigger>
-									<Tooltip.Content side="bottom" class="flex items-center gap-1.5">
-										{t.label}
-										<Kbd>{i + 1}</Kbd>
-									</Tooltip.Content>
-								</Tooltip.Root>
-							{/each}
-						</Tabs.List>
-					</ScrollArea>
+					<SectionTabs fill shortcuts active={activeTab} tabs={sectionTabs} />
 					{#if activeTab in NEW_PARAM}
 						<div class="flex h-5 items-stretch"><Separator orientation="vertical" /></div>
 						<Hint text="Not recorded by an earlier scan of this target">
@@ -1236,7 +1180,7 @@
 									{...props}
 									variant={newOnly ? 'secondary' : 'ghost'}
 									size="sm"
-									class="h-7 shrink-0 gap-1.5 text-xs"
+									class="shrink-0 gap-1.5 text-xs"
 									aria-pressed={newOnly}
 									onclick={toggleNew}
 								>

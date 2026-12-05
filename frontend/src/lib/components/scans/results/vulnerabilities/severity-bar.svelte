@@ -15,20 +15,20 @@
 </script>
 
 {#if total > 0}
-	<div class="flex w-full overflow-hidden rounded-full bg-muted {height}">
+	<div class="flex w-full rounded-full bg-muted {height}">
 		{#each parts as part (part.severity)}
 			{@const share = (part.count / total) * 100}
 			{#if onPick}
 				<button
 					type="button"
-					class="h-full transition-opacity hover:opacity-80"
+					class="relative after:absolute after:inset-x-0 after:-inset-y-2 first:rounded-l-full last:rounded-r-full h-full transition-opacity hover:opacity-80"
 					style="width:{share}%;background:{SEVERITY_FILL[part.severity]}"
 					aria-label="{part.count} {SEVERITY_LABELS[part.severity]}"
 					onclick={() => onPick(part.severity)}
 				></button>
 			{:else}
 				<div
-					class="h-full"
+					class="h-full first:rounded-l-full last:rounded-r-full"
 					style="width:{share}%;background:{SEVERITY_FILL[part.severity]}"
 					aria-label="{part.count} {SEVERITY_LABELS[part.severity]}"
 				></div>

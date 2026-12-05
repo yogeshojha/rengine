@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { useScopedRoutes } from './scope-links';
 	import { goto } from '$app/navigation';
 	import Cell from './cell.svelte';
@@ -65,7 +66,7 @@
 							<span class="min-w-0 flex-1 truncate group-hover:text-foreground">
 								{countryName(e.code)}
 							</span>
-							<span class="font-medium tabular-nums">{e.count.toLocaleString()}</span>
+							<span class="font-medium tabular-nums">{formatCount(e.count)}</span>
 							<span class="w-9 text-right text-2xs text-muted-foreground tabular-nums">
 								{percentLabel(total ? (e.count / total) * 100 : 0)}
 							</span>
@@ -87,10 +88,10 @@
 	{#snippet footer()}
 		{#if rest > 0}
 			<span>
-				{restCount.toLocaleString()} more in {rest} other {pluralWord(rest, 'country', 'countries')}
+				{formatCount(restCount)} more in {rest} other {pluralWord(rest, 'country', 'countries')}
 			</span>
 		{:else}
-			<span>{total.toLocaleString()} addresses with a country</span>
+			<span>{formatCount(total)} addresses with a country</span>
 		{/if}
 	{/snippet}
 </Cell>

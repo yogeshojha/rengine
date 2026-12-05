@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Badge } from '$lib/components/ui/badge';
 	import TimelineStrip from './timeline-strip.svelte';
 	import {
@@ -173,7 +174,7 @@
 				</Hint>
 			{:else if col.key === 'changes'}
 				<span class="text-xs tabular-nums {changes ? '' : 'text-muted-foreground'}">
-					{changes.toLocaleString()}
+					{formatCount(changes)}
 				</span>
 			{:else if col.key === 'last'}
 				{#if lastChange}

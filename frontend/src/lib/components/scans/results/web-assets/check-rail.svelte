@@ -1,4 +1,5 @@
 <script module lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	export interface RailRow {
 		key: string;
 		label: string;
@@ -73,7 +74,7 @@
 		<span class="text-sm font-medium">{label}</span>
 		{#if summary}
 			<span class="text-xs text-muted-foreground tabular-nums">
-				{breakdown.evaluated.toLocaleString()}
+				{formatCount(breakdown.evaluated)}
 				{evaluatedLabel}
 			</span>
 		{/if}
@@ -150,7 +151,7 @@
 										>
 									{/snippet}
 								</Hint>
-								<span class="text-xs font-medium tabular-nums">{r.failing.toLocaleString()}</span>
+								<span class="text-xs font-medium tabular-nums">{formatCount(r.failing)}</span>
 								<span class="w-8 shrink-0 text-right text-2xs text-muted-foreground tabular-nums">
 									{r.shareLabel}
 								</span>

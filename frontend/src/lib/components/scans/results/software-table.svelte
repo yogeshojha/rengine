@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { RowCursor } from './table/row-cursor.svelte';
 	import ShortcutsDialog, { type Shortcut } from '$lib/components/shortcuts-dialog.svelte';
 	import { keyTaken, topLayer } from '$lib/utilities/layers';
@@ -320,6 +321,18 @@
 		});
 	});
 
+	let counted = false;
+	$effect(() => {
+		if (!ready || counted || !onScanTotal || !scanId) return;
+		counted = true;
+		untrack(() => {
+			softwareApi
+				.coverage(projectId, scanId)
+				.then((c) => onScanTotal?.(c.findings, c.capped_at != null))
+				.catch(() => {});
+		});
+	});
+
 	let primed = false;
 	$effect(() => {
 		const key = `${projectId}|${scanId}|${projectWide}|${seen}`;
@@ -539,15 +552,15 @@
 		</div>
 	{:else if coverage && coverage.components > 0}
 		<div class="border-b bg-muted/10 px-4 py-2 text-xs text-muted-foreground">
-			{coverage.mapped.toLocaleString()} of {coverage.components.toLocaleString()} reported components
-			map to an NVD product.
+			{formatCount(coverage.mapped)} of {formatCount(coverage.components)} reported components map to
+			an NVD product.
 		</div>
 	{/if}
 	{#if coverage?.capped_at != null}
 		<div class="flex items-start gap-2 border-b bg-muted/10 px-4 py-2 text-xs">
 			<TriangleAlert class="mt-0.5 size-3.5 shrink-0 text-warning" />
 			<span class="text-muted-foreground">
-				Matching stopped at {coverage.capped_at.toLocaleString()} software CVEs per scan. Known exploited
+				Matching stopped at {formatCount(coverage.capped_at)} software CVEs per scan. Known exploited
 				and higher-severity matches are stored first.
 			</span>
 		</div>
@@ -604,24 +617,20 @@
 		</ScrollArea>
 	{:else if errored}
 		<EmptyState
+			bare
 			icon={TriangleAlert}
 			title="Software CVEs not loaded"
 			description={loadError ?? undefined}
-			class="rounded-none border-0 bg-transparent py-16"
 		>
 			<Button variant="outline" size="sm" onclick={() => void runSearch()}>Retry</Button>
 		</EmptyState>
 	{:else if coverage && coverage.components === 0}
-		<EmptyState
-			icon={Package}
-			title="No software versions reported"
-			class="rounded-none border-0 bg-transparent py-16"
-		/>
+		<EmptyState bare icon={Package} title="No software versions reported" />
 	{:else if items.length === 0}
 		<EmptyState
+			bare
 			icon={filtered ? SearchX : Package}
 			title={filtered ? 'No software CVEs match' : 'No software CVEs'}
-			class="rounded-none border-0 bg-transparent py-16"
 		>
 			{#if filtered}
 				<Button variant="outline" size="sm" onclick={() => onQuery('')}>
@@ -630,44 +639,46 @@
 			{/if}
 		</EmptyState>
 	{:else}
-		<ListHeader
-			sticky
-			top={barH}
-			follow={scrollRef}
-			lead={projectWide ? [TARGET_COLUMN, ...SOFTWARE_LEAD_COLUMNS] : SOFTWARE_LEAD_COLUMNS}
-			columns={shownColumns.filter((c) => c.key !== 'target')}
-			sortKey={sort.key}
-			sortDir={sort.dir}
-			{selectAllChecked}
-			selectAllLabel="Select every software CVE on this page"
-			onSelectAll={toggleSelectAll}
-			{onSort}
-		/>
-		<ScrollArea orientation="horizontal" class="min-h-0" bind:ref={scrollRef}>
-			<div class="min-w-max">
-				<div
-					class="divide-y divide-border/50 transition-opacity {refreshing ? 'opacity-60' : ''}"
-					{@attach rows.track}
-				>
-					{#each items as row, i (row.id)}
-						<SoftwareRow
-							{row}
-							index={i}
-							focused={rows.index === i}
-							{term}
-							columns={shownColumns}
-							selected={selected?.id === row.id}
-							checked={selection.has(row.id)}
-							{projectWide}
-							pad={rowPad}
-							onCheck={toggleCheck}
-							onOpen={openRow}
-							{onToken}
-						/>
-					{/each}
+		<div role="table" aria-label={SW.nounPlural}>
+			<ListHeader
+				sticky
+				top={barH}
+				follow={scrollRef}
+				lead={projectWide ? [TARGET_COLUMN, ...SOFTWARE_LEAD_COLUMNS] : SOFTWARE_LEAD_COLUMNS}
+				columns={shownColumns.filter((c) => c.key !== 'target')}
+				sortKey={sort.key}
+				sortDir={sort.dir}
+				{selectAllChecked}
+				selectAllLabel="Select every software CVE on this page"
+				onSelectAll={toggleSelectAll}
+				{onSort}
+			/>
+			<ScrollArea orientation="horizontal" class="min-h-0" bind:ref={scrollRef}>
+				<div class="min-w-max">
+					<div
+						class="divide-y divide-border/50 transition-opacity {refreshing ? 'opacity-60' : ''}"
+						{@attach rows.track}
+					>
+						{#each items as row, i (row.id)}
+							<SoftwareRow
+								{row}
+								index={i}
+								focused={rows.index === i}
+								{term}
+								columns={shownColumns}
+								selected={selected?.id === row.id}
+								checked={selection.has(row.id)}
+								{projectWide}
+								pad={rowPad}
+								onCheck={toggleCheck}
+								onOpen={openRow}
+								{onToken}
+							/>
+						{/each}
+					</div>
 				</div>
-			</div>
-		</ScrollArea>
+			</ScrollArea>
+		</div>
 
 		<ResultsPagination
 			{total}

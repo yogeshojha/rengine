@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { linkScan } from './link-scope';
 	import Brain from '@lucide/svelte/icons/brain';
 	import CornerDownRight from '@lucide/svelte/icons/corner-down-right';
@@ -34,7 +35,7 @@
 		if (item.count == null) return '';
 		const spec = surfaceSpec(item.dimension ?? '');
 		const noun = item.count === 1 ? spec?.noun : spec?.nounPlural;
-		return `${item.count.toLocaleString()}${item.capped ? '+' : ''} ${noun ?? ''}`.trim();
+		return `${formatCount(item.count)}${item.capped ? '+' : ''} ${noun ?? ''}`.trim();
 	}
 </script>
 

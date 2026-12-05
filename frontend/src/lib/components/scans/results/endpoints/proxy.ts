@@ -1,3 +1,4 @@
+import { formatCount } from '$lib/utilities/numbers';
 import { toast } from 'svelte-sonner';
 import { connectorsApi } from '$lib/api/connectors';
 import { ACTION_KIND_LABELS, ONLINE_STATES, type ActionKind } from '$lib/config/connectors';
@@ -16,7 +17,7 @@ export function proxyName(connector: Connector, catalog: ConnectorSpec[]): strin
 function requests(count: number | null): string {
 	if (count === null) return 'The requests';
 	if (count === 1) return 'The request';
-	return `${count.toLocaleString()} requests`;
+	return `${formatCount(count)} requests`;
 }
 
 /** Asks before a send to the proxy unless the user turned the question off. */
@@ -59,17 +60,15 @@ export async function handoffToProxy(call: HandoffCall): Promise<HandoffResult |
 			call.scanId
 		);
 		const noun = res.queued === 1 ? 'request' : 'requests';
-		const skipped = res.skipped ? ` ${res.skipped.toLocaleString()} skipped.` : '';
+		const skipped = res.skipped ? ` ${formatCount(res.skipped)} skipped.` : '';
 		if (!res.queued) {
 			toast.error(`No request sent.${skipped}`);
 			return null;
 		}
 		if (res.online) {
-			toast.success(`${res.queued.toLocaleString()} ${noun} sent to ${res.tool}.${skipped}`);
+			toast.success(`${formatCount(res.queued)} ${noun} sent to ${res.tool}.${skipped}`);
 		} else {
-			toast.warning(
-				`${res.queued.toLocaleString()} ${noun} queued. ${proxy} is offline.${skipped}`
-			);
+			toast.warning(`${formatCount(res.queued)} ${noun} queued. ${proxy} is offline.${skipped}`);
 		}
 		return res;
 	} catch (e) {

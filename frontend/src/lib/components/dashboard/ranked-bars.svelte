@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { formatCount } from '$lib/utilities/numbers';
 	export interface BarRow {
 		key: string;
 		label: string;
@@ -44,7 +45,7 @@
 					</span>
 				{/snippet}
 			</Hint>
-			<span class="shrink-0 text-xs font-medium tabular-nums">{r.count.toLocaleString()}</span>
+			<span class="shrink-0 text-xs font-medium tabular-nums">{formatCount(r.count)}</span>
 		</span>
 		<span class="h-1 w-full overflow-hidden rounded-full bg-muted">
 			<span

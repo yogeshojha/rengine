@@ -52,7 +52,7 @@
 </script>
 
 <div class="flex flex-wrap items-center gap-3 gap-y-2">
-	<InputGroup.Root class="w-auto min-w-0 flex-1 basis-full sm:max-w-sm sm:basis-0">
+	<InputGroup.Root class="h-8 w-auto min-w-0 flex-1 basis-full sm:max-w-sm sm:basis-0">
 		<InputGroup.Addon><Search /></InputGroup.Addon>
 		<InputGroup.Input
 			id="target-search"

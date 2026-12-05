@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import type { Snippet } from 'svelte';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { toast } from 'svelte-sonner';
@@ -24,8 +25,8 @@
 	const label = $derived(count === 1 ? noun : many);
 	const body = $derived(
 		removes
-			? `${count.toLocaleString()} ${label} and ${count === 1 ? 'its' : 'their'} ${removes} are removed.`
-			: `${count.toLocaleString()} ${label} ${count === 1 ? 'is' : 'are'} removed.`
+			? `${formatCount(count)} ${label} and ${count === 1 ? 'its' : 'their'} ${removes} are removed.`
+			: `${formatCount(count)} ${label} ${count === 1 ? 'is' : 'are'} removed.`
 	);
 
 	let confirming = $state(false);
@@ -46,11 +47,11 @@
 		}
 		removing = false;
 		if (done) confirming = false;
-		if (done) toast.success(`${done.toLocaleString()} ${done === 1 ? noun : many} deleted`);
+		if (done) toast.success(`${formatCount(done)} ${done === 1 ? noun : many} deleted`);
 		if (done < doomed.length) {
 			const left = doomed.length - done;
 			toast.error(
-				`${left.toLocaleString()} ${left === 1 ? noun : many} not deleted${lastError ? `. ${lastError}` : ''}`
+				`${formatCount(left)} ${left === 1 ? noun : many} not deleted${lastError ? `. ${lastError}` : ''}`
 			);
 		}
 		if (done) await onDone?.();
@@ -72,7 +73,7 @@
 
 <ConfirmDialog
 	bind:open={confirming}
-	title="Delete {count.toLocaleString()} {label}"
+	title="Delete {formatCount(count)} {label}"
 	description={body}
 	confirmLabel="Delete"
 	loadingLabel="Deleting"

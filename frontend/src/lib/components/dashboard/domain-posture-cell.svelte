@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { useScopedRoutes } from './scope-links';
 	import Cell from './cell.svelte';
 	import Hint from '$lib/components/hint.svelte';
@@ -49,7 +50,8 @@
 	id="domain-posture"
 	description="Checks per registrable domain"
 	href={link(postureQuery(POSTURE_ANY))}
-	hrefLabel={postureQuery(POSTURE_ANY)}
+	hrefLabel="All failing"
+	hrefHint={postureQuery(POSTURE_ANY)}
 	loading={loading && !summary}
 	class={className}
 >
@@ -118,7 +120,7 @@
 								style="width:{r.share}%"
 							></span>
 						</span>
-						<span class="text-right font-medium tabular-nums">{r.failing.toLocaleString()}</span>
+						<span class="text-right font-medium tabular-nums">{formatCount(r.failing)}</span>
 					</a>
 				</li>
 			{/each}
@@ -136,7 +138,7 @@
 					summary.zone_count,
 					'zone',
 					'zones'
-				)}{#if summary.mail_hosts}{` · ${plural(summary.mail_hosts, 'mail host', 'mail hosts')}`}{/if}{#if summary.spoofable}{` · ${summary.spoofable.toLocaleString()} spoofable`}{/if}
+				)}{#if summary.mail_hosts}{` · ${plural(summary.mail_hosts, 'mail host', 'mail hosts')}`}{/if}{#if summary.spoofable}{` · ${formatCount(summary.spoofable)} spoofable`}{/if}
 			</span>
 			{#if hosts}
 				<span class="tabular-nums">{plural(hosts.evaluated, 'web asset', 'web assets')}</span>

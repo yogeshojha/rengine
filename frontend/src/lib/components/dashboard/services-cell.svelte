@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { useScopedRoutes } from './scope-links';
 	import { arc, pie } from 'd3-shape';
 	import Cell from './cell.svelte';
@@ -56,7 +57,7 @@
 	id="services"
 	description="By class"
 	href={routes.results(SPEC.tab, scanId)}
-	hrefLabel="{exposure.services.toLocaleString()} services"
+	hrefLabel={plural(exposure.services, 'service')}
 	class={className}
 >
 	<div class="flex items-center gap-4">
@@ -83,17 +84,17 @@
 				</svg>
 				<div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
 					<span class="text-sm leading-none font-semibold tabular-nums">
-						{exposure.services.toLocaleString()}
+						{formatCount(exposure.services)}
 					</span>
 				</div>
 			</div>
 		{/if}
-		<ul class="flex min-w-0 flex-1 flex-col gap-1">
+		<ul class="flex min-w-0 flex-1 flex-col">
 			{#each slices as b (b.key)}
 				<li>
 					<a
 						href={link(b.query)}
-						class="flex items-center gap-2 text-xs hover:text-foreground"
+						class="flex min-h-6 items-center gap-2 text-xs hover:text-foreground"
 						onmouseenter={() => (hovered = b.key)}
 						onmouseleave={() => (hovered = null)}
 					>
@@ -104,7 +105,7 @@
 						<span class="min-w-0 flex-1 truncate text-muted-foreground">
 							{SERVICE_CLASS_LABELS[b.key] ?? b.label}
 						</span>
-						<span class="font-medium tabular-nums">{b.count.toLocaleString()}</span>
+						<span class="font-medium tabular-nums">{formatCount(b.count)}</span>
 						<span class="w-8 text-right text-2xs text-muted-foreground tabular-nums">
 							{percentLabel(exposure.services ? (b.count / exposure.services) * 100 : 0)}
 						</span>
@@ -119,7 +120,7 @@
 	{#snippet footer()}
 		{#if exposure.sensitive > 0}
 			<a href={link('is:sensitive')} class="font-medium text-foreground">
-				{exposure.sensitive.toLocaleString()} sensitive{#if !scanId}{` on ${plural(exposure.sensitive_targets, 'target')}`}{/if}
+				{formatCount(exposure.sensitive)} sensitive{#if !scanId}{` on ${plural(exposure.sensitive_targets, 'target')}`}{/if}
 			</a>
 		{:else}
 			<span>No sensitive services</span>

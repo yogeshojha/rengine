@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Hint from '$lib/components/hint.svelte';
 	import { scopeClause, useScopedRoutes } from './scope-links';
 	import * as HoverCard from '$lib/components/ui/hover-card';
@@ -6,6 +7,7 @@
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import {
 		SEVERITY_FILL,
+		SEVERITY_TEXT,
 		SEVERITY_ORDER,
 		Severity,
 		severityLabel
@@ -74,9 +76,7 @@
 						class="grid w-full {cols} min-h-9 items-center rounded-md text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 					>
 						<span class="flex items-center justify-end gap-2 pl-2">
-							<span class="text-xs text-muted-foreground tabular-nums"
-								>{r.live.toLocaleString()}</span
-							>
+							<span class="text-xs text-muted-foreground tabular-nums">{formatCount(r.live)}</span>
 							<span
 								class="block h-4 rounded-sm"
 								style="width:{r.live ? pct(r.live, maxLive) : 0}%;background:var(--series)"
@@ -97,7 +97,7 @@
 								>
 									{#if r.actionable}
 										<span class="font-semibold text-sev-critical-ink">
-											{r.actionable.toLocaleString()} actionable
+											{formatCount(r.actionable)} actionable
 										</span>
 									{/if}
 									{#if !settled && r.scan_status}
@@ -124,9 +124,7 @@
 							{:else}
 								<span class="block h-4 w-0.5 rounded-sm bg-border"></span>
 							{/if}
-							<span class="text-xs text-muted-foreground tabular-nums"
-								>{total.toLocaleString()}</span
-							>
+							<span class="text-xs text-muted-foreground tabular-nums">{formatCount(total)}</span>
 							{#if r.kev}
 								<span
 									class="shrink-0 rounded-sm bg-sev-critical-wash px-1.5 text-2xs font-semibold whitespace-nowrap text-sev-critical-ink"
@@ -159,8 +157,8 @@
 					<div class="grid grid-cols-4 gap-1">
 						{#each HOVER_SEVERITIES as s (s)}
 							<div class="flex flex-col rounded-sm bg-muted px-1.5 py-1">
-								<span class="text-sm font-semibold tabular-nums" style="color:{SEVERITY_FILL[s]}">
-									{(r.by_severity[s] ?? 0).toLocaleString()}
+								<span class="text-sm font-semibold tabular-nums {SEVERITY_TEXT[s]}">
+									{formatCount(r.by_severity[s] ?? 0)}
 								</span>
 								<span class="text-2xs text-muted-foreground">{severityLabel(s)}</span>
 							</div>
@@ -169,7 +167,7 @@
 					<a href={liveQuery(r)} class="flex justify-between gap-2 rounded-sm hover:text-primary">
 						<span class="text-muted-foreground">Live web assets</span>
 						<span class="font-medium tabular-nums"
-							>{r.live.toLocaleString()} of {r.names.toLocaleString()}</span
+							>{formatCount(r.live)} of {formatCount(r.names)}</span
 						>
 					</a>
 					<a
@@ -177,11 +175,11 @@
 						class="flex justify-between gap-2 rounded-sm hover:text-primary"
 					>
 						<span class="text-muted-foreground">Open findings</span>
-						<span class="font-medium tabular-nums">{r.findings.toLocaleString()}</span>
+						<span class="font-medium tabular-nums">{formatCount(r.findings)}</span>
 					</a>
 					<div class="flex justify-between gap-2">
 						<span class="text-muted-foreground">Act now</span>
-						<span class="font-medium tabular-nums">{r.act.toLocaleString()}</span>
+						<span class="font-medium tabular-nums">{formatCount(r.act)}</span>
 					</div>
 					{#if r.kev}
 						<div class="flex justify-between gap-2">

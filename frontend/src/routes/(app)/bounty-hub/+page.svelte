@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { onDestroy, untrack } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
@@ -456,7 +457,7 @@
 	<PageHeader title={routeLabels['bounty-hub']}>
 		{#snippet description()}
 			{#if status}
-				{status.programs.toLocaleString()} programs across {status.platforms.filter(
+				{formatCount(status.programs)} programs across {status.platforms.filter(
 					(p) => p.programs > 0
 				).length} platforms
 				{#if status.private_programs > 0}
@@ -468,7 +469,7 @@
 				·
 				<button
 					type="button"
-					class="rounded-sm transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70"
+					class="hit-24 rounded-sm transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70"
 					onclick={() => (settingsOpen = true)}
 				>
 					{SYNC_INTERVAL_LABELS[status.sync_interval] ?? status.sync_interval}
@@ -560,11 +561,10 @@
 						<RowSkeleton />
 					{:else if programsError}
 						<EmptyState
+							bare
 							icon={TriangleAlertIcon}
 							title="Programs not loaded"
 							description={programsError}
-							compact
-							class="rounded-none border-0 bg-transparent py-16"
 						>
 							<Button
 								variant="outline"
@@ -576,11 +576,10 @@
 						</EmptyState>
 					{:else if programs.length === 0 && total === 0 && status?.programs === 0}
 						<EmptyState
+							bare
 							icon={TargetIcon}
 							title="No programs"
 							description="Programs appear after a platform sync."
-							compact
-							class="rounded-none border-0 bg-transparent py-16"
 						>
 							<Hint text={isAdmin ? null : 'Refreshed by administrators'}>
 								{#snippet child(props)}
@@ -600,12 +599,7 @@
 							</Hint>
 						</EmptyState>
 					{:else if programs.length === 0}
-						<EmptyState
-							icon={TargetIcon}
-							title="No programs match these filters"
-							compact
-							class="rounded-none border-0 bg-transparent py-16"
-						/>
+						<EmptyState bare icon={TargetIcon} title="No programs match these filters" />
 					{:else}
 						{#each programs as program (program.id)}
 							<ProgramRow {program} onOpen={open} />
@@ -632,11 +626,10 @@
 	{:else if statusError}
 		<Card.Root class="gap-0 overflow-hidden py-0">
 			<EmptyState
+				bare
 				icon={TriangleAlertIcon}
 				title="{routeLabels['bounty-hub']} not loaded"
 				description={statusError}
-				compact
-				class="rounded-none border-0 bg-transparent py-16"
 			>
 				<Button variant="outline" size="sm" onclick={() => loadStatus()}>Retry</Button>
 			</EmptyState>

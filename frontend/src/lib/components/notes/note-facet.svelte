@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import * as Command from '$lib/components/ui/command';
@@ -101,7 +102,7 @@
 								{option.label}
 							</span>
 							<span class="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
-								{option.count.toLocaleString()}
+								{formatCount(option.count)}
 							</span>
 						</Command.Item>
 					{/each}

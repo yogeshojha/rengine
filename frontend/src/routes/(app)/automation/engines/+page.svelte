@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RefreshButton from '$lib/components/refresh-button.svelte';
 	import GrantedControl from '$lib/components/granted-control.svelte';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
@@ -11,7 +12,6 @@
 	import { toast } from 'svelte-sonner';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Upload from '@lucide/svelte/icons/upload';
-	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Search from '@lucide/svelte/icons/search';
@@ -28,7 +28,6 @@
 	import * as InputGroup from '$lib/components/ui/input-group';
 	import * as Select from '$lib/components/ui/select';
 	import EmptyState from '$lib/components/empty-state.svelte';
-	import Hint from '$lib/components/hint.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import EngineListCard from '$lib/components/engines/engine-list-card.svelte';
 	import NewEngineDialog from '$lib/components/engines/new-engine-dialog.svelte';
@@ -263,20 +262,7 @@
 			: ''}"
 	>
 		{#snippet actions()}
-			<Hint text="Refresh">
-				{#snippet child(props)}
-					<Button
-						{...props}
-						variant="outline"
-						size="icon-sm"
-						aria-label="Refresh"
-						onclick={handleRefresh}
-						disabled={isRefreshing}
-					>
-						<RefreshCw class="size-4 {isRefreshing ? 'animate-spin' : ''}" />
-					</Button>
-				{/snippet}
-			</Hint>
+			<RefreshButton onclick={handleRefresh} busy={isRefreshing} />
 			<GrantedControl feature={Feature.SCAN_SETUP}>
 				{#snippet children({ denied, props })}
 					<Button
@@ -328,7 +314,7 @@
 		</div>
 	{:else if total > 0}
 		<div class="flex flex-wrap items-center gap-2">
-			<InputGroup.Root class="w-full sm:max-w-xs">
+			<InputGroup.Root class="h-8 w-full sm:max-w-xs">
 				<InputGroup.Addon>
 					<Search />
 				</InputGroup.Addon>
@@ -344,6 +330,7 @@
 				onValueChange={(v) => v && (sortKey = v as SortKey)}
 			>
 				<Select.Trigger
+					size="sm"
 					class="w-[170px] gap-2 text-sm"
 					aria-label="Sort engines by {SORT_LABELS[sortKey]}"
 				>

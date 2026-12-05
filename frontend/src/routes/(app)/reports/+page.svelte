@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RefreshButton from '$lib/components/refresh-button.svelte';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { page } from '$app/state';
 	import { goto, replaceState } from '$app/navigation';
@@ -344,6 +345,14 @@
 		description="Reports for a scan or target, with templates, themes and branding"
 	>
 		{#snippet actions()}
+			<RefreshButton
+				onclick={() =>
+					projectId &&
+					Promise.all([
+						reportsStore.fetch(projectId, true),
+						reportsStore.fetchTemplates(projectId, true)
+					])}
+			/>
 			<Button
 				size="sm"
 				onclick={() => {
@@ -377,7 +386,7 @@
 		<Tabs.Content value="reports">
 			<Card.Root class="gap-0 overflow-hidden py-0">
 				<div class="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-					<InputGroup.Root class="w-auto min-w-[240px] flex-1">
+					<InputGroup.Root class="h-8 w-auto min-w-[240px] flex-1">
 						<InputGroup.Addon>
 							<SearchIcon />
 						</InputGroup.Addon>
@@ -410,10 +419,10 @@
 					<RowSkeleton rows={4} avatar="size-8 rounded-md" trailing="h-5 w-20 rounded-full" />
 				{:else if reportsStore.error && !reportsStore.reports.length}
 					<EmptyState
+						bare
 						icon={TriangleAlertIcon}
 						title="Reports not loaded"
 						description={reportsStore.error}
-						class="rounded-none border-0 bg-transparent py-16"
 					>
 						<Button variant="outline" size="sm" onclick={() => reportsStore.fetch(projectId, true)}>
 							Retry
@@ -421,10 +430,10 @@
 					</EmptyState>
 				{:else if !visibleReports.length}
 					<EmptyState
+						bare
 						icon={FileTextIcon}
 						title={filtered ? 'No matching reports' : 'No reports'}
 						description={filtered ? undefined : 'Generate a report on a scan or a target.'}
-						class="rounded-none border-0 bg-transparent py-16"
 					>
 						{#if !filtered}
 							<Button

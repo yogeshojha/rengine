@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compactCount, COMPACT_FROM_SHORT } from './numbers';
+import { compactCount, COMPACT_FROM_SHORT, formatCount } from './numbers';
 
 describe('compactCount', () => {
 	it.each([
@@ -38,5 +38,18 @@ describe('compactCount', () => {
 
 	it('abbreviates a negative count by its size', () => {
 		expect(compactCount(-12_000)).toBe('-12K');
+	});
+});
+
+describe('formatCount', () => {
+	it.each([
+		[0, '0'],
+		[999, '999'],
+		[1000, '1,000'],
+		[2_288_354, '2,288,354'],
+		[-1500, '-1,500'],
+		[12.5, '12.5']
+	])('reads %d as %s', (n, expected) => {
+		expect(formatCount(n)).toBe(expected);
 	});
 });

@@ -58,9 +58,7 @@
 	import BackLink from '$lib/components/back-link.svelte';
 	import LoadNotice from '$lib/components/load-notice.svelte';
 	import * as Tabs from '$lib/components/ui/tabs';
-	import * as Tooltip from '$lib/components/ui/tooltip';
-	import { ScrollArea } from '$lib/components/ui/scroll-area';
-	import { Kbd } from '$lib/components/ui/kbd';
+	import SectionTabs, { type SectionTab } from '$lib/components/section-tabs.svelte';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import LaunchDialog from '$lib/components/scans/launch/launch-dialog.svelte';
@@ -279,6 +277,9 @@
 					return true;
 			}
 		})
+	);
+	let sectionTabs = $derived<SectionTab[]>(
+		tabs.map((key) => ({ value: key, ...TAB_DEFS[key], count: tabCounts[key] }))
 	);
 	let enrichedAt = $derived.by(() => {
 		if (!target) return null;
@@ -1092,41 +1093,7 @@
 							{/if}
 						</div>
 					{/if}
-					<ScrollArea
-						orientation="horizontal"
-						class="min-w-0 flex-1 mask-r-from-[calc(100%-1.5rem)]"
-						scrollbarXClasses="h-1"
-					>
-						<Tabs.List variant="line" class="h-10 w-max min-w-full justify-start">
-							{#each tabs as key, i (key)}
-								{@const t = TAB_DEFS[key]}
-								{@const n = tabCounts[key]}
-								<Tooltip.Root>
-									<Tooltip.Trigger>
-										{#snippet child({ props })}
-											<Tabs.Trigger {...props} value={key} class="flex-none px-3">
-												<t.icon class="size-3.5" />
-												{t.label}
-												{#if n != null}
-													<span
-														class="text-xs tabular-nums {n === 0
-															? 'text-muted-foreground/50'
-															: 'text-muted-foreground'}"
-													>
-														{n.toLocaleString()}
-													</span>
-												{/if}
-											</Tabs.Trigger>
-										{/snippet}
-									</Tooltip.Trigger>
-									<Tooltip.Content side="bottom" class="flex items-center gap-1.5">
-										{t.label}
-										<Kbd>{i + 1}</Kbd>
-									</Tooltip.Content>
-								</Tooltip.Root>
-							{/each}
-						</Tabs.List>
-					</ScrollArea>
+					<SectionTabs fill shortcuts active={activeTab} tabs={sectionTabs} />
 				</div>
 			</div>
 

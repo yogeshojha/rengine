@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Cell from './cell.svelte';
 	import { useScopedRoutes } from './scope-links';
 	import { isScoped } from '$lib/utilities/surface-scope';
@@ -67,14 +68,14 @@
 	class={className}
 >
 	{#key window}
-		<DailyBars {data} {series} height={150} />
+		<DailyBars {data} {series} height={150} empty="No runs" />
 	{/key}
 	<div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-		{#each totals as t (t.key)}
+		{#each totals.filter((t) => t.count > 0) as t (t.key)}
 			<span class="flex items-center gap-1.5">
 				<span class="size-2.5 rounded-[2px]" style="background:{t.color}"></span>
 				{t.label}
-				<span class="font-medium text-foreground tabular-nums">{t.count.toLocaleString()}</span>
+				<span class="font-medium text-foreground tabular-nums">{formatCount(t.count)}</span>
 			</span>
 		{/each}
 	</div>
@@ -82,7 +83,7 @@
 		<span>
 			{plural(overview.runs_in_window, 'run')} in {days} days ·
 			<a href={failedHref} class="hover:text-primary">
-				{failed.toLocaleString()} failed
+				{formatCount(failed)} failed
 			</a>
 		</span>
 	{/snippet}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Feature } from '$lib/config/features';
@@ -32,19 +33,19 @@
 
 	let willRun = $derived(maxAssets > 0 ? Math.min(total, maxAssets) : total);
 	let overCap = $derived(maxAssets > 0 && (total > maxAssets || totalCapped));
-	let matched = $derived(`${total.toLocaleString()}${totalCapped ? '+' : ''}`);
+	let matched = $derived(`${formatCount(total)}${totalCapped ? '+' : ''}`);
 	let allLabel = $derived(
 		overCap
-			? `Rescan first ${willRun.toLocaleString()} of ${matched}`
-			: `Rescan all ${willRun.toLocaleString()} ${willRun === 1 ? noun : nounPlural}`
+			? `Rescan first ${formatCount(willRun)} of ${matched}`
+			: `Rescan all ${formatCount(willRun)} ${willRun === 1 ? noun : nounPlural}`
 	);
 	let offerAll = $derived(Boolean(onRescanAll) && queryActive && total > 0 && may(Feature.SCANS));
 
 	let confirming = $state(false);
 	let confirmTitle = $derived(
 		overCap
-			? `Rescan first ${willRun.toLocaleString()} of ${matched} ${nounPlural}`
-			: `Rescan ${willRun.toLocaleString()} ${willRun === 1 ? noun : nounPlural}`
+			? `Rescan first ${formatCount(willRun)} of ${matched} ${nounPlural}`
+			: `Rescan ${formatCount(willRun)} ${willRun === 1 ? noun : nounPlural}`
 	);
 
 	async function confirm() {

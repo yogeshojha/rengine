@@ -48,7 +48,6 @@
 
 	let failed = $derived(status === TaskStatus.FAILED);
 	let pending = $derived(status === TaskStatus.PENDING || status === TaskStatus.QUERYING);
-	let emptyClass = $derived(plain ? '' : 'border-0 bg-transparent');
 </script>
 
 {#snippet toolbar()}
@@ -98,7 +97,7 @@
 			icon={TriangleAlert}
 			title="{name} not loaded"
 			description={unloaded}
-			class={emptyClass}
+			bare={!plain}
 		/>
 	{:else if failed}
 		<EmptyState
@@ -106,14 +105,14 @@
 			icon={TriangleAlert}
 			title="{name} lookup failed"
 			description={error ?? undefined}
-			class={emptyClass}
+			bare={!plain}
 		>
 			<Button variant="outline" size="sm" disabled={refreshing} onclick={onRefresh}>Retry</Button>
 		</EmptyState>
 	{:else if pending}
-		<EmptyState compact icon={Spinner} title="Collecting {name} data" class={emptyClass} />
+		<EmptyState compact icon={Spinner} title="Collecting {name} data" bare={!plain} />
 	{:else if empty}
-		<EmptyState compact title={emptyText} class={emptyClass}>
+		<EmptyState compact title={emptyText} bare={!plain}>
 			<Button variant="outline" size="sm" disabled={refreshing} onclick={onRefresh}>
 				<RefreshCw class="size-3.5 {refreshing ? 'animate-spin' : ''}" />
 				Refresh

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Info from '@lucide/svelte/icons/info';
 	import Cell from '$lib/components/cell.svelte';
 	import Hint from '$lib/components/hint.svelte';
@@ -62,7 +63,9 @@
 					{/if}
 				{:else}
 					<span>Not scheduled</span>
-					<a href={ROUTES.schedules} class="text-xs font-medium text-primary hover:text-primary/80"
+					<a
+						href={ROUTES.schedules}
+						class="hit-line text-xs font-medium text-primary hover:text-primary/80"
 						>Set a schedule</a
 					>
 				{/if}
@@ -71,7 +74,7 @@
 		<div class="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2">
 			<dt class="flex h-5 items-center text-xs text-muted-foreground">Runs</dt>
 			<dd class="tabular-nums">
-				{summary.scans_total.toLocaleString()}{#if summary.first_scan_at}<span
+				{formatCount(summary.scans_total)}{#if summary.first_scan_at}<span
 						class="text-muted-foreground"
 						>{` · first ${formatShortDate(summary.first_scan_at)}`}</span
 					>{/if}
@@ -141,7 +144,7 @@
 		{#if may(Feature.TARGETS)}
 			<button
 				type="button"
-				class="font-medium text-primary hover:text-primary/80"
+				class="hit-line font-medium text-primary hover:text-primary/80"
 				onclick={onRefresh}
 			>
 				Refresh

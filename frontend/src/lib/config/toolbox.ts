@@ -98,7 +98,7 @@ export const MODE_HELP: Record<'active' | 'passive', string> = {
 
 export const MODE_CLASS: Record<'active' | 'passive', string> = {
 	active: 'text-warning',
-	passive: 'text-muted-foreground/60'
+	passive: 'text-muted-foreground'
 };
 
 export const toolMode = (touchesTarget: boolean) => (touchesTarget ? 'active' : 'passive');

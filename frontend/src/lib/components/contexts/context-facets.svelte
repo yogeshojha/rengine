@@ -27,7 +27,7 @@
 			<li
 				class={cn(
 					'grid grid-cols-[12px_58px_minmax(0,1fr)] items-baseline gap-x-2 text-xs',
-					facet.set ? 'text-foreground' : 'text-muted-foreground/70'
+					facet.set ? 'text-foreground' : 'text-muted-foreground'
 				)}
 			>
 				<span class="flex h-4 items-center self-start">

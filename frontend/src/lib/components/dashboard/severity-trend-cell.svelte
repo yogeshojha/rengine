@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { useScopedRoutes } from './scope-links';
 	import Cell from './cell.svelte';
 	import DailyBars, { type DailyPoint } from './daily-bars.svelte';
@@ -65,20 +66,21 @@
 <Cell
 	id="findings-trend"
 	description="First reported per day"
-	href={found ? routes.rows(VULN.key, found.query) : undefined}
-	hrefLabel={found?.query}
+	href={found?.count ? routes.rows(VULN.key, found.query) : undefined}
+	hrefLabel={found ? `${cappedCount(found.count, found.capped)} new` : undefined}
+	hrefHint={found?.query}
 	loading={loading && !counts}
 	class={className}
 >
 	{#key window}
-		<DailyBars {data} {series} height={170} />
+		<DailyBars {data} {series} height={170} empty="No findings" />
 	{/key}
 	<div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-		{#each totals as t (t.key)}
+		{#each totals.filter((t) => t.count > 0) as t (t.key)}
 			<span class="flex items-center gap-1.5">
 				<span class="size-2.5 rounded-[2px]" style="background:{t.color}"></span>
 				{t.label}
-				<span class="font-medium text-foreground tabular-nums">{t.count.toLocaleString()}</span>
+				<span class="font-medium text-foreground tabular-nums">{formatCount(t.count)}</span>
 			</span>
 		{/each}
 	</div>
@@ -86,7 +88,7 @@
 		<span>
 			{#if found}
 				{cappedCount(found.count, found.capped)} first reported in {days} days ·
-				{urgent.toLocaleString()} critical or high
+				{formatCount(urgent)} critical or high
 			{/if}
 		</span>
 	{/snippet}

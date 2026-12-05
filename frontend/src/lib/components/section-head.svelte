@@ -5,12 +5,14 @@
 		title: string;
 		count?: string | number | null;
 		icon?: IconComponent | null;
+		level?: 2 | 3;
 	}
 
-	let { title, count = null, icon: Icon = null }: Props = $props();
+	let { title, count = null, icon: Icon = null, level = 3 }: Props = $props();
 </script>
 
-<h3
+<svelte:element
+	this={`h${level}`}
 	class="flex gap-2 text-2xs font-semibold tracking-wide text-muted-foreground uppercase {Icon
 		? 'items-center'
 		: 'items-baseline'}"
@@ -26,4 +28,4 @@
 	{#if count != null && count !== ''}
 		<span class="text-xs font-medium tracking-normal normal-case tabular-nums">{count}</span>
 	{/if}
-</h3>
+</svelte:element>

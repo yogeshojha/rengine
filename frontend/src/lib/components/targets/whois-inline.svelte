@@ -107,7 +107,7 @@
 {:else if status === TaskStatus.FAILED}
 	<Hint text={error}>
 		{#snippet child(props)}
-			<div {...props} class="flex items-center gap-1.5 text-xs text-destructive/70">
+			<div {...props} class="flex items-center gap-1.5 text-xs text-destructive">
 				<TriangleAlert class="h-3 w-3" />
 				<span>WHOIS failed</span>
 			</div>

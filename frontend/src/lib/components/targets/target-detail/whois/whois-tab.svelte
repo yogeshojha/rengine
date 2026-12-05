@@ -373,7 +373,7 @@
 								<span class="text-xs text-muted-foreground wrap-anywhere">{line}</span>
 							{/each}
 							{#if entity.handle && entity.handle !== entity.name}
-								<span class="font-mono text-2xs text-muted-foreground/70">{entity.handle}</span>
+								<span class="font-mono text-2xs text-muted-foreground">{entity.handle}</span>
 							{/if}
 						</span>
 					</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
 	import * as Popover from '$lib/components/ui/popover';
@@ -226,7 +227,7 @@
 					>
 						<span class="min-w-0 flex-1 truncate font-mono text-xs">#{tag.name}</span>
 						<span class="text-2xs text-muted-foreground tabular-nums">
-							{tag.count.toLocaleString()}
+							{formatCount(tag.count)}
 						</span>
 					</button>
 				</li>

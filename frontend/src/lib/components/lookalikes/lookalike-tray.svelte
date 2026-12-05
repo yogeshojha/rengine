@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ALargeSmall from '@lucide/svelte/icons/a-large-small';
 	import { Button } from '$lib/components/ui/button';
 	import LookalikeName from './lookalike-name.svelte';
@@ -24,7 +25,7 @@
 	let detail = $derived(
 		VERDICTS.map((v) => ({ label: v.label, n: openRows.filter((r) => r.verdict === v.key).length }))
 			.filter((v) => v.n > 0)
-			.map((v) => `${v.label} ${v.n.toLocaleString()}`)
+			.map((v) => `${v.label} ${formatCount(v.n)}`)
 			.join(' · ')
 	);
 </script>
@@ -40,7 +41,7 @@
 		</span>
 		<span class="flex min-w-0 flex-col">
 			<span class="text-sm">
-				<span class="font-semibold tabular-nums">{openRows.length.toLocaleString()}</span>
+				<span class="font-semibold tabular-nums">{formatCount(openRows.length)}</span>
 				open {pluralWord(openRows.length, 'lookalike domain')} of
 				<span class="font-mono">{summary.apex}</span>
 			</span>

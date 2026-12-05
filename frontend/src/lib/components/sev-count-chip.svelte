@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { cn } from '$lib/utils';
+	import { formatCount } from '$lib/utilities/numbers';
 	import { SEVERITY_CHIP, SEVERITY_LABELS } from '$lib/config/vulnerabilities';
 
 	interface Props {
@@ -48,7 +49,7 @@
 
 {#snippet body()}
 	<span class="text-2xs font-normal">{text}</span>
-	<span class="font-mono font-semibold tabular-nums">{count.toLocaleString()}</span>
+	<span class="font-semibold tabular-nums">{formatCount(count)}</span>
 {/snippet}
 
 {#if onclick}

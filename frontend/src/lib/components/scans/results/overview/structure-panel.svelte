@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { SURFACE, SurfaceDimension, type ResultTab } from '$lib/config/surface';
 	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
 	import Archive from '@lucide/svelte/icons/archive';
@@ -136,7 +137,7 @@
 				{/if}
 				{#if unverified}
 					<Button variant="outline" size="sm" onclick={() => pick('not is:probed')}>
-						{unverified.toLocaleString()} not checked
+						{formatCount(unverified)} not checked
 						<ChevronRight class="size-3.5" />
 					</Button>
 				{/if}

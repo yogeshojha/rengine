@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { formatCount } from '$lib/utilities/numbers';
 	export const CERT_FILTER: Record<string, string> = {
 		expired: 'cert:expired',
 		week: 'cert.expires:<7d and not cert:expired',
@@ -81,13 +82,13 @@
 			out.push({
 				key: 'http',
 				title: 'HTTP responses',
-				subtitle: `${total.toLocaleString()} web assets`,
+				subtitle: `${formatCount(total)} web assets`,
 				segments: http,
 				total,
 				note:
 					noHttp > 0
 						? {
-								text: `${noHttp.toLocaleString()} ${nounPlural} with no HTTP response`,
+								text: `${formatCount(noHttp)} ${nounPlural} with no HTTP response`,
 								filter: NO_HTTP_FILTER
 							}
 						: undefined
@@ -101,13 +102,13 @@
 			out.push({
 				key: 'certs',
 				title: 'Certificates',
-				subtitle: `${total.toLocaleString()} TLS ${total === 1 ? 'certificate' : 'certificates'}`,
+				subtitle: `${formatCount(total)} TLS ${total === 1 ? 'certificate' : 'certificates'}`,
 				segments: certs,
 				total,
 				note:
 					expiring > 0
 						? {
-								text: `${expiring.toLocaleString()} ${expiring === 1 ? 'certificate expires' : 'certificates expire'} within 30 days`,
+								text: `${formatCount(expiring)} ${expiring === 1 ? 'certificate expires' : 'certificates expire'} within 30 days`,
 								filter: EXPIRING_FILTER
 							}
 						: { text: 'No certificate expires within 30 days' }
@@ -121,13 +122,13 @@
 				out.push({
 					key: 'dns',
 					title: 'DNS resolution',
-					subtitle: `${sum(dns).toLocaleString()} ${nounPlural}`,
+					subtitle: `${formatCount(sum(dns))} ${nounPlural}`,
 					segments: dns,
 					total: sum(dns),
 					note:
 						cnameOnly > 0
 							? {
-									text: `${cnameOnly.toLocaleString()} CNAME-only ${cnameOnly === 1 ? 'record is a' : 'records are'} takeover ${cnameOnly === 1 ? 'candidate' : 'candidates'}`,
+									text: `${formatCount(cnameOnly)} CNAME-only ${cnameOnly === 1 ? 'record is a' : 'records are'} takeover ${cnameOnly === 1 ? 'candidate' : 'candidates'}`,
 									filter: DNS_FILTER[CNAME_KEY]
 								}
 							: { text: 'No CNAME-only records' }

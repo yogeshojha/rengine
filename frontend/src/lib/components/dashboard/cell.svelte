@@ -12,6 +12,7 @@
 		description?: string;
 		href?: string;
 		hrefLabel?: string;
+		hrefHint?: string;
 		loading?: boolean;
 		class?: string;
 		bodyClass?: string;

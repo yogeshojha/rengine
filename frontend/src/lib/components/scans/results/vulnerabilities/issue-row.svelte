@@ -137,7 +137,7 @@
 
 <div
 	class="group relative isolate flex cursor-pointer items-start gap-3 px-4 transition-colors {pad} {tone}"
-	role="button"
+	role="row"
 	tabindex={0}
 	data-vuln-row-index={index}
 	aria-expanded={expanded}
@@ -160,8 +160,8 @@
 	{/if}
 
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class="hidden h-5 shrink-0 items-center sm:flex" onclick={stopProp}>
+	<!-- svelte-ignore a11y_interactive_supports_focus -->
+	<div role="cell" class="hidden h-5 shrink-0 items-center sm:flex" onclick={stopProp}>
 		<Checkbox
 			{checked}
 			onCheckedChange={() => onCheck(it.template_id)}
@@ -170,7 +170,7 @@
 		/>
 	</div>
 
-	<div class="flex min-w-0 gap-3 {ISSUE_LEAD_COLUMNS[0].width}">
+	<div role="cell" class="flex min-w-0 gap-3 {ISSUE_LEAD_COLUMNS[0].width}">
 		<span class="flex h-5 shrink-0 items-center">
 			<span
 				class="relative flex size-7 items-center justify-center rounded-md {allReviewed
@@ -278,7 +278,7 @@
 			<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
 				<button
 					type="button"
-					class="flex h-4 shrink-0 items-center"
+					class="hit-24 flex h-4 shrink-0 items-center"
 					onclick={(e) => pivot(e, exactToken('severity', it.severity))}
 					aria-label="Filter to {it.severity}"
 				>
@@ -289,7 +289,7 @@
 						<button
 							{...props}
 							type="button"
-							class="min-w-0 font-mono text-2xs text-muted-foreground hover:text-foreground"
+							class="hit-line min-w-0 font-mono text-2xs text-muted-foreground hover:text-foreground"
 							onclick={(e) => pivot(e, exactToken('template', it.template_id))}
 						>
 							<HighlightText text={it.template_id} {term} />
@@ -306,7 +306,7 @@
 	</div>
 
 	{#each columns as col (col.key)}
-		<div class={columnCell(col)}>
+		<div role="cell" class={columnCell(col)}>
 			{#if col.key === 'affected'}
 				<div class="flex min-w-0 flex-col gap-1">
 					<span class="text-xs leading-5">
@@ -434,8 +434,8 @@
 	{/each}
 
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class={ACTIONS_PIN} onclick={stopProp}>
+	<!-- svelte-ignore a11y_interactive_supports_focus -->
+	<div role="cell" class={ACTIONS_PIN} onclick={stopProp}>
 		{#if emphasised}
 			<span
 				class="pointer-events-none absolute inset-0 -z-10"

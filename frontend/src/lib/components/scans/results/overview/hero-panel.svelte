@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { SURFACE, SurfaceDimension, type ResultTab } from '$lib/config/surface';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import ArrowDownRight from '@lucide/svelte/icons/arrow-down-right';
@@ -6,6 +7,7 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import Hint from '$lib/components/hint.svelte';
+	import Stat from '$lib/components/stat.svelte';
 	import ScanTrendSparkline from '$lib/components/scans/scan-trend-sparkline.svelte';
 	import GeoPanel from './geo-panel.svelte';
 	import RunRibbon from './run-ribbon.svelte';
@@ -38,6 +40,7 @@
 		stats: SurfaceStats;
 		vulnTotal: number | null;
 		endpointTotal: number | null;
+		httpServices: number | null;
 		run: LiveRun | undefined;
 		catalog: StageCatalogEntry[];
 		activities: ScanActivityRead[];
@@ -59,6 +62,7 @@
 		stats,
 		vulnTotal,
 		endpointTotal,
+		httpServices,
 		run,
 		catalog,
 		activities,
@@ -116,7 +120,7 @@
 				return 'Scan cancelled';
 			default:
 				if (baseline) return 'Baseline scan';
-				if (added > 0) return `${added.toLocaleString()} new ${noun(added)}`;
+				if (added > 0) return `${formatCount(added)} new ${noun(added)}`;
 				return `No new ${nounPlural}`;
 		}
 	});
@@ -232,8 +236,8 @@
 					}
 				: {
 						key: 'http',
-						label: 'Web assets',
-						value: scan.http_assets_found,
+						label: 'HTTP services',
+						value: httpServices,
 						tab: SVC.tab,
 						filter: 'is:http',
 						trend: trendOf('http_assets_found')
@@ -337,10 +341,10 @@
 								type="button"
 								class="inline-flex h-6 items-center gap-1 rounded-md border px-2 text-xs transition-colors hover:border-primary/40 hover:bg-accent/60"
 								onclick={() => onTab(WEB.tab, NEW_FILTER)}
-								aria-label="View {added.toLocaleString()} new {nounPlural}"
+								aria-label="View {formatCount(added)} new {nounPlural}"
 							>
 								<ArrowUpRight class="size-3.5 text-series" />
-								<span class="font-medium tabular-nums">{added.toLocaleString()}</span>
+								<span class="font-medium tabular-nums">{formatCount(added)}</span>
 								new
 							</button>
 						{/if}
@@ -352,7 +356,7 @@
 										class="inline-flex h-6 items-center gap-1 rounded-md border border-dashed px-2 text-xs text-muted-foreground"
 									>
 										<ArrowDownRight class="size-3.5" />
-										<span class="font-medium tabular-nums">{gone.toLocaleString()}</span>
+										<span class="font-medium tabular-nums">{formatCount(gone)}</span>
 										not seen
 									</span>
 								{/snippet}
@@ -380,48 +384,41 @@
 			{#if showKpis}
 				<div class="mt-auto -ml-px grid grid-cols-2 {GRID_COLS[cols]}">
 					{#each kpis as k, i (k.key)}
-						<button
-							type="button"
-							class="group flex min-w-0 cursor-pointer flex-col gap-1.5 border-t border-l px-5 py-4 text-left transition-colors hover:bg-muted/40 {i ===
-							kpis.length - 1
+						<Stat
+							flush
+							label={k.label}
+							value={k.value}
+							onclick={() => onTab(k.tab, k.filter)}
+							class="relative border-t border-l px-5 py-4 {i === kpis.length - 1
 								? `${lastSpanMobile} ${LAST_SPAN[lastSpan]}`
 								: ''}"
-							onclick={() => onTab(k.tab, k.filter)}
 						>
-							<span class="truncate text-xs text-muted-foreground group-hover:text-foreground">
-								{k.label}
-							</span>
-							<span class="flex min-w-0 items-end justify-between gap-3">
-								<span class="flex min-w-0 flex-col gap-1.5">
-									<span class="text-2xl leading-none font-semibold tracking-tight tabular-nums">
-										{k.value == null ? '—' : k.value.toLocaleString()}
-									</span>
-									<span class="flex h-4 items-center gap-2 text-xs tabular-nums">
-										{#if (k.added ?? 0) > 0 || (k.gone ?? 0) > 0}
-											{#if (k.added ?? 0) > 0}
-												<span class="inline-flex items-center text-series">
-													<ArrowUpRight class="size-3" />{k.added}
-												</span>
-											{/if}
-											{#if (k.gone ?? 0) > 0}
-												<span class="inline-flex items-center text-muted-foreground">
-													<ArrowDownRight class="size-3" />{k.gone}
-												</span>
-											{/if}
-										{:else if k.hint}
-											<span class="truncate text-muted-foreground">{k.hint}</span>
+							{#snippet sub()}
+								<span class="flex h-4 items-center gap-2 tabular-nums">
+									{#if (k.added ?? 0) > 0 || (k.gone ?? 0) > 0}
+										{#if (k.added ?? 0) > 0}
+											<span class="inline-flex items-center text-series">
+												<ArrowUpRight class="size-3" />{k.added}
+											</span>
 										{/if}
-									</span>
+										{#if (k.gone ?? 0) > 0}
+											<span class="inline-flex items-center">
+												<ArrowDownRight class="size-3" />{k.gone}
+											</span>
+										{/if}
+									{:else if k.hint}
+										<span class="truncate">{k.hint}</span>
+									{/if}
 								</span>
-								{#if k.trend}
-									<ScanTrendSparkline
-										values={k.trend}
-										label={k.label}
-										class="hidden h-9 w-20 shrink-0 xl:flex"
-									/>
-								{/if}
-							</span>
-						</button>
+							{/snippet}
+							{#if k.trend}
+								<ScanTrendSparkline
+									values={k.trend}
+									label={k.label}
+									class="absolute right-5 bottom-4 hidden h-9 w-20 xl:flex"
+								/>
+							{/if}
+						</Stat>
 					{/each}
 				</div>
 			{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
 	import { page as appPage } from '$app/state';
@@ -1246,9 +1247,7 @@
 							class="size-1.5 rounded-full @max-4xl/query:hidden {TONE_DOT[hygieneTone]}"
 							aria-hidden="true"
 						></span>
-						<span class="tabular-nums @max-4xl/query:hidden"
-							>{hygieneHeadline.toLocaleString()}</span
-						>
+						<span class="tabular-nums @max-4xl/query:hidden">{formatCount(hygieneHeadline)}</span>
 					{/if}
 				</Button>
 			{/if}
@@ -1270,9 +1269,7 @@
 							class="size-1.5 rounded-full @max-4xl/query:hidden {TONE_DOT[postureTone]}"
 							aria-hidden="true"
 						></span>
-						<span class="tabular-nums @max-4xl/query:hidden"
-							>{postureHeadline.toLocaleString()}</span
-						>
+						<span class="tabular-nums @max-4xl/query:hidden">{formatCount(postureHeadline)}</span>
 					{/if}
 				</Button>
 			{/if}
@@ -1307,7 +1304,6 @@
 		<ToggleGroup.Root
 			type="single"
 			variant="outline"
-			size="sm"
 			class="shrink-0"
 			value={view}
 			onValueChange={(v) => v && setView(v)}
@@ -1369,7 +1365,6 @@
 					pressed={shotsOn}
 					onPressedChange={setShots}
 					variant="outline"
-					size="sm"
 					class="gap-2 text-xs font-normal"
 					aria-label="Only web assets with a screenshot"
 				>
@@ -1380,7 +1375,6 @@
 					pressed={groupRenders}
 					onPressedChange={(v) => (groupRenders = v)}
 					variant="outline"
-					size="sm"
 					class="gap-2 text-xs font-normal"
 					aria-label="Group web assets that show the same screenshot"
 				>
@@ -1428,10 +1422,10 @@
 				</ScrollArea>
 			{:else if errored}
 				<EmptyState
+					bare
 					icon={TriangleAlert}
 					title="Web assets not loaded"
 					description={loadError ?? undefined}
-					class="rounded-none border-0 bg-transparent py-16"
 				>
 					<Button size="sm" variant="outline" onclick={() => refresh()}>Retry</Button>
 				</EmptyState>
@@ -1449,17 +1443,17 @@
 			{:else if items.length === 0}
 				{#if queryError}
 					<EmptyState
+						bare
 						icon={SearchX}
 						title="Query did not run"
 						description={queryError.message}
-						class="rounded-none border-0 bg-transparent py-16"
 					/>
 				{:else if view === TIMELINE_VIEW && timelineFlag}
 					<EmptyState
+						bare
 						icon={SearchX}
 						title="No web assets match"
 						description={FLAG_HELP[timelineFlag]}
-						class="rounded-none border-0 bg-transparent py-16"
 					>
 						<Button size="sm" variant="outline" onclick={() => setFlag('all')}>
 							<X class="h-4 w-4" /> Clear filter
@@ -1467,36 +1461,28 @@
 					</EmptyState>
 				{:else if view === RENDERS_VIEW && renderFlag}
 					<EmptyState
+						bare
 						icon={SearchX}
 						title="No web assets match"
 						description={RENDER_FLAG_HELP[renderFlag]}
-						class="rounded-none border-0 bg-transparent py-16"
 					>
 						<Button size="sm" variant="outline" onclick={() => setFlag('all')}>
 							<X class="h-4 w-4" /> Clear filter
 						</Button>
 					</EmptyState>
 				{:else if filtered || (view === 'gallery' && onlyShots)}
-					<EmptyState
-						icon={SearchX}
-						title="No web assets match"
-						class="rounded-none border-0 bg-transparent py-16"
-					>
+					<EmptyState bare icon={SearchX} title="No web assets match">
 						<Button size="sm" variant="outline" onclick={() => setQuery(emptyQuery())}>
 							<X class="h-4 w-4" /> Clear filters
 						</Button>
 					</EmptyState>
 				{:else if view === RENDERS_VIEW}
-					<EmptyState
-						icon={Images}
-						title="No screenshots in this window"
-						class="rounded-none border-0 bg-transparent py-16"
-					/>
+					<EmptyState bare icon={Images} title="No screenshots in this window" />
 				{:else}
 					<EmptyState
+						bare
 						icon={Globe}
 						title={projectWide ? 'No web assets' : 'No web assets in this scan'}
-						class="rounded-none border-0 bg-transparent py-16"
 					/>
 				{/if}
 			{:else if view === TIMELINE_VIEW && timeline}
@@ -1553,59 +1539,61 @@
 					onOpen={open}
 				/>
 			{:else}
-				<ListHeader
-					sticky
-					top={barH}
-					follow={scrollRef}
-					lead={WEB_ASSET_LEAD_COLUMNS}
-					columns={shownColumns}
-					{selectAllChecked}
-					selectAllLabel="Select all web assets on this page"
-					onSelectAll={toggleSelectAll}
-					sortKey={sort.key}
-					sortDir={sort.dir}
-					onSort={toggleSort}
-				/>
-				<ScrollArea orientation="horizontal" bind:ref={scrollRef}>
-					<div
-						class="divide-y divide-border/50 transition-opacity {loading ? 'opacity-60' : ''}"
-						{@attach rows.track}
-					>
-						{#each items as s, i (s.id)}
-							<AssetRow
-								sub={s}
-								index={i}
-								{apex}
-								columns={shownColumns}
-								checked={selection.has(s.id)}
-								onCheck={toggleCheck}
-								selected={drawerOpen && selected?.id === s.id}
-								focused={rows.index === i}
-								pad={rowPad}
-								onOpen={open}
-								onHost={openHost}
-								onFilter={applyDsl}
-								onEvidence={openEvidence}
-								{hostsWithTitle}
-								{hostsWithRender}
-								loadServices={(host) => servicesOn(projectId, scanId, 'host', host)}
-								onServices={onTab ? showServices : undefined}
-								onVulns={onTab ? showVulns : undefined}
-								onStructure={(sub) => {
-									structureScanId = sub.scan_id;
-									structureHost = sub.name;
-								}}
-								recheck={rechecks.latest(scanId, s.name)}
-								onRescan={may(Feature.SCANS)
-									? (sub) => rescan(selectionOf([pickOf(sub)]))
-									: undefined}
-								onRescanOptions={may(Feature.SCANS)
-									? (sub) => (rescanOptionsFor = selectionOf([pickOf(sub)]))
-									: undefined}
-							/>
-						{/each}
-					</div>
-				</ScrollArea>
+				<div role="table" aria-label={WEB.nounPlural}>
+					<ListHeader
+						sticky
+						top={barH}
+						follow={scrollRef}
+						lead={WEB_ASSET_LEAD_COLUMNS}
+						columns={shownColumns}
+						{selectAllChecked}
+						selectAllLabel="Select all web assets on this page"
+						onSelectAll={toggleSelectAll}
+						sortKey={sort.key}
+						sortDir={sort.dir}
+						onSort={toggleSort}
+					/>
+					<ScrollArea orientation="horizontal" bind:ref={scrollRef}>
+						<div
+							class="divide-y divide-border/50 transition-opacity {loading ? 'opacity-60' : ''}"
+							{@attach rows.track}
+						>
+							{#each items as s, i (s.id)}
+								<AssetRow
+									sub={s}
+									index={i}
+									{apex}
+									columns={shownColumns}
+									checked={selection.has(s.id)}
+									onCheck={toggleCheck}
+									selected={drawerOpen && selected?.id === s.id}
+									focused={rows.index === i}
+									pad={rowPad}
+									onOpen={open}
+									onHost={openHost}
+									onFilter={applyDsl}
+									onEvidence={openEvidence}
+									{hostsWithTitle}
+									{hostsWithRender}
+									loadServices={(host) => servicesOn(projectId, scanId, 'host', host)}
+									onServices={onTab ? showServices : undefined}
+									onVulns={onTab ? showVulns : undefined}
+									onStructure={(sub) => {
+										structureScanId = sub.scan_id;
+										structureHost = sub.name;
+									}}
+									recheck={rechecks.latest(scanId, s.name)}
+									onRescan={may(Feature.SCANS)
+										? (sub) => rescan(selectionOf([pickOf(sub)]))
+										: undefined}
+									onRescanOptions={may(Feature.SCANS)
+										? (sub) => (rescanOptionsFor = selectionOf([pickOf(sub)]))
+										: undefined}
+								/>
+							{/each}
+						</div>
+					</ScrollArea>
+				</div>
 			{/if}
 
 			{#if !errored && total > 0 && !groupBy}

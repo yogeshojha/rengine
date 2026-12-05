@@ -1,3 +1,4 @@
+import { formatCount } from '$lib/utilities/numbers';
 import type {
 	FocusedRun,
 	Recheck,
@@ -71,13 +72,13 @@ export function selectionLabel(search: string, filters: string[]): string {
 
 export function runStarted(run: FocusedRun): string {
 	const n = run.asset_count;
-	return `Rechecking ${n.toLocaleString()} ${n === 1 ? run.noun : run.noun_plural}`;
+	return `Rechecking ${formatCount(n)} ${n === 1 ? run.noun : run.noun_plural}`;
 }
 
 export function cappedLabel(run: { asset_count: number; matched: number | null }): string {
 	return run.matched === null
-		? `Capped at ${run.asset_count.toLocaleString()}`
-		: `Capped at ${run.asset_count.toLocaleString()} of ${run.matched.toLocaleString()}`;
+		? `Capped at ${formatCount(run.asset_count)}`
+		: `Capped at ${formatCount(run.asset_count)} of ${formatCount(run.matched)}`;
 }
 
 export function runDescription(run: FocusedRun): string {

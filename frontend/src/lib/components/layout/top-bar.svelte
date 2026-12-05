@@ -45,7 +45,7 @@
 	class="@container/topbar sticky top-0 z-50 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4"
 >
 	<Sidebar.Trigger class="-ms-1" />
-	<Separator orientation="vertical" class="mx-2 data-[orientation=vertical]:h-4" />
+	<Separator orientation="vertical" class="mx-1 data-[orientation=vertical]:h-4 @md/topbar:mx-2" />
 
 	{#if breadcrumbs.length > 0}
 		<Breadcrumb.Root class="min-w-0">
@@ -95,7 +95,9 @@
 	<div class="flex-1"></div>
 
 	<CommandSearch onAddTarget={handleAddTarget} onScan={handleScan} onToolbox={handleToolbox} />
-	<ToolboxMenu bind:open={toolbox.dialogOpen} />
+	<div class="hidden @md/topbar:block">
+		<ToolboxMenu bind:open={toolbox.dialogOpen} />
+	</div>
 	<Hint text="Activity">
 		{#snippet child(props)}
 			<Button

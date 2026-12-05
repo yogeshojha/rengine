@@ -601,6 +601,7 @@
 				<InputGroup.Input
 					bind:value={filter}
 					placeholder="Filter stages, tools, settings…"
+					aria-label="Filter stages, tools and settings"
 					class="h-7 text-xs"
 				/>
 			</InputGroup.Root>
@@ -852,7 +853,6 @@
 			onToolOptions={() => (showToolOptions = true)}
 			onRates={() => (showTransport = true)}
 			onRun={() => (showLaunch = true)}
-			onBack={() => goto(ROUTES.engines)}
 			onDuplicate={handleDuplicate}
 			onDelete={() => (showDeleteDialog = true)}
 			onExportYaml={handleExportYaml}
@@ -891,16 +891,15 @@
 				<ToggleGroup.Root
 					type="single"
 					variant="outline"
-					size="sm"
 					value={mobileView}
 					onValueChange={(v) => v && (mobileView = v as 'stages' | 'code')}
 					aria-label="Editor view"
 				>
-					<ToggleGroup.Item value="stages" class="h-7 gap-1.5 px-3 text-xs">
+					<ToggleGroup.Item value="stages" class="gap-1.5 px-3 text-xs">
 						<SlidersHorizontal size={13} />
 						Stages
 					</ToggleGroup.Item>
-					<ToggleGroup.Item value="code" class="h-7 gap-1.5 px-3 text-xs">
+					<ToggleGroup.Item value="code" class="gap-1.5 px-3 text-xs">
 						<Code2 size={13} />
 						Code
 					</ToggleGroup.Item>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import type { Snippet } from 'svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
@@ -36,7 +37,7 @@
 	{#if total > 1 && index >= 0}
 		<div class="flex h-7 shrink-0 items-center gap-0.5 whitespace-nowrap">
 			<span class="mr-1 text-xs text-muted-foreground tabular-nums">
-				{position.toLocaleString()} / {total.toLocaleString()}{capped ? '+' : ''}
+				{formatCount(position)} / {formatCount(total)}{capped ? '+' : ''}
 			</span>
 			<Tooltip.Root>
 				<Tooltip.Trigger>

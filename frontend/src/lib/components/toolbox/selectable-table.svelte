@@ -172,7 +172,7 @@
 <div class="space-y-2">
 	{#if block.rows.length > SELECT_FILTER_AT}
 		<div class="flex items-center gap-2">
-			<InputGroup.Root class="max-w-xs flex-1">
+			<InputGroup.Root class="h-8 max-w-xs flex-1">
 				<InputGroup.Addon><Search class="size-4" /></InputGroup.Addon>
 				<InputGroup.Input bind:value={query} placeholder="Filter" aria-label="Filter rows" />
 			</InputGroup.Root>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RefreshButton from '$lib/components/refresh-button.svelte';
 	import GrantedControl from '$lib/components/granted-control.svelte';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
@@ -9,7 +10,6 @@
 	import { toast } from 'svelte-sonner';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import Plus from '@lucide/svelte/icons/plus';
-	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
 	import { scanSchedulesStore } from '$lib/stores/scan-schedules.svelte';
@@ -18,7 +18,6 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import EmptyState from '$lib/components/empty-state.svelte';
-	import Hint from '$lib/components/hint.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import ScheduleListCard from '$lib/components/schedules/schedule-list-card.svelte';
 	import ScheduleModal from '$lib/components/schedules/schedule-modal.svelte';
@@ -144,20 +143,7 @@
 <div class="flex flex-col gap-6">
 	<PageHeader title={routeLabels.schedules}>
 		{#snippet actions()}
-			<Hint text="Refresh">
-				{#snippet child(props)}
-					<Button
-						{...props}
-						variant="outline"
-						size="icon-sm"
-						aria-label="Refresh"
-						onclick={handleRefresh}
-						disabled={isRefreshing}
-					>
-						<RefreshCw class="size-4 {isRefreshing ? 'animate-spin' : ''}" />
-					</Button>
-				{/snippet}
-			</Hint>
+			<RefreshButton onclick={handleRefresh} busy={isRefreshing} />
 			{#if !empty}
 				<GrantedControl feature={Feature.SCAN_SETUP}>
 					{#snippet children({ denied, props })}

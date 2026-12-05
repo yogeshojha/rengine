@@ -234,7 +234,7 @@
 							<button
 								{...props}
 								type="button"
-								class="relative h-full min-w-1.5 rounded-full transition-opacity before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] {hovered &&
+								class="relative h-full min-w-1.5 rounded-full transition-opacity before:absolute before:inset-x-0 before:-inset-y-[9px] before:content-[''] {hovered &&
 								hovered !== s.name
 									? 'opacity-40'
 									: ''} {s.hasActivity ? 'cursor-pointer' : 'cursor-default'}"
@@ -289,7 +289,7 @@
 										{:else if s.state === 'running'}
 											<Spinner class="size-3.5 text-info" />
 										{:else}
-											<Circle class="size-3.5 text-muted-foreground/40" />
+											<Circle class="size-3.5 text-muted-foreground" />
 										{/if}
 									</span>
 									<span class="flex min-w-0 flex-1 flex-col">
@@ -351,7 +351,7 @@
 									onclick={() => select(a.name, true)}
 								>
 									<span class="flex h-5 shrink-0 items-center">
-										<CircleSlash class="size-3.5 text-muted-foreground/40" />
+										<CircleSlash class="size-3.5 text-muted-foreground" />
 									</span>
 									<span class="min-w-0 flex-1 text-sm leading-5 text-muted-foreground">
 										{catalog.find((s) => s.name === a.name)?.title ?? a.title ?? a.name}

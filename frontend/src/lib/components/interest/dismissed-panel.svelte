@@ -73,16 +73,11 @@
 			{/each}
 		</div>
 	{:else if error}
-		<EmptyState
-			icon={TriangleAlert}
-			title="Dismissals not loaded"
-			description={error}
-			class="py-12"
-		>
+		<EmptyState icon={TriangleAlert} title="Dismissals not loaded" description={error} bare>
 			<Button variant="outline" size="sm" onclick={() => void load(projectId)}>Retry</Button>
 		</EmptyState>
 	{:else if !rows.length}
-		<EmptyState icon={EyeOff} title="No dismissed assets" class="py-12" />
+		<EmptyState icon={EyeOff} title="No dismissed assets" bare />
 	{:else}
 		<div class="divide-y">
 			{#each rows as row (row.id)}

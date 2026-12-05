@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { BODY_ROW, HEAD_ROW } from '$lib/components/settings/columns';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
@@ -104,7 +105,7 @@
 			<div class={AGENT_COL.scope} role="cell">
 				<div class="text-sm leading-5 wrap-anywhere">{token.project_name ?? 'Every project'}</div>
 				<div class="text-2xs text-muted-foreground tabular-nums">
-					{token.targets.toLocaleString()} target{token.targets === 1 ? '' : 's'}
+					{formatCount(token.targets)} target{token.targets === 1 ? '' : 's'}
 				</div>
 			</div>
 			<div class="{AGENT_COL.last} text-sm leading-5" role="cell">

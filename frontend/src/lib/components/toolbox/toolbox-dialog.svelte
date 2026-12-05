@@ -265,7 +265,7 @@
 							onRetry={() => toolbox.loadHistory()}
 						/>
 						{#if !hasRecent}
-							<EmptyState compact title="No recent runs" class="m-4" />
+							<EmptyState compact title="No recent runs" bare />
 						{/if}
 					</ScrollArea>
 				{:else if tool}
@@ -318,7 +318,7 @@
 						icon={TriangleAlert}
 						title="Tools not loaded"
 						description={toolbox.catalogError}
-						class="m-4"
+						bare
 					>
 						<Button variant="outline" size="sm" onclick={() => void toolbox.load(true)}>
 							Retry

@@ -131,19 +131,13 @@
 					{/each}
 				</div>
 			{:else if error}
-				<EmptyState
-					compact
-					icon={TriangleAlert}
-					title="{noun} not loaded"
-					description={error}
-					class="m-3 border-dashed"
-				>
+				<EmptyState compact icon={TriangleAlert} title="{noun} not loaded" description={error} bare>
 					{#if onRetry}
 						<Button variant="outline" size="sm" onclick={() => onRetry()}>Retry</Button>
 					{/if}
 				</EmptyState>
 			{:else if rows.length === 0}
-				<EmptyState compact title="No {noun.toLowerCase()}" class="m-3 border-dashed" />
+				<EmptyState compact title="No {noun.toLowerCase()}" bare />
 			{/if}
 			<div class="flex flex-col px-2 py-1">
 				{#each groups as g, gi (`${gi}:${g.label ?? ''}`)}

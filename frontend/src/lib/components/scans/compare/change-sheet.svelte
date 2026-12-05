@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -118,7 +119,7 @@
 
 				<div class="flex items-center gap-2 pt-1">
 					<span class="text-xs text-muted-foreground tabular-nums">
-						{index + 1} of {total.toLocaleString()}
+						{index + 1} of {formatCount(total)}
 					</span>
 					<div class="ml-auto flex items-center gap-1">
 						<Hint text="Previous change">

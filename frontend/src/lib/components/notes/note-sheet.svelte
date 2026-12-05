@@ -99,7 +99,7 @@
 </script>
 
 {#snippet dot()}
-	<span class="text-muted-foreground/60" aria-hidden="true">·</span>
+	<span class="text-muted-foreground" aria-hidden="true">·</span>
 {/snippet}
 
 <Sheet.Root bind:open={() => open, (next) => (next ? onOpenChange(true) : guard.close())}>

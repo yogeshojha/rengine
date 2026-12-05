@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Globe from '@lucide/svelte/icons/globe';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import Braces from '@lucide/svelte/icons/braces';
@@ -83,9 +84,9 @@
 	});
 	let sightingsCount = $derived(
 		row && row.sightings_truncated
-			? `${row.sightings_shown.length} of ${row.sightings.toLocaleString()}`
+			? `${row.sightings_shown.length} of ${formatCount(row.sightings)}`
 			: row && row.sightings > 1
-				? row.sightings.toLocaleString()
+				? formatCount(row.sightings)
 				: null
 	);
 </script>
@@ -256,7 +257,7 @@
 							{/if}
 							{#if row.hosts > 1}
 								<dt class={DT}>Web assets</dt>
-								<dd>{row.hosts.toLocaleString()}</dd>
+								<dd>{formatCount(row.hosts)}</dd>
 							{/if}
 							<dt class={DT}>Read from</dt>
 							<dd>{row.source_label}</dd>

@@ -1,6 +1,7 @@
 import type { HttpProtocol } from './scan-context';
 import type { StageConfig } from './scan-engine';
 import type { SourceIpFailure, SourceIpPhase, SourceIpState } from '$lib/config/source-ip';
+import { windows } from '$lib/config/windows';
 
 export const SCAN_STATUSES = [
 	'pending',
@@ -96,11 +97,8 @@ export type ScanSortKey = (typeof SCAN_SORT_KEYS)[number];
 export type ScanSortDir = 'asc' | 'desc';
 
 export const SCAN_TIME_RANGES = [
-	{ key: 'all', label: 'All time', days: null },
-	{ key: '24h', label: 'Last 24 hours', days: 1 },
-	{ key: '7d', label: 'Last 7 days', days: 7 },
-	{ key: '14d', label: 'Last 14 days', days: 14 },
-	{ key: '30d', label: 'Last 30 days', days: 30 }
+	{ key: 'all', days: null },
+	...windows('24h', '7d', '14d', '30d')
 ] as const;
 export type ScanTimeRange = (typeof SCAN_TIME_RANGES)[number]['key'];
 

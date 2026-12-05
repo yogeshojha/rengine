@@ -416,20 +416,15 @@
 						/>
 					{:else if hostsError && hosts.length === 0}
 						<EmptyState
+							bare
 							icon={TriangleAlertIcon}
 							title="Hosts not loaded"
 							description={hostsError}
-							compact
-							class="rounded-none border-0 bg-transparent py-16"
 						>
 							<Button variant="outline" size="sm" onclick={() => loadHosts()}>Retry</Button>
 						</EmptyState>
 					{:else if hosts.length === 0}
-						<EmptyState
-							title={counts?.all === 0 ? 'No certificates' : 'No hosts match'}
-							compact
-							class="rounded-none border-0 bg-transparent py-16"
-						/>
+						<EmptyState bare title={counts?.all === 0 ? 'No certificates' : 'No hosts match'} />
 					{:else}
 						{#each hosts as host (host.id)}
 							<WatchHostRow {host} muting={muting.has(host.id)} onMute={mute} />
@@ -480,19 +475,17 @@
 						<RowSkeleton rows={6} avatar="size-4 rounded" trailing="h-3 w-16" padding="px-5" />
 					{:else if eventsError && events.length === 0}
 						<EmptyState
+							bare
 							icon={TriangleAlertIcon}
 							title="Activity not loaded"
 							description={eventsError}
-							compact
-							class="rounded-none border-0 bg-transparent py-16"
 						>
 							<Button variant="outline" size="sm" onclick={() => loadEvents()}>Retry</Button>
 						</EmptyState>
 					{:else if events.length === 0}
 						<EmptyState
+							bare
 							title={eventFilter === WATCH_EVENT_SCOPE ? 'No scope changes' : 'No activity'}
-							compact
-							class="rounded-none border-0 bg-transparent py-16"
 						/>
 					{:else}
 						{#each events as event (event.id)}

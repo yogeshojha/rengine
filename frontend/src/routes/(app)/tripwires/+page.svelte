@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RefreshButton from '$lib/components/refresh-button.svelte';
 	import GrantedControl from '$lib/components/granted-control.svelte';
 	import { Feature } from '$lib/config/features';
 	import { untrack } from 'svelte';
@@ -230,6 +231,7 @@
 		description="A saved condition that notifies or starts a scan when a result or a daily check matches it"
 	>
 		{#snippet actions()}
+			<RefreshButton onclick={() => projectId && tripwiresStore.fetch(projectId)} />
 			<GrantedControl feature={Feature.TRIPWIRES}>
 				{#snippet children({ denied, props })}
 					<Button
@@ -305,11 +307,11 @@
 			</div>
 			{#if shown.length === 0}
 				<EmptyState
+					bare
 					icon={Zap}
 					title={tab === 'paused'
 						? 'No paused tripwires'
 						: `No tripwire fired in ${RECENT_DAYS} days`}
-					class="rounded-none border-0 bg-transparent py-16"
 				/>
 			{:else}
 				<TripwiresTable

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import Search from '@lucide/svelte/icons/search';
 	import GrantedControl from '$lib/components/granted-control.svelte';
@@ -41,7 +42,6 @@
 
 	const WEB = SURFACE[SurfaceDimension.WEB_ASSETS];
 	const PAGE_SIZE = 50;
-	const EMPTY = 'rounded-none border-0 bg-transparent py-16';
 
 	let page = $state<TargetAssetPage | null>(null);
 	let loading = $state(true);
@@ -153,7 +153,7 @@
 	</div>
 
 	<div class="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-		<InputGroup.Root class="w-auto min-w-[min(100%,16rem)] flex-1">
+		<InputGroup.Root class="h-8 w-auto min-w-[min(100%,16rem)] flex-1">
 			<InputGroup.Addon><Search /></InputGroup.Addon>
 			<InputGroup.Input
 				bind:value={search}
@@ -177,7 +177,7 @@
 					Responding
 					{#if facets}
 						<span class="ml-1.5 text-xs text-muted-foreground tabular-nums">
-							{facets.live.toLocaleString()}
+							{formatCount(facets.live)}
 						</span>
 					{/if}
 				</Toggle>
@@ -207,22 +207,17 @@
 			<TableSkeleton lead={ASSET_LEAD_COLUMNS} {columns} />
 		</ScrollArea>
 	{:else if error}
-		<EmptyState
-			class={EMPTY}
-			icon={TriangleAlert}
-			title="Web assets not loaded"
-			description={error}
-		>
+		<EmptyState bare icon={TriangleAlert} title="Web assets not loaded" description={error}>
 			<Button size="sm" variant="outline" onclick={retry}>Retry</Button>
 		</EmptyState>
 	{:else if rows.length === 0 && filtered}
-		<EmptyState class={EMPTY} icon={SearchX} title="No web assets match">
+		<EmptyState bare icon={SearchX} title="No web assets match">
 			<Button size="sm" variant="outline" onclick={reset}>
 				<X class="size-4" /> Clear filters
 			</Button>
 		</EmptyState>
 	{:else if rows.length === 0}
-		<EmptyState class={EMPTY} icon={Globe} title="No web assets">
+		<EmptyState bare icon={Globe} title="No web assets">
 			<GrantedControl feature={Feature.SCANS}>
 				{#snippet children({ denied, props })}
 					<Button {...props} size="sm" disabled={denied} onclick={onScan}>Start scan</Button>
@@ -231,7 +226,7 @@
 		</EmptyState>
 	{:else}
 		<ScrollArea orientation="horizontal">
-			<div>
+			<div role="table" aria-label={WEB.nounPlural}>
 				<ListHeader
 					lead={ASSET_LEAD_COLUMNS}
 					{columns}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Feature } from '$lib/config/features';
 	import { may, refusal } from '$lib/utilities/features';
 	import { untrack } from 'svelte';
@@ -116,7 +117,7 @@
 			return launch.targets.length > 1 ? `Start ${launch.targets.length} scans` : 'Start scan';
 		}
 		const n = runPreview?.asset_count ?? launch.rescan.assets.length;
-		return `Rescan ${n.toLocaleString()} ${n === 1 ? 'asset' : 'assets'}`;
+		return `Rescan ${formatCount(n)} ${n === 1 ? 'asset' : 'assets'}`;
 	});
 	let suggestedEngineName = $derived.by(() => {
 		if (launch.mode !== 'quick') return preview?.engine_name ?? '';

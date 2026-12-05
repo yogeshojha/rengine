@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Server from '@lucide/svelte/icons/server';
 	import Waypoints from '@lucide/svelte/icons/waypoints';
@@ -87,7 +88,7 @@
 				pick: onFilter,
 				note:
 					insights.single_source > 0
-						? `${insights.single_source.toLocaleString()} ${nounPlural} found by one source only`
+						? `${formatCount(insights.single_source)} ${nounPlural} found by one source only`
 						: `All ${nounPlural} found by two or more sources`
 			});
 
@@ -103,7 +104,7 @@
 				more:
 					insights.tech_total > TOP
 						? {
-								label: `View all ${insights.tech_total.toLocaleString()} technologies`,
+								label: `View all ${formatCount(insights.tech_total)} technologies`,
 								action: () => (techOpen = true)
 							}
 						: undefined

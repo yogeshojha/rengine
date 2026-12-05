@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -68,7 +69,7 @@
 									.join(' · ')}
 							</span>
 							<span class="ml-auto text-xs text-muted-foreground tabular-nums">
-								{runRows(run.counts).toLocaleString()} rows
+								{formatCount(runRows(run.counts))} rows
 							</span>
 						</a>
 					{/each}

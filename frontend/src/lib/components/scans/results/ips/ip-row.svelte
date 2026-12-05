@@ -117,7 +117,7 @@
 
 <div
 	class="group flex cursor-pointer items-center gap-3 px-4 transition-colors {pad} {tone}"
-	role="button"
+	role="row"
 	tabindex={0}
 	data-ip-row-index={index}
 	aria-label="Open {g.ip}"
@@ -131,8 +131,8 @@
 	}}
 >
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class="hidden shrink-0 sm:flex" onclick={stopProp}>
+	<!-- svelte-ignore a11y_interactive_supports_focus -->
+	<div role="cell" class="hidden shrink-0 sm:flex" onclick={stopProp}>
 		<Checkbox
 			{checked}
 			onCheckedChange={() => onCheck(g.ip)}
@@ -141,7 +141,7 @@
 		/>
 	</div>
 
-	<div class="flex flex-col gap-1 {IP_LEAD_COLUMNS[0].width}">
+	<div role="cell" class="flex flex-col gap-1 {IP_LEAD_COLUMNS[0].width}">
 		<div class="flex items-start gap-1.5">
 			<Tooltip.Root>
 				<Tooltip.Trigger>
@@ -244,7 +244,7 @@
 		{/if}
 	</div>
 
-	<div class={IP_LEAD_COLUMNS[1].width}>
+	<div role="cell" class={IP_LEAD_COLUMNS[1].width}>
 		{#if g.asn}
 			<Hint text="Filter to AS{g.asn}">
 				{#snippet child(props)}
@@ -269,7 +269,7 @@
 	</div>
 
 	{#each columns as col (col.key)}
-		<div class={columnCell(col)}>
+		<div role="cell" class={columnCell(col)}>
 			{#if col.key === 'target'}
 				<TargetCell values={g.targets} {onFilter} />
 			{:else if col.key === 'ports'}
@@ -383,7 +383,7 @@
 		</div>
 	{/each}
 
-	<div class={ACTIONS_PIN}>
+	<div role="cell" class={ACTIONS_PIN}>
 		<div class="{ACTIONS_BODY} {pin}">
 			{#if g.host_count}
 				<Tooltip.Root>

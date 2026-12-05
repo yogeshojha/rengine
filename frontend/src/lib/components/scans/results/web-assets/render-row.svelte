@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Badge } from '$lib/components/ui/badge';
 	import ScreenshotThumb from '../screenshot-thumb.svelte';
 	import RenderStrip from './render-strip.svelte';
@@ -169,7 +170,7 @@
 				</Hint>
 			{:else if col.key === 'changes'}
 				<span class="text-xs tabular-nums {row.changes ? '' : 'text-muted-foreground'}">
-					{row.changes.toLocaleString()}
+					{formatCount(row.changes)}
 				</span>
 			{:else if col.key === 'last'}
 				{#if lastChange}

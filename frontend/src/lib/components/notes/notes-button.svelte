@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import StickyNote from '@lucide/svelte/icons/sticky-note';
 	import { Button } from '$lib/components/ui/button';
 	import NotesDialog from './notes-dialog.svelte';
@@ -59,7 +60,7 @@
 		<StickyNote class="size-3.5" />
 		{#if count > 0}
 			Notes
-			<span class="text-muted-foreground tabular-nums">{count.toLocaleString()}</span>
+			<span class="text-muted-foreground tabular-nums">{formatCount(count)}</span>
 		{:else}
 			Add note
 		{/if}

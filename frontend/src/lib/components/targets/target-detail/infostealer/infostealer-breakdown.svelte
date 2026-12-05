@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import AppWindow from '@lucide/svelte/icons/app-window';
 	import Bug from '@lucide/svelte/icons/bug';
 	import LockKeyhole from '@lucide/svelte/icons/lock-keyhole';
@@ -68,7 +69,7 @@
 							<div class="flex items-baseline justify-between gap-3 text-sm">
 								<span>{AUDIENCE[row.audience].label}</span>
 								<span class="text-xs text-muted-foreground tabular-nums">
-									{row.total.toLocaleString()} passwords
+									{formatCount(row.total)} passwords
 								</span>
 							</div>
 							<div class="flex h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -104,7 +105,7 @@
 						>
 							<span class="font-mono">{app.name}</span>
 							{#if app.count != null}
-								<span class="text-muted-foreground tabular-nums">{app.count.toLocaleString()}</span>
+								<span class="text-muted-foreground tabular-nums">{formatCount(app.count)}</span>
 							{/if}
 						</span>
 					{/each}

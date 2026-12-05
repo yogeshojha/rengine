@@ -65,7 +65,7 @@ export const STANDING: Record<HostStanding, { label: string; icon: IconComponent
 		[HostStanding.ABSENT]: {
 			label: 'Not in scan',
 			icon: CircleMinus,
-			tone: 'text-muted-foreground/70'
+			tone: 'text-muted-foreground'
 		}
 	};
 

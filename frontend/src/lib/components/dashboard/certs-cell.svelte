@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { useScopedRoutes } from './scope-links';
 	import Cell from './cell.svelte';
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
@@ -26,7 +27,8 @@
 	id="certs"
 	description="Live web assets by days to expiry"
 	href={link(expiringQuery)}
-	hrefLabel={expiringQuery}
+	hrefLabel="Expiring"
+	hrefHint={expiringQuery}
 	class={className}
 >
 	<div class="grid min-h-28 auto-cols-fr grid-flow-col grid-rows-[1fr_auto] gap-x-2 gap-y-1">
@@ -37,7 +39,7 @@
 				aria-label="{b.label}: {b.count}"
 			>
 				<span class="flex flex-col items-center justify-end gap-1">
-					<span class="text-xs font-medium tabular-nums">{b.count.toLocaleString()}</span>
+					<span class="text-xs font-medium tabular-nums">{formatCount(b.count)}</span>
 					<span
 						class="w-full rounded-t-[3px] transition-opacity group-hover:opacity-80"
 						style="height:{Math.max(3, (b.count / max) * 72)}px;background:{CERT_BUCKET_FILL[
@@ -50,6 +52,6 @@
 		{/each}
 	</div>
 	{#snippet footer()}
-		<span>{total.toLocaleString()} live web assets with a certificate</span>
+		<span>{formatCount(total)} live web assets with a certificate</span>
 	{/snippet}
 </Cell>

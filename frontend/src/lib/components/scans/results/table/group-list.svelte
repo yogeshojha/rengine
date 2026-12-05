@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import Layers from '@lucide/svelte/icons/layers';
 	import Boxes from '@lucide/svelte/icons/boxes';
@@ -118,7 +119,7 @@
 	let coverage = $derived(rows ? Math.round((covered / rows) * 100) : 0);
 	let summary = $derived.by(() => {
 		const n = set?.total_groups ?? 0;
-		const base = `${n.toLocaleString()} ${n === 1 ? 'group' : 'groups'}`;
+		const base = `${formatCount(n)} ${n === 1 ? 'group' : 'groups'}`;
 		return set?.truncated ? `${base} · showing ${groups.length}` : base;
 	});
 
@@ -151,21 +152,17 @@
 		{/each}
 	</div>
 {:else if failed}
-	<EmptyState
-		icon={TriangleAlert}
-		title="Groups not loaded"
-		class="rounded-none border-0 bg-transparent py-16"
-	>
+	<EmptyState bare icon={TriangleAlert} title="Groups not loaded">
 		{#if onRetry}
 			<Button variant="outline" size="sm" onclick={() => onRetry()}>Retry</Button>
 		{/if}
 	</EmptyState>
 {:else if groups.length === 0}
 	<EmptyState
+		bare
 		icon={Layers}
 		title="Nothing to group"
 		description="No {noun} in this view has a {label.toLowerCase()}."
-		class="rounded-none border-0 bg-transparent py-16"
 	/>
 {:else}
 	<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b px-4 py-3">
@@ -180,7 +177,7 @@
 		>
 			<span>{summary}</span>
 			<span class="flex items-center gap-2">
-				<span>Covers {covered.toLocaleString()} of {rows.toLocaleString()} {nounPlural}</span>
+				<span>Covers {formatCount(covered)} of {formatCount(rows)} {nounPlural}</span>
 				<span
 					class="h-1.5 w-20 overflow-hidden rounded-full bg-muted"
 					role="meter"
@@ -251,7 +248,7 @@
 				<span class="mt-auto flex items-baseline justify-between gap-2">
 					<span class="flex items-baseline gap-1.5">
 						<span class="text-2xl font-semibold tracking-tight tabular-nums"
-							>{group.count.toLocaleString()}</span
+							>{formatCount(group.count)}</span
 						>
 						<span class="text-xs text-muted-foreground"
 							>{group.count === 1 ? noun : nounPlural}</span

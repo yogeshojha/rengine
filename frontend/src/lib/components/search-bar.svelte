@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
 	import * as Tooltip from '$lib/components/ui/tooltip';
@@ -109,7 +110,7 @@
 					<Separator orientation="vertical" />
 				</div>
 				<span class="px-1 text-xs text-muted-foreground tabular-nums max-sm:hidden">
-					{total.toLocaleString()}
+					{formatCount(total)}
 					{total === 1 ? noun : nounPlural}
 				</span>
 			{/if}

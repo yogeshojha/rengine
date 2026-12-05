@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Search from '@lucide/svelte/icons/search';
 	import Layers from '@lucide/svelte/icons/layers';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -78,7 +79,7 @@
 				Technology stack
 			</Sheet.Title>
 			<Sheet.Description>
-				{total.toLocaleString()} technologies across {hosts.toLocaleString()} web assets.
+				{formatCount(total)} technologies across {formatCount(hosts)} web assets.
 			</Sheet.Description>
 		</Sheet.Header>
 		<div class="border-b px-5 py-3">

@@ -438,8 +438,8 @@
 		/>
 	{:else}
 		<div class="-mx-6 flex flex-col">
+			<BackLink href={ROUTES.scan(comparison.current.scan_id)} label="Run" class="mx-6 mb-6" />
 			<div class="flex flex-wrap items-center gap-2 px-6 pb-3">
-				<BackLink href={ROUTES.scan(comparison.current.scan_id)} label="Back to run" class="mr-2" />
 				<span class="flex items-center gap-2 text-sm">
 					<GitCompareArrows class="size-4 text-muted-foreground" />
 					<span class="font-medium">{comparison.target_value}</span>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import AnswerBody from './answer-body.svelte';
 	import { causeLine, leadNumber } from './lead';
 	import { surfaceSpec } from '$lib/config/surface';
@@ -17,7 +18,7 @@
 
 	let total = $derived(data?.error ? null : (data?.total ?? block?.total ?? null));
 	let capped = $derived(data?.capped ?? block?.capped ?? false);
-	let count = $derived(total == null ? '' : `${total.toLocaleString()}${capped ? '+' : ''}`);
+	let count = $derived(total == null ? '' : `${formatCount(total)}${capped ? '+' : ''}`);
 	let spec = $derived(surfaceSpec(block?.dimension ?? ''));
 	let title = $derived(block?.title || (total === 1 ? spec?.noun : spec?.nounPlural) || '');
 	let lede = $derived(text ? leadNumber(text, total) : null);

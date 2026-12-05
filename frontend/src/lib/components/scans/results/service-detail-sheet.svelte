@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import NewBadge from '$lib/components/new-badge.svelte';
 	import { untrack } from 'svelte';
 	import { SHEET_ROW, SHEET_DT, SHEET_HEAD, sheetStep } from './sheet';
@@ -378,7 +379,7 @@
 													<Item.Title class="font-mono text-xs font-normal">{host}</Item.Title>
 												</Item.Content>
 												<Item.Actions>
-													<ChevronRight class="size-4 text-muted-foreground/60" />
+													<ChevronRight class="size-4 text-muted-foreground" />
 												</Item.Actions>
 											</button>
 										{/snippet}
@@ -387,7 +388,7 @@
 							</Item.Group>
 							{#if s.host_count > s.hosts.length}
 								<p class="px-3 text-xs text-muted-foreground">
-									{s.hosts.length.toLocaleString()} of {s.host_count.toLocaleString()} shown.
+									{formatCount(s.hosts.length)} of {formatCount(s.host_count)} shown.
 								</p>
 							{/if}
 						{:else}

@@ -10,7 +10,6 @@
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import * as ButtonGroup from '$lib/components/ui/button-group';
 	import * as Kbd from '$lib/components/ui/kbd';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Save from '@lucide/svelte/icons/save';
 	import Check from '@lucide/svelte/icons/check';
 	import Play from '@lucide/svelte/icons/play';
@@ -22,6 +21,8 @@
 	import Gauge from '@lucide/svelte/icons/gauge';
 	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import LoadingButton from '$lib/components/loading-button.svelte';
+	import BackLink from '$lib/components/back-link.svelte';
+	import { ROUTES, routeLabels } from '$lib/config/routes';
 	import type { Intensity, ScanEngine } from '$lib/types/scan-engine';
 	import {
 		CUSTOM_INTENSITY,
@@ -44,7 +45,6 @@
 		onToolOptions: () => void;
 		onRates: () => void;
 		onRun: () => void;
-		onBack: () => void;
 		onDuplicate: () => void;
 		onDelete: () => void;
 		onExportYaml: () => void;
@@ -62,7 +62,6 @@
 		onToolOptions,
 		onRates,
 		onRun,
-		onBack,
 		onDuplicate,
 		onDelete,
 		onExportYaml
@@ -85,9 +84,7 @@
 
 <header class="topbar">
 	<div class="left">
-		<Button variant="ghost" size="icon-sm" aria-label="Back to engines" onclick={onBack}>
-			<ArrowLeft size={15} />
-		</Button>
+		<BackLink iconOnly href={ROUTES.engines} label={routeLabels.engines} />
 		<Separator orientation="vertical" class="data-[orientation=vertical]:h-[18px]" />
 
 		{#if editingName}
@@ -131,7 +128,6 @@
 		<ToggleGroup.Root
 			type="single"
 			variant="outline"
-			size="sm"
 			value={engine.intensity}
 			onValueChange={(v) => v && onIntensityChange(v as Intensity)}
 			aria-label="Intensity"
@@ -143,7 +139,7 @@
 							<ToggleGroup.Item
 								{...props}
 								value={level}
-								class="h-7 px-3 text-xs data-[state=on]:bg-foreground data-[state=on]:text-background dark:data-[state=on]:bg-foreground dark:data-[state=on]:text-background"
+								class="px-3 text-xs data-[state=on]:bg-foreground data-[state=on]:text-background dark:data-[state=on]:bg-foreground dark:data-[state=on]:text-background"
 							>
 								{INTENSITY_LABELS[level]}
 							</ToggleGroup.Item>
@@ -161,7 +157,7 @@
 						{...props}
 						variant={custom ? 'default' : 'ghost'}
 						size="sm"
-						class="h-7 gap-1.5 px-2 text-xs"
+						class="gap-1.5 px-2 text-xs"
 						onclick={onRates}
 					>
 						<Gauge size={13} />
@@ -178,7 +174,7 @@
 	</div>
 
 	<div class="right">
-		<Button variant="ghost" size="sm" class="h-7 gap-1.5 px-2 text-xs" onclick={onToolOptions}>
+		<Button variant="ghost" size="sm" class="gap-1.5 px-2 text-xs" onclick={onToolOptions}>
 			<Terminal size={13} />
 			Tool args
 		</Button>
@@ -186,7 +182,7 @@
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
 				{#snippet child({ props })}
-					<Button {...props} variant="ghost" size="icon-sm" class="h-7 w-7" aria-label="More">
+					<Button {...props} variant="ghost" size="icon-sm" aria-label="More">
 						<MoreHorizontal size={14} />
 					</Button>
 				{/snippet}

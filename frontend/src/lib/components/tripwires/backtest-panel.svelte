@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import SectionHead from '$lib/components/section-head.svelte';
@@ -95,7 +96,7 @@
 							>{run.completed_at ? formatShortDate(run.completed_at) : ''}</span
 						>
 						<span class="truncate font-mono">{run.target_value}</span>
-						<span class="tabular-nums">{run.fired.toLocaleString()} {noun(run.fired)}</span>
+						<span class="tabular-nums">{formatCount(run.fired)} {noun(run.fired)}</span>
 					</div>
 				{/each}
 			</div>

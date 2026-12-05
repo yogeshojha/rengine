@@ -2,6 +2,8 @@
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import Hint from '$lib/components/hint.svelte';
+	import Stat from '$lib/components/stat.svelte';
+	import { formatCount } from '$lib/utilities/numbers';
 	import { ROUTES } from '$lib/config/routes';
 	import { SURFACE_ORDER, SurfaceDimension, surfaceSpec } from '$lib/config/surface';
 	import { Severity } from '$lib/config/vulnerabilities';
@@ -65,7 +67,7 @@
 			const worst = summary.risk.by_severity.find((s) => s.count > 0);
 			if (worst)
 				return {
-					text: `${worst.count.toLocaleString()} ${worst.label.toLowerCase()}`,
+					text: `${formatCount(worst.count)} ${worst.label.toLowerCase()}`,
 					tone:
 						worst.severity === Severity.CRITICAL || worst.severity === Severity.HIGH
 							? 'bad'
@@ -73,19 +75,19 @@
 				};
 		}
 		if (m.key === SurfaceDimension.SERVICES && summary?.sensitive_services)
-			return { text: `${summary.sensitive_services.toLocaleString()} sensitive`, tone: 'warn' };
+			return { text: `${formatCount(summary.sensitive_services)} sensitive`, tone: 'warn' };
 		if (m.scan_status && isOpenStatus(m.scan_status as ScanStatus))
 			return { text: 'So far', tone: 'muted' };
 		if (!m.current && m.observed_at)
 			return { text: `As of ${formatShortDate(m.observed_at)}`, tone: 'muted' };
 		if (m.added != null) {
-			if (m.added > 0) return { text: `▲ ${m.added.toLocaleString()}`, tone: 'up' };
-			if (m.gone) return { text: `▼ ${m.gone.toLocaleString()}`, tone: 'down' };
+			if (m.added > 0) return { text: `▲ ${formatCount(m.added)}`, tone: 'up' };
+			if (m.gone) return { text: `▼ ${formatCount(m.gone)}`, tone: 'down' };
 			return { text: 'No change', tone: 'muted' };
 		}
 		if (m.delta)
 			return {
-				text: `${m.delta > 0 ? '▲' : '▼'} ${Math.abs(m.delta).toLocaleString()}`,
+				text: `${m.delta > 0 ? '▲' : '▼'} ${formatCount(Math.abs(m.delta))}`,
 				tone: m.delta > 0 ? 'up' : 'down'
 			};
 		if (m.previous == null) return { text: 'First scan', tone: 'muted' };
@@ -101,7 +103,7 @@
 		out.push({
 			key: 'runs',
 			label: 'Runs',
-			value: summary.scans_total.toLocaleString(),
+			value: formatCount(summary.scans_total),
 			sub: latest ? SCAN_STATUS_LABEL[latest.status] : null,
 			tone: 'muted',
 			bars: [],
@@ -121,7 +123,7 @@
 			out.push({
 				key: spec.key,
 				label: spec.label,
-				value: m.value == null ? '—' : m.value.toLocaleString(),
+				value: m.value == null ? '—' : formatCount(m.value),
 				sub: note.text,
 				tone: note.tone,
 				bars: trendFor(spec.key),
@@ -169,36 +171,25 @@
 			{#each tiles as t, i (t.key)}
 				<Hint text={t.hint}>
 					{#snippet child(props)}
-						<svelte:element
-							this={t.href ? 'a' : 'div'}
+						<Stat
 							{...props}
-							href={t.href ?? undefined}
-							class="group -mr-px -mb-px flex min-w-0 flex-col gap-1 border-r border-b px-4 py-3 text-left transition-colors {t.href
-								? 'hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none'
-								: ''} {i === tiles.length - 1 && tiles.length % 2
+							flush
+							label={t.label}
+							value={t.value}
+							href={t.href}
+							numberClass={t.value.length > 7 ? '@5xl/strip:text-xl @7xl/strip:text-2xl' : ''}
+							class="-mr-px -mb-px border-r border-b px-4 py-3 {i === tiles.length - 1 &&
+							tiles.length % 2
 								? 'col-span-2 @2xl/strip:col-span-1'
 								: ''}"
 						>
-							<span class="text-2xs tracking-wide text-muted-foreground uppercase">
-								{t.label}
-							</span>
-							<span
-								class="text-2xl leading-none font-semibold tracking-tight tabular-nums {t.value ===
-								'—'
-									? 'text-muted-foreground'
-									: ''} {t.value.length > 7 ? '@5xl/strip:text-xl @7xl/strip:text-2xl' : ''}"
-							>
-								{t.value}
-							</span>
-							<span
-								class="flex h-4 min-w-0 items-center gap-1.5 text-xs tabular-nums {TONE[t.tone]}"
-							>
+							{#snippet sub()}
 								{#if t.dot}
 									<span class="size-2 shrink-0 rounded-full border-2 {t.dot}" aria-hidden="true"
 									></span>
 								{/if}
-								<span class="truncate">{t.sub ?? ''}</span>
-							</span>
+								<span class="truncate tabular-nums {TONE[t.tone]}">{t.sub ?? ''}</span>
+							{/snippet}
 							{#if t.bars.length}
 								<svg
 									viewBox="0 0 {W} {H}"
@@ -214,13 +205,15 @@
 									{/each}
 								</svg>
 							{:else if t.meta}
-								<span class="mt-1 flex h-5 min-w-0 items-center text-2xs text-muted-foreground">
+								<span
+									class="mt-1 flex h-5 w-full min-w-0 items-center text-xs text-muted-foreground"
+								>
 									<span class="truncate">{t.meta}</span>
 								</span>
 							{:else}
 								<span class="mt-1 h-5"></span>
 							{/if}
-						</svelte:element>
+						</Stat>
 					{/snippet}
 				</Hint>
 			{/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import FolderRow from './folder-row.svelte';
@@ -282,24 +283,26 @@
 				/>
 			{/each}
 		{:else if remaining > 0}
-			<div class="flex items-center gap-x-1.5 border-b px-4 py-2 text-xs">
-				{#each Array(childDepth) as _g, j (j)}
-					<span class={GUIDE}></span>
-				{/each}
-				<span class="size-4 shrink-0"></span>
-				<button
-					type="button"
-					class="font-medium text-primary hover:text-primary/80 disabled:opacity-60"
-					disabled={loading}
-					onclick={() => load(page + 1)}
-				>
-					{loading
-						? 'Loading'
-						: `Show ${Math.min(remaining, LEAF_PAGE).toLocaleString()} more${
-								node.kind === 'host' ? '' : ` in ${node.name}`
-							}`}
-				</button>
-				<span class="text-muted-foreground">· {remaining.toLocaleString()} remaining</span>
+			<div role="row" class="border-b px-4 py-2 text-xs">
+				<div role="cell" class="flex items-center gap-x-1.5">
+					{#each Array(childDepth) as _g, j (j)}
+						<span class={GUIDE}></span>
+					{/each}
+					<span class="size-4 shrink-0"></span>
+					<button
+						type="button"
+						class="font-medium text-primary hover:text-primary/80 disabled:opacity-60"
+						disabled={loading}
+						onclick={() => load(page + 1)}
+					>
+						{loading
+							? 'Loading'
+							: `Show ${formatCount(Math.min(remaining, LEAF_PAGE))} more${
+									node.kind === 'host' ? '' : ` in ${node.name}`
+								}`}
+					</button>
+					<span class="text-muted-foreground">· {formatCount(remaining)} remaining</span>
+				</div>
 			</div>
 		{/if}
 	{/if}

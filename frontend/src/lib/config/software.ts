@@ -37,5 +37,5 @@ export const CONFIDENCE_VARIANT: Record<string, 'default' | 'secondary' | 'outli
 export const CONFIDENCE_TEXT: Record<string, string> = {
 	[Confidence.HIGH]: 'text-foreground',
 	[Confidence.MEDIUM]: 'text-muted-foreground',
-	[Confidence.LOW]: 'text-muted-foreground/70'
+	[Confidence.LOW]: 'text-muted-foreground'
 };

@@ -13,6 +13,7 @@
 		destructive?: boolean;
 		loading?: boolean;
 		loadingLabel?: string;
+		confirmDisabled?: boolean;
 		onOpenChange: (open: boolean) => void;
 		onConfirm: () => void;
 		children?: Snippet;
@@ -27,6 +28,7 @@
 		destructive = false,
 		loading = false,
 		loadingLabel = 'Working',
+		confirmDisabled = false,
 		onOpenChange,
 		onConfirm,
 		children
@@ -70,6 +72,7 @@
 				onclick={onConfirm}
 				{loading}
 				{loadingLabel}
+				disabled={confirmDisabled}
 			>
 				{confirmLabel}
 			</LoadingButton>

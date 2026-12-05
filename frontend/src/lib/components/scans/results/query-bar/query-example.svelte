@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import type { QueryStarter } from '$lib/types/asset-query';
 
 	interface Props {
@@ -13,7 +14,7 @@
 	let count = $derived('count' in example ? example.count : null);
 	let capped = $derived('capped' in example ? example.capped : false);
 	let empty = $derived(count === 0);
-	let label = $derived(count == null ? '' : `${count.toLocaleString()}${capped ? '+' : ''}`);
+	let label = $derived(count == null ? '' : `${formatCount(count)}${capped ? '+' : ''}`);
 	let hint = $derived(
 		count == null
 			? example.description
@@ -41,8 +42,7 @@
 		{/if}
 	</span>
 	<span
-		class="w-full truncate font-mono text-xs {empty
-			? 'text-muted-foreground'
-			: 'text-primary group-hover:text-primary'}">{example.query}</span
+		class="w-full truncate font-mono text-xs {empty ? 'text-muted-foreground' : 'text-query-key'}"
+		>{example.query}</span
 	>
 </button>

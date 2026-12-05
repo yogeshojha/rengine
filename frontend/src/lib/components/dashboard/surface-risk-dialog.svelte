@@ -16,6 +16,8 @@
 	import type { TargetScope } from '$lib/utilities/surface-scope';
 	import { Button } from '$lib/components/ui/button';
 	import EmptyState from '$lib/components/empty-state.svelte';
+	import Stat from '$lib/components/stat.svelte';
+	import { formatCount } from '$lib/utilities/numbers';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
 	let {
@@ -215,30 +217,16 @@
 
 		{#if data}
 			<div class="grid grid-cols-3 gap-2 px-6 pt-3">
-				<div class="flex min-w-0 flex-col gap-0.5 rounded-lg border bg-muted/20 px-2.5 py-2">
-					<span class="text-lg leading-none font-semibold tracking-tight tabular-nums">
-						{data.live.toLocaleString()}
-					</span>
-					<span class="text-2xs text-muted-foreground sm:truncate">live web assets</span>
-				</div>
-				<div class="flex min-w-0 flex-col gap-0.5 rounded-lg border bg-muted/20 px-2.5 py-2">
-					<span class="text-lg leading-none font-semibold tracking-tight tabular-nums">
-						{data.findings.toLocaleString()}
-					</span>
-					<span class="text-2xs text-muted-foreground sm:truncate">open findings</span>
-				</div>
-				<div class="flex min-w-0 flex-col gap-0.5 rounded-lg border bg-muted/20 px-2.5 py-2">
-					<span
-						class="text-lg leading-none font-semibold tracking-tight tabular-nums {data.actionable
-							? 'text-sev-critical-ink'
-							: ''}"
-					>
-						{data.actionable.toLocaleString()}
-					</span>
-					<span class="text-2xs text-muted-foreground sm:truncate">
-						actionable · {data.act.toLocaleString()} act now
-					</span>
-				</div>
+				<Stat boxed size="sm" label="Live web assets" value={data.live} />
+				<Stat boxed size="sm" label="Open findings" value={data.findings} />
+				<Stat
+					boxed
+					size="sm"
+					label="Actionable"
+					value={data.actionable}
+					tone="text-sev-critical-ink"
+					caption="{formatCount(data.act)} act now"
+				/>
 			</div>
 		{/if}
 
@@ -251,12 +239,7 @@
 						{/each}
 					</div>
 				{:else if failed && !data}
-					<EmptyState
-						compact
-						icon={TriangleAlert}
-						title="Surface against risk not loaded"
-						class="border-dashed"
-					>
+					<EmptyState bare compact icon={TriangleAlert} title="Surface against risk not loaded">
 						<Button variant="outline" size="sm" onclick={() => void load()}>Retry</Button>
 					</EmptyState>
 				{:else if rows.length}
@@ -267,7 +250,7 @@
 						onScope={onScope && ((id) => scopeTo({ targetIds: [id] }))}
 					/>
 				{:else}
-					<EmptyState compact title="No matching targets" class="border-dashed" />
+					<EmptyState bare compact title="No matching targets" />
 				{/if}
 			</div>
 		</ScrollArea>

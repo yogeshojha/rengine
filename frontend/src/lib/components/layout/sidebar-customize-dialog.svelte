@@ -18,7 +18,9 @@
 			<Dialog.Title>Customize sidebar</Dialog.Title>
 			<Dialog.Description>Applies to this account in this browser</Dialog.Description>
 		</Dialog.Header>
-		<ScrollArea class="min-h-0 flex-1">
+		<ScrollArea
+			class="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]]:max-h-[calc(85vh-10rem)]"
+		>
 			<div class="px-6 py-5">
 				<SidebarItems />
 			</div>

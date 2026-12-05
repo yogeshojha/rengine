@@ -1,7 +1,10 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows';
 	import Cell from '$lib/components/cell.svelte';
 	import { ROUTES } from '$lib/config/routes';
+	import { WINDOWS } from '$lib/config/windows';
+
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import { bgpApplies, dnsApplies, type Target } from '$lib/types/target';
 	import { TaskStatus } from '$lib/types/task-status';
@@ -102,8 +105,8 @@
 			if (!n) continue;
 			const isWeb = c.key === 'subdomains_found';
 			if (isWeb && s.status === 'completed' && (s.new_subdomains ?? 0) > 0)
-				out.push({ text: `+${s.new_subdomains!.toLocaleString()} ${c.spec.nounPlural}`, up: true });
-			else out.push({ text: `${n.toLocaleString()} ${n === 1 ? c.spec.noun : c.spec.nounPlural}` });
+				out.push({ text: `+${formatCount(s.new_subdomains!)} ${c.spec.nounPlural}`, up: true });
+			else out.push({ text: `${formatCount(n)} ${n === 1 ? c.spec.noun : c.spec.nounPlural}` });
 		}
 		return out;
 	}
@@ -142,13 +145,13 @@
 	{#snippet tools()}
 		{#if total}
 			<span class="text-xs text-muted-foreground tabular-nums">
-				{total.toLocaleString()}
+				{formatCount(total)}
 				{total === 1 ? 'run' : 'runs'}
 			</span>
 		{/if}
 		<a
-			href={ROUTES.whatsNew({ window: '30d', target: target.id })}
-			class="text-xs text-muted-foreground hover:text-foreground"
+			href={ROUTES.whatsNew({ window: WINDOWS['30d'].key, target: target.id })}
+			class="hit-line text-xs text-muted-foreground hover:text-foreground"
 		>
 			What's new
 		</a>
@@ -173,7 +176,9 @@
 				</span>
 				<span class="flex min-w-0 flex-col gap-1.5 pb-4.5">
 					<span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-						<a href={ROUTES.scan(s.id)} class="font-semibold hover:text-primary">{s.engine_name}</a>
+						<a href={ROUTES.scan(s.id)} class="hit-line font-semibold hover:text-primary"
+							>{s.engine_name}</a
+						>
 						<span
 							class="rounded-full px-1.5 text-2xs font-semibold tracking-wide {SCAN_STATUS_PILL[
 								s.status
@@ -185,7 +190,7 @@
 						{#if previous && !isOpenStatus(s.status) && s.scope === previous.scope}
 							<a
 								href={ROUTES.compare(s.id, previous.id)}
-								class="inline-flex items-center gap-1 text-2xs font-medium text-muted-foreground hover:text-primary"
+								class="hit-line inline-flex items-center gap-1 text-2xs font-medium text-muted-foreground hover:text-primary"
 							>
 								<GitCompareArrows class="size-3" />
 								Compare
@@ -231,7 +236,9 @@
 					</span>
 					<span class="flex min-w-0 flex-col gap-1 pb-3.5">
 						<span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-							<a href={ROUTES.scan(r.id)} class="font-medium hover:text-primary">{r.engine_name}</a>
+							<a href={ROUTES.scan(r.id)} class="hit-line font-medium hover:text-primary"
+								>{r.engine_name}</a
+							>
 							<span
 								class="rounded-full px-1.5 text-2xs font-semibold tracking-wide {SCAN_STATUS_PILL[
 									r.status

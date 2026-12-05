@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
+	import Stat from '$lib/components/stat.svelte';
 	import { useScopedRoutes } from './scope-links';
 	import { SvelteMap } from 'svelte/reactivity';
 	import Cell from './cell.svelte';
@@ -71,13 +73,13 @@
 			if (!metric) continue;
 			let sub: string | null = null;
 			if (key === SurfaceDimension.WEB_ASSETS && answering)
-				sub = `${answering.toLocaleString()} answering`;
+				sub = `${formatCount(answering)} answering`;
 			if (key === SurfaceDimension.SERVICES && overview.exposure.sensitive)
-				sub = `${overview.exposure.sensitive.toLocaleString()} sensitive`;
+				sub = `${formatCount(overview.exposure.sensitive)} sensitive`;
 			if (key === SurfaceDimension.VULNERABILITIES) {
 				const crit =
 					overview.risk.by_severity.find((s) => s.severity === Severity.CRITICAL)?.count ?? 0;
-				sub = crit ? `${crit.toLocaleString()} critical` : null;
+				sub = crit ? `${formatCount(crit)} critical` : null;
 			}
 			out.push({
 				key,
@@ -113,28 +115,15 @@
 <Cell id="inventory" class={className}>
 	<div class="grid grid-cols-2 gap-x-4 gap-y-2.5">
 		{#each rows as r (r.key)}
-			<svelte:element
-				this={r.href ? 'a' : 'div'}
+			<Stat
+				size="sm"
+				label={r.label}
+				value={r.value}
+				caption={r.sub}
+				dot={r.fill}
+				ring={r.ring}
 				href={r.href}
-				class="group flex min-w-0 flex-col gap-0.5 rounded-md -mx-1.5 px-1.5 py-0.5 {r.href
-					? 'transition-colors hover:bg-muted/40'
-					: ''}"
-			>
-				<span class="flex items-center gap-1.5 text-xs text-muted-foreground">
-					{#if r.ring}
-						<span class="size-2 shrink-0 rounded-full border-[1.5px] border-destructive"></span>
-					{:else}
-						<span class="size-2 shrink-0 rounded-full" style="background:{r.fill}"></span>
-					{/if}
-					<span class="truncate group-hover:text-foreground">{r.label}</span>
-				</span>
-				<span class="flex items-baseline gap-1.5">
-					<span class="text-lg leading-none font-semibold tracking-tight tabular-nums">
-						{r.value.toLocaleString()}
-					</span>
-					{#if r.sub}<span class="truncate text-2xs text-muted-foreground">{r.sub}</span>{/if}
-				</span>
-			</svelte:element>
+			/>
 		{/each}
 	</div>
 
@@ -202,14 +191,14 @@
 				{programs.watches.stream_running
 					? programs.watches.stream_certificates === null
 						? 'CT stream listening'
-						: `CT stream listening · ${programs.watches.stream_certificates.toLocaleString()} certificates`
+						: `CT stream listening · ${formatCount(programs.watches.stream_certificates)} certificates`
 					: 'CT stream stopped'}
 			</span>
 		{:else if feedsAt}
 			<span>Feeds updated {relativeTime(feedsAt)}</span>
 		{/if}
 		{#if unscheduled > 0}
-			<a href={ROUTES.schedules} class="font-medium text-foreground">
+			<a href={ROUTES.schedules} class="hit-line font-medium text-foreground">
 				{unscheduled} not on a schedule
 			</a>
 		{/if}

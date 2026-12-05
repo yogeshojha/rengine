@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Check from '@lucide/svelte/icons/check';
 	import * as Card from '$lib/components/ui/card';
@@ -50,13 +51,13 @@
 				{#if summary.warning > 0}
 					<span class="flex items-center gap-1.5 tabular-nums">
 						<span class="size-1.5 rounded-full {TONE_DOT.warning}" aria-hidden="true"></span>
-						{summary.warning.toLocaleString()} warning
+						{formatCount(summary.warning)} warning
 					</span>
 				{/if}
 				{#if summary.info > 0}
 					<span class="flex items-center gap-1.5 tabular-nums">
 						<span class="size-1.5 rounded-full {TONE_DOT.info}" aria-hidden="true"></span>
-						{summary.info.toLocaleString()} info
+						{formatCount(summary.info)} info
 					</span>
 				{/if}
 			{/if}
@@ -151,9 +152,7 @@
 										of {plural(r.count.applicable, 'applicable web asset', 'applicable web assets')}
 									</span>
 								</span>
-								<span class="text-sm font-medium tabular-nums"
-									>{r.count.failing.toLocaleString()}</span
-								>
+								<span class="text-sm font-medium tabular-nums">{formatCount(r.count.failing)}</span>
 								<span class="w-9 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
 									{hygieneShareLabel(r)}
 								</span>

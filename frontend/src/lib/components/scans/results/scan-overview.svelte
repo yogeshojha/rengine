@@ -224,6 +224,7 @@
 		{stats}
 		vulnTotal={vulns?.total ?? null}
 		endpointTotal={structure?.endpoints ?? null}
+		httpServices={exposure?.answering_http ?? null}
 		{run}
 		{catalog}
 		{activities}

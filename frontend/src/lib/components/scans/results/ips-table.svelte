@@ -808,10 +808,10 @@
 		</ScrollArea>
 	{:else if errored}
 		<EmptyState
+			bare
 			icon={TriangleAlert}
 			title="Addresses not loaded"
 			description={loadError ?? undefined}
-			class="rounded-none border-0 bg-transparent py-16"
 		>
 			<Button size="sm" variant="outline" onclick={() => refresh()}>Retry</Button>
 		</EmptyState>
@@ -828,69 +828,62 @@
 		/>
 	{:else if items.length === 0}
 		{#if queryError}
-			<EmptyState
-				icon={SearchX}
-				title="Query did not run"
-				description={queryError.message}
-				class="rounded-none border-0 bg-transparent py-16"
-			/>
+			<EmptyState bare icon={SearchX} title="Query did not run" description={queryError.message} />
 		{:else if filtered}
-			<EmptyState
-				icon={SearchX}
-				title="No addresses match"
-				class="rounded-none border-0 bg-transparent py-16"
-			>
+			<EmptyState bare icon={SearchX} title="No addresses match">
 				<Button size="sm" variant="outline" onclick={() => setQuery(emptyIpQuery())}>
 					<X class="h-4 w-4" /> Clear filters
 				</Button>
 			</EmptyState>
 		{:else}
 			<EmptyState
+				bare
 				icon={Network}
 				title={projectWide ? 'No addresses' : 'No addresses in this scan'}
-				class="rounded-none border-0 bg-transparent py-16"
 			/>
 		{/if}
 	{:else}
-		<ListHeader
-			sticky
-			top={barH}
-			follow={scrollRef}
-			lead={IP_LEAD_COLUMNS}
-			columns={shownColumns}
-			{selectAllChecked}
-			selectAllLabel="Select all addresses on this page"
-			onSelectAll={toggleSelectAll}
-			sortKey={sort.key}
-			sortDir={sort.dir}
-			onSort={toggleSort}
-		/>
-		<ScrollArea orientation="horizontal" bind:ref={scrollRef}>
-			<div
-				class="divide-y divide-border/50 transition-opacity {loading ? 'opacity-60' : ''}"
-				{@attach rows.track}
-			>
-				{#each items as g, i (g.ip)}
-					<IpRow
-						group={g}
-						index={i}
-						{term}
-						columns={shownColumns}
-						checked={checkedIps.has(g.ip)}
-						onCheck={toggleCheck}
-						selected={drawerOpen && selected?.ip === g.ip}
-						focused={rows.index === i}
-						pad={rowPad}
-						onOpen={open}
-						onFilter={applyDsl}
-						onHosts={showHosts}
-						onServices={showServices}
-						loadServices={(ip) => servicesOn(projectId, scanId, 'ip', ip)}
-						recheck={rechecks.latest(scanId, g.ip)}
-					/>
-				{/each}
-			</div>
-		</ScrollArea>
+		<div role="table" aria-label={IP.nounPlural}>
+			<ListHeader
+				sticky
+				top={barH}
+				follow={scrollRef}
+				lead={IP_LEAD_COLUMNS}
+				columns={shownColumns}
+				{selectAllChecked}
+				selectAllLabel="Select all addresses on this page"
+				onSelectAll={toggleSelectAll}
+				sortKey={sort.key}
+				sortDir={sort.dir}
+				onSort={toggleSort}
+			/>
+			<ScrollArea orientation="horizontal" bind:ref={scrollRef}>
+				<div
+					class="divide-y divide-border/50 transition-opacity {loading ? 'opacity-60' : ''}"
+					{@attach rows.track}
+				>
+					{#each items as g, i (g.ip)}
+						<IpRow
+							group={g}
+							index={i}
+							{term}
+							columns={shownColumns}
+							checked={checkedIps.has(g.ip)}
+							onCheck={toggleCheck}
+							selected={drawerOpen && selected?.ip === g.ip}
+							focused={rows.index === i}
+							pad={rowPad}
+							onOpen={open}
+							onFilter={applyDsl}
+							onHosts={showHosts}
+							onServices={showServices}
+							loadServices={(ip) => servicesOn(projectId, scanId, 'ip', ip)}
+							recheck={rechecks.latest(scanId, g.ip)}
+						/>
+					{/each}
+				</div>
+			</ScrollArea>
+		</div>
 	{/if}
 
 	{#if !errored && total > 0 && !groupBy}

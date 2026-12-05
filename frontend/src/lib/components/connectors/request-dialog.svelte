@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import RadarIcon from '@lucide/svelte/icons/radar';
 	import EyeOffIcon from '@lucide/svelte/icons/eye-off';
 	import ListTreeIcon from '@lucide/svelte/icons/list-tree';
@@ -78,7 +79,7 @@
 						</div>
 						<div>
 							<dt class={LABEL}>Requests</dt>
-							<dd class="mt-1 tabular-nums">{row.hits.toLocaleString()}</dd>
+							<dd class="mt-1 tabular-nums">{formatCount(row.hits)}</dd>
 						</div>
 						<div>
 							<dt class={LABEL}>Source</dt>

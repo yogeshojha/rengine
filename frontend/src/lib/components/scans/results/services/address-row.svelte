@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Hint from '$lib/components/hint.svelte';
 	import AddressStrip from './address-strip.svelte';
@@ -199,7 +200,7 @@
 				</Hint>
 			{:else if col.key === 'changes'}
 				<span class="text-xs tabular-nums {row.changes ? '' : 'text-muted-foreground'}">
-					{row.changes.toLocaleString()}
+					{formatCount(row.changes)}
 				</span>
 			{:else if col.key === 'last'}
 				<span class="truncate text-xs text-muted-foreground">{lastChange || 'Unchanged'}</span>

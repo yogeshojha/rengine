@@ -96,19 +96,15 @@
 	</div>
 {:else if connectors.discoveredError && rows.length === 0}
 	<EmptyState
+		bare
 		icon={TriangleAlertIcon}
 		title="Domains not loaded"
 		description={connectors.discoveredError}
-		class="rounded-none border-0 bg-transparent py-16"
 	>
 		<Button variant="outline" size="sm" onclick={retry}>Retry</Button>
 	</EmptyState>
 {:else if rows.length === 0}
-	<EmptyState
-		icon={CompassIcon}
-		title="No new domains"
-		class="rounded-none border-0 bg-transparent py-16"
-	/>
+	<EmptyState bare icon={CompassIcon} title="No new domains" />
 {:else}
 	<div class="divide-y">
 		{#each rows as row (row.domain)}
@@ -131,7 +127,7 @@
 					<p class="text-muted-foreground font-mono text-xs wrap-anywhere">
 						{row.hostnames.join(', ')}
 					</p>
-					<p class="text-muted-foreground/70 text-2xs tabular-nums">
+					<p class="text-muted-foreground text-2xs tabular-nums">
 						{plural(row.hostname_count, 'host')} · {plural(row.requests, 'request')} · first seen
 						{relativeTime(row.first_seen_at)}
 					</p>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { REVEAL, rowTone } from '$lib/components/scans/results/table/columns';
 	import NewBadge from '$lib/components/new-badge.svelte';
 	import { excludeToken } from '$lib/utilities/scan-insights';
@@ -71,14 +72,14 @@
 			onOpen(row);
 		}
 	}}
-	role="button"
+	role="row"
 	tabindex="0"
 	aria-label="Open {row.kind_label}"
 >
 	{#if onCheck}
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div class="hidden shrink-0 sm:flex" onclick={stopProp}>
+		<!-- svelte-ignore a11y_interactive_supports_focus -->
+		<div role="cell" class="hidden shrink-0 sm:flex" onclick={stopProp}>
 			<Checkbox
 				{checked}
 				onCheckedChange={() => onCheck(row.id)}
@@ -88,7 +89,7 @@
 		</div>
 	{/if}
 
-	<div class="min-w-0 flex-1">
+	<div role="cell" class="min-w-0 flex-1">
 		<div class="flex min-w-0 items-center gap-2">
 			<span class="truncate font-mono text-sm">{firstLine}</span>
 		</div>
@@ -100,13 +101,13 @@
 			<span class="hidden truncate @3xl/secrets:inline"
 				><HighlightText text={row.url} {term} /></span
 			>
-			<span class="text-muted-foreground/40 sm:hidden">·</span>
+			<span class="text-muted-foreground sm:hidden">·</span>
 			<span class="shrink-0 tabular-nums sm:hidden">{relativeTime(row.discovered_at)}</span>
 		</div>
 	</div>
 
 	{#if projectWide}
-		<div class={SECRET_WIDTHS.target}>
+		<div role="cell" class={SECRET_WIDTHS.target}>
 			<Hint text={row.target_value ?? ''}>
 				{#snippet child(props)}
 					<span {...props} class="truncate font-mono text-sm">{row.target_value}</span>
@@ -115,17 +116,17 @@
 		</div>
 	{/if}
 
-	<div class={SECRET_WIDTHS.kind}>
+	<div role="cell" class={SECRET_WIDTHS.kind}>
 		<span class="truncate text-sm">{row.kind_label}</span>
 	</div>
 
-	<div class={SECRET_WIDTHS.state}>
+	<div role="cell" class={SECRET_WIDTHS.state}>
 		<Badge variant={STATE_BADGE[row.state] ?? 'outline'}>
 			{STATE_LABELS[row.state] ?? row.state}
 		</Badge>
 	</div>
 
-	<div class={SECRET_WIDTHS.asset}>
+	<div role="cell" class={SECRET_WIDTHS.asset}>
 		<div class="min-w-0">
 			<div class="flex min-w-0 items-center gap-1.5 text-sm">
 				<Globe class="size-3.5 shrink-0 text-muted-foreground" />
@@ -133,7 +134,7 @@
 			</div>
 			<div class="mt-0.5 truncate pl-5 text-xs text-muted-foreground">
 				{#if row.hosts > 1}
-					{row.hosts.toLocaleString()} web assets
+					{formatCount(row.hosts)} web assets
 				{:else}
 					{row.source_label}
 				{/if}
@@ -142,14 +143,15 @@
 	</div>
 
 	<div
+		role="cell"
 		class="{SECRET_WIDTHS.seen} items-center text-right text-xs text-muted-foreground tabular-nums"
 	>
 		{relativeTime(row.discovered_at)}
 	</div>
 
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class="{SECRET_WIDTHS.actions} items-center" onclick={stopProp}>
+	<!-- svelte-ignore a11y_interactive_supports_focus -->
+	<div role="cell" class="{SECRET_WIDTHS.actions} items-center" onclick={stopProp}>
 		{#if onFilter}
 			<Hint text="Hide all sightings of this value">
 				{#snippet child(props)}

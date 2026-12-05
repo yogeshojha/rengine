@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
 	import { untrack } from 'svelte';
@@ -113,11 +114,11 @@
 			<div class="flex min-h-0 flex-col border-t">
 				{#if error}
 					<EmptyState
+						bare
 						compact
 						icon={TriangleAlert}
 						title="Notes not loaded"
 						description={error}
-						class="border-0 bg-transparent"
 					>
 						<Button variant="outline" size="sm" onclick={() => void load()}>Retry</Button>
 					</EmptyState>
@@ -144,7 +145,7 @@
 						</div>
 						{#if total > items.length}
 							<p class="px-6 pb-3 text-xs text-muted-foreground">
-								Showing {items.length.toLocaleString()} of {total.toLocaleString()}
+								Showing {formatCount(items.length)} of {formatCount(total)}
 							</p>
 						{/if}
 					</ScrollArea>

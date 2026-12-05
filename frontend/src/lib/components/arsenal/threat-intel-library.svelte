@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -120,7 +121,7 @@
 		{#snippet child(props)}
 			<a
 				{...props}
-				class="inline-flex min-w-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+				class="hit-line inline-flex min-w-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
 				href={externalHref(url)}
 				target="_blank"
 				rel="noopener noreferrer"
@@ -235,7 +236,7 @@
 					</div>
 					<div class="flex flex-col md:items-end">
 						{@render cell('Records')}
-						<span class="font-mono text-sm tabular-nums">{feed.rows.toLocaleString()}</span>
+						<span class="font-mono text-sm tabular-nums">{formatCount(feed.rows)}</span>
 						<span class="text-2xs text-muted-foreground">{feed.rows_noun}</span>
 					</div>
 					<div class="flex min-w-0 flex-col">
@@ -290,7 +291,7 @@
 						</div>
 						<div class="flex flex-col md:items-end">
 							{@render cell('Records')}
-							<span class="font-mono text-sm tabular-nums">{provider.rows.toLocaleString()}</span>
+							<span class="font-mono text-sm tabular-nums">{formatCount(provider.rows)}</span>
 							<span class="text-2xs text-muted-foreground">{provider.rows_noun}</span>
 						</div>
 						<div class="flex flex-col">
@@ -312,7 +313,7 @@
 									{#snippet child(props)}
 										<a
 											{...props}
-											class="w-fit text-xs text-muted-foreground hover:text-foreground"
+											class="hit-line w-fit text-xs text-muted-foreground hover:text-foreground"
 											href={ROUTES.settings('api-keys')}
 										>
 											No API key

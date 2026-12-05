@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { linkScan } from './link-scope';
 	import { blockHref } from './block-columns';
 	import type { BlockFact } from '$lib/types/ask';
@@ -34,14 +35,14 @@
 {#if facts.length}
 	<div class="flex flex-col gap-2 border-t px-4 py-3">
 		<span class="text-2xs font-medium tracking-wide text-muted-foreground uppercase"
-			>Within these {total.toLocaleString()}{capped ? '+' : ''}</span
+			>Within these {formatCount(total)}{capped ? '+' : ''}</span
 		>
 		<div class="flex flex-wrap gap-2">
 			{#each facts as fact (fact.query)}
 				{@const href = links ? blockHref(dimension, fact.query, scopeValues, scan()) : null}
 				{#snippet body()}
 					<b class="font-semibold text-foreground tabular-nums"
-						>{fact.count.toLocaleString()}{fact.capped ? '+' : ''}</b
+						>{formatCount(fact.count)}{fact.capped ? '+' : ''}</b
 					>
 					{fact.title}
 				{/snippet}

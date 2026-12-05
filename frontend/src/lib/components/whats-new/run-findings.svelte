@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { EVIDENCE_LABELS, Evidence } from '$lib/config/evidence';
@@ -93,7 +94,7 @@
 	</ul>
 	{#if total > items.length}
 		<span class="text-xs text-muted-foreground">
-			{items.length} of {total.toLocaleString()} shown
+			{items.length} of {formatCount(total)} shown
 		</span>
 	{/if}
 {/if}

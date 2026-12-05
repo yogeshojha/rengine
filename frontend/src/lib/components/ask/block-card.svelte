@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { IME_KEY_CODE } from '$lib/constants';
 	import { linkScan, linkValues } from './link-scope';
 	import { tick } from 'svelte';
@@ -177,7 +178,7 @@
 		const text =
 			cause.count === 1
 				? `Show the ${one} ${where}`
-				: `Show the ${cause.count.toLocaleString()} ${plural} ${where}`;
+				: `Show the ${formatCount(cause.count)} ${plural} ${where}`;
 		onPin?.(
 			text,
 			{ dimension: block.dimension ?? '', query: cause.query, title: `${plural} ${where}` },
@@ -216,7 +217,7 @@
 			<span class="ml-auto flex shrink-0 items-center gap-1">
 				{#if block.kind !== BlockKind.CVE && total != null}
 					<span class="mr-1 text-sm font-semibold tabular-nums">
-						{total.toLocaleString()}{capped ? '+' : ''}
+						{formatCount(total)}{capped ? '+' : ''}
 						<span class="font-normal text-muted-foreground">{noun}</span>
 					</span>
 				{/if}
@@ -332,7 +333,7 @@
 					<Hint text="Count when the question was asked">
 						{#snippet child(props)}
 							<span {...props} class="text-2xs text-muted-foreground tabular-nums"
-								>{(block.total ?? 0).toLocaleString()}{block.capped ? '+' : ''} then</span
+								>{formatCount(block.total ?? 0)}{block.capped ? '+' : ''} then</span
 							>
 						{/snippet}
 					</Hint>
@@ -409,7 +410,7 @@
 					onclick={() => (opened = !opened)}
 				>
 					<ChevronDown class={cn('size-3.5', !opened && '-rotate-90')} />
-					{(total ?? 0).toLocaleString()}{capped ? '+' : ''}
+					{formatCount(total ?? 0)}{capped ? '+' : ''}
 					{noun}
 				</button>
 			{/if}

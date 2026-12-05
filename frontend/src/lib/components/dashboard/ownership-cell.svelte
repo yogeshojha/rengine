@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Stat from '$lib/components/stat.svelte';
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
 	import { toast } from 'svelte-sonner';
@@ -101,7 +103,7 @@
 	);
 	let sheetRows = $derived(sheet?.kind === 'discovery' ? discoveryRows : (sheet?.rows ?? []));
 	const shownOf = (shown: number, total: number, noun: string, nouns: string) =>
-		shown < total ? `${shown.toLocaleString()} of ${plural(total, noun, nouns)}` : undefined;
+		shown < total ? `${formatCount(shown)} of ${plural(total, noun, nouns)}` : undefined;
 
 	interface Tile {
 		key: string;
@@ -228,20 +230,15 @@
 	{#if tiles.length}
 		<div class="grid grid-cols-2 gap-2">
 			{#each tiles as t (t.key)}
-				<button
-					type="button"
-					class="flex flex-col gap-0.5 rounded-lg border bg-muted/20 px-2.5 py-2 text-left transition-colors hover:bg-muted/50"
+				<Stat
+					boxed
+					size="sm"
+					label={t.label}
+					value={`${formatCount(t.count)}${t.more ? '+' : ''}`}
+					caption={t.detail}
+					dot={t.tone}
 					onclick={t.open}
-				>
-					<span class="flex items-center gap-1.5 text-2xs text-muted-foreground">
-						{#if t.tone}<span class="size-1.5 rounded-full" style="background:{t.tone}"></span>{/if}
-						{t.label}
-					</span>
-					<span class="text-lg leading-none font-semibold tracking-tight tabular-nums">
-						{t.count.toLocaleString()}{t.more ? '+' : ''}
-					</span>
-					{#if t.detail}<span class="text-2xs text-muted-foreground">{t.detail}</span>{/if}
-				</button>
+				/>
 			{/each}
 		</div>
 	{:else}

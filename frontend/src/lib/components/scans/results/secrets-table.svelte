@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { RowCursor } from './table/row-cursor.svelte';
 	import ShortcutsDialog, { type Shortcut } from '$lib/components/shortcuts-dialog.svelte';
 	import { keyTaken, topLayer } from '$lib/utilities/layers';
@@ -370,7 +371,7 @@
 	$effect(() => onPopSearch(restoreUrl));
 
 	function valuesLabel(n: number): string {
-		return n === 1 ? 'sightings of this value' : `${n.toLocaleString()} values`;
+		return n === 1 ? 'sightings of this value' : `${formatCount(n)} values`;
 	}
 
 	let hideOptions = $derived([
@@ -598,24 +599,20 @@
 			<TableSkeleton lead={secretSkeletonColumns(projectWide)} actions={false} selectable />
 		{:else if errored}
 			<EmptyState
+				bare
 				icon={TriangleAlert}
 				title="Secrets not loaded"
 				description={loadError ?? undefined}
-				class="rounded-none border-0 bg-transparent py-16"
 			>
 				<Button variant="outline" size="sm" onclick={() => void runSearch()}>Retry</Button>
 			</EmptyState>
 		{:else if items.length === 0 && !filtered && !projectWide && coverage && !coverage.ran}
-			<EmptyState
-				icon={KeyRound}
-				title="Not scanned"
-				class="rounded-none border-0 bg-transparent py-16"
-			/>
+			<EmptyState bare icon={KeyRound} title="Not scanned" />
 		{:else if items.length === 0}
 			<EmptyState
+				bare
 				icon={filtered ? SearchX : ShieldCheck}
 				title={filtered ? 'No secrets match' : 'No secrets found'}
-				class="rounded-none border-0 bg-transparent py-16"
 			>
 				{#if filtered}
 					<Button variant="outline" size="sm" onclick={() => onQuery('')}>
@@ -624,34 +621,36 @@
 				{/if}
 			</EmptyState>
 		{:else}
-			<SecretListHeader
-				sticky
-				top={barH}
-				{projectWide}
-				sortKey={sort.key}
-				sortDir={sort.dir}
-				{selectAllChecked}
-				onSelectAll={toggleSelectAll}
-				{onSort}
-			/>
-			<div
-				class="divide-y divide-border/50 transition-opacity {refreshing ? 'opacity-60' : ''}"
-				{@attach rows.track}
-			>
-				{#each items as row, i (row.id)}
-					<SecretRow
-						{row}
-						index={i}
-						focused={rows.index === i}
-						{term}
-						selected={selected?.id === row.id}
-						checked={selection.has(row.id)}
-						{projectWide}
-						onCheck={toggleCheck}
-						onOpen={openRow}
-						onFilter={onToken}
-					/>
-				{/each}
+			<div role="table" aria-label={SEC.nounPlural}>
+				<SecretListHeader
+					sticky
+					top={barH}
+					{projectWide}
+					sortKey={sort.key}
+					sortDir={sort.dir}
+					{selectAllChecked}
+					onSelectAll={toggleSelectAll}
+					{onSort}
+				/>
+				<div
+					class="divide-y divide-border/50 transition-opacity {refreshing ? 'opacity-60' : ''}"
+					{@attach rows.track}
+				>
+					{#each items as row, i (row.id)}
+						<SecretRow
+							{row}
+							index={i}
+							focused={rows.index === i}
+							{term}
+							selected={selected?.id === row.id}
+							checked={selection.has(row.id)}
+							{projectWide}
+							onCheck={toggleCheck}
+							onOpen={openRow}
+							onFilter={onToken}
+						/>
+					{/each}
+				</div>
 			</div>
 
 			<ResultsPagination

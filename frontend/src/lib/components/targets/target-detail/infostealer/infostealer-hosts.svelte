@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -111,16 +112,16 @@
 					<span
 						class="text-right text-xs tabular-nums {h.employee_credentials
 							? 'font-medium'
-							: 'text-muted-foreground/50'}"
+							: 'text-muted-foreground'}"
 					>
-						{h.employee_credentials.toLocaleString()}
+						{formatCount(h.employee_credentials)}
 					</span>
 					<span
 						class="text-right text-xs tabular-nums {h.user_credentials
 							? ''
-							: 'text-muted-foreground/50'}"
+							: 'text-muted-foreground'}"
 					>
-						{h.user_credentials.toLocaleString()}
+						{formatCount(h.user_credentials)}
 					</span>
 					<span class="flex min-w-0 items-center gap-1.5 text-xs sm:pl-2 {standing.tone}">
 						<Hint text={standing.label}>
@@ -149,7 +150,7 @@
 								<span class="min-w-0 flex-1 font-mono text-2xs wrap-anywhere text-muted-foreground">
 									{loginLabel(h.host, p)}
 								</span>
-								<span class="shrink-0 tabular-nums">{p.credentials.toLocaleString()}</span>
+								<span class="shrink-0 tabular-nums">{formatCount(p.credentials)}</span>
 							</li>
 						{/each}
 					</ul>

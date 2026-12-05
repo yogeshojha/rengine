@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import X from '@lucide/svelte/icons/x';
 	import { Button } from '$lib/components/ui/button';
@@ -87,7 +88,7 @@
 				class="h-7 w-full gap-1.5 text-xs"
 				onclick={() => onOpenHub(hub)}
 			>
-				Open {hub.count.toLocaleString()} in Web assets <ArrowUpRight class="size-3" />
+				Open {formatCount(hub.count)} in Web assets <ArrowUpRight class="size-3" />
 			</Button>
 		</div>
 		<ScrollArea class="min-h-0 flex-1">
@@ -120,7 +121,7 @@
 			{@const rest = hub.count - Math.min(hub.members.length, MEMBERS)}
 			{#if rest > 0}
 				<p class="px-4 py-2 text-2xs text-muted-foreground">
-					{rest.toLocaleString()} more in Web assets
+					{formatCount(rest)} more in Web assets
 				</p>
 			{/if}
 		</ScrollArea>
@@ -173,7 +174,7 @@
 								<span class="truncate font-mono text-xs">{hub.label}</span>
 								<span class="text-2xs text-muted-foreground">{labelFor(hub.kind)}</span>
 							</span>
-							<span class="text-xs font-medium tabular-nums">{hub.count.toLocaleString()}</span>
+							<span class="text-xs font-medium tabular-nums">{formatCount(hub.count)}</span>
 						</button>
 					</li>
 				{/each}
@@ -210,7 +211,7 @@
 												: ''}
 										</span>
 									</span>
-									<span class="text-xs font-medium tabular-nums">{hub.count.toLocaleString()}</span>
+									<span class="text-xs font-medium tabular-nums">{formatCount(hub.count)}</span>
 								</button>
 							{/snippet}
 						</Hint>

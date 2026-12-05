@@ -201,16 +201,12 @@
 	</div>
 
 	{#if failed && !loading}
-		<EmptyState
-			compact
-			icon={TriangleAlert}
-			title="Endpoints not loaded"
-			class="rounded-none border-0 bg-transparent"
-		>
+		<EmptyState bare compact icon={TriangleAlert} title="Endpoints not loaded">
 			<Button size="sm" variant="outline" onclick={() => load()}>Retry</Button>
 		</EmptyState>
 	{:else if tree && tree.nodes.length === 0 && !loading}
 		<EmptyState
+			bare
 			compact
 			icon={Waypoints}
 			title={search || hideStatic ? 'No paths match' : 'No paths'}
@@ -219,7 +215,6 @@
 				: hideStatic
 					? 'All paths are static files.'
 					: undefined}
-			class="rounded-none border-0 bg-transparent"
 		>
 			{#if hideStatic && !search}
 				<Button size="sm" variant="outline" onclick={() => (hideStatic = false)}>

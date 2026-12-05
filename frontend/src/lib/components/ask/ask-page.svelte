@@ -25,7 +25,7 @@
 	import { ApiError, LONG_REQUEST_TIMEOUT_MS, NO_RESPONSE } from '$lib/api/client';
 	import { toast } from 'svelte-sonner';
 	import { ABOUT_SEPARATOR, BLOCK_ID, BlockKind, MessageRole, StreamEvent } from '$lib/config/ask';
-	import { ROUTES } from '$lib/config/routes';
+	import { ROUTES, routeLabels } from '$lib/config/routes';
 	import { STORAGE_KEYS } from '$lib/config/storage-keys';
 	import { surfaceSpec } from '$lib/config/surface';
 	import { auth } from '$lib/stores/auth.svelte';
@@ -555,6 +555,7 @@
 {/snippet}
 
 <div class="ask-stage relative -m-6 min-h-full p-6">
+	<h1 class="sr-only">{routeLabels.ask}</h1>
 	<div
 		class="ask-glow pointer-events-none absolute inset-x-0 top-0 h-[32rem]"
 		aria-hidden="true"

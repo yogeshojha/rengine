@@ -157,6 +157,7 @@
 	>
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		{#if selectable}
+			<!-- svelte-ignore a11y_interactive_supports_focus -->
 			<div role="cell" class="{TCOL.select} h-6" onclick={stopProp}>
 				<Checkbox
 					checked={selected}
@@ -175,7 +176,7 @@
 							<a
 								{...props}
 								href={ROUTES.target(target.id)}
-								class="truncate font-mono text-sm font-medium hover:text-primary"
+								class="hit-line truncate font-mono text-sm font-medium hover:text-primary"
 								onclick={stopProp}>{target.target_value}</a
 							>
 						{/snippet}

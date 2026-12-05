@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Stat from '$lib/components/stat.svelte';
+	import { formatCount } from '$lib/utilities/numbers';
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import Hint from '$lib/components/hint.svelte';
 	import { CHECK_CELL, CheckState } from '$lib/config/timeline';
@@ -66,11 +68,7 @@
 </script>
 
 {#snippet stat(label: string, value: string, detail: string)}
-	<div class="flex min-w-0 flex-col gap-0.5">
-		<span class="text-2xs font-medium tracking-wide text-muted-foreground uppercase">{label}</span>
-		<span class="text-2xl leading-none font-semibold tracking-tight tabular-nums">{value}</span>
-		<span class="truncate text-xs text-muted-foreground">{detail}</span>
-	</div>
+	<Stat {label} {value} caption={detail} />
 {/snippet}
 
 {#if stats}
@@ -80,7 +78,7 @@
 			String(stats.checks),
 			[
 				`in the last ${plural(n, 'run')}`,
-				stats.tested_checks == null ? '' : `of ${stats.tested_checks.toLocaleString()} tested`
+				stats.tested_checks == null ? '' : `of ${formatCount(stats.tested_checks)} tested`
 			]
 				.filter(Boolean)
 				.join(' · ')

@@ -179,7 +179,7 @@
 				</ToggleGroup.Item>
 			{/each}
 		</ToggleGroup.Root>
-		<InputGroup.Root class="w-52">
+		<InputGroup.Root class="h-8 w-52">
 			<InputGroup.Addon><Search /></InputGroup.Addon>
 			<InputGroup.Input
 				bind:value={query}

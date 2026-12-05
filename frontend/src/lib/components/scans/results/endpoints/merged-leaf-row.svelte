@@ -78,7 +78,7 @@
 		active,
 		focused
 	)}"
-	role="button"
+	role="row"
 	tabindex="0"
 	{...attrs}
 	onclick={() => onOpen(leaf)}
@@ -90,13 +90,13 @@
 		}
 	}}
 >
-	<div class="min-w-0 flex-1 {OUTLINE_LEAD_COLUMNS[0].width}">
+	<div role="cell" class="min-w-0 flex-1 {OUTLINE_LEAD_COLUMNS[0].width}">
 		<div class="flex items-start gap-x-1.5 leading-5">
 			{#each Array(depth) as _, i (i)}
 				<span class={GUIDE}></span>
 			{/each}
 			<span class="size-4 shrink-0"></span>
-			<span class="flex h-5 shrink-0 items-center {dim ? 'text-muted-foreground/70' : classTone}">
+			<span class="flex h-5 shrink-0 items-center {dim ? 'text-muted-foreground' : classTone}">
 				<ClassIcon class="size-4" />
 			</span>
 			<span class="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-1">
@@ -198,7 +198,7 @@
 		</div>
 	</div>
 
-	<div class="{OUTLINE_LEAD_COLUMNS[1].width} shrink-0">
+	<div role="cell" class="{OUTLINE_LEAD_COLUMNS[1].width} shrink-0">
 		{#if leaf.endpoints === 1}
 			<StatusMark status={leaf.sample_status} probed={verified > 0} />
 		{:else if verified > 0}
@@ -211,7 +211,10 @@
 	</div>
 
 	{#each columns as column (column.key)}
-		<div class="{column.width} min-w-0 shrink-0 {column.align === 'right' ? 'text-right' : ''}">
+		<div
+			role="cell"
+			class="{column.width} min-w-0 shrink-0 {column.align === 'right' ? 'text-right' : ''}"
+		>
 			{#if column.key === 'kind'}
 				<span class="flex h-5 items-center gap-1.5 text-xs text-muted-foreground">
 					<ClassIcon class="size-3.5 shrink-0" />
@@ -247,7 +250,7 @@
 		</div>
 	{/each}
 
-	<div class="{ACTIONS_PIN} {pinTone(active, focused)}">
+	<div role="cell" class="{ACTIONS_PIN} {pinTone(active, focused)}">
 		<div class={ACTIONS_BODY}>
 			<Hint text="Copy a sample URL">
 				{#snippet child(props)}

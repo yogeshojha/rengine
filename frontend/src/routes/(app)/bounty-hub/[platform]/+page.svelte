@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Stat from '$lib/components/stat.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
@@ -426,22 +427,13 @@
 
 {#snippet stat(title: string, value: string, sub: string, tab: string | null)}
 	{@const on = tab !== null && filters.tab === tab && tab !== ALL_TAB}
-	<button
-		type="button"
-		class="group/s flex flex-col items-start gap-0.5 rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-		aria-pressed={on}
+	<Stat
+		label={title}
+		{value}
+		caption={sub}
+		pressed={on}
 		onclick={() => tab !== null && setParam('tab', on || tab === ALL_TAB ? null : tab)}
-	>
-		<span class="text-2xs tracking-wide text-muted-foreground uppercase">{title}</span>
-		<span
-			class="font-mono text-2xl font-semibold tabular-nums underline-offset-4 group-hover/s:text-primary {on
-				? 'underline decoration-2'
-				: ''}"
-		>
-			{value}
-		</span>
-		{#if sub}<span class="text-2xs text-muted-foreground">{sub}</span>{/if}
-	</button>
+	/>
 {/snippet}
 
 <div class="flex flex-col gap-6">
@@ -449,12 +441,7 @@
 
 	{#if spec && !spec.tracks_reports}
 		<Card.Root class="gap-0 overflow-hidden py-0">
-			<EmptyState
-				icon={FileText}
-				title="{label} has no report API"
-				compact
-				class="rounded-none border-0 bg-transparent py-16"
-			>
+			<EmptyState bare icon={FileText} title="{label} has no report API">
 				<Button variant="outline" size="sm" href={ROUTES.bountyHub()}>
 					{routeLabels['bounty-hub']}
 				</Button>
@@ -462,24 +449,13 @@
 		</Card.Root>
 	{:else if accountFailed}
 		<Card.Root class="gap-0 overflow-hidden py-0">
-			<EmptyState
-				icon={TriangleAlert}
-				title="Reports not loaded"
-				description={accountFailed}
-				compact
-				class="rounded-none border-0 bg-transparent py-16"
-			>
+			<EmptyState bare icon={TriangleAlert} title="Reports not loaded" description={accountFailed}>
 				<Button variant="outline" size="sm" onclick={() => loadAccount(platform)}>Retry</Button>
 			</EmptyState>
 		</Card.Root>
 	{:else if connected === false}
 		<Card.Root class="gap-0 overflow-hidden py-0">
-			<EmptyState
-				icon={KeyRound}
-				title="{label} not connected"
-				compact
-				class="rounded-none border-0 bg-transparent py-16"
-			>
+			<EmptyState bare icon={KeyRound} title="{label} not connected">
 				<Button size="sm" href={ROUTES.settings('api-keys')}>
 					<KeyRound class="size-4" />
 					Add API key
@@ -655,7 +631,6 @@
 				<ToggleGroup.Root
 					type="single"
 					variant="outline"
-					size="sm"
 					value={view}
 					onValueChange={(v) => v && setParam('view', v === ReportView.Reports ? null : v)}
 					aria-label="View"
@@ -672,7 +647,7 @@
 
 			<!-- filters -->
 			<div class="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-				<InputGroup.Root class="w-auto min-w-[240px] flex-1">
+				<InputGroup.Root class="h-8 w-auto min-w-[240px] flex-1">
 					<InputGroup.Addon>
 						<Search />
 					</InputGroup.Addon>
@@ -903,12 +878,7 @@
 
 			{#if view === ReportView.Programs}
 				{#if programs.length === 0}
-					<EmptyState
-						icon={FileText}
-						title="No programs"
-						compact
-						class="border-0 bg-transparent py-16"
-					/>
+					<EmptyState bare icon={FileText} title="No programs" />
 				{:else}
 					<ProgramsTable
 						{programs}
@@ -924,13 +894,7 @@
 					actions={false}
 				/>
 			{:else if failed && reports.length === 0}
-				<EmptyState
-					icon={TriangleAlert}
-					title="Reports not loaded"
-					description={failed}
-					compact
-					class="border-0 bg-transparent py-16"
-				>
+				<EmptyState bare icon={TriangleAlert} title="Reports not loaded" description={failed}>
 					<Button
 						size="sm"
 						variant="outline"
@@ -940,24 +904,14 @@
 					</Button>
 				</EmptyState>
 			{:else if reports.length === 0 && (hasFilters || filters.tab !== ALL_TAB)}
-				<EmptyState
-					icon={SearchX}
-					title="No reports match"
-					compact
-					class="border-0 bg-transparent py-16"
-				>
+				<EmptyState bare icon={SearchX} title="No reports match">
 					<Button size="sm" variant="outline" onclick={clearFilters}>
 						<X class="size-4" />
 						Clear filters
 					</Button>
 				</EmptyState>
 			{:else if reports.length === 0}
-				<EmptyState
-					icon={FileText}
-					title="No reports"
-					compact
-					class="border-0 bg-transparent py-16"
-				>
+				<EmptyState bare icon={FileText} title="No reports">
 					<Button size="sm" onclick={() => refresh()} disabled={refreshing}>
 						<RefreshCw class="size-4" />
 						Refresh reports

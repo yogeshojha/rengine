@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ImageOff from '@lucide/svelte/icons/image-off';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import Filter from '@lucide/svelte/icons/filter';
@@ -40,45 +41,33 @@
 		{/each}
 	</div>
 {:else if failed}
-	<EmptyState
-		icon={TriangleAlert}
-		title="Screenshots not loaded"
-		class="rounded-none border-0 bg-transparent py-16"
-	>
+	<EmptyState bare icon={TriangleAlert} title="Screenshots not loaded">
 		{#if onRetry}
 			<Button variant="outline" size="sm" onclick={() => onRetry()}>Retry</Button>
 		{/if}
 	</EmptyState>
 {:else if data && data.groups.length === 0}
-	<EmptyState
-		icon={Camera}
-		title="No screenshots"
-		class="rounded-none border-0 bg-transparent py-16"
-	/>
+	<EmptyState bare icon={Camera} title="No screenshots" />
 {:else if data}
 	<div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b bg-muted/10 px-4 py-2">
 		<span class="text-xs text-muted-foreground">
-			<span class="font-medium text-foreground tabular-nums"
-				>{data.total_groups.toLocaleString()}</span
-			> screenshots
+			<span class="font-medium text-foreground tabular-nums">{formatCount(data.total_groups)}</span> screenshots
 		</span>
 		<span class="text-xs text-muted-foreground">
-			<span class="font-medium text-foreground tabular-nums">{data.grouped.toLocaleString()}</span> shared
+			<span class="font-medium text-foreground tabular-nums">{formatCount(data.grouped)}</span> shared
 		</span>
 		<span class="text-xs text-muted-foreground">
-			<span class="font-medium text-foreground tabular-nums">{data.ungrouped.toLocaleString()}</span
-			> unique
+			<span class="font-medium text-foreground tabular-nums">{formatCount(data.ungrouped)}</span> unique
 		</span>
 		{#if data.blank}
 			<span class="text-xs text-muted-foreground">
-				<span class="font-medium text-foreground tabular-nums">{data.blank.toLocaleString()}</span> blank
+				<span class="font-medium text-foreground tabular-nums">{formatCount(data.blank)}</span> blank
 			</span>
 		{/if}
 		{#if data.unrendered}
 			<span class="text-xs text-muted-foreground">
-				<span class="font-medium text-foreground tabular-nums"
-					>{data.unrendered.toLocaleString()}</span
-				> not captured
+				<span class="font-medium text-foreground tabular-nums">{formatCount(data.unrendered)}</span> not
+				captured
 			</span>
 		{/if}
 	</div>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
+	import Stat from '$lib/components/stat.svelte';
 	import { untrack } from 'svelte';
 	import Cell from './cell.svelte';
 	import { useScopedRoutes } from './scope-links';
@@ -61,7 +63,7 @@
 	id="exposures"
 	description="Web assets flagged, by reason"
 	href={link()}
-	hrefLabel="{total.toLocaleString()} flagged"
+	hrefLabel="{formatCount(total)} flagged"
 	loading={loading && !page}
 	class={className}
 >
@@ -69,21 +71,14 @@
 		<div class="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-2">
 			{#each bands as b (b.key)}
 				{@const href = b.key === OTHER ? undefined : rowLink({ [EXPOSURE_PARAMS.band]: b.key })}
-				<svelte:element
-					this={href ? 'a' : 'div'}
+				<Stat
+					boxed
+					size="sm"
+					label={b.key === OTHER ? 'Other' : interestCatalog.bandLabel(b.key)}
+					value={b.count}
+					dotClass={BAND_RAIL[b.key] ?? 'bg-muted-foreground'}
 					{href}
-					class="flex flex-col gap-0.5 rounded-lg border bg-muted/20 px-2.5 py-2 {href
-						? 'transition-colors hover:bg-muted/50'
-						: ''}"
-				>
-					<span class="flex items-center gap-1.5 text-2xs text-muted-foreground">
-						<span class="size-1.5 rounded-full {BAND_RAIL[b.key] ?? 'bg-muted-foreground'}"></span>
-						{b.key === OTHER ? 'Other' : interestCatalog.bandLabel(b.key)}
-					</span>
-					<span class="text-lg leading-none font-semibold tracking-tight tabular-nums">
-						{b.count.toLocaleString()}
-					</span>
-				</svelte:element>
+				/>
 			{/each}
 		</div>
 	{/if}

@@ -113,7 +113,7 @@
 
 <div
 	class="group flex cursor-pointer items-center gap-3 px-4 transition-colors {pad} {tone}"
-	role="button"
+	role="row"
 	tabindex={0}
 	data-row-index={index}
 	aria-label="Open {endpoint}"
@@ -127,8 +127,8 @@
 	}}
 >
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class="hidden shrink-0 sm:flex" onclick={stopProp}>
+	<!-- svelte-ignore a11y_interactive_supports_focus -->
+	<div role="cell" class="hidden shrink-0 sm:flex" onclick={stopProp}>
 		<Checkbox
 			{checked}
 			onCheckedChange={() => onCheck(s.id)}
@@ -137,7 +137,7 @@
 		/>
 	</div>
 
-	<div class="flex flex-col gap-1 {SERVICE_LEAD_COLUMNS[0].width}">
+	<div role="cell" class="flex flex-col gap-1 {SERVICE_LEAD_COLUMNS[0].width}">
 		<div class="flex flex-wrap items-start gap-x-1.5 gap-y-1">
 			<span class="flex min-w-0 items-start gap-2">
 				<Tooltip.Root>
@@ -167,7 +167,7 @@
 										: ''}"
 								>
 									<HighlightText text={bracketed(s.ip)} {term} /><span
-										class={s.is_sensitive ? 'text-warning/60' : 'text-muted-foreground'}>:</span
+										class={s.is_sensitive ? 'text-warning' : 'text-muted-foreground'}>:</span
 									><HighlightText text={String(s.port)} {term} />
 								</span>
 							</span>
@@ -184,7 +184,7 @@
 							<button
 								{...props}
 								type="button"
-								class="flex h-5 shrink-0 items-center"
+								class="hit-24 flex h-5 shrink-0 items-center"
 								onclick={(e) => pivot(e, exactToken('service', s.service_name ?? ''))}
 							>
 								<Badge variant="secondary" class="px-1.5 font-mono text-2xs font-normal">
@@ -212,7 +212,7 @@
 					<button
 						{...props}
 						type="button"
-						class="flex h-5 shrink-0 items-center"
+						class="hit-24 flex h-5 shrink-0 items-center"
 						onclick={(e) => pivot(e, aiQuery(aiServices.length === 1 ? aiServices[0] : AI_YES))}
 					>
 						<Badge variant="outline" class="gap-1 px-1.5 text-2xs font-normal">
@@ -238,7 +238,7 @@
 							<button
 								{...props}
 								type="button"
-								class="flex h-5 shrink-0 items-center"
+								class="hit-24 flex h-5 shrink-0 items-center"
 								onclick={(e) => pivot(e, 'is:new')}
 							>
 								<NewBadge />
@@ -263,7 +263,7 @@
 			{#if s.is_cdn}
 				<button
 					type="button"
-					class="flex h-5 shrink-0 items-center"
+					class="hit-24 flex h-5 shrink-0 items-center"
 					onclick={(e) => pivot(e, filterToken('cdn', s.cdn_name ?? 'yes'))}
 				>
 					<Badge variant="info" class="gap-1 px-1 text-2xs font-normal">
@@ -308,7 +308,7 @@
 		{/if}
 	</div>
 
-	<div class={SERVICE_LEAD_COLUMNS[1].width}>
+	<div role="cell" class={SERVICE_LEAD_COLUMNS[1].width}>
 		{#if software}
 			<Hint text={s.banner ?? software}>
 				{#snippet child(props)}
@@ -335,7 +335,7 @@
 	</div>
 
 	{#each columns as col (col.key)}
-		<div class={columnCell(col)}>
+		<div role="cell" class={columnCell(col)}>
 			{#if col.key === 'target'}
 				<TargetCell value={s.target_value} {onFilter} />
 			{:else if col.key === 'hosts'}
@@ -381,7 +381,7 @@
 						{#if s.status_code != null}
 							<button
 								type="button"
-								class="shrink-0 font-mono text-xs tabular-nums {httpStatusTextClass(
+								class="hit-24 shrink-0 font-mono text-xs tabular-nums {httpStatusTextClass(
 									s.status_code
 								)} hover:text-primary"
 								onclick={(e) => pivot(e, `status:${s.status_code}`)}
@@ -444,7 +444,7 @@
 							<button
 								{...props}
 								type="button"
-								class="min-w-0 truncate text-xs text-muted-foreground hover:text-foreground"
+								class="hit-line min-w-0 truncate text-xs text-muted-foreground hover:text-foreground"
 								onclick={(e) => pivot(e, exactToken('source', s.source))}
 							>
 								{PORT_SOURCE_LABELS[s.source] ?? s.source}
@@ -457,7 +457,7 @@
 		</div>
 	{/each}
 
-	<div class={ACTIONS_PIN}>
+	<div role="cell" class={ACTIONS_PIN}>
 		<div class="{ACTIONS_BODY} {pin}">
 			{#if s.url}
 				<Tooltip.Root>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
 	import { untrack } from 'svelte';
@@ -175,7 +176,7 @@
 		<span class="text-sm text-muted-foreground">No seed assets</span>
 	{/if}
 	{#snippet footer()}
-		<span>{seeds.length.toLocaleString()} stored</span>
+		<span>{formatCount(seeds.length)} stored</span>
 	{/snippet}
 </Cell>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Hint from '$lib/components/hint.svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import EmptyState from '$lib/components/empty-state.svelte';
@@ -53,7 +54,7 @@
 				<Tabs.Trigger value={key} class="flex-none px-3">
 					{label}
 					<span class="text-xs tabular-nums text-muted-foreground">
-						{counts[key].toLocaleString()}
+						{formatCount(counts[key])}
 					</span>
 				</Tabs.Trigger>
 			{/each}
@@ -61,11 +62,7 @@
 	</Tabs.Root>
 
 	{#if shown.length === 0}
-		<EmptyState
-			compact
-			title={group === 'all' ? 'No targets' : `No ${group} targets`}
-			class="rounded-md border"
-		/>
+		<EmptyState compact title={group === 'all' ? 'No targets' : `No ${group} targets`} />
 	{:else}
 		<ul class="divide-y rounded-md border">
 			{#each shown as { item, i, group: kind } (i)}

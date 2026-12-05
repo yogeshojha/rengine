@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { formatCount } from '$lib/utilities/numbers';
 	import { CHART_FILL } from '$lib/components/scans/results/overview/palette';
 
 	export interface ReachabilityState {
@@ -112,7 +113,7 @@
 	title="Reachability"
 	description={observedAt ? `From the ${formatShortDate(observedAt)} run` : undefined}
 	href={link()}
-	hrefLabel="{total.toLocaleString()} {WEB.nounPlural}"
+	hrefLabel="{formatCount(total)} {WEB.nounPlural}"
 	loading={loading && !total}
 	class={className}
 >
@@ -130,7 +131,7 @@
 	{#snippet footer()}
 		{#if total > 0}
 			<span>
-				{reachable.toLocaleString()} of {total.toLocaleString()} answer HTTP
+				{formatCount(reachable)} of {formatCount(total)} answer HTTP
 			</span>
 		{/if}
 	{/snippet}

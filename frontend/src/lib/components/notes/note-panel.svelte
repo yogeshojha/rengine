@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
 	import StickyNote from '@lucide/svelte/icons/sticky-note';
@@ -88,23 +89,11 @@
 			{/each}
 		</div>
 	{:else if error}
-		<EmptyState
-			icon={TriangleAlert}
-			title="Notes not loaded"
-			description={error}
-			compact
-			class="border-0 bg-transparent"
-		>
+		<EmptyState bare icon={TriangleAlert} title="Notes not loaded" description={error} compact>
 			<Button variant="outline" size="sm" onclick={() => void load()}>Retry</Button>
 		</EmptyState>
 	{:else if items.length === 0}
-		<EmptyState
-			icon={StickyNote}
-			title={emptyTitle}
-			description={emptyDescription}
-			compact
-			class="border-0 bg-transparent"
-		/>
+		<EmptyState bare icon={StickyNote} title={emptyTitle} description={emptyDescription} compact />
 	{:else}
 		<div class="divide-y">
 			{#each items as note (note.id)}
@@ -113,7 +102,7 @@
 		</div>
 		{#if total > items.length}
 			<p class="border-t px-4 py-2 text-xs text-muted-foreground">
-				Showing {items.length.toLocaleString()} of {total.toLocaleString()}
+				Showing {formatCount(items.length)} of {formatCount(total)}
 			</p>
 		{/if}
 	{/if}

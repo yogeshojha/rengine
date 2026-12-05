@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { TargetType, bgpApplies, type BgpSummaryData } from '$lib/types/target';
 	import { TaskStatus } from '$lib/types/task-status';
@@ -58,7 +59,7 @@
 
 	function formatNumber(n: number | null | undefined): string {
 		if (n == null) return '—';
-		return n.toLocaleString();
+		return formatCount(n);
 	}
 
 	function handleClick(e: MouseEvent) {
@@ -73,7 +74,7 @@
 		<Skeleton class="h-3 w-28" />
 	</div>
 {:else if isApplicable && status === TaskStatus.FAILED}
-	<div class="flex items-center gap-1.5 text-xs text-destructive/70">
+	<div class="flex items-center gap-1.5 text-xs text-destructive">
 		<TriangleAlert class="h-3 w-3" />
 		<span>BGP failed</span>
 	</div>

@@ -74,11 +74,10 @@ export const ADMIN_SETTINGS: readonly SettingsSection[] = [
 	'users'
 ];
 
-export const PROFILE_TABS = ['account', 'two-factor', 'access-keys'] as const;
+export const PROFILE_TABS = ['account', 'access-keys'] as const;
 export type ProfileTab = (typeof PROFILE_TABS)[number];
 export const PROFILE_TAB_LABELS: Record<ProfileTab, string> = {
 	account: 'Account',
-	'two-factor': 'Two-factor',
 	'access-keys': 'Access keys'
 };
 

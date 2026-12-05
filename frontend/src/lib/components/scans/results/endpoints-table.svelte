@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
 	import { RowCursor } from './table/row-cursor.svelte';
@@ -734,8 +735,8 @@
 			for (const row of rows) if (!selection.has(row.id)) selection.toggle(row);
 			toast.success(
 				capped
-					? `First ${rows.length.toLocaleString()} endpoints selected`
-					: `${rows.length.toLocaleString()} ${rows.length === 1 ? 'endpoint' : 'endpoints'} selected`
+					? `First ${formatCount(rows.length)} endpoints selected`
+					: `${formatCount(rows.length)} ${rows.length === 1 ? 'endpoint' : 'endpoints'} selected`
 			);
 		} catch {
 			toast.error('Branch not selected');
@@ -1014,7 +1015,7 @@
 				return;
 			}
 			toast.success(
-				`Verification queued for ${res.queued.toLocaleString()} ${res.queued === 1 ? 'endpoint' : 'endpoints'} under ${where}`
+				`Verification queued for ${formatCount(res.queued)} ${res.queued === 1 ? 'endpoint' : 'endpoints'} under ${where}`
 			);
 		} catch {
 			toast.error('Verification not queued');
@@ -1309,7 +1310,7 @@
 			class="absolute inset-x-0 top-full flex h-8 items-center gap-1 overflow-hidden border-x border-b bg-card/95 px-4 text-xs shadow-sm backdrop-blur"
 		>
 			{#each crumbs as crumb, i (crumb.key)}
-				{#if i > 0}<span class="text-muted-foreground/60" aria-hidden="true">›</span>{/if}
+				{#if i > 0}<span class="text-muted-foreground" aria-hidden="true">›</span>{/if}
 				<button
 					type="button"
 					class="max-w-64 truncate font-mono text-muted-foreground hover:text-foreground"
@@ -1324,18 +1325,13 @@
 
 {#snippet emptyStates()}
 	{#if queryError}
-		<EmptyState
-			icon={SearchX}
-			title="Query did not run"
-			description={queryError.message}
-			class="rounded-none border-0 bg-transparent py-16"
-		/>
+		<EmptyState bare icon={SearchX} title="Query did not run" description={queryError.message} />
 	{:else if filtered || (hideStatic && scanTotal > 0)}
 		<EmptyState
+			bare
 			icon={SearchX}
 			title={atEstate ? 'No web assets match' : 'No endpoints match'}
 			description={hideStatic && !filtered ? 'All matching endpoints are static files.' : undefined}
-			class="rounded-none border-0 bg-transparent py-16"
 		>
 			{#if filtered}
 				<Button
@@ -1353,10 +1349,10 @@
 		</EmptyState>
 	{:else if atEstate && hideRootOnly && (hosts?.root_only ?? 0) > 0}
 		<EmptyState
+			bare
 			icon={Waypoints}
 			title="Root pages only"
 			description="Every web asset has only its root page."
-			class="rounded-none border-0 bg-transparent py-16"
 		>
 			<Button size="sm" variant="outline" onclick={() => (hideRootOnly = false)}>
 				Show root-only web assets
@@ -1364,19 +1360,19 @@
 		</EmptyState>
 	{:else}
 		<EmptyState
+			bare
 			icon={Waypoints}
 			title={projectWide ? 'No endpoints' : 'No endpoints in this scan'}
-			class="rounded-none border-0 bg-transparent py-16"
 		/>
 	{/if}
 {/snippet}
 
 {#snippet retryState()}
 	<EmptyState
+		bare
 		icon={TriangleAlert}
 		title="Endpoints not loaded"
 		description={loadError ?? undefined}
-		class="rounded-none border-0 bg-transparent py-16"
 	>
 		<Button size="sm" variant="outline" onclick={() => refresh()}>Retry</Button>
 	</EmptyState>
@@ -1416,7 +1412,6 @@
 		<ToggleGroup.Root
 			type="single"
 			variant="outline"
-			size="sm"
 			class="shrink-0"
 			value={view}
 			onValueChange={(v) => v && setView(v as EndpointView)}
@@ -1428,7 +1423,7 @@
 						<ToggleGroup.Item
 							{...props}
 							value={lens.value}
-							class="h-7 gap-1.5 px-2 text-xs font-normal"
+							class="gap-1.5 px-2 text-xs font-normal"
 							aria-label={lens.label}
 						>
 							<lens.icon class="size-3.5" />
@@ -1537,7 +1532,7 @@
 			<History class="size-3.5 shrink-0" />
 			{#if gonePage}
 				<span>
-					{gonePage.total.toLocaleString()}
+					{formatCount(gonePage.total)}
 					{gonePage.total === 1 ? 'endpoint' : 'endpoints'} from
 					{gonePage.previous_scan_at
 						? `the scan on ${formatShortDate(gonePage.previous_scan_at)}`
@@ -1567,48 +1562,44 @@
 				/>
 			</ScrollArea>
 		{:else if !gonePage && goneFailed}
-			<EmptyState
-				icon={TriangleAlert}
-				title="Gone endpoints not loaded"
-				class="rounded-none border-0 bg-transparent py-16"
-			>
+			<EmptyState bare icon={TriangleAlert} title="Gone endpoints not loaded">
 				<Button size="sm" variant="outline" onclick={() => loadGone()}>Retry</Button>
 			</EmptyState>
 		{:else if gonePage && gonePage.items.length === 0}
-			<EmptyState
-				icon={History}
-				title="No gone endpoints"
-				class="rounded-none border-0 bg-transparent py-16"
-			/>
+			<EmptyState bare icon={History} title="No gone endpoints" />
 		{:else if gonePage}
-			<ListHeader
-				sticky
-				top={barH}
-				follow={scrollRef}
-				lead={ENDPOINT_LEAD_COLUMNS}
-				columns={ENDPOINT_COLUMNS.filter((c) =>
-					(listColumnsPref ?? DEFAULT_VISIBLE_ENDPOINT_COLUMNS).includes(c.key)
-				)}
-				sortKey={sort.key}
-				sortDir={sort.dir}
-				onSort={toggleSort}
-			/>
-			<ScrollArea orientation="horizontal" bind:ref={scrollRef}>
-				<div class="divide-y divide-border/50 transition-opacity {goneLoading ? 'opacity-60' : ''}">
-					{#each gonePage.items as e (e.id)}
-						<EndpointRow
-							endpoint={e}
-							{terms}
-							columns={listColumnsPref ?? DEFAULT_VISIBLE_ENDPOINT_COLUMNS}
-							gone
-							active={drawerOpen && selected?.id === e.id}
-							pad={rowPad}
-							onOpen={open}
-							onFilter={applyDsl}
-						/>
-					{/each}
-				</div>
-			</ScrollArea>
+			<div role="table" aria-label={EP.nounPlural}>
+				<ListHeader
+					sticky
+					top={barH}
+					follow={scrollRef}
+					lead={ENDPOINT_LEAD_COLUMNS}
+					columns={ENDPOINT_COLUMNS.filter((c) =>
+						(listColumnsPref ?? DEFAULT_VISIBLE_ENDPOINT_COLUMNS).includes(c.key)
+					)}
+					sortKey={sort.key}
+					sortDir={sort.dir}
+					onSort={toggleSort}
+				/>
+				<ScrollArea orientation="horizontal" bind:ref={scrollRef}>
+					<div
+						class="divide-y divide-border/50 transition-opacity {goneLoading ? 'opacity-60' : ''}"
+					>
+						{#each gonePage.items as e (e.id)}
+							<EndpointRow
+								endpoint={e}
+								{terms}
+								columns={listColumnsPref ?? DEFAULT_VISIBLE_ENDPOINT_COLUMNS}
+								gone
+								active={drawerOpen && selected?.id === e.id}
+								pad={rowPad}
+								onOpen={open}
+								onFilter={applyDsl}
+							/>
+						{/each}
+					</div>
+				</ScrollArea>
+			</div>
 			{#if gonePage.total > pageSize}
 				<ResultsPagination
 					total={gonePage.total}
@@ -1623,12 +1614,7 @@
 		{/if}
 	{:else if atEstate}
 		{#if hosts?.error}
-			<EmptyState
-				icon={SearchX}
-				title="Query did not run"
-				description={hosts.error.message}
-				class="rounded-none border-0 bg-transparent py-16"
-			/>
+			<EmptyState bare icon={SearchX} title="Query did not run" description={hosts.error.message} />
 		{:else if !hosts && !hostsLoading && (errored || hostsFailed)}
 			{@render retryState()}
 		{:else if !hostsLoading && hosts && hosts.items.length === 0}
@@ -1661,12 +1647,7 @@
 		{/if}
 	{:else if isTree}
 		{#if tree?.error}
-			<EmptyState
-				icon={SearchX}
-				title="Query did not run"
-				description={tree.error.message}
-				class="rounded-none border-0 bg-transparent py-16"
-			/>
+			<EmptyState bare icon={SearchX} title="Query did not run" description={tree.error.message} />
 		{:else if !tree && !treeLoading && (errored || treeFailed)}
 			{@render retryState()}
 		{:else if !treeLoading && tree && tree.nodes.length === 0}
@@ -1730,42 +1711,44 @@
 			{:else if items.length === 0}
 				{@render emptyStates()}
 			{:else}
-				<ListHeader
-					sticky
-					top={barH}
-					follow={scrollRef}
-					lead={ENDPOINT_LEAD_COLUMNS}
-					columns={shownColumns}
-					sortKey={sort.key}
-					sortDir={sort.dir}
-					{selectAllChecked}
-					selectAllLabel="Select every endpoint on this page"
-					onSelectAll={toggleSelectAll}
-					onSort={toggleSort}
-				/>
-				<ScrollArea orientation="horizontal" bind:ref={scrollRef}>
-					<div
-						class="divide-y divide-border/50 transition-opacity {loading ? 'opacity-60' : ''}"
-						{@attach rowCursor.track}
-					>
-						{#each items as e, i (e.id)}
-							<div data-endpoint-row-index={i}>
-								<EndpointRow
-									endpoint={e}
-									{terms}
-									columns={visible}
-									active={drawerOpen && selected?.id === e.id}
-									focused={rowCursor.index === i}
-									pad={rowPad}
-									checked={selection.has(e.id)}
-									onCheck={toggleCheck}
-									onOpen={open}
-									onFilter={applyDsl}
-								/>
-							</div>
-						{/each}
-					</div>
-				</ScrollArea>
+				<div role="table" aria-label={EP.nounPlural}>
+					<ListHeader
+						sticky
+						top={barH}
+						follow={scrollRef}
+						lead={ENDPOINT_LEAD_COLUMNS}
+						columns={shownColumns}
+						sortKey={sort.key}
+						sortDir={sort.dir}
+						{selectAllChecked}
+						selectAllLabel="Select every endpoint on this page"
+						onSelectAll={toggleSelectAll}
+						onSort={toggleSort}
+					/>
+					<ScrollArea orientation="horizontal" bind:ref={scrollRef}>
+						<div
+							class="divide-y divide-border/50 transition-opacity {loading ? 'opacity-60' : ''}"
+							{@attach rowCursor.track}
+						>
+							{#each items as e, i (e.id)}
+								<div data-endpoint-row-index={i}>
+									<EndpointRow
+										endpoint={e}
+										{terms}
+										columns={visible}
+										active={drawerOpen && selected?.id === e.id}
+										focused={rowCursor.index === i}
+										pad={rowPad}
+										checked={selection.has(e.id)}
+										onCheck={toggleCheck}
+										onOpen={open}
+										onFilter={applyDsl}
+									/>
+								</div>
+							{/each}
+						</div>
+					</ScrollArea>
+				</div>
 			{/if}
 
 			{#if !errored && total > 0 && !groupBy}

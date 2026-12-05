@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import EvidenceMark from '$lib/components/evidence-mark.svelte';
 	import Hint from '$lib/components/hint.svelte';
 	import { ROUTES } from '$lib/config/routes';
@@ -49,17 +50,17 @@
 				{/snippet}
 			</Hint>
 			<span class="text-2xl leading-none font-semibold tabular-nums">
-				{step.count.toLocaleString()}
+				{formatCount(step.count)}
 			</span>
 			<span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
 				{#if step.software > 0}
 					<a href={softwareHref(step)} class="hover:text-primary">
-						{step.software.toLocaleString()} in {software.label}
+						{formatCount(step.software)} in {software.label}
 					</a>
 				{/if}
 				{#if step.findings > 0}
 					<a href={findingsHref(step)} class="hover:text-primary">
-						{step.findings.toLocaleString()} in {findings.label}
+						{formatCount(step.findings)} in {findings.label}
 					</a>
 				{/if}
 				{#if step.count === 0}

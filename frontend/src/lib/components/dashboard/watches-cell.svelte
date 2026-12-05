@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Cell from './cell.svelte';
 	import Hint from '$lib/components/hint.svelte';
 	import DailyBars, { type DailyPoint } from './daily-bars.svelte';
@@ -57,7 +58,7 @@
 		<ul class="flex flex-col gap-1.5 rounded-lg border bg-muted/20 px-3 py-2.5">
 			{#each ladder as s (s.state)}
 				<li class="grid grid-cols-[6rem_1fr_2.5rem] items-center gap-2.5 text-xs">
-					<Hint text="{s.count.toLocaleString()} {s.label.toLowerCase()}">
+					<Hint text="{formatCount(s.count)} {s.label.toLowerCase()}">
 						{#snippet child(props)}
 							<span {...props} class="truncate text-muted-foreground">{s.label}</span>
 						{/snippet}
@@ -70,7 +71,7 @@
 							style="width:{Math.max(2, (s.count / max) * 100)}%"
 						></span>
 					</span>
-					<span class="text-right font-medium tabular-nums">{s.count.toLocaleString()}</span>
+					<span class="text-right font-medium tabular-nums">{formatCount(s.count)}</span>
 				</li>
 			{/each}
 		</ul>

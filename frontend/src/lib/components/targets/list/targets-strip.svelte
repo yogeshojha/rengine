@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
+	import Stat from '$lib/components/stat.svelte';
 	import SevCountChip from '$lib/components/sev-count-chip.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { SEVERITY_LABELS, Severity } from '$lib/config/vulnerabilities';
@@ -33,24 +35,15 @@
 
 {#snippet stat(label: string, signal: SignalFilter | null, n: number, tone: string, sub = '')}
 	{@const on = signal === null ? active === null : active === signal}
-	<button
-		type="button"
-		class="-mx-2 -my-1 flex flex-col items-start gap-0.5 rounded-md px-2 py-1 text-left transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+	<Stat
+		{label}
+		value={n}
+		{tone}
+		caption={sub}
+		pressed={on && signal !== null}
 		aria-pressed={on}
 		onclick={() => onSignal(signal === null || on ? null : signal)}
-	>
-		<span class="text-2xs tracking-wide text-muted-foreground uppercase">{label}</span>
-		<span
-			class="font-mono text-2xl font-semibold tabular-nums {n
-				? tone
-				: 'text-muted-foreground/60'} {on && signal !== null
-				? 'underline decoration-2 underline-offset-4'
-				: ''}"
-		>
-			{n.toLocaleString()}
-		</span>
-		{#if sub}<span class="text-2xs text-muted-foreground">{sub}</span>{/if}
-	</button>
+	/>
 {/snippet}
 
 {#if loading}
@@ -89,45 +82,50 @@
 		)}
 		{@render stat(SIGNAL_LABELS.unscanned, 'unscanned', summary.unscanned, 'text-foreground')}
 		{@render stat(SIGNAL_LABELS.stale, 'stale', summary.stale, 'text-warning')}
-		<div class="flex flex-col gap-1">
-			<span class="text-2xs tracking-wide text-muted-foreground uppercase">With findings</span>
-			<div class="flex items-center gap-1.5">
-				{#each FINDINGS as f (f.signal)}
-					{@const on = active === f.signal}
-					<SevCountChip
-						severity={f.sev}
-						count={summary[f.signal]}
-						pressed={on}
-						aria-label="Targets with {SEVERITY_LABELS[f.sev].toLowerCase()} findings: {summary[
-							f.signal
-						]}"
-						onclick={() => onSignal(on ? null : f.signal)}
-					/>
-				{/each}
+		{#if FINDINGS.some((f) => summary[f.signal] > 0 || active === f.signal)}
+			<div class="flex flex-col gap-1">
+				<span class="text-2xs tracking-wide text-muted-foreground uppercase">With findings</span>
+				<div class="flex items-center gap-1.5">
+					{#each FINDINGS as f (f.signal)}
+						{@const on = active === f.signal}
+						{#if summary[f.signal] > 0 || on}
+							<SevCountChip
+								severity={f.sev}
+								count={summary[f.signal]}
+								pressed={on}
+								aria-label="Targets with {SEVERITY_LABELS[f.sev].toLowerCase()} findings: {summary[
+									f.signal
+								]}"
+								onclick={() => onSignal(on ? null : f.signal)}
+							/>
+						{/if}
+					{/each}
+				</div>
 			</div>
-		</div>
-		<div class="flex flex-col gap-1 lg:ml-auto">
-			<span class="text-2xs tracking-wide text-muted-foreground uppercase">Enrichment</span>
-			<div class="flex flex-wrap items-center gap-1.5">
-				{#each ENRICHMENT as e (e.signal)}
-					{@const on = active === e.signal}
-					{@const n = summary[e.signal]}
-					<button
-						type="button"
-						class="inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 {on
-							? 'border-foreground/40 bg-muted'
-							: 'border-border hover:border-foreground/30'}"
-						aria-pressed={on}
-						disabled={!n && !on}
-						onclick={() => onSignal(on ? null : e.signal)}
-					>
-						<span class="text-muted-foreground">{SIGNAL_LABELS[e.signal]}</span>
-						<span class="font-mono font-semibold tabular-nums {n ? e.tone : ''}"
-							>{n.toLocaleString()}</span
-						>
-					</button>
-				{/each}
+		{/if}
+		{#if ENRICHMENT.some((e) => summary[e.signal] > 0 || active === e.signal)}
+			<div class="flex flex-col gap-1 lg:ml-auto">
+				<span class="text-2xs tracking-wide text-muted-foreground uppercase">Enrichment</span>
+				<div class="flex flex-wrap items-center gap-1.5">
+					{#each ENRICHMENT as e (e.signal)}
+						{@const on = active === e.signal}
+						{@const n = summary[e.signal]}
+						{#if n > 0 || on}
+							<button
+								type="button"
+								class="inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {on
+									? 'border-foreground/40 bg-muted'
+									: 'border-border hover:border-foreground/30'}"
+								aria-pressed={on}
+								onclick={() => onSignal(on ? null : e.signal)}
+							>
+								<span class="text-muted-foreground">{SIGNAL_LABELS[e.signal]}</span>
+								<span class="font-semibold tabular-nums {n ? e.tone : ''}">{formatCount(n)}</span>
+							</button>
+						{/if}
+					{/each}
+				</div>
 			</div>
-		</div>
+		{/if}
 	</div>
 {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Flame from '@lucide/svelte/icons/flame';
 	import { Badge } from '$lib/components/ui/badge';
 	import EvidenceMark from '$lib/components/evidence-mark.svelte';
@@ -84,7 +85,7 @@
 	<div class="flex flex-col gap-2 px-4 py-3">
 		<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
 			<span class="text-sm font-medium tabular-nums">
-				{record.assets.toLocaleString()}
+				{formatCount(record.assets)}
 				{record.assets === 1 ? 'asset' : 'assets'} in scope
 			</span>
 			{#if record.targets}

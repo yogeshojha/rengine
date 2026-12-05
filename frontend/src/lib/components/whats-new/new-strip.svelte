@@ -1,5 +1,7 @@
 <script lang="ts">
 	import SevCountChip from '$lib/components/sev-count-chip.svelte';
+	import Stat from '$lib/components/stat.svelte';
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Button } from '$lib/components/ui/button';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -69,31 +71,27 @@
 {:else}
 	<div class="flex flex-col gap-4 border-b px-4 py-4 md:flex-row md:items-start md:gap-8">
 		<div class="flex shrink-0 flex-col gap-2 md:w-56">
-			<span class="text-2xs tracking-wide text-muted-foreground uppercase">{period}</span>
-			<div class="flex items-baseline gap-2">
-				<span class="font-mono text-4xl leading-none font-semibold tabular-nums">
-					{feed.events.toLocaleString()}
-				</span>
-				<span class="text-sm text-muted-foreground">
-					{feed.events === 1 ? 'event' : 'events'}
-				</span>
-			</div>
+			<Stat label="Events · {period}" value={feed.events} />
 			{#if kinds.includes(NewKind.FINDING)}
-				<div class="flex flex-wrap items-center gap-1.5">
-					{#each FINDINGS as f (f.signal)}
-						{@const on = active === f.signal}
-						{@const n = facts[f.signal] ?? 0}
-						<SevCountChip
-							severity={f.sev}
-							count={n}
-							pressed={on}
-							aria-label="New {SEVERITY_LABELS[f.sev].toLowerCase()} findings: {n}"
-							onclick={() => onSignal(on ? null : f.signal)}
-						/>
-					{/each}
-				</div>
+				{#if FINDINGS.some((f) => (facts[f.signal] ?? 0) > 0 || active === f.signal)}
+					<div class="flex flex-wrap items-center gap-1.5">
+						{#each FINDINGS as f (f.signal)}
+							{@const on = active === f.signal}
+							{@const n = facts[f.signal] ?? 0}
+							{#if n > 0 || on}
+								<SevCountChip
+									severity={f.sev}
+									count={n}
+									pressed={on}
+									aria-label="New {SEVERITY_LABELS[f.sev].toLowerCase()} findings: {n}"
+									onclick={() => onSignal(on ? null : f.signal)}
+								/>
+							{/if}
+						{/each}
+					</div>
+				{/if}
 				{#if kev}
-					<span class="text-2xs text-muted-foreground">{kev.toLocaleString()} known exploited</span>
+					<span class="text-xs text-muted-foreground">{formatCount(kev)} known exploited</span>
 				{/if}
 			{/if}
 		</div>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Stat from '$lib/components/stat.svelte';
+	import { formatCount } from '$lib/utilities/numbers';
 	import Hint from '$lib/components/hint.svelte';
 	import BadgeCheck from '@lucide/svelte/icons/badge-check';
 	import BadgeX from '@lucide/svelte/icons/badge-x';
@@ -58,29 +60,11 @@
 </script>
 
 <div class="space-y-4">
-	<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-		<div class="rounded-lg border bg-card p-3 space-y-1">
-			<div class="text-2xl font-semibold tabular-nums">{total}</div>
-			<div class="text-xs text-muted-foreground">Total</div>
-		</div>
-		<div class="rounded-lg border bg-card p-3 space-y-1">
-			<div class="text-2xl font-semibold tabular-nums text-foreground">
-				{imported}
-			</div>
-			<div class="text-xs text-muted-foreground">Imported</div>
-		</div>
-		<div class="rounded-lg border bg-card p-3 space-y-1">
-			<div class="text-2xl font-semibold tabular-nums text-muted-foreground">
-				{skipped_duplicates}
-			</div>
-			<div class="text-xs text-muted-foreground">Skipped</div>
-		</div>
-		<div class="rounded-lg border bg-card p-3 space-y-1">
-			<div class="text-2xl font-semibold tabular-nums text-destructive">
-				{failed}
-			</div>
-			<div class="text-xs text-muted-foreground">Failed</div>
-		</div>
+	<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+		<Stat boxed label="Total" value={total} />
+		<Stat boxed label="Imported" value={imported} />
+		<Stat boxed label="Skipped" value={skipped_duplicates} />
+		<Stat boxed label="Failed" value={failed} tone="text-destructive" />
 	</div>
 
 	{#if availableTabs.length > 0}
@@ -96,7 +80,7 @@
 						<Tabs.Trigger value={tab.value} class="flex-none px-3">
 							{tab.label}
 							<span class="text-xs text-muted-foreground tabular-nums">
-								{tab.count.toLocaleString()}
+								{formatCount(tab.count)}
 							</span>
 						</Tabs.Trigger>
 					{/each}

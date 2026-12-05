@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Download from '@lucide/svelte/icons/download';
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -106,21 +107,11 @@
 				{#if exportsStore.loading && exportsStore.rows.length === 0}
 					<RowSkeleton rows={3} avatar={null} trailing="h-7 w-20 rounded-md" padding="px-5" />
 				{:else if failed}
-					<EmptyState
-						icon={TriangleAlert}
-						title="Exports not loaded"
-						compact
-						class="rounded-none border-0 bg-transparent py-16"
-					>
+					<EmptyState bare icon={TriangleAlert} title="Exports not loaded">
 						<Button variant="outline" size="sm" onclick={() => void load()}>Retry</Button>
 					</EmptyState>
 				{:else if exportsStore.rows.length === 0}
-					<EmptyState
-						icon={FileDown}
-						title="No exports"
-						compact
-						class="rounded-none border-0 bg-transparent py-16"
-					/>
+					<EmptyState bare icon={FileDown} title="No exports" />
 				{:else}
 					{#each exportsStore.rows as row (row.id)}
 						{@const live = isLive(row.status)}
@@ -182,8 +173,8 @@
 								{#if row.status === ExportStatus.COMPLETED}
 									<span>·</span>
 									<span class="tabular-nums">
-										{row.row_count.toLocaleString()}{row.capped
-											? ` of ${row.total_rows.toLocaleString()}`
+										{formatCount(row.row_count)}{row.capped
+											? ` of ${formatCount(row.total_rows)}`
 											: ''} rows
 									</span>
 									{#if row.bytes_written}

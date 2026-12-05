@@ -125,13 +125,20 @@
 		const spans = packedSpans(shown.length, wide ? shown.indexOf(wide) : -1);
 		return Object.fromEntries(shown.map((k, i) => [k, spans[i]]));
 	};
+	let servicesOn = $derived.by(() => {
+		const e = overview?.exposure;
+		return !!e && (e.bands.filter((b) => b.count > 0).length > 1 || e.sensitive > 0);
+	});
+	let exploitationOn = $derived.by(() => {
+		const c = dashboardStore.intel?.coverage;
+		const signals = c ? c.scored + c.kev + c.weaponised + c.ransomware : 0;
+		return signals > 0 || (dashboardStore.changes?.length ?? 0) > 0;
+	});
 	let findingsRow = $derived(
 		spansFor(
 			[
 				show('findings-trend') && 'findings-trend',
-				show('exploitation') &&
-					(extras || !!dashboardStore.intel?.coverage?.findings) &&
-					'exploitation',
+				show('exploitation') && (extras || exploitationOn) && 'exploitation',
 				show('evidence') && !!overview?.risk.evidence.length && 'evidence'
 			],
 			'findings-trend'
@@ -164,7 +171,7 @@
 	);
 	let compositionRow = $derived(
 		spansFor([
-			show('services') && (overview?.exposure.services ?? 0) > 0 && 'services',
+			show('services') && servicesOn && 'services',
 			show('tech') && (extras || (dashboardStore.tech?.length ?? 0) > 0) && 'tech',
 			show('ai') && (extras || (dashboardStore.ai?.found ?? 0) > 0) && 'ai',
 			show('hosting') && (extras || (dashboardStore.hosting?.resolved ?? 0) > 0) && 'hosting',
@@ -300,13 +307,12 @@
 				<ToggleGroup.Root
 					type="single"
 					variant="outline"
-					size="sm"
 					value={win}
 					onValueChange={(v) => v && dashboardStore.setWindow(v as DashboardWindow)}
 					aria-label="Window"
 				>
 					{#each DASHBOARD_WINDOWS as w (w.key)}
-						<ToggleGroup.Item value={w.key} class="px-2.5" aria-label={w.text}>
+						<ToggleGroup.Item value={w.key} class="px-2.5" aria-label="Last {w.words}">
 							{w.label}
 						</ToggleGroup.Item>
 					{/each}

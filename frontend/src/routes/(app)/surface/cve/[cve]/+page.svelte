@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -256,7 +257,7 @@
 				{#if report.locations.length}
 					<Card.Root class="gap-0 overflow-hidden py-0">
 						<PanelHead title="Locations">
-							{report.locations_total.toLocaleString()}
+							{formatCount(report.locations_total)}
 						</PanelHead>
 						<CveLocations
 							cve={report.cve}

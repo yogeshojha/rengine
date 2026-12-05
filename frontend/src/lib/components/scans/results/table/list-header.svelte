@@ -59,37 +59,50 @@
 	});
 </script>
 
-{#snippet cell(col: TableColumn)}
-	{#if col.sort}
-		<button
-			type="button"
-			class="flex items-center gap-1 rounded-sm uppercase outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {sortKey ===
-			col.sort
-				? 'text-foreground'
-				: ''}"
-			onclick={() => onSort(col.sort ?? col.key)}
-		>
+{#snippet head(col: TableColumn, klass: string)}
+	<div
+		role="columnheader"
+		aria-sort={!col.sort
+			? undefined
+			: sortKey !== col.sort
+				? 'none'
+				: sortDir === 1
+					? 'ascending'
+					: 'descending'}
+		class={klass}
+	>
+		{#if col.sort}
+			<button
+				type="button"
+				class="relative flex items-center gap-1 rounded-sm uppercase outline-none after:absolute after:-inset-x-1 after:-inset-y-2 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {sortKey ===
+				col.sort
+					? 'text-foreground'
+					: ''}"
+				onclick={() => onSort(col.sort ?? col.key)}
+			>
+				{col.label}
+				{#if sortKey === col.sort}
+					{#if sortDir === 1}<ArrowUp class="size-3" />{:else}<ArrowDown class="size-3" />{/if}
+				{/if}
+			</button>
+		{:else}
 			{col.label}
-			{#if sortKey === col.sort}
-				{#if sortDir === 1}<ArrowUp class="size-3" />{:else}<ArrowDown class="size-3" />{/if}
-				<span class="sr-only">, sorted {sortDir === 1 ? 'ascending' : 'descending'}</span>
-			{/if}
-		</button>
-	{:else}
-		{col.label}
-	{/if}
+		{/if}
+	</div>
 {/snippet}
 
 <div
 	bind:this={wrap}
+	role="rowgroup"
 	class={sticky ? 'z-10 overflow-x-hidden bg-card md:sticky' : ''}
 	style={sticky ? `top: calc(var(--scan-tabs-h, 0px) + ${top}px)` : undefined}
 >
 	<div
+		role="row"
 		class="flex items-center gap-3 border-b bg-muted/20 px-4 py-2 text-2xs font-medium tracking-wide text-muted-foreground uppercase"
 	>
 		{#if onSelectAll}
-			<div class="hidden shrink-0 sm:flex">
+			<div role="columnheader" class="hidden shrink-0 sm:flex">
 				<Checkbox
 					checked={selectAllChecked === true}
 					indeterminate={selectAllChecked === 'indeterminate'}
@@ -99,22 +112,17 @@
 			</div>
 		{/if}
 		{#each lead as col (col.key)}
-			<div
-				class="{col.grow === undefined
-					? ''
-					: col.grow
-						? 'min-w-0 flex-1'
-						: 'shrink-0'} {col.width} {col.align === 'right' ? 'flex justify-end' : ''}"
-			>
-				{@render cell(col)}
-			</div>
+			{@render head(
+				col,
+				`${col.grow === undefined ? '' : col.grow ? 'min-w-0 flex-1' : 'shrink-0'} ${col.width} ${
+					col.align === 'right' ? 'flex justify-end' : ''
+				}`
+			)}
 		{/each}
 		{#each columns as col (col.key)}
-			<div class={columnCell(col)}>
-				{@render cell(col)}
-			</div>
+			{@render head(col, columnCell(col))}
 		{/each}
-		<div class={ACTIONS_PIN}>
+		<div role="columnheader" class={ACTIONS_PIN}>
 			<div class="{ACTIONS_BODY} bg-muted/20"><span class="sr-only">Actions</span></div>
 		</div>
 	</div>

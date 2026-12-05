@@ -952,14 +952,13 @@
 					value={dayFrom ? '' : range}
 					onValueChange={(v) => v && setRange(v as NewWindowKey)}
 					variant="outline"
-					size="sm"
 					aria-label="Period"
 				>
 					{#each NEW_WINDOWS as option (option.key)}
 						<ToggleGroup.Item
 							value={option.key}
 							disabled={option.key === SINCE_KEY && !!feed && !feed.marked_at}
-							class="h-8 px-3 text-xs font-normal"
+							class="px-3 text-xs font-normal"
 						>
 							{option.label}
 						</ToggleGroup.Item>
@@ -993,7 +992,7 @@
 		</div>
 
 		<div class="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-			<InputGroup.Root class="w-auto min-w-[200px] flex-1 sm:max-w-xs">
+			<InputGroup.Root class="h-8 w-auto min-w-[200px] flex-1 sm:max-w-xs">
 				<InputGroup.Addon><Search /></InputGroup.Addon>
 				<InputGroup.Input
 					bind:ref={searchRef}
@@ -1013,7 +1012,7 @@
 					aria-label="Source"
 				>
 					{#each SOURCE_OPTIONS as option (option.key)}
-						<ToggleGroup.Item value={option.key} class="h-9 px-3 text-xs font-normal">
+						<ToggleGroup.Item value={option.key} class="px-3 text-xs font-normal">
 							{option.label}
 						</ToggleGroup.Item>
 					{/each}
@@ -1067,21 +1066,21 @@
 			<div class="p-4">
 				{#if visualError && !visual && !visualLoading}
 					<EmptyState
+						bare
 						icon={TriangleAlert}
 						title="Visual changes not loaded"
 						description={visualError}
-						class="rounded-none border-0 bg-transparent py-16"
 					>
 						<Button variant="outline" size="sm" onclick={() => loadVisual()}>Retry</Button>
 					</EmptyState>
 				{:else if visual && !visualLoading && visualPairs.length === 0}
 					<EmptyState
+						bare
 						icon={Newspaper}
 						title={silentOnly
 							? `No silent redeploys ${periodLabel}`
 							: `No visual changes ${periodLabel}`}
 						description="A web asset counts once both runs captured it and the screenshots differ."
-						class="rounded-none border-0 bg-transparent py-16"
 					/>
 				{:else if visual}
 					<div class="transition-opacity {visualLoading ? 'opacity-60' : ''}">
@@ -1109,10 +1108,10 @@
 			</div>
 		{:else if error}
 			<EmptyState
+				bare
 				icon={TriangleAlert}
 				title="{routeLabels['whats-new']} not loaded"
 				description={error}
-				class="rounded-none border-0 bg-transparent py-16"
 			>
 				<Button variant="outline" size="sm" onclick={() => load()}>Retry</Button>
 			</EmptyState>
@@ -1133,11 +1132,7 @@
 				{/each}
 			</div>
 		{:else if entries.length === 0}
-			<EmptyState
-				icon={Newspaper}
-				title={emptyTitle}
-				class="rounded-none border-0 bg-transparent py-16"
-			/>
+			<EmptyState bare icon={Newspaper} title={emptyTitle} />
 		{:else}
 			<div class="flex flex-col pb-2 transition-opacity {loading ? 'opacity-60' : ''}">
 				{#each days as day (day.key)}

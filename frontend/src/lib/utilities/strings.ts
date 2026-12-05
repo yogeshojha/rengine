@@ -1,3 +1,4 @@
+import { formatCount } from '$lib/utilities/numbers';
 export const getInitials = (name: string): string => {
 	return name
 		.split(' ')
@@ -9,11 +10,11 @@ export const getInitials = (name: string): string => {
 
 /** `3 findings`, `1 finding`. The plural defaults to the singular with an s. */
 export const plural = (n: number, one: string, many = `${one}s`): string =>
-	`${n.toLocaleString()} ${n === 1 ? one : many}`;
+	`${formatCount(n)} ${n === 1 ? one : many}`;
 
 /** `10,000+` when the count stopped at its cap. */
 export const cappedCount = (n: number, capped = false): string =>
-	`${n.toLocaleString()}${capped ? '+' : ''}`;
+	`${formatCount(n)}${capped ? '+' : ''}`;
 
 export const cappedPlural = (n: number, capped: boolean, one: string, many = `${one}s`): string =>
 	`${cappedCount(n, capped)} ${n === 1 && !capped ? one : many}`;
@@ -32,6 +33,10 @@ export const pluralLabel = (label: string): string => {
 	else parts[parts.length - 1] = `${last}s`;
 	return parts.join(' ');
 };
+
+/** `Organization ID` becomes `organization ID`; a leading acronym is left alone. */
+export const lowerFirst = (label: string): string =>
+	/^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label;
 
 /** `a web asset`, `an address`. */
 export const withArticle = (noun: string): string =>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Layers from '@lucide/svelte/icons/layers';
 	import type { IconComponent } from '$lib/config/icons';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
@@ -45,8 +46,8 @@
 				<span
 					class={cn(
 						'text-2xl leading-7 font-semibold tabular-nums',
-						count === 0 && 'text-muted-foreground/60'
-					)}>{count.toLocaleString()}</span
+						count === 0 && 'text-muted-foreground'
+					)}>{formatCount(count)}</span
 				>
 				<span class="text-xs text-muted-foreground">{pluralWord(count, 'change')}</span>
 			{/if}
@@ -70,14 +71,14 @@
 		value={active}
 		onValueChange={(v) => v && onSelect(v)}
 		aria-label="Result dimension"
-		class="-mt-px -ml-px grid w-[calc(100%+1px)] grid-cols-[repeat(var(--tiles-half),minmax(0,1fr))] gap-0 rounded-none @6xl:grid-cols-[repeat(var(--tiles),minmax(0,1fr))]"
+		class="-mt-px -ml-px grid w-[calc(100%+1px)] grid-cols-2 gap-0 @xl:grid-cols-[repeat(var(--tiles-half),minmax(0,1fr))] rounded-none @6xl:grid-cols-[repeat(var(--tiles),minmax(0,1fr))]"
 	>
 		{@render card(
 			COMPARE_TAB_ALL,
 			'All changes',
 			Layers,
 			total,
-			`${matched.toLocaleString()} rows matched`,
+			`${formatCount(matched)} rows matched`,
 			null
 		)}
 		{#each dimensions as d (d.dimension)}
@@ -89,7 +90,7 @@
 				spec?.icon ?? Layers,
 				covered ? listedCount(d) : null,
 				covered
-					? `${d.total_baseline.toLocaleString()} → ${d.total_current.toLocaleString()}`
+					? `${formatCount(d.total_baseline)} → ${formatCount(d.total_current)}`
 					: d.verdict.note,
 				covered ? d : null
 			)}

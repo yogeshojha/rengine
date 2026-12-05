@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { formatCount } from '$lib/utilities/numbers';
 	export interface Tab {
 		key: string;
 		label: string;
@@ -33,7 +34,7 @@
 		{@const n = counts[tab.key]}
 		{#if n != null}
 			<span class="text-xs tabular-nums {tone(tab.key, n)}">
-				{n.toLocaleString()}{capped?.[tab.key] ? '+' : ''}
+				{formatCount(n)}{capped?.[tab.key] ? '+' : ''}
 			</span>
 		{/if}
 	{/if}

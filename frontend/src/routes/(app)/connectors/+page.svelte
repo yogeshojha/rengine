@@ -13,12 +13,17 @@
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import CountTabs from '$lib/components/count-tabs.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
+	import PlugIcon from '@lucide/svelte/icons/plug';
+	import LoadingButton from '$lib/components/loading-button.svelte';
+
 	import LinkCard from '$lib/components/connectors/link-card.svelte';
 	import ConnectDialog from '$lib/components/connectors/connect-dialog.svelte';
 	import SettingsDialog from '$lib/components/connectors/settings-dialog.svelte';
 	import QueuePanel, { QUEUE_PARAMS } from '$lib/components/connectors/queue-panel.svelte';
 	import DiscoveredPanel from '$lib/components/connectors/discovered-panel.svelte';
 	import { connectors } from '$lib/stores/connectors.svelte';
+	import { auth } from '$lib/stores/auth.svelte';
+
 	import { connectorsApi } from '$lib/api/connectors';
 	import { projectsStore } from '$lib/stores/projects.svelte';
 	import { CONNECTOR_POLL_MS, LIVE_POLL_MS, ONLINE_STATES } from '$lib/config/connectors';
@@ -51,6 +56,7 @@
 
 	const projectId = $derived(projectsStore.activeProject?.id ?? null);
 	const specs = $derived(connectors.catalog);
+	const isAdmin = $derived(auth.user?.is_superuser ?? false);
 	const linked = $derived(connectors.selected);
 	const linkedId = $derived(linked?.id ?? null);
 	const linkedSpec = $derived(specs.find((s) => s.kind === linked?.kind) ?? null);
@@ -204,7 +210,23 @@
 	<PageHeader
 		title={routeLabels.connectors}
 		description="Proxy traffic from Burp Suite, compared with what scans found"
-	/>
+	>
+		{#snippet actions()}
+			{#if ready && isAdmin}
+				{#each specs.filter((s) => !connectorOf(s)) as spec (spec.kind)}
+					<LoadingButton
+						size="sm"
+						loading={connecting === spec.kind}
+						loadingLabel="Connecting"
+						onclick={() => connect(spec)}
+					>
+						<PlugIcon class="size-4" />
+						Connect {spec.title}
+					</LoadingButton>
+				{/each}
+			{/if}
+		{/snippet}
+	</PageHeader>
 
 	{#if !ready && connectors.error}
 		<EmptyState
@@ -223,8 +245,6 @@
 			<LinkCard
 				{spec}
 				connector={connectorOf(spec)}
-				connecting={connecting === spec.kind}
-				onConnect={() => connect(spec)}
 				onSetup={() => (setupOpen = true)}
 				onSettings={() => (settingsOpen = true)}
 				onPause={() => (pending = connectorOf(spec)?.paused ? 'resume' : 'pause')}

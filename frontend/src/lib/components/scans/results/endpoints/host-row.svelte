@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { excludeToken } from '$lib/utilities/scan-insights';
 	import { stopProp } from '$lib/utilities';
 	import { bracketed } from '$lib/utilities/net';
@@ -111,7 +112,7 @@
 		false,
 		focused
 	)}"
-	role="button"
+	role="row"
 	tabindex="0"
 	data-host-row={node.name}
 	onclick={() => onEnter(node.name)}
@@ -123,7 +124,7 @@
 		}
 	}}
 >
-	<div class="min-w-0 flex-1 {HOST_LEAD_COLUMNS[0].width}">
+	<div role="cell" class="min-w-0 flex-1 {HOST_LEAD_COLUMNS[0].width}">
 		<div class="flex items-center gap-2 leading-5">
 			<span class="flex size-5 shrink-0 items-center justify-center rounded bg-muted/60">
 				<TechIcon name={firstTech} class="size-3.5">
@@ -145,7 +146,7 @@
 					<span class="font-mono tabular-nums">{identity.status_code}</span>
 				{/if}
 				{#if identity.title}
-					<span class="text-muted-foreground/70"> · </span>{identity.title}
+					<span class="text-muted-foreground"> · </span>{identity.title}
 				{/if}
 			</div>
 		{/if}
@@ -157,7 +158,7 @@
 							<button
 								{...props}
 								type="button"
-								class="inline-flex h-5 items-center gap-1 rounded border px-1.5 font-mono text-2xs leading-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {chipClass(
+								class="hit-24 inline-flex h-5 items-center gap-1 rounded border px-1.5 font-mono text-2xs leading-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {chipClass(
 									chip
 								)}"
 								onclick={(e) => {
@@ -167,7 +168,7 @@
 							>
 								<HighlightText text={chip.name} {terms} />
 								<span class="font-sans tabular-nums text-muted-foreground">
-									{chip.count.toLocaleString()}
+									{formatCount(chip.count)}
 								</span>
 							</button>
 						{/snippet}
@@ -186,16 +187,14 @@
 		{/if}
 	</div>
 
-	<div class="{HOST_LEAD_COLUMNS[1].width} shrink-0 text-right">
+	<div role="cell" class="{HOST_LEAD_COLUMNS[1].width} shrink-0 text-right">
 		<div class="flex h-5 items-baseline justify-end gap-1.5 tabular-nums">
-			<span class="text-sm font-semibold">{node.subtree_count.toLocaleString()}</span>
+			<span class="text-sm font-semibold">{formatCount(node.subtree_count)}</span>
 			{#if searching && node.unfiltered_count > node.subtree_count}
-				<span class="text-xs text-muted-foreground"
-					>of {node.unfiltered_count.toLocaleString()}</span
-				>
+				<span class="text-xs text-muted-foreground">of {formatCount(node.unfiltered_count)}</span>
 			{:else if node.verified}
 				<span class="text-xs text-muted-foreground">
-					{node.verified.toLocaleString()} verified
+					{formatCount(node.verified)} verified
 				</span>
 			{/if}
 		</div>
@@ -207,17 +206,19 @@
 	</div>
 
 	{#each columns as column (column.key)}
-		<div class="{column.width} min-w-0 shrink-0 {column.align === 'right' ? 'text-right' : ''}">
+		<div
+			role="cell"
+			class="{column.width} min-w-0 shrink-0 {column.align === 'right' ? 'text-right' : ''}"
+		>
 			{#if column.key === 'input'}
 				<span class="flex h-5 items-center justify-end text-sm tabular-nums">
-					{#if node.params}{node.params.toLocaleString()}{:else}<span class="text-muted-foreground"
+					{#if node.params}{formatCount(node.params)}{:else}<span class="text-muted-foreground"
 							>—</span
 						>{/if}
 				</span>
 			{:else if column.key === 'api'}
 				<span class="flex h-5 items-center justify-end text-sm tabular-nums">
-					{#if node.api}{node.api.toLocaleString()}{:else}<span class="text-muted-foreground"
-							>—</span
+					{#if node.api}{formatCount(node.api)}{:else}<span class="text-muted-foreground">—</span
 						>{/if}
 				</span>
 			{:else if column.key === 'why'}
@@ -233,7 +234,7 @@
 			{:else if column.key === 'new'}
 				<span class="flex h-5 items-center justify-end text-sm tabular-nums">
 					{#if node.new_count}
-						<span class="font-medium text-success">+{node.new_count.toLocaleString()}</span>
+						<span class="font-medium text-success">+{formatCount(node.new_count)}</span>
 					{:else}
 						<span class="text-muted-foreground">—</span>
 					{/if}
@@ -244,7 +245,7 @@
 		</div>
 	{/each}
 
-	<div class="{ACTIONS_PIN} {pinTone(false, focused)}">
+	<div role="cell" class="{ACTIONS_PIN} {pinTone(false, focused)}">
 		<div class={ACTIONS_BODY}>
 			{#if onFilter}
 				<Hint text="Hide all {node.name}">
@@ -325,7 +326,7 @@
 							<ShieldCheck class="size-4" />
 							Verify this web asset
 							<span class="ml-auto text-xs tabular-nums text-muted-foreground">
-								{node.unprobed.toLocaleString()} unchecked
+								{formatCount(node.unprobed)} unchecked
 							</span>
 						</DropdownMenu.Item>
 					{/if}

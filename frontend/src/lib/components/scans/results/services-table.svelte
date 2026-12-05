@@ -950,7 +950,6 @@
 			<ToggleGroup.Root
 				type="single"
 				variant="outline"
-				size="sm"
 				class="shrink-0"
 				value={view}
 				onValueChange={(v) => v && setView(v)}
@@ -1003,13 +1002,12 @@
 			<ToggleGroup.Root
 				type="single"
 				variant="outline"
-				size="sm"
 				value={mode}
 				onValueChange={(v) => v && setMode(v as ServiceTimelineMode)}
 				aria-label="Rows"
 			>
 				{#each Object.values(ServiceTimelineMode) as m (m)}
-					<ToggleGroup.Item value={m} class="h-7 px-2.5 text-xs font-normal">
+					<ToggleGroup.Item value={m} class="px-2.5 text-xs font-normal">
 						{SERVICE_MODE_LABELS[m]}
 					</ToggleGroup.Item>
 				{/each}
@@ -1045,10 +1043,10 @@
 		</ScrollArea>
 	{:else if errored}
 		<EmptyState
+			bare
 			icon={TriangleAlert}
 			title="Services not loaded"
 			description={loadError ?? undefined}
-			class="rounded-none border-0 bg-transparent py-16"
 		>
 			<Button size="sm" variant="outline" onclick={() => refresh()}>Retry</Button>
 		</EmptyState>
@@ -1081,79 +1079,67 @@
 		/>
 	{:else if items.length === 0}
 		{#if queryError}
-			<EmptyState
-				icon={SearchX}
-				title="Query did not run"
-				description={queryError.message}
-				class="rounded-none border-0 bg-transparent py-16"
-			/>
+			<EmptyState bare icon={SearchX} title="Query did not run" description={queryError.message} />
 		{:else if timeline && timelineFlag}
-			<EmptyState
-				icon={SearchX}
-				title="No services match"
-				description={flagHelp}
-				class="rounded-none border-0 bg-transparent py-16"
-			>
+			<EmptyState bare icon={SearchX} title="No services match" description={flagHelp}>
 				<Button size="sm" variant="outline" onclick={() => setFlag('all')}>
 					<X class="h-4 w-4" /> Clear filter
 				</Button>
 			</EmptyState>
 		{:else if filtered}
-			<EmptyState
-				icon={SearchX}
-				title="No services match"
-				class="rounded-none border-0 bg-transparent py-16"
-			>
+			<EmptyState bare icon={SearchX} title="No services match">
 				<Button size="sm" variant="outline" onclick={() => setQuery(emptyServiceQuery())}>
 					<X class="h-4 w-4" /> Clear filters
 				</Button>
 			</EmptyState>
 		{:else}
 			<EmptyState
+				bare
 				icon={Plug}
 				title={projectWide ? 'No services' : 'No services in this scan'}
-				class="rounded-none border-0 bg-transparent py-16"
 			/>
 		{/if}
 	{:else}
-		<ListHeader
-			sticky
-			top={barH}
-			follow={scrollRef}
-			lead={SERVICE_LEAD_COLUMNS}
-			columns={shownColumns}
-			{selectAllChecked}
-			selectAllLabel="Select all services on this page"
-			onSelectAll={toggleSelectAll}
-			sortKey={sort.key}
-			sortDir={sort.dir}
-			onSort={toggleSort}
-		/>
-		<ScrollArea orientation="horizontal" bind:ref={scrollRef}>
-			<div
-				class="divide-y divide-border/50 transition-opacity {loading ? 'opacity-60' : ''}"
-				{@attach rows.track}
-			>
-				{#each items as s, i (s.id)}
-					<ServiceRow
-						service={s}
-						index={i}
-						{term}
-						columns={shownColumns}
-						checked={selection.has(s.id)}
-						onCheck={toggleCheck}
-						selected={drawerOpen && selected?.id === s.id}
-						focused={rows.index === i}
-						pad={rowPad}
-						onOpen={open}
-						onFilter={applyDsl}
-						onHosts={showHosts}
-						onAddress={showAddress}
-						recheck={rechecks.latest(scanId, s.ip)}
-					/>
-				{/each}
-			</div>
-		</ScrollArea>
+		<div role="table" aria-label={pageNoun.plural}>
+			<ListHeader
+				sticky
+				top={barH}
+				follow={scrollRef}
+				lead={SERVICE_LEAD_COLUMNS}
+				columns={shownColumns}
+				{selectAllChecked}
+				selectAllLabel="Select all services on this page"
+				onSelectAll={toggleSelectAll}
+				sortKey={sort.key}
+				sortDir={sort.dir}
+				onSort={toggleSort}
+			/>
+			<ScrollArea orientation="horizontal" bind:ref={scrollRef}>
+				<div
+					class="divide-y divide-border/50 transition-opacity {loading ? 'opacity-60' : ''}"
+					{@attach rows.track}
+				>
+					{#each items as s, i (s.id)}
+						<ServiceRow
+							service={s}
+							index={i}
+							{term}
+							columns={shownColumns}
+							checked={selection.has(s.id)}
+							onCheck={toggleCheck}
+							selected={drawerOpen && selected?.id === s.id}
+							focused={rows.index === i}
+							pad={rowPad}
+							onOpen={open}
+							onFilter={applyDsl}
+							onHosts={showHosts}
+							onAddress={showAddress}
+							recheck={rechecks.latest(scanId, s.ip)}
+						/>
+					{/each}
+				</div>
+			</ScrollArea>
+		</div>
 	{/if}
 
 	{#if !errored && total > 0 && !groupBy}

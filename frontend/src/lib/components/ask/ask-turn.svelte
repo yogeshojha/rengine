@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { toast } from 'svelte-sonner';
 	import Brain from '@lucide/svelte/icons/brain';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -81,7 +82,7 @@
 		const title = lead ? lead.title || noun(lead.dimension, total) : '';
 		const first = plainAnswer(text).split(/(?<=[.!?])\s/, 1)[0] ?? '';
 		return {
-			count: total == null ? '' : `${total.toLocaleString()}${capped ? '+' : ''}`,
+			count: total == null ? '' : `${formatCount(total)}${capped ? '+' : ''}`,
 			line:
 				total == null
 					? first
@@ -147,7 +148,7 @@
 			? funnel.find((f) => f.label === (lead.title || noun(lead.dimension, f.count)))
 			: null;
 		const headline = head
-			? `${head.count.toLocaleString()}${head.capped ? '+' : ''} ${head.label}`
+			? `${formatCount(head.count)}${head.capped ? '+' : ''} ${head.label}`
 			: '';
 		const lines = headline && !leadNumber(text, head?.count) ? [headline, text] : [text];
 		if (await writeClipboard(lines.join('\n'))) toast.success('Copied');

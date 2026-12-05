@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import { Switch } from '$lib/components/ui/switch';
@@ -33,7 +34,7 @@
 	});
 	let scope = $derived.by(() => {
 		if (!leadSet) return '';
-		const rows = `${leadSet.total.toLocaleString()}${leadSet.total_capped ? '+' : ''}`;
+		const rows = `${formatCount(leadSet.total)}${leadSet.total_capped ? '+' : ''}`;
 		const word = leadSet.total === 1 ? noun : nounPlural;
 		const where = leadSet.filtered ? ' in view' : '';
 		return `${matched.length} of ${leads.length} queries matched · ${rows} ${word}${where}`;
@@ -57,12 +58,7 @@
 		<ScrollArea class="min-h-0">
 			<div class="flex flex-col gap-5 px-6 py-5">
 				{#if sections.length === 0}
-					<EmptyState
-						icon={SearchX}
-						title="No queries matched"
-						compact
-						class="border-0 bg-transparent"
-					/>
+					<EmptyState bare icon={SearchX} title="No queries matched" compact />
 				{/if}
 				{#each sections as section (section.name)}
 					<section class="flex flex-col gap-2">

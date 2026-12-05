@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
 	import { untrack } from 'svelte';
@@ -307,11 +308,11 @@
 					<span class="text-muted-foreground">{label}</span>
 					<span class="tabular-nums">
 						{#if before(key) !== null}
-							<span class="mr-1.5 text-muted-foreground/70 line-through">
-								{before(key)?.toLocaleString()}
+							<span class="mr-1.5 text-muted-foreground line-through">
+								{formatCount(before(key) ?? 0)}
 							</span>
 						{/if}
-						<span class="font-medium">{estimate[key].toLocaleString()}</span>
+						<span class="font-medium">{formatCount(estimate[key])}</span>
 					</span>
 				</div>
 			{/each}

@@ -90,7 +90,7 @@
 </script>
 
 <div
-	role="button"
+	role="row"
 	tabindex="0"
 	data-software-row-index={index}
 	class="group relative flex w-full cursor-pointer items-stretch gap-3 pr-0 pl-4 text-left text-sm transition-colors {rowTone(
@@ -111,8 +111,8 @@
 
 	{#if onCheck}
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div class="hidden shrink-0 items-center sm:flex {pad}" onclick={stopProp}>
+		<!-- svelte-ignore a11y_interactive_supports_focus -->
+		<div role="cell" class="hidden shrink-0 items-center sm:flex {pad}" onclick={stopProp}>
 			<Checkbox
 				{checked}
 				onCheckedChange={() => onCheck(row.id)}
@@ -123,12 +123,15 @@
 	{/if}
 
 	{#if projectWide}
-		<div class="flex shrink-0 items-center {TARGET_COLUMN.width} {pad}">
+		<div role="cell" class="flex shrink-0 items-center {TARGET_COLUMN.width} {pad}">
 			<TargetCell value={row.target_value} onFilter={onToken} />
 		</div>
 	{/if}
 
-	<div class="flex {SOFTWARE_LEAD_COLUMNS[0].width} flex-col justify-center gap-1 {pad}">
+	<div
+		role="cell"
+		class="flex {SOFTWARE_LEAD_COLUMNS[0].width} flex-col justify-center gap-1 {pad}"
+	>
 		<span class="flex flex-wrap items-center gap-1.5">
 			<span class="font-mono text-xs break-all">
 				<HighlightText text={row.cve} {term} />
@@ -167,7 +170,7 @@
 		{/if}
 	</div>
 
-	<div class="flex {SOFTWARE_LEAD_COLUMNS[1].width} items-center gap-2 {pad}">
+	<div role="cell" class="flex {SOFTWARE_LEAD_COLUMNS[1].width} items-center gap-2 {pad}">
 		<TechIcon name={row.name} class="size-3.5 shrink-0" />
 		<span class="min-w-0 truncate">
 			<HighlightText text={row.name} {term} />
@@ -176,7 +179,7 @@
 	</div>
 
 	{#each cells as col (col.key)}
-		<div class="{columnCell(col)} items-center gap-2 {pad}">
+		<div role="cell" class="{columnCell(col)} items-center gap-2 {pad}">
 			{#if col.key === 'asset'}
 				{#if row.http_asset_id}
 					<Globe class="size-3.5 shrink-0 text-muted-foreground" />
@@ -218,7 +221,7 @@
 		</div>
 	{/each}
 
-	<div class="{ACTIONS_PIN} {pinTone(selected, focused)}">
+	<div role="cell" class="{ACTIONS_PIN} {pinTone(selected, focused)}">
 		<div class={ACTIONS_BODY}>
 			<Hint text="Hide all {row.name}">
 				{#snippet child(props)}

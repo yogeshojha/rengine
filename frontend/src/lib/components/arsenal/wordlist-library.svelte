@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import Eye from '@lucide/svelte/icons/eye';
@@ -96,7 +97,7 @@
 				const words = result.stored.reduce((sum, w) => sum + w.words, 0);
 				toast.success(
 					`${result.stored.length} ${result.stored.length === 1 ? 'wordlist' : 'wordlists'} added`,
-					{ description: `${words.toLocaleString()} words` }
+					{ description: `${formatCount(words)} words` }
 				);
 			}
 			for (const rejection of result.rejected) {
@@ -190,14 +191,14 @@
 					class="flex-wrap justify-start"
 					aria-label="Filter by kind"
 				>
-					<ToggleGroup.Item value={ALL} class="h-9 gap-1.5 px-3 text-sm font-normal">
+					<ToggleGroup.Item value={ALL} class="gap-1.5 px-3 text-sm font-normal">
 						All
 						{#if store.hasFetched}
 							<span class="text-muted-foreground tabular-nums">{store.wordlists.length}</span>
 						{/if}
 					</ToggleGroup.Item>
 					{#each WORDLIST_KINDS as kind (kind)}
-						<ToggleGroup.Item value={kind} class="h-9 gap-1.5 px-3 text-sm font-normal">
+						<ToggleGroup.Item value={kind} class="gap-1.5 px-3 text-sm font-normal">
 							{WORDLIST_KIND_LABELS[kind]}
 							{#if store.hasFetched}
 								<span class="text-muted-foreground tabular-nums">{counts[kind]}</span>
@@ -209,10 +210,10 @@
 
 			{#if failed}
 				<EmptyState
+					bare
 					icon={TriangleAlert}
 					title="Wordlists not loaded"
 					description={store.error ?? undefined}
-					class="rounded-none border-0 bg-transparent py-16"
 				>
 					<Button variant="outline" size="sm" onclick={() => store.fetch()}>Retry</Button>
 				</EmptyState>
@@ -220,10 +221,10 @@
 				<RowSkeleton rows={4} avatar={null} trailing="h-8 w-24 rounded-md" />
 			{:else if !items.length}
 				<EmptyState
+					bare
 					icon={Upload}
 					title="No wordlists"
 					description="Plain text, one word per line."
-					class="rounded-none border-0 bg-transparent py-16"
 				/>
 			{:else}
 				{#each items as item (item.id)}
@@ -264,7 +265,7 @@
 						</div>
 
 						<div class="w-28 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-							<div class="text-sm text-foreground">{item.words.toLocaleString()} words</div>
+							<div class="text-sm text-foreground">{formatCount(item.words)} words</div>
 							<div>{formatBytes(item.bytes)}</div>
 							<div>{relativeTime(item.updated_at)}</div>
 						</div>

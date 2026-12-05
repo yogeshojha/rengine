@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Badge } from '$lib/components/ui/badge';
 	import { cn } from '$lib/utils.js';
 
@@ -14,5 +15,5 @@
 </script>
 
 <Badge variant="info" class={cn(size === 'xs' ? 'h-4 px-1 text-2xs' : 'font-normal', className)}
-	>{count != null ? `${count.toLocaleString()} new` : 'New'}</Badge
+	>{count != null ? `${formatCount(count)} new` : 'New'}</Badge
 >

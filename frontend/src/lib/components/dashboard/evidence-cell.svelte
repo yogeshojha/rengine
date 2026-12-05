@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { useScopedRoutes } from './scope-links';
 	import { SvelteMap } from 'svelte/reactivity';
 	import Cell from './cell.svelte';
@@ -32,7 +33,7 @@
 	);
 	const wash = (n: number) =>
 		n
-			? `color-mix(in oklch, var(--series) ${8 + Math.round(Math.sqrt(n / max) * 58)}%, var(--muted))`
+			? `color-mix(in oklch, var(--series) ${8 + Math.round(Math.sqrt(n / max) * 50)}%, var(--muted))`
 			: 'var(--muted)';
 	const link = (sev: string, rung: string) =>
 		routes.rows(SurfaceDimension.VULNERABILITIES, `severity:${sev} and ${evidenceToken(rung)}`);
@@ -41,8 +42,9 @@
 <Cell
 	id="evidence"
 	description="Findings by severity and rung"
-	href={routes.rows(SurfaceDimension.VULNERABILITIES, PROVEN_QUERY)}
-	hrefLabel={PROVEN_QUERY}
+	href={proven ? routes.rows(SurfaceDimension.VULNERABILITIES, PROVEN_QUERY) : undefined}
+	hrefLabel="{formatCount(proven)} proven"
+	hrefHint={PROVEN_QUERY}
 	class={className}
 >
 	<div
@@ -59,7 +61,7 @@
 				{@const n = cells.get(`${sev}:${r}`) ?? 0}
 				<Hint
 					text={n
-						? `${n.toLocaleString()} ${SEVERITY_LABELS[sev].toLowerCase()} · ${EVIDENCE_LABELS[r].toLowerCase()}`
+						? `${formatCount(n)} ${SEVERITY_LABELS[sev].toLowerCase()} · ${EVIDENCE_LABELS[r].toLowerCase()}`
 						: ''}
 				>
 					{#snippet child(props)}
@@ -79,9 +81,4 @@
 			{/each}
 		{/each}
 	</div>
-	{#snippet footer()}
-		<span>
-			{proven.toLocaleString()} proven
-		</span>
-	{/snippet}
 </Cell>

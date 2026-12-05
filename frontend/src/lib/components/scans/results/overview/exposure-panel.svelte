@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { SURFACE, SurfaceDimension, type ResultTab } from '$lib/config/surface';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import * as Card from '$lib/components/ui/card';
@@ -132,7 +133,7 @@
 				{@const h = headline}
 				<div class="flex min-w-0 items-baseline gap-2">
 					<span class="text-2xl leading-8 font-semibold tabular-nums">
-						{h.value.toLocaleString()}
+						{formatCount(h.value)}
 					</span>
 					<span class="text-sm text-muted-foreground">{h.text}</span>
 				</div>
@@ -181,8 +182,8 @@
 				<div class="flex flex-col gap-0.5">
 					<h3 class="text-sm font-semibold">Service classes</h3>
 					<p class="text-xs text-muted-foreground">
-						{exposure.answering_http.toLocaleString()} of {exposure.services.toLocaleString()} answered
-						an HTTP request
+						{formatCount(exposure.answering_http)} of {formatCount(exposure.services)} answered an HTTP
+						request
 					</p>
 				</div>
 				<CompositionBar
@@ -211,7 +212,7 @@
 						<h3 class="text-sm font-semibold">Top services</h3>
 						{#if exposure.named > 0}
 							<span class="shrink-0 text-xs text-muted-foreground tabular-nums">
-								{exposure.named.toLocaleString()} identified
+								{formatCount(exposure.named)} identified
 							</span>
 						{/if}
 					</div>
@@ -223,7 +224,7 @@
 					<Button
 						variant="link"
 						size="sm"
-						class="mt-auto h-auto gap-1 self-start px-0 text-xs"
+						class="hit-24 mt-auto h-auto gap-1 self-start px-0 text-xs"
 						onclick={() => onTab(SVC.tab)}
 					>
 						View all services

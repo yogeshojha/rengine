@@ -1,3 +1,4 @@
+import { formatCount } from '$lib/utilities/numbers';
 import { toast } from 'svelte-sonner';
 import { endpointsApi } from '$lib/api/scan-results';
 import { writeClipboard } from '$lib/utilities/clipboard';
@@ -55,8 +56,8 @@ export async function copyBranch(scope: BranchScope, node: TreeNode) {
 		await writeClipboard(urls.join('\n'));
 		toast.success(
 			capped
-				? `Copied the first ${urls.length.toLocaleString()} URLs`
-				: `Copied ${urls.length.toLocaleString()} ${urls.length === 1 ? 'URL' : 'URLs'}`
+				? `Copied the first ${formatCount(urls.length)} URLs`
+				: `Copied ${formatCount(urls.length)} ${urls.length === 1 ? 'URL' : 'URLs'}`
 		);
 	} catch {
 		toast.error('URLs not copied');
@@ -79,7 +80,7 @@ export async function copyWordlist(scope: BranchScope, node: TreeNode) {
 		}
 		await writeClipboard([...words].sort().join('\n'));
 		toast.success(
-			`Copied ${words.size.toLocaleString()} ${words.size === 1 ? 'path' : 'paths'}${capped ? ` from the first ${COPY_CAP.toLocaleString()} URLs` : ''}`
+			`Copied ${formatCount(words.size)} ${words.size === 1 ? 'path' : 'paths'}${capped ? ` from the first ${formatCount(COPY_CAP)} URLs` : ''}`
 		);
 	} catch {
 		toast.error('Paths not copied');

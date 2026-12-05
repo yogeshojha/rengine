@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { LOCKED_NAV_ITEMS, useSidebarNav } from './sidebar-nav.svelte';
 	import type { NavGroup } from './nav-main.svelte';
 	import { sidebarLayout } from '$lib/stores/sidebar-layout.svelte';
@@ -19,10 +19,10 @@
 </script>
 
 {#snippet group(g: NavGroup, first: boolean)}
-	<div class={cn('flex flex-col', !first && 'mt-2 border-t pt-2')}>
+	<div class={cn('flex flex-col', !first && 'mt-3 border-t pt-3')}>
 		{#if g.label || g === footer}
 			<p
-				class="flex h-7 items-center px-1.5 text-2xs font-semibold tracking-wide text-muted-foreground uppercase"
+				class="flex h-7 items-center px-2 text-2xs font-semibold tracking-wide text-muted-foreground uppercase"
 			>
 				{g.label ?? FOOTER_LABEL}
 			</p>
@@ -31,24 +31,26 @@
 			{@const locked = LOCKED_NAV_ITEMS.includes(item.id)}
 			{@const shown = !sidebarLayout.hidden(item.id)}
 			<label
-				for="nav-{item.id}"
+				for={locked ? undefined : `nav-${item.id}`}
 				class={cn(
-					'flex h-8 items-center gap-2.5 rounded-md px-1.5 text-sm',
+					'flex h-9 items-center gap-2.5 rounded-md px-2 text-sm',
 					!locked && 'cursor-pointer hover:bg-muted/60'
 				)}
 			>
-				<Checkbox
-					id="nav-{item.id}"
-					checked={shown}
-					disabled={locked}
-					onCheckedChange={(v) => sidebarLayout.set(item.id, v === true)}
-				/>
 				{#if item.icon}
-					<item.icon class={cn('size-4', !shown && 'text-muted-foreground')} />
+					<item.icon class={cn('size-4 shrink-0', !shown && 'text-muted-foreground')} />
 				{/if}
-				<span class={cn('flex-1 truncate', !shown && 'text-muted-foreground')}>{item.title}</span>
+				<span class={cn('min-w-0 flex-1 truncate', !shown && 'text-muted-foreground')}>
+					{item.title}
+				</span>
 				{#if locked}
-					<span class="text-2xs text-muted-foreground">Always shown</span>
+					<span class="text-2xs text-muted-foreground">Required</span>
+				{:else}
+					<Switch
+						id="nav-{item.id}"
+						checked={shown}
+						onCheckedChange={(v) => sidebarLayout.set(item.id, v)}
+					/>
 				{/if}
 			</label>
 			{#each item.items ?? [] as child (child.id)}
@@ -56,26 +58,26 @@
 				<label
 					for="nav-{child.id}"
 					class={cn(
-						'ms-6.5 flex h-7 items-center gap-2.5 rounded-md px-1.5 text-sm',
+						'ms-6.5 flex h-8 items-center gap-2.5 rounded-md px-2 text-sm',
 						shown ? 'cursor-pointer hover:bg-muted/60' : 'opacity-50'
 					)}
 				>
-					<Checkbox
+					<span class={cn('min-w-0 flex-1 truncate', !childShown && 'text-muted-foreground')}>
+						{child.title}
+					</span>
+					<Switch
 						id="nav-{child.id}"
 						checked={childShown}
 						disabled={!shown}
-						onCheckedChange={(v) => sidebarLayout.set(child.id, v === true)}
+						onCheckedChange={(v) => sidebarLayout.set(child.id, v)}
 					/>
-					<span class={cn('flex-1 truncate', !childShown && 'text-muted-foreground')}>
-						{child.title}
-					</span>
 				</label>
 			{/each}
 		{/each}
 	</div>
 {/snippet}
 
-<div class="grid gap-x-8 gap-y-2 sm:grid-cols-2">
+<div class="grid gap-x-10 gap-y-3 sm:grid-cols-2">
 	{#each columns as column, c (c)}
 		<div class="flex min-w-0 flex-col">
 			{#each column as g, i (g.label ?? `group-${c}-${i}`)}

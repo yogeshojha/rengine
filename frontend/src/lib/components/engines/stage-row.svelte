@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import * as Collapsible from '$lib/components/ui/collapsible';
 	import { Switch } from '$lib/components/ui/switch';
 	import { Checkbox } from '$lib/components/ui/checkbox';
@@ -74,7 +75,7 @@
 			return value.length ? `${value.length} ${field.title.toLowerCase()}` : null;
 		}
 		if (typeof value === 'boolean') return value ? field.title.toLowerCase() : null;
-		if (typeof value === 'number') return `${field.title.toLowerCase()} ${value.toLocaleString()}`;
+		if (typeof value === 'number') return `${field.title.toLowerCase()} ${formatCount(value)}`;
 		return field.option_labels?.[String(value)] ?? String(value);
 	}
 

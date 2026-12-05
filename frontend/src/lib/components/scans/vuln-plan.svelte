@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { formatCount } from '$lib/utilities/numbers';
 	export const SEVERITIES_FIELD = 'severities';
 	export const SETS_FIELD = 'template_sets';
 	export const VULN_PLAN_FIELDS: readonly string[] = [SEVERITIES_FIELD, SETS_FIELD];
@@ -188,7 +189,7 @@
 						<Skeleton class="h-6 w-40" />
 					{:else if preview}
 						<span class="text-lg leading-6 font-semibold tabular-nums">
-							{preview.total.toLocaleString()}
+							{formatCount(preview.total)}
 						</span>
 						<span class="text-xs text-muted-foreground"> checks selected </span>
 					{/if}
@@ -205,7 +206,7 @@
 								></span>
 								{part.label}
 								<span class="font-medium text-foreground tabular-nums">
-									{part.count.toLocaleString()}
+									{formatCount(part.count)}
 								</span>
 							</span>
 						{/each}
@@ -273,7 +274,7 @@
 												{/if}
 												<span class="min-w-0 flex-1 truncate">{set.label}</span>
 												<span class="shrink-0 tabular-nums opacity-60">
-													{set.count.toLocaleString()}
+													{formatCount(set.count)}
 												</span>
 											</button>
 										{/snippet}

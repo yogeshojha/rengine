@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
 	import { RowCursor } from './table/row-cursor.svelte';
@@ -1122,7 +1123,7 @@
 		try {
 			const result = await vulnerabilitiesApi.triageMany(projectId, scanId, { ...body, state });
 			toast.success(`${what} marked ${VULN_STATE_LABELS[state].toLowerCase()}`, {
-				description: `${result.fingerprints.toLocaleString()} ${
+				description: `${formatCount(result.fingerprints)} ${
 					result.fingerprints === 1 ? 'finding' : 'findings'
 				} updated`
 			});
@@ -1520,12 +1521,11 @@
 			value={view}
 			onValueChange={(v) => v && setView(v as VulnView)}
 			variant="outline"
-			size="sm"
 			class="shrink-0"
 			aria-label="View"
 		>
 			{#each views as option (option.key)}
-				<ToggleGroup.Item value={option.key} class="h-7 px-2.5 text-xs font-normal">
+				<ToggleGroup.Item value={option.key} class="px-2.5 text-xs font-normal">
 					{option.label}
 				</ToggleGroup.Item>
 			{/each}
@@ -1580,13 +1580,12 @@
 			<ToggleGroup.Root
 				type="single"
 				variant="outline"
-				size="sm"
 				value={timelineMode}
 				onValueChange={(v) => v && setTimelineMode(v as FindingTimelineMode)}
 				aria-label="Rows"
 			>
 				{#each Object.values(FindingTimelineMode) as m (m)}
-					<ToggleGroup.Item value={m} class="h-7 px-2.5 text-xs font-normal">
+					<ToggleGroup.Item value={m} class="px-2.5 text-xs font-normal">
 						{FINDING_MODE_LABELS[m]}
 					</ToggleGroup.Item>
 				{/each}
@@ -1627,10 +1626,10 @@
 		</ScrollArea>
 	{:else if errored}
 		<EmptyState
+			bare
 			icon={TriangleAlert}
 			title="Findings not loaded"
 			description={loadError ?? undefined}
-			class="rounded-none border-0 bg-transparent py-16"
 		>
 			<Button size="sm" variant="outline" onclick={() => refresh()}>Retry</Button>
 		</EmptyState>
@@ -1647,51 +1646,25 @@
 		/>
 	{:else if rowCount === 0}
 		{#if queryError}
-			<EmptyState
-				icon={SearchX}
-				title="Query did not run"
-				description={queryError.message}
-				class="rounded-none border-0 bg-transparent py-16"
-			/>
+			<EmptyState bare icon={SearchX} title="Query did not run" description={queryError.message} />
 		{:else if timeline && timelineFlag}
-			<EmptyState
-				icon={SearchX}
-				title="No findings match"
-				description={flagHelp}
-				class="rounded-none border-0 bg-transparent py-16"
-			>
+			<EmptyState bare icon={SearchX} title="No findings match" description={flagHelp}>
 				<Button size="sm" variant="outline" onclick={() => setFlag('all')}>
 					<X class="h-4 w-4" /> Clear filter
 				</Button>
 			</EmptyState>
 		{:else if filtered}
-			<EmptyState
-				icon={SearchX}
-				title="No findings match"
-				class="rounded-none border-0 bg-transparent py-16"
-			>
+			<EmptyState bare icon={SearchX} title="No findings match">
 				<Button size="sm" variant="outline" onclick={() => setQuery(emptyVulnQuery())}>
 					<X class="h-4 w-4" /> Clear filters
 				</Button>
 			</EmptyState>
 		{:else if ranScan || (overview && projectWide)}
-			<EmptyState
-				icon={ShieldCheck}
-				title="No findings"
-				class="rounded-none border-0 bg-transparent py-16"
-			/>
+			<EmptyState bare icon={ShieldCheck} title="No findings" />
 		{:else if overview}
-			<EmptyState
-				icon={ShieldCheck}
-				title="Not scanned"
-				class="rounded-none border-0 bg-transparent py-16"
-			/>
+			<EmptyState bare icon={ShieldCheck} title="Not scanned" />
 		{:else}
-			<EmptyState
-				icon={TriangleAlert}
-				title="Scan coverage not loaded"
-				class="rounded-none border-0 bg-transparent py-16"
-			>
+			<EmptyState bare icon={TriangleAlert} title="Scan coverage not loaded">
 				<Button size="sm" variant="outline" onclick={() => loadOverview()}>Retry</Button>
 			</EmptyState>
 		{/if}
@@ -1719,57 +1692,63 @@
 			/>
 		{/if}
 	{:else if isIssues}
-		<ListHeader
-			sticky
-			top={barH}
-			follow={scrollRef}
-			lead={ISSUE_LEAD_COLUMNS}
-			columns={issueColumns}
-			{selectAllChecked}
-			selectAllLabel="Select all checks on this page"
-			onSelectAll={toggleSelectAll}
-			sortKey={sort.key}
-			sortDir={sort.dir}
-			onSort={toggleSort}
-		/>
-		<ScrollArea orientation="horizontal" bind:ref={scrollRef}>
-			<div
-				class="divide-y divide-border/50 transition-opacity {loading ? 'opacity-60' : ''}"
-				{@attach rowCursor.track}
-			>
-				{#each issues as issue, i (issue.template_id)}
-					<div>
-						<IssueRow
-							{issue}
-							index={i}
-							{term}
-							columns={issueColumns}
-							checked={checkedIds.has(issue.template_id)}
-							onCheck={toggleCheck}
-							expanded={expandedId === issue.template_id}
-							focused={rowCursor.index === i}
-							pad={rowPad}
-							onToggle={toggleIssue}
-							onFilter={applyDsl}
-							onFindings={showFindings}
-							onHosts={showHost}
-							onTriage={triageIssue}
-						/>
-						{#if expandedId === issue.template_id}
-							<IssueInstances
-								items={instances}
-								loading={instancesLoading}
-								total={instancesTotal}
-								pageSize={INSTANCE_PAGE}
-								selectedId={drawerOpen ? (selected?.id ?? null) : null}
-								onOpen={open}
-								onMore={moreInstances}
+		<div role="table" aria-label={nounPlural}>
+			<ListHeader
+				sticky
+				top={barH}
+				follow={scrollRef}
+				lead={ISSUE_LEAD_COLUMNS}
+				columns={issueColumns}
+				{selectAllChecked}
+				selectAllLabel="Select all checks on this page"
+				onSelectAll={toggleSelectAll}
+				sortKey={sort.key}
+				sortDir={sort.dir}
+				onSort={toggleSort}
+			/>
+			<ScrollArea orientation="horizontal" bind:ref={scrollRef}>
+				<div
+					class="divide-y divide-border/50 transition-opacity {loading ? 'opacity-60' : ''}"
+					{@attach rowCursor.track}
+				>
+					{#each issues as issue, i (issue.template_id)}
+						<div>
+							<IssueRow
+								{issue}
+								index={i}
+								{term}
+								columns={issueColumns}
+								checked={checkedIds.has(issue.template_id)}
+								onCheck={toggleCheck}
+								expanded={expandedId === issue.template_id}
+								focused={rowCursor.index === i}
+								pad={rowPad}
+								onToggle={toggleIssue}
+								onFilter={applyDsl}
+								onFindings={showFindings}
+								onHosts={showHost}
+								onTriage={triageIssue}
 							/>
-						{/if}
-					</div>
-				{/each}
-			</div>
-		</ScrollArea>
+							{#if expandedId === issue.template_id}
+								<div role="row">
+									<div role="cell">
+										<IssueInstances
+											items={instances}
+											loading={instancesLoading}
+											total={instancesTotal}
+											pageSize={INSTANCE_PAGE}
+											selectedId={drawerOpen ? (selected?.id ?? null) : null}
+											onOpen={open}
+											onMore={moreInstances}
+										/>
+									</div>
+								</div>
+							{/if}
+						</div>
+					{/each}
+				</div>
+			</ScrollArea>
+		</div>
 	{:else}
 		<div class="@container/findings w-full" role="table" aria-label="Findings">
 			<div

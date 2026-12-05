@@ -28,7 +28,7 @@
 </script>
 
 <Select.Root type="single" bind:value={selectedValue} onValueChange={handleValueChange}>
-	<Select.Trigger class="h-9 w-[140px]">
+	<Select.Trigger size="sm" class="w-[140px]">
 		{triggerContent}
 	</Select.Trigger>
 	<Select.Content>

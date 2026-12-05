@@ -15,8 +15,8 @@
 <Tooltip.Root>
 	<Tooltip.Trigger>
 		{#snippet child({ props })}
-			<ToggleGroup.Item {...props} {value} aria-label={label} class="h-7 px-2">
-				<Icon class="size-3.5" />
+			<ToggleGroup.Item {...props} {value} aria-label={label} class="px-2">
+				<Icon class="size-4" />
 			</ToggleGroup.Item>
 		{/snippet}
 	</Tooltip.Trigger>

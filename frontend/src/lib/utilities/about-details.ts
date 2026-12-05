@@ -1,5 +1,6 @@
 import { MODE_LABELS, type InstanceMode } from '$lib/config/capabilities';
 import type { About, CheckLibrary } from '$lib/types/about';
+import { formatCount } from '$lib/utilities/numbers';
 
 export const NOT_AVAILABLE = 'Not available';
 
@@ -9,7 +10,7 @@ export function modeLabel(mode: string): string {
 
 export function checkCount(library: CheckLibrary): string | null {
 	if (library.version) return library.version;
-	return library.checks == null ? null : `${library.checks.toLocaleString('en-US')} checks`;
+	return library.checks == null ? null : `${formatCount(library.checks)} checks`;
 }
 
 function utcStamp(iso: string): string {

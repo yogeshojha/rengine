@@ -67,7 +67,7 @@
 				>
 					{elapsed}
 					{#if eta}
-						<span class="text-muted-foreground/60">· {eta}</span>
+						<span class="text-muted-foreground">· {eta}</span>
 					{/if}
 				</span>
 			{/if}

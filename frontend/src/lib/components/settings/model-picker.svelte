@@ -18,6 +18,7 @@
 		request: AiModelsRequest | null;
 		id?: string;
 		placeholder?: string;
+		compact?: boolean;
 		disabled?: boolean;
 	}
 
@@ -27,6 +28,7 @@
 		request,
 		id,
 		placeholder = 'Choose a model',
+		compact = false,
 		disabled = false
 	}: Props = $props();
 
@@ -152,7 +154,7 @@
 						variant="outline"
 						role="combobox"
 						aria-expanded={open}
-						class="h-9 w-full min-w-0 flex-1 justify-between font-normal"
+						class="{compact ? 'h-8' : 'h-9'} w-full min-w-0 flex-1 justify-between font-normal"
 					>
 						<span class="min-w-0 truncate text-left">
 							{#if value}
@@ -228,7 +230,7 @@
 				<Button
 					{...props}
 					variant="outline"
-					size="icon"
+					size={compact ? 'icon-sm' : 'icon'}
 					class="shrink-0"
 					aria-label="Reload models"
 					disabled={disabled || !request || loading}

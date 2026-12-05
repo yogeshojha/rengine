@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Search from '@lucide/svelte/icons/search';
@@ -137,7 +138,7 @@
 		<Card.Root class="gap-0 overflow-hidden py-0">
 			<PanelHead title="Keywords" description="Terms that flag a matching asset">
 				{#if kr.matches != null}
-					<span class="tabular-nums">{kr.matches.toLocaleString()} flagged</span>
+					<span class="tabular-nums">{formatCount(kr.matches)} flagged</span>
 				{/if}
 			</PanelHead>
 			<div class="flex flex-col gap-3 px-5 py-4">
@@ -232,11 +233,11 @@
 				{/each}
 			</div>
 		{:else if error}
-			<EmptyState icon={TriangleAlert} title="Rules not loaded" description={error} class="py-12">
+			<EmptyState icon={TriangleAlert} title="Rules not loaded" description={error} bare>
 				<Button variant="outline" size="sm" onclick={() => void load(projectId)}>Retry</Button>
 			</EmptyState>
 		{:else if !queryRules.length}
-			<EmptyState icon={Eye} title={q ? 'No rule matches the filter' : 'No rules'} class="py-12" />
+			<EmptyState icon={Eye} title={q ? 'No rule matches the filter' : 'No rules'} bare />
 		{:else}
 			<div class="divide-y">
 				{#each queryRules as rule (rule.id)}
@@ -273,7 +274,7 @@
 						<span
 							class="w-16 shrink-0 text-right text-xs tabular-nums {rule.matches
 								? ''
-								: 'text-muted-foreground'}">{(rule.matches ?? 0).toLocaleString()}</span
+								: 'text-muted-foreground'}">{formatCount(rule.matches ?? 0)}</span
 						>
 						<span class="flex shrink-0 items-center gap-1">
 							{#if triage}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Stat from '$lib/components/stat.svelte';
 	import { severityLabel } from '$lib/config/vulnerabilities';
 	import { Observation } from '$lib/config/timeline';
 	import type { FindingStats, TimelineScan } from '$lib/types/timeline';
@@ -42,13 +43,7 @@
 </script>
 
 {#snippet stat(label: string, value: string, detail: string, tone = '')}
-	<div class="flex min-w-0 flex-col gap-0.5">
-		<span class="text-2xs font-medium tracking-wide text-muted-foreground uppercase">{label}</span>
-		<span class="text-2xl leading-none font-semibold tracking-tight tabular-nums {tone}"
-			>{value}</span
-		>
-		<span class="truncate text-xs text-muted-foreground">{detail}</span>
-	</div>
+	<Stat {label} {value} caption={detail} {tone} />
 {/snippet}
 
 <div class="flex flex-wrap items-stretch border-b">

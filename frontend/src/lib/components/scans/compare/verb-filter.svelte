@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { cn } from '$lib/utils';
 	import VerbRail from './verb-rail.svelte';
 	import { VERB } from '$lib/config/compare';
@@ -44,7 +45,7 @@
 		>
 			<VerbRail {verb} size="dot" />
 			{spec.label}
-			<span class="tabular-nums opacity-70">{n.toLocaleString()}</span>
+			<span class="tabular-nums opacity-70">{formatCount(n)}</span>
 		</button>
 	{/each}
 </div>

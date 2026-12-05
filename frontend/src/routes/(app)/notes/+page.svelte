@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RefreshButton from '$lib/components/refresh-button.svelte';
 	import { onDestroy, untrack } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
@@ -314,7 +315,7 @@
 	<Card.Root class="gap-0 overflow-hidden py-0">
 		{#if filtered || total > 0 || !loaded}
 			<div class="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-				<InputGroup.Root class="w-auto min-w-[240px] flex-1">
+				<InputGroup.Root class="h-8 w-auto min-w-[240px] flex-1">
 					<InputGroup.Addon>
 						<Search />
 					</InputGroup.Addon>
@@ -379,6 +380,7 @@
 						</Popover.Content>
 					</Popover.Root>
 				{/if}
+				<RefreshButton class="ml-auto" onclick={() => notes.touch()} busy={loading && loaded} />
 			</div>
 
 			<FilterChips {chips} onRemove={(chip) => chip.remove()} onClear={clearFilters} />
@@ -387,20 +389,15 @@
 		{#if loading && !loaded}
 			<RowSkeleton rows={6} avatar={null} trailing="h-3.5 w-20" />
 		{:else if failed}
-			<EmptyState
-				icon={TriangleAlert}
-				title="Notes not loaded"
-				description={failed}
-				class="rounded-none border-0 bg-transparent py-16"
-			>
+			<EmptyState bare icon={TriangleAlert} title="Notes not loaded" description={failed}>
 				<Button variant="outline" size="sm" onclick={() => notes.touch()}>Retry</Button>
 			</EmptyState>
 		{:else if items.length === 0}
 			<EmptyState
+				bare
 				icon={StickyNote}
 				title={filtered ? 'No notes match' : 'No notes'}
 				description={filtered ? undefined : 'Add notes from a target, scan or result.'}
-				class="rounded-none border-0 bg-transparent py-16"
 			>
 				{#if filtered}
 					<Button variant="outline" size="sm" onclick={clearFilters}>Clear filters</Button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Search from '@lucide/svelte/icons/search';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Check from '@lucide/svelte/icons/check';
@@ -113,15 +114,15 @@
 				out.push({
 					key: 'prefixes',
 					label: 'Prefixes',
-					value: prefixes.length.toLocaleString(),
-					sub: `${v4.toLocaleString()} IPv4 · ${v6.toLocaleString()} IPv6`
+					value: formatCount(prefixes.length),
+					sub: `${formatCount(v4)} IPv4 · ${formatCount(v6)} IPv6`
 				});
 			if (neighbours.length)
 				out.push({
 					key: 'peers',
 					label: 'Peers',
-					value: neighbours.length.toLocaleString(),
-					sub: `${up.toLocaleString()} upstream · ${down.toLocaleString()} downstream`
+					value: formatCount(neighbours.length),
+					sub: `${formatCount(up)} upstream · ${formatCount(down)} downstream`
 				});
 			if (as?.block_resource)
 				out.push({
@@ -280,7 +281,7 @@
 		</RecordGroup>
 
 		{#if prefixes.length}
-			<RecordGroup label="Prefixes" mono={false} sub="{prefixes.length.toLocaleString()} announced">
+			<RecordGroup label="Prefixes" mono={false} sub="{formatCount(prefixes.length)} announced">
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
 					<ToggleGroup.Root
 						type="single"
@@ -293,12 +294,12 @@
 							<ToggleGroup.Item value={f} class="h-9 px-3 font-normal">
 								{familyLabel(f)}
 								<span class="text-xs text-muted-foreground tabular-nums"
-									>{familyCount(f).toLocaleString()}</span
+									>{formatCount(familyCount(f))}</span
 								>
 							</ToggleGroup.Item>
 						{/each}
 					</ToggleGroup.Root>
-					<InputGroup.Root class="w-44">
+					<InputGroup.Root class="h-8 w-44">
 						<InputGroup.Addon><Search /></InputGroup.Addon>
 						<InputGroup.Input
 							bind:value={prefixQuery}
@@ -312,9 +313,7 @@
 							<Check class="size-3.5" /> Copied
 						{:else}
 							<Copy class="size-3.5" />
-							Copy {prefixRows.length === prefixes.length
-								? 'all'
-								: prefixRows.length.toLocaleString()}
+							Copy {prefixRows.length === prefixes.length ? 'all' : formatCount(prefixRows.length)}
 						{/if}
 					</Button>
 				</div>
@@ -356,8 +355,8 @@
 								class="h-7 text-xs text-muted-foreground"
 								onclick={() => (prefixShown += PREFIX_PAGE)}
 							>
-								Show {Math.min(PREFIX_PAGE, prefixRows.length - prefixShown).toLocaleString()} more of
-								{(prefixRows.length - prefixShown).toLocaleString()}
+								Show {formatCount(Math.min(PREFIX_PAGE, prefixRows.length - prefixShown))} more of
+								{formatCount(prefixRows.length - prefixShown)}
 							</Button>
 						</div>
 					{/if}
@@ -366,9 +365,9 @@
 		{/if}
 
 		{#if neighbours.length}
-			<RecordGroup label="Peers" mono={false} sub="{neighbours.length.toLocaleString()} neighbors">
+			<RecordGroup label="Peers" mono={false} sub="{formatCount(neighbours.length)} neighbors">
 				<div class="flex items-center gap-3 py-2">
-					<InputGroup.Root class="w-40">
+					<InputGroup.Root class="h-8 w-40">
 						<InputGroup.Addon><Search /></InputGroup.Addon>
 						<InputGroup.Input
 							bind:value={peerQuery}
@@ -388,8 +387,8 @@
 								<span class="font-medium">{g.label}</span>
 								<span class="text-xs text-muted-foreground tabular-nums">
 									{peerQuery.trim() && g.items.length !== g.total
-										? `${g.items.length.toLocaleString()} of ${g.total.toLocaleString()}`
-										: g.total.toLocaleString()}
+										? `${formatCount(g.items.length)} of ${formatCount(g.total)}`
+										: formatCount(g.total)}
 								</span>
 							</div>
 							{#if shown.length === 0}
@@ -397,9 +396,7 @@
 							{:else}
 								<div class="flex flex-wrap gap-1.5">
 									{#each shown as n (n.neighbour_asn)}
-										<Hint
-											text="{n.power.toLocaleString()} observed {n.power === 1 ? 'path' : 'paths'}"
-										>
+										<Hint text="{formatCount(n.power)} observed {n.power === 1 ? 'path' : 'paths'}">
 											{#snippet child(props)}
 												{#if onAddAsTarget}
 													<button
@@ -429,7 +426,7 @@
 											class="inline-flex h-6 items-center rounded-md border border-dashed px-2 text-xs text-muted-foreground hover:text-foreground"
 											onclick={() => peerExpanded.add(g.rel)}
 										>
-											+{more.toLocaleString()} more
+											+{formatCount(more)} more
 										</button>
 									{/if}
 								</div>

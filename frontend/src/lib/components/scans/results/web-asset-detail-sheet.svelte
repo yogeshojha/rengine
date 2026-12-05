@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Feature, SECRETS_MASKED } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
 	import { untrack } from 'svelte';
@@ -1308,7 +1309,7 @@
 										</span>
 										<div class="min-w-0 flex-1">
 											<p class="text-xs font-medium">
-												{(r.total || r.hosts.length).toLocaleString()}
+												{formatCount(r.total || r.hosts.length)}
 												{(r.total || r.hosts.length) === 1 ? WEB.noun : WEB.nounPlural}
 												{r.reason}
 												{#if r.targets > 1}
@@ -1384,8 +1385,7 @@
 		class="flex-none px-3 text-xs"
 	>
 		{label}
-		{#if count != null}<span class="text-muted-foreground tabular-nums"
-				>{count.toLocaleString()}</span
+		{#if count != null}<span class="text-muted-foreground tabular-nums">{formatCount(count)}</span
 			>{/if}
 	</Tabs.Trigger>
 {/snippet}

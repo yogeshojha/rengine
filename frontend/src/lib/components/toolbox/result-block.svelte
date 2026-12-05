@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import * as Table from '$lib/components/ui/table';
 	import CodeBlock from '$lib/components/code-block.svelte';
 	import CopyButton from '$lib/components/copy-button.svelte';
@@ -43,7 +44,7 @@
 		<div class="pb-1.5">
 			<SectionHead
 				title={block.title}
-				count={block.total !== null && block.total > 0 ? block.total.toLocaleString() : null}
+				count={block.total !== null && block.total > 0 ? formatCount(block.total) : null}
 			/>
 		</div>
 	{/if}

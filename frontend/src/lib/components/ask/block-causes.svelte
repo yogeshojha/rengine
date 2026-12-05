@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { linkScan } from './link-scope';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import Server from '@lucide/svelte/icons/server';
@@ -41,7 +42,7 @@
 		const where = `${causes.prep} ${cause.label}`;
 		return cause.count === 1
 			? `Ask about the ${spec?.noun ?? 'row'} ${where}`
-			: `Ask about the ${cause.count.toLocaleString()} ${noun} ${where}`;
+			: `Ask about the ${formatCount(cause.count)} ${noun} ${where}`;
 	}
 
 	let scale = $derived(
@@ -92,13 +93,13 @@
 										<span
 											{...props}
 											class="pointer-events-auto relative font-mono text-2xs wrap-anywhere"
-											>{d.label}<span class="text-muted-foreground/70"> ×{d.count}</span></span
+											>{d.label}<span class="text-muted-foreground"> ×{d.count}</span></span
 										>
 									{/snippet}
 								</Hint>
 							{:else}
 								<span class="text-2xs wrap-anywhere"
-									>{d.label}<span class="text-muted-foreground/70"> ×{d.count}</span></span
+									>{d.label}<span class="text-muted-foreground"> ×{d.count}</span></span
 								>
 							{/if}
 						{/each}
@@ -106,7 +107,7 @@
 				{/if}
 			</span>
 			<span class="pointer-events-none text-right text-base font-semibold tabular-nums"
-				>{cause.count.toLocaleString()}</span
+				>{formatCount(cause.count)}</span
 			>
 			<span
 				class="pointer-events-none hidden h-1.5 overflow-hidden rounded-full bg-muted sm:block"
@@ -135,6 +136,6 @@
 </ul>
 {#if more > 0}
 	<p class="m-0 border-t px-4 py-2 text-xs text-muted-foreground">
-		{more.toLocaleString()} more {more === 1 ? causes.one : causes.many}
+		{formatCount(more)} more {more === 1 ? causes.one : causes.many}
 	</p>
 {/if}

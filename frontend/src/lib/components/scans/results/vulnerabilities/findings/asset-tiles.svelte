@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
+	import Stat from '$lib/components/stat.svelte';
 	import { SURFACE, SurfaceDimension, type ResultTab } from '$lib/config/surface';
 	import { exactToken } from '$lib/utilities/scan-insights';
 	import type { VulnerabilityRead } from '$lib/utilities/vulns';
@@ -73,17 +75,14 @@
 		] ?? 'sm:grid-cols-5'} {className}"
 	>
 		{#each tiles as t (t.label)}
-			<button
-				type="button"
-				disabled={!t.go}
-				class="flex min-w-0 flex-col items-start gap-1 bg-card px-4 py-2.5 text-left transition-colors enabled:hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
-				onclick={() => t.go?.()}
-			>
-				<span class="font-mono text-xl leading-6 font-semibold tabular-nums"
-					>{t.n.toLocaleString()}</span
-				>
-				<span class="text-2xs text-muted-foreground">{t.label}</span>
-			</button>
+			<Stat
+				flush
+				size="sm"
+				label={t.label}
+				value={t.n}
+				onclick={t.go ?? undefined}
+				class="bg-card px-4 py-2.5"
+			/>
 		{/each}
 	</div>
 {:else if tiles.length}
@@ -97,7 +96,7 @@
 				onclick={() => t.go?.()}
 			>
 				<Icon class="size-3.5 text-muted-foreground" />
-				<span class="font-mono text-sm font-semibold tabular-nums">{t.n.toLocaleString()}</span>
+				<span class="font-mono text-sm font-semibold tabular-nums">{formatCount(t.n)}</span>
 				<span class="text-xs text-muted-foreground">{t.label}</span>
 			</button>
 		{/each}

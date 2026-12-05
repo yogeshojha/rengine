@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import type { ActionKind } from '$lib/config/connectors';
 	import Globe from '@lucide/svelte/icons/globe';
 	import { filterToken } from '$lib/utilities/scan-insights';
@@ -74,7 +75,7 @@
 	let unchecked = $derived(brief ? Math.max(0, brief.total - brief.probed) : 0);
 	let openUrl = $derived(`https://${bracketed(host)}/`);
 
-	const n = (v: number) => v.toLocaleString();
+	const n = (v: number) => formatCount(v);
 
 	async function verify() {
 		if (!onVerify || verifying) return;
@@ -196,7 +197,7 @@
 							<button
 								{...props}
 								type="button"
-								class="inline-flex h-5 items-center gap-1 rounded border px-1.5 font-mono text-2xs leading-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {paramClass(
+								class="hit-24 inline-flex h-5 items-center gap-1 rounded border px-1.5 font-mono text-2xs leading-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {paramClass(
 									p
 								)}"
 								onclick={() => onPivot(filterToken('param', p.name))}

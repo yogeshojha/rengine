@@ -57,11 +57,11 @@
 
 		<span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
 			{#if scopeDenied}
-				<span class="text-muted-foreground/70">Scope not shared</span>
+				<span class="text-muted-foreground">Scope not shared</span>
 			{:else if !scopeKnown}
-				<span class="text-muted-foreground/70">Scope not fetched</span>
+				<span class="text-muted-foreground">Scope not fetched</span>
 			{:else if scopeTotal === 0}
-				<span class="text-muted-foreground/70">No structured scope</span>
+				<span class="text-muted-foreground">No structured scope</span>
 			{:else}
 				<span class="tabular-nums">
 					{program.in_scope_count} in scope
@@ -73,9 +73,9 @@
 					{program.importable_count} scannable
 				</span>
 			{/if}
-			<span class="text-muted-foreground/70">{program.platform_label}</span>
+			<span class="text-muted-foreground">{program.platform_label}</span>
 			{#each program.source_labels as label (label)}
-				<span class="text-muted-foreground/70">{label}</span>
+				<span class="text-muted-foreground">{label}</span>
 			{/each}
 			{#if program.started_accepting_at}
 				<span>Since {formatShortDate(program.started_accepting_at)}</span>
@@ -107,7 +107,7 @@
 		{#if payout}
 			<Badge variant="outline" class="tabular-nums">{payout}</Badge>
 		{/if}
-		<Badge variant={program.offers_bounties ? 'default' : 'secondary'}>
+		<Badge variant={program.offers_bounties ? 'outline' : 'secondary'}>
 			{program.offers_bounties ? 'Bounty' : 'VDP'}
 		</Badge>
 		{#if stateKnown && !isOpen}
@@ -115,6 +115,6 @@
 				{SUBMISSION_STATE_LABELS[program.submission_state]}
 			</Badge>
 		{/if}
-		<ChevronRightIcon class="size-4 text-muted-foreground/50 group-hover:text-foreground" />
+		<ChevronRightIcon class="size-4 text-muted-foreground group-hover:text-foreground" />
 	</span>
 </button>

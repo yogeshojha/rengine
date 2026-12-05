@@ -57,7 +57,8 @@
 		<span class="dim">Target type</span>
 		<Select.Root type="single" value={targetType} onValueChange={(v) => v && onTargetTypeChange(v)}>
 			<Select.Trigger
-				class="h-6 w-auto min-w-[88px] gap-1 border-0 bg-muted px-2 text-xs font-medium shadow-none"
+				size="sm"
+				class="w-auto min-w-[88px] gap-1 border-0 bg-muted px-2 text-xs font-medium shadow-none"
 				aria-label="Preview target type"
 			>
 				{targetTypeLabel(targetType)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ListFilter from '@lucide/svelte/icons/list-filter';
 	import Check from '@lucide/svelte/icons/check';
 	import * as Popover from '$lib/components/ui/popover';
@@ -70,7 +71,7 @@
 							<span class="truncate">{option.label}</span>
 							{#if option.count != null}
 								<span class="ml-auto text-xs text-muted-foreground tabular-nums"
-									>{option.count.toLocaleString()}</span
+									>{formatCount(option.count)}</span
 								>
 							{/if}
 						</Command.Item>

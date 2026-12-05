@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { tick } from 'svelte';
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import { Button } from '$lib/components/ui/button';
@@ -213,7 +214,7 @@
 			<span class="truncate font-medium">{label ?? LANG_LABELS[lang]}</span>
 			{#if total > 1 && !finding}
 				<span class="shrink-0 text-muted-foreground tabular-nums">
-					{total.toLocaleString()} lines
+					{formatCount(total)} lines
 				</span>
 			{/if}
 			{#if pretty && !finding}
@@ -370,12 +371,12 @@
 					Show less
 				{:else}
 					<ChevronDown class="size-3.5" />
-					Show all {total.toLocaleString()} lines
+					Show all {formatCount(total)} lines
 				{/if}
 			</button>
 		{:else if hidden > 0}
 			<div class="cb-more cursor-default">
-				{hidden.toLocaleString()} more lines not shown
+				{formatCount(hidden)} more lines not shown
 			</div>
 		{/if}
 	</div>

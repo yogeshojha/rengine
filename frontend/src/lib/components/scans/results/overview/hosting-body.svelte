@@ -1,10 +1,11 @@
 <script lang="ts" module>
+	import { formatCount } from '$lib/utilities/numbers';
 	export const coverage = (h: HostingComposition) =>
-		`${h.resolving.toLocaleString()} of ${h.hosts.toLocaleString()} resolve`;
+		`${formatCount(h.resolving)} of ${formatCount(h.hosts)} resolve`;
 
 	export const networkNote = (h: HostingComposition) =>
 		h.attributed
-			? `${h.networks.toLocaleString()} ${h.networks === 1 ? 'network' : 'networks'}`
+			? `${formatCount(h.networks)} ${h.networks === 1 ? 'network' : 'networks'}`
 			: 'Network not attributed';
 </script>
 
@@ -25,7 +26,7 @@
 	const SPLIT_AT = 4;
 
 	const split = (n: HostingNetwork) =>
-		n.fronting.map((f) => `${f.label} ${f.count.toLocaleString()}`).join(' · ');
+		n.fronting.map((f) => `${f.label} ${formatCount(f.count)}`).join(' · ');
 
 	let fronting = $derived(
 		hosting.fronting.map((f) => ({

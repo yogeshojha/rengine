@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { SURFACE, SurfaceDimension, type ResultTab } from '$lib/config/surface';
 	import Lock from '@lucide/svelte/icons/lock';
 	import ShieldOff from '@lucide/svelte/icons/shield-off';
@@ -164,10 +165,10 @@
 									<span class="size-1.5 rounded-full {tone.dot}" aria-hidden="true"></span>
 									{tone.label}
 								</span>
-								<Icon class="size-3.5 text-muted-foreground/70" />
+								<Icon class="size-3.5 text-muted-foreground" />
 							</span>
 							<span class="text-2xl leading-none font-semibold tracking-tight tabular-nums">
-								{f.count.toLocaleString()}
+								{formatCount(f.count)}
 							</span>
 							<span
 								class="line-clamp-2 text-sm leading-5 text-muted-foreground transition-colors group-hover:text-foreground"

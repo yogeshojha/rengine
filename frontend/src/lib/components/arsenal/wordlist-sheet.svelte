@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import * as Sheet from '$lib/components/ui/sheet';
@@ -66,7 +67,7 @@
 					</Badge>
 					<Badge variant="outline">{WORDLIST_KIND_LABELS[wordlist.kind]}</Badge>
 					<span class="font-mono text-xs tabular-nums text-muted-foreground">
-						{wordlist.words.toLocaleString()} words
+						{formatCount(wordlist.words)} words
 					</span>
 				</div>
 				<div class="flex items-center gap-1">
@@ -110,7 +111,7 @@
 					</ol>
 					{#if wordlist.words > words.length}
 						<p class="px-5 py-3 text-xs text-muted-foreground">
-							First {words.length} of {wordlist.words.toLocaleString()}
+							First {words.length} of {formatCount(wordlist.words)}
 						</p>
 					{/if}
 				{/if}

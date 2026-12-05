@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { formatCount } from '$lib/utilities/numbers';
 	import { viewdnsApi } from '$lib/api/viewdns';
 	import type { CachedCountQuery } from '$lib/types/viewdns';
 
@@ -129,7 +130,7 @@
 					class="inline-flex items-center gap-1 text-2xs text-primary hover:text-primary/80 transition-colors cursor-pointer"
 					onclick={handleClick}
 				>
-					<span class="font-medium tabular-nums">{total.toLocaleString()}</span>
+					<span class="font-medium tabular-nums">{formatCount(total)}</span>
 					<span class="hidden sm:inline">
 						{total === 1 ? 'discovery' : 'discoveries'}
 					</span>
@@ -139,12 +140,12 @@
 		<Tooltip.Content side="bottom" align="start">
 			<div class="space-y-1">
 				<p class="font-medium tabular-nums">
-					{total.toLocaleString()}
+					{formatCount(total)}
 					{total === 1 ? 'discovery' : 'discoveries'}
 				</p>
 				{#each breakdown as b (b.source)}
 					<p class="text-xs text-muted-foreground tabular-nums">
-						{DISCOVERY_SOURCE_LABELS[b.source]}: {b.count.toLocaleString()} via {b.query}
+						{DISCOVERY_SOURCE_LABELS[b.source]}: {formatCount(b.count)} via {b.query}
 					</p>
 				{/each}
 			</div>

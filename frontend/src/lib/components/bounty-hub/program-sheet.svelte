@@ -252,7 +252,7 @@
 					{:else if program.joined}
 						<Badge variant="outline" class="text-muted-foreground">Joined</Badge>
 					{/if}
-					<Badge variant={program.offers_bounties ? 'default' : 'secondary'}>
+					<Badge variant={program.offers_bounties ? 'outline' : 'secondary'}>
 						{program.offers_bounties ? 'Bounty' : 'VDP'}
 					</Badge>
 					{#if program.submission_state !== SubmissionState.Unknown}
@@ -354,10 +354,9 @@
 					<RowSkeleton rows={6} avatar={null} trailing="h-5 w-16 rounded-full" padding="px-5" />
 				{:else if scopes.length === 0 && detail?.scopes_synced_at}
 					<EmptyState
+						bare
 						title="No structured scope"
 						description="The scope is in the program policy."
-						compact
-						class="rounded-none border-0 bg-transparent py-16"
 					>
 						<Button
 							href={externalHref(program.url ?? bountyVocabulary.url(program.platform))}
@@ -372,11 +371,10 @@
 					</EmptyState>
 				{:else if loadError}
 					<EmptyState
+						bare
 						icon={TriangleAlertIcon}
 						title="Program not loaded"
 						description={loadError}
-						compact
-						class="rounded-none border-0 bg-transparent py-16"
 					>
 						<Button
 							variant="outline"
@@ -388,10 +386,9 @@
 					</EmptyState>
 				{:else if scopes.length === 0 && (detail?.scope_access ?? program.scope_access) === ScopeAccess.Denied}
 					<EmptyState
+						bare
 						title="Scope not shared"
 						description={`${program.platform_label} did not return this program's scope.`}
-						compact
-						class="rounded-none border-0 bg-transparent py-16"
 					/>
 				{:else if scopes.length === 0}
 					{#if syncing}
@@ -403,12 +400,7 @@
 							<RowSkeleton rows={4} avatar={null} trailing="h-5 w-16 rounded-full" padding="px-5" />
 						</div>
 					{:else}
-						<EmptyState
-							title="Scope not fetched"
-							description={fetchFailed ?? ''}
-							compact
-							class="rounded-none border-0 bg-transparent py-16"
-						>
+						<EmptyState bare title="Scope not fetched" description={fetchFailed ?? ''}>
 							<Hint text={isAdmin ? null : 'Fetched by administrators'}>
 								{#snippet child(props)}
 									<span {...props} class="inline-flex">

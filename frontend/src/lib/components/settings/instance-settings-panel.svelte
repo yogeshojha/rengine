@@ -10,8 +10,8 @@
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import EmptyState from '$lib/components/empty-state.svelte';
-	import SectionHead from '$lib/components/section-head.svelte';
 	import SettingRow from './setting-row.svelte';
+	import SettingSection from './setting-section.svelte';
 	import TimezonePicker from './timezone-picker.svelte';
 	import { instanceSettingsStore } from '$lib/stores/instanceSettings.svelte';
 	import { capabilitiesStore } from '$lib/stores/capabilities.svelte';
@@ -101,184 +101,182 @@
 	</EmptyState>
 {:else}
 	<Card.Root class="gap-0 overflow-hidden py-0">
-		<div class="px-4 pt-4 pb-2"><SectionHead title="Instance" /></div>
-		<SettingRow
-			label="Name"
-			help="Shown in browser tab titles"
-			for="instance-name"
-			class="border-t-0"
-		>
-			<div class="flex w-60 flex-col gap-3">
-				<Input
-					id="instance-name"
-					bind:value={name}
-					maxlength={120}
-					autocomplete="off"
-					class="h-9 w-60"
+		<SettingSection title="Instance">
+			<SettingRow label="Name" help="Shown in browser tab titles" for="instance-name">
+				<div class="flex w-60 flex-col gap-3">
+					<Input
+						id="instance-name"
+						bind:value={name}
+						maxlength={120}
+						autocomplete="off"
+						class="h-8 w-60"
+						disabled={locked}
+						aria-invalid={!!nameError}
+						aria-describedby={nameError ? 'instance-name-error' : undefined}
+						oninput={() => (nameError = '')}
+						onblur={commitName}
+						onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+					/>
+					{#if nameError}
+						<p id="instance-name-error" class="text-sm text-destructive" role="alert">
+							{nameError}
+						</p>
+					{/if}
+				</div>
+			</SettingRow>
+			<SettingRow label="Time zone" help="Schedules and What's new dates" for="instance-timezone">
+				<TimezonePicker
+					id="instance-timezone"
+					value={settings.timezone}
 					disabled={locked}
-					aria-invalid={!!nameError}
-					aria-describedby={nameError ? 'instance-name-error' : undefined}
-					oninput={() => (nameError = '')}
-					onblur={commitName}
-					onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+					onChange={(zone) => save({ timezone: zone }, 'Time zone')}
 				/>
-				{#if nameError}
-					<p id="instance-name-error" class="text-sm text-destructive" role="alert">{nameError}</p>
-				{/if}
-			</div>
-		</SettingRow>
-		<SettingRow label="Time zone" help="Schedules and What's new dates" for="instance-timezone">
-			<TimezonePicker
-				id="instance-timezone"
-				value={settings.timezone}
-				disabled={locked}
-				onChange={(zone) => save({ timezone: zone }, 'Time zone')}
-			/>
-		</SettingRow>
-		<SettingRow
-			label="Mode"
-			help="Bug bounty adds Bounty Hub, program watches and recon presets"
-			for="instance-mode"
-		>
-			<Select.Root
-				type="single"
-				value={coerceInstanceMode(settings.mode)}
-				onValueChange={(v) => v && v !== settings.mode && save({ mode: v }, 'Mode')}
-				disabled={locked}
+			</SettingRow>
+			<SettingRow
+				label="Mode"
+				help="Bug bounty adds Bounty Hub, program watches and recon presets"
+				for="instance-mode"
 			>
-				<Select.Trigger id="instance-mode" class="h-9 w-60">
-					{MODE_LABELS[coerceInstanceMode(settings.mode)]}
-				</Select.Trigger>
-				<Select.Content>
-					{#each INSTANCE_MODES as mode (mode.value)}
-						<Select.Item value={mode.value} label={mode.label}>{mode.label}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</SettingRow>
+				<Select.Root
+					type="single"
+					value={coerceInstanceMode(settings.mode)}
+					onValueChange={(v) => v && v !== settings.mode && save({ mode: v }, 'Mode')}
+					disabled={locked}
+				>
+					<Select.Trigger id="instance-mode" size="sm" class="w-60">
+						{MODE_LABELS[coerceInstanceMode(settings.mode)]}
+					</Select.Trigger>
+					<Select.Content>
+						{#each INSTANCE_MODES as mode (mode.value)}
+							<Select.Item value={mode.value} label={mode.label}>{mode.label}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			</SettingRow>
+		</SettingSection>
 
-		<div class="border-t px-4 pt-4 pb-2"><SectionHead title="Scanning" /></div>
-		<SettingRow
-			label="Concurrent scans"
-			help="Scans past the limit wait in launch order"
-			for="instance-concurrency"
-			class="border-t-0"
-		>
-			<Select.Root
-				type="single"
-				value={String(settings.concurrent_scans)}
-				onValueChange={(v) =>
-					v !== undefined &&
-					Number(v) !== settings.concurrent_scans &&
-					save({ concurrent_scans: Number(v) }, 'Concurrent scans')}
-				disabled={locked}
+		<SettingSection title="Scanning">
+			<SettingRow
+				label="Concurrent scans"
+				help="Scans past the limit wait in launch order"
+				for="instance-concurrency"
 			>
-				<Select.Trigger id="instance-concurrency" class="h-9 w-60">
-					{concurrency.find((o) => o.value === String(settings.concurrent_scans))?.label ??
-						settings.concurrent_scans}
-				</Select.Trigger>
-				<Select.Content>
-					{#each concurrency as option (option.value)}
-						<Select.Item value={option.value} label={option.label}>{option.label}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</SettingRow>
-		<SettingRow
-			label="Re-check certificates"
-			help="Refreshes certificate expiry between scans"
-			for="instance-cert-recheck"
-		>
-			<Switch
-				id="instance-cert-recheck"
-				checked={settings.cert_recheck_enabled}
-				disabled={locked}
-				onCheckedChange={(v) => save({ cert_recheck_enabled: v }, 'Certificate re-check')}
-			/>
-		</SettingRow>
-		<SettingRow
-			label="Infostealer lookups"
-			help="Sends each domain target to {SOURCE_NAME}"
-			for="instance-infostealer"
-		>
-			<Switch
-				id="instance-infostealer"
-				checked={settings.infostealer_lookups}
-				disabled={locked}
-				onCheckedChange={(v) => save({ infostealer_lookups: v }, 'Infostealer lookups')}
-			/>
-		</SettingRow>
-		<SettingRow
-			label="Record source IP"
-			help="Checked through {SOURCE_IP_SERVICE} at the start and end of each scan"
-			for="instance-source-ip"
-		>
-			<Switch
-				id="instance-source-ip"
-				checked={settings.source_ip_lookups}
-				disabled={locked}
-				onCheckedChange={(v) => save({ source_ip_lookups: v }, 'Source IP recording')}
-			/>
-		</SettingRow>
-		<SettingRow
-			label="Replay known exploited findings"
-			help="Re-runs a known exploited finding's own check at the end of a scan, with no approval"
-			for="instance-replay-kev"
-		>
-			<Switch
-				id="instance-replay-kev"
-				checked={settings.investigate_replay_kev}
-				disabled={locked}
-				onCheckedChange={(v) => save({ investigate_replay_kev: v }, 'Known exploited replay')}
-			/>
-		</SettingRow>
+				<Select.Root
+					type="single"
+					value={String(settings.concurrent_scans)}
+					onValueChange={(v) =>
+						v !== undefined &&
+						Number(v) !== settings.concurrent_scans &&
+						save({ concurrent_scans: Number(v) }, 'Concurrent scans')}
+					disabled={locked}
+				>
+					<Select.Trigger id="instance-concurrency" size="sm" class="w-60">
+						{concurrency.find((o) => o.value === String(settings.concurrent_scans))?.label ??
+							settings.concurrent_scans}
+					</Select.Trigger>
+					<Select.Content>
+						{#each concurrency as option (option.value)}
+							<Select.Item value={option.value} label={option.label}>{option.label}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			</SettingRow>
+			<SettingRow
+				label="Re-check certificates"
+				help="Refreshes certificate expiry between scans"
+				for="instance-cert-recheck"
+			>
+				<Switch
+					id="instance-cert-recheck"
+					checked={settings.cert_recheck_enabled}
+					disabled={locked}
+					onCheckedChange={(v) => save({ cert_recheck_enabled: v }, 'Certificate re-check')}
+				/>
+			</SettingRow>
+			<SettingRow
+				label="Infostealer lookups"
+				help="Sends each domain target to {SOURCE_NAME}"
+				for="instance-infostealer"
+			>
+				<Switch
+					id="instance-infostealer"
+					checked={settings.infostealer_lookups}
+					disabled={locked}
+					onCheckedChange={(v) => save({ infostealer_lookups: v }, 'Infostealer lookups')}
+				/>
+			</SettingRow>
+			<SettingRow
+				label="Record source IP"
+				help="Checked through {SOURCE_IP_SERVICE} at the start and end of each scan"
+				for="instance-source-ip"
+			>
+				<Switch
+					id="instance-source-ip"
+					checked={settings.source_ip_lookups}
+					disabled={locked}
+					onCheckedChange={(v) => save({ source_ip_lookups: v }, 'Source IP recording')}
+				/>
+			</SettingRow>
+			<SettingRow
+				label="Replay known exploited findings"
+				help="Re-runs a known exploited finding's own check at the end of a scan, with no approval"
+				for="instance-replay-kev"
+			>
+				<Switch
+					id="instance-replay-kev"
+					checked={settings.investigate_replay_kev}
+					disabled={locked}
+					onCheckedChange={(v) => save({ investigate_replay_kev: v }, 'Known exploited replay')}
+				/>
+			</SettingRow>
+		</SettingSection>
 
-		<div class="border-t px-4 pt-4 pb-2"><SectionHead title="Retention" /></div>
-		<SettingRow
-			label="Scan history"
-			help="Excludes the newest run of each target"
-			for="instance-scan-retention"
-			class="border-t-0"
-		>
-			<Select.Root
-				type="single"
-				value={String(settings.scan_history_retention_days)}
-				onValueChange={(v) =>
-					v !== undefined &&
-					Number(v) !== settings.scan_history_retention_days &&
-					save({ scan_history_retention_days: Number(v) }, 'Scan history retention')}
-				disabled={locked}
+		<SettingSection title="Retention">
+			<SettingRow
+				label="Scan history"
+				help="Excludes the newest run of each target"
+				for="instance-scan-retention"
 			>
-				<Select.Trigger id="instance-scan-retention" class="h-9 w-60">
-					{retentionLabel(SCAN_RETENTION, String(settings.scan_history_retention_days))}
-				</Select.Trigger>
-				<Select.Content>
-					{#each SCAN_RETENTION as option (option.value)}
-						<Select.Item value={option.value} label={option.label}>{option.label}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</SettingRow>
-		<SettingRow label="Screenshots and response bodies" for="instance-evidence-retention">
-			<Select.Root
-				type="single"
-				value={String(settings.screenshot_retention_days)}
-				onValueChange={(v) =>
-					v !== undefined &&
-					Number(v) !== settings.screenshot_retention_days &&
-					save({ screenshot_retention_days: Number(v) }, 'Evidence retention')}
-				disabled={locked}
-			>
-				<Select.Trigger id="instance-evidence-retention" class="h-9 w-60">
-					{retentionLabel(SCREENSHOT_RETENTION, String(settings.screenshot_retention_days))}
-				</Select.Trigger>
-				<Select.Content>
-					{#each SCREENSHOT_RETENTION as option (option.value)}
-						<Select.Item value={option.value} label={option.label}>{option.label}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</SettingRow>
+				<Select.Root
+					type="single"
+					value={String(settings.scan_history_retention_days)}
+					onValueChange={(v) =>
+						v !== undefined &&
+						Number(v) !== settings.scan_history_retention_days &&
+						save({ scan_history_retention_days: Number(v) }, 'Scan history retention')}
+					disabled={locked}
+				>
+					<Select.Trigger id="instance-scan-retention" size="sm" class="w-60">
+						{retentionLabel(SCAN_RETENTION, String(settings.scan_history_retention_days))}
+					</Select.Trigger>
+					<Select.Content>
+						{#each SCAN_RETENTION as option (option.value)}
+							<Select.Item value={option.value} label={option.label}>{option.label}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			</SettingRow>
+			<SettingRow label="Screenshots and response bodies" for="instance-evidence-retention">
+				<Select.Root
+					type="single"
+					value={String(settings.screenshot_retention_days)}
+					onValueChange={(v) =>
+						v !== undefined &&
+						Number(v) !== settings.screenshot_retention_days &&
+						save({ screenshot_retention_days: Number(v) }, 'Evidence retention')}
+					disabled={locked}
+				>
+					<Select.Trigger id="instance-evidence-retention" size="sm" class="w-60">
+						{retentionLabel(SCREENSHOT_RETENTION, String(settings.screenshot_retention_days))}
+					</Select.Trigger>
+					<Select.Content>
+						{#each SCREENSHOT_RETENTION as option (option.value)}
+							<Select.Item value={option.value} label={option.label}>{option.label}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			</SettingRow>
+		</SettingSection>
 
 		{#if !isAdmin}
 			<div class="border-t px-4 py-2.5 text-xs text-muted-foreground">

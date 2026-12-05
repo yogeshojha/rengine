@@ -10,6 +10,7 @@
 		description?: string;
 		class?: string;
 		compact?: boolean;
+		bare?: boolean;
 		children?: Snippet;
 	}
 
@@ -19,11 +20,18 @@
 		description,
 		class: className,
 		compact = false,
+		bare = false,
 		children
 	}: Props = $props();
 </script>
 
-<Empty.Root class={cn('border bg-muted/20', compact ? 'py-8' : 'py-20', className)}>
+<Empty.Root
+	class={cn(
+		bare ? 'rounded-none' : 'rounded-xl border border-solid bg-card',
+		compact ? 'py-8' : bare ? 'py-16' : 'py-20',
+		className
+	)}
+>
 	<Empty.Header>
 		{#if Icon}
 			<Empty.Media variant="icon" class="size-12">

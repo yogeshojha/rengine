@@ -36,7 +36,7 @@
 				variant="outline"
 				role="combobox"
 				aria-expanded={open}
-				class="h-9 w-60 justify-between font-normal"
+				class="h-8 w-60 justify-between font-normal"
 			>
 				<span class="truncate">{value}</span>
 				<ChevronsUpDownIcon class="size-4 shrink-0 text-muted-foreground" />

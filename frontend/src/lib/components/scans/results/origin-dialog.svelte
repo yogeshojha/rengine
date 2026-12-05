@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -161,7 +162,7 @@
 								{/each}
 								{#if f.fronted_total > f.fronted.length}
 									<li class="self-center text-xs text-muted-foreground">
-										+{(f.fronted_total - f.fronted.length).toLocaleString()} more
+										+{formatCount(f.fronted_total - f.fronted.length)} more
 									</li>
 								{/if}
 							</ul>

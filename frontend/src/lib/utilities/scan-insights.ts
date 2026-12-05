@@ -1,3 +1,4 @@
+import { formatCount } from '$lib/utilities/numbers';
 import { checkLabel } from '$lib/config/hygiene';
 import { checkLabel as postureLabel } from '$lib/config/domain-posture';
 import { STATUS_CLASSES, statusClassLabel } from '$lib/config/endpoints';
@@ -268,7 +269,7 @@ export function withoutToken(search: string, token: string): string {
 }
 
 export function hideLabel(values: string[], nounPlural: string): string {
-	if (values.length !== 1) return `${values.length.toLocaleString()} ${nounPlural}`;
+	if (values.length !== 1) return `${formatCount(values.length)} ${nounPlural}`;
 	const value = values[0];
 	return value.length > 32 ? `${value.slice(0, 31)}…` : value;
 }

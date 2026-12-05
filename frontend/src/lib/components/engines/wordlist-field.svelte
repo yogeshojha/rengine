@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import * as Select from '$lib/components/ui/select';
@@ -25,7 +26,7 @@
 	let selected = $derived(options.find((w) => w.slug === value) ?? null);
 	let label = $derived(
 		selected
-			? `${selected.name} · ${selected.words.toLocaleString()} words`
+			? `${selected.name} · ${formatCount(selected.words)} words`
 			: value
 				? store.hasFetched
 					? `${value} · not in the library`
@@ -45,7 +46,7 @@
 							<span class="flex w-full items-center justify-between gap-3">
 								<span class="truncate">{item.name}</span>
 								<span class="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
-									{item.words.toLocaleString()}
+									{formatCount(item.words)}
 								</span>
 							</span>
 						</Select.Item>

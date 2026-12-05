@@ -12,11 +12,11 @@
 	let { source, tokens, problems, overlay = false }: Props = $props();
 
 	const TONE: Record<string, string> = {
-		field: 'text-primary',
-		operator: 'text-primary/70',
+		field: 'text-query-key',
+		operator: 'text-query-key',
 		value: 'text-foreground',
 		term: 'text-foreground',
-		connector: 'font-semibold text-info',
+		connector: 'font-semibold text-code-keyword',
 		paren: 'text-muted-foreground',
 		space: '',
 		invalid: 'text-destructive'
@@ -84,11 +84,11 @@
 		padding-block: 1px;
 		padding-inline: 3px;
 		margin-inline-end: 2px;
-		background: color-mix(in oklch, var(--primary) 11%, transparent);
+		background: var(--color-query-key-wash);
 	}
 	.query-key.overlay {
 		padding-inline: 0;
 		margin-inline-end: 0;
-		box-shadow: 0 0 0 2px color-mix(in oklch, var(--primary) 11%, transparent);
+		box-shadow: 0 0 0 2px var(--color-query-key-wash);
 	}
 </style>

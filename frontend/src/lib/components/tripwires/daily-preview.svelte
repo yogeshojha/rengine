@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import SectionHead from '$lib/components/section-head.svelte';
@@ -71,9 +72,9 @@
 			<p class="text-xs text-destructive">{failure}</p>
 		{:else if preview}
 			<p class="text-sm">
-				<span class="font-semibold tabular-nums">{preview.read.toLocaleString()}</span>
+				<span class="font-semibold tabular-nums">{formatCount(preview.read)}</span>
 				<span class="text-muted-foreground">
-					of {preview.targets.toLocaleString()}
+					of {formatCount(preview.targets)}
 					{plural(preview.targets, 'target', 'targets')} in scope
 				</span>
 			</p>
@@ -82,13 +83,13 @@
 			{/if}
 			{#if unread > 0}
 				<p class="text-xs text-muted-foreground">
-					{unread.toLocaleString()}
+					{formatCount(unread)}
 					{plural(unread, 'target has', 'targets have')} no registrable domain
 				</p>
 			{/if}
 			{#if waiting > 0}
 				<p class="text-xs text-muted-foreground">
-					{waiting.toLocaleString()}
+					{formatCount(waiting)}
 					{plural(waiting, 'target', 'targets')} not looked up
 				</p>
 			{/if}

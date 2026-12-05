@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { SURFACE, SurfaceDimension, type ResultTab } from '$lib/config/surface';
 	import { onDestroy, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -175,20 +176,20 @@
 		<div class="flex min-w-0 flex-1 basis-72 flex-col gap-0.5">
 			{#if graph}
 				<p class="text-sm">
-					<b class="font-semibold tabular-nums">{sharing.toLocaleString()}</b> of
+					<b class="font-semibold tabular-nums">{formatCount(sharing)}</b> of
 					{graph.truncated
 						? plural(graph.total_hosts, 'graphed web asset', 'graphed web assets')
 						: plural(graph.estate_hosts, 'web asset', 'web assets')} share an identity
 					<span class="text-muted-foreground"
 						>· {plural(hubs.length, 'shared identity', 'shared identities')}{hidden
-							? ` · ${hidden.toLocaleString()} hidden`
+							? ` · ${formatCount(hidden)} hidden`
 							: ''}</span
 					>
 				</p>
 				{#if graph.truncated}
 					<p class="text-xs text-muted-foreground">
-						{graph.total_hosts.toLocaleString()} of {graph.shared_hosts.toLocaleString()} correlating
-						web assets graphed.
+						{formatCount(graph.total_hosts)} of {formatCount(graph.shared_hosts)} correlating web assets
+						graphed.
 					</p>
 				{/if}
 			{:else}
@@ -196,7 +197,7 @@
 				<Skeleton class="h-4 w-96" />
 			{/if}
 		</div>
-		<InputGroup.Root class="w-56">
+		<InputGroup.Root class="h-8 w-56">
 			<InputGroup.Addon><Search /></InputGroup.Addon>
 			<InputGroup.Input
 				bind:value={search}
@@ -226,7 +227,7 @@
 							: ''}"
 					>
 						{#snippet child(props)}
-							<ToggleGroup.Item {...props} value={k.key} class="h-9 gap-1.5 px-3 font-normal">
+							<ToggleGroup.Item {...props} value={k.key} class="gap-1.5 px-3 font-normal">
 								<span
 									class="size-2 rounded-full"
 									style="background:{kindColor(k.key, mode.current === 'dark')}"
@@ -253,7 +254,7 @@
 			>
 				<Hint text="Identities on half or more of the web assets that carry one">
 					{#snippet child(props)}
-						<ToggleGroup.Item {...props} value="common" class="h-9 px-3 font-normal"
+						<ToggleGroup.Item {...props} value="common" class="px-3 font-normal"
 							>Hide common</ToggleGroup.Item
 						>
 					{/snippet}
@@ -262,7 +263,7 @@
 					text="Identities a CDN, platform or certificate authority carries for every tenant, and pages the server wrote"
 				>
 					{#snippet child(props)}
-						<ToggleGroup.Item {...props} value="platform" class="h-9 px-3 font-normal"
+						<ToggleGroup.Item {...props} value="platform" class="px-3 font-normal"
 							>Hide provider</ToggleGroup.Item
 						>
 					{/snippet}
@@ -272,11 +273,7 @@
 	{/if}
 
 	{#if errored && !graph}
-		<EmptyState
-			icon={TriangleAlert}
-			title="Graph not loaded"
-			class="rounded-none border-0 bg-transparent py-16"
-		>
+		<EmptyState bare icon={TriangleAlert} title="Graph not loaded">
 			<Button variant="outline" size="sm" onclick={() => load()}>Retry</Button>
 		</EmptyState>
 	{:else if loading && !graph}
@@ -284,23 +281,11 @@
 			<Skeleton class="size-64 rounded-full" />
 		</div>
 	{:else if nothingShared}
-		<EmptyState
-			icon={Share2}
-			title="No shared identities"
-			class="rounded-none border-0 bg-transparent py-16"
-		/>
+		<EmptyState bare icon={Share2} title="No shared identities" />
 	{:else if graph && enabled.size === 0}
-		<EmptyState
-			icon={Share2}
-			title="No identity types selected"
-			class="rounded-none border-0 bg-transparent py-16"
-		/>
+		<EmptyState bare icon={Share2} title="No identity types selected" />
 	{:else if graph && hubs.length === 0}
-		<EmptyState
-			icon={Share2}
-			title="Shared identities hidden"
-			class="rounded-none border-0 bg-transparent py-16"
-		>
+		<EmptyState bare icon={Share2} title="Shared identities hidden">
 			<Button variant="outline" size="sm" onclick={showAll}>Show all identities</Button>
 		</EmptyState>
 	{:else if graph}

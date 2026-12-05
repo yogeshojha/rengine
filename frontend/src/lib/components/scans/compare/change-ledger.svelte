@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import CheckCheck from '@lucide/svelte/icons/check-check';
 	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import ListFilter from '@lucide/svelte/icons/list-filter';
@@ -62,29 +63,17 @@
 		{/each}
 	</div>
 {:else if error}
-	<EmptyState
-		icon={TriangleAlert}
-		title="Changes not loaded"
-		description={error}
-		class="m-4 sm:m-5"
-		compact
-	>
+	<EmptyState icon={TriangleAlert} title="Changes not loaded" description={error} bare compact>
 		{#if onRetry}
 			<Button variant="outline" size="sm" onclick={onRetry}>Retry</Button>
 		{/if}
 	</EmptyState>
 {:else if !covered}
-	<EmptyState
-		icon={EyeOff}
-		title="Not scanned"
-		description={notCoveredNote}
-		class="m-4 sm:m-5"
-		compact
-	/>
+	<EmptyState icon={EyeOff} title="Not scanned" description={notCoveredNote} bare compact />
 {:else if !anyVerbOn}
-	<EmptyState icon={ListFilter} title="No change kinds selected" class="m-4 sm:m-5" compact />
+	<EmptyState icon={ListFilter} title="No change kinds selected" bare compact />
 {:else if !rows.length}
-	<EmptyState icon={CheckCheck} title="Nothing changed" class="m-4 sm:m-5" compact />
+	<EmptyState icon={CheckCheck} title="Nothing changed" bare compact />
 {:else}
 	<div class="flex flex-col">
 		{#each rows as row (row.dimension + row.key)}
@@ -100,7 +89,7 @@
 	{#if digest}
 		{#if rows.length < total}
 			<p class="border-t bg-muted/20 px-6 py-3 text-xs text-muted-foreground tabular-nums">
-				{rows.length.toLocaleString()} of {total.toLocaleString()} changes
+				{formatCount(rows.length)} of {formatCount(total)} changes
 			</p>
 		{:else}
 			<p class="border-t bg-muted/20 px-6 py-3 text-xs text-muted-foreground">

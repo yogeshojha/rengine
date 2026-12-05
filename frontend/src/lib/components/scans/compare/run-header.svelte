@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
@@ -69,7 +70,7 @@
 		</div>
 
 		<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-			<span class="tabular-nums text-foreground">{runRows(run.counts).toLocaleString()}</span>
+			<span class="tabular-nums text-foreground">{formatCount(runRows(run.counts))}</span>
 			<span class="text-muted-foreground">rows</span>
 			<span class="text-muted-foreground opacity-40">·</span>
 			<span class="tabular-nums text-foreground">{run.stages_ran}</span>
@@ -82,7 +83,7 @@
 				variant="link"
 				size="sm"
 				href={ROUTES.scan(run.scan_id)}
-				class="ml-auto h-auto p-0 text-xs"
+				class="hit-24 ml-auto h-auto p-0 text-xs"
 			>
 				Open run <ArrowUpRight class="size-3" />
 			</Button>

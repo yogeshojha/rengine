@@ -45,7 +45,7 @@
 							{#if !p.in_scope}
 								<Badge variant="secondary" class="px-1.5 py-0 text-2xs">Out of scope</Badge>
 							{:else if p.eligible_for_bounty}
-								<Badge variant="success" class="px-1.5 py-0 text-2xs">Bounty</Badge>
+								<Badge variant="outline" class="px-1.5 py-0 text-2xs">Bounty</Badge>
 							{/if}
 						</span>
 					</span>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import CircleSlash from '@lucide/svelte/icons/circle-slash';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -16,7 +17,7 @@
 
 	let { coverage, projectWide = false }: Props = $props();
 
-	const n = (v: number) => v.toLocaleString();
+	const n = (v: number) => formatCount(v);
 
 	let ran = $derived(coverage?.ran ?? false);
 	let partial = $derived(coverage?.partial ?? false);

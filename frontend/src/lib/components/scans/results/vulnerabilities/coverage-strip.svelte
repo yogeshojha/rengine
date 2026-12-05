@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import CircleSlash from '@lucide/svelte/icons/circle-slash';
 	import Info from '@lucide/svelte/icons/info';
@@ -40,7 +41,7 @@
 	}
 
 	const n = (value: number | null | undefined) =>
-		value === null || value === undefined ? null : value.toLocaleString();
+		value === null || value === undefined ? null : formatCount(value);
 
 	const sum = (values: (number | null)[]): number | null => {
 		const known = values.filter((v): v is number => v !== null);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Hint from '$lib/components/hint.svelte';
 	import PortStrip from './port-strip.svelte';
 	import { PortFlag } from '$lib/config/timeline';
@@ -94,7 +95,7 @@
 				/>
 			{:else if col.key === 'now'}
 				<span class="text-xs tabular-nums {row.now ? '' : 'text-muted-foreground'}"
-					>{row.now.toLocaleString()}</span
+					>{formatCount(row.now)}</span
 				>
 			{:else if col.key === 'first'}
 				<Hint text={firstSeenHint}>

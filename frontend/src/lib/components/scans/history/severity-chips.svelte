@@ -51,7 +51,7 @@
 					{#snippet child(props)}
 						<span
 							{...props}
-							class="inline-flex h-6 min-w-8 items-center justify-center rounded-md border border-dashed border-border px-1.5 font-mono text-xs text-muted-foreground/50"
+							class="inline-flex h-6 min-w-8 items-center justify-center rounded-md border border-dashed border-border px-1.5 font-mono text-xs text-muted-foreground"
 							aria-label="No {SEVERITY_LABELS[c.sev].toLowerCase()} findings"
 						>
 							0

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import type { Snippet } from 'svelte';
 	import * as Pagination from '$lib/components/ui/pagination';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte.js';
@@ -46,9 +47,7 @@
 			{#if summary}
 				{@render summary()}
 			{:else}
-				Showing {from.toLocaleString()}–{to.toLocaleString()} of {total.toLocaleString()}{capped
-					? '+'
-					: ''}
+				Showing {formatCount(from)}–{formatCount(to)} of {formatCount(total)}{capped ? '+' : ''}
 				{total === 1 ? noun : plural || `${noun}s`}
 			{/if}
 		</span>

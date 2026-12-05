@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { useScopedRoutes } from './scope-links';
 	import Cell from './cell.svelte';
 	import DailyArea, { type DailyLevel } from './daily-area.svelte';
@@ -58,11 +59,11 @@
 	let summary = $derived.by(() => {
 		const moved = [
 			added && `${cappedCount(added.count, added.capped)} added`,
-			retired && `${retired.toLocaleString()} retired`
+			retired && `${formatCount(retired)} retired`
 		].filter(Boolean);
 		return [
 			moved.length && `${moved.join(', ')} in ${days} days`,
-			metric && `${metric.value.toLocaleString()} ${spec.label.toLowerCase()} today`
+			metric && `${formatCount(metric.value)} ${spec.label.toLowerCase()} today`
 		]
 			.filter(Boolean)
 			.join(' · ');
@@ -72,8 +73,9 @@
 <Cell
 	id="changes"
 	description="Rows per day"
-	href={added ? routes.rows(spec.key, added.query) : undefined}
-	hrefLabel={added?.query}
+	href={added?.count ? routes.rows(spec.key, added.query) : undefined}
+	hrefLabel={added ? `${cappedCount(added.count, added.capped)} new` : undefined}
+	hrefHint={added?.query}
 	loading={loading && !counts}
 	class={className}
 >
@@ -97,7 +99,7 @@
 		{/each}
 	</ToggleGroup.Root>
 	{#key `${dim}:${window}`}
-		<DailyArea {data} label={spec.label} height={190} />
+		<DailyArea {data} label={spec.label} height={190} empty="No {spec.label.toLowerCase()}" />
 	{/key}
 	{#snippet footer()}
 		<span>{summary}</span>

@@ -20,7 +20,7 @@
 	import { durationLabel, isLiveStatus, isOpenStatus } from '$lib/utilities/scan-status';
 	import { INTENSITY_LABELS, type Intensity } from '$lib/types/scan-engine';
 	import type { ScanRead, ScanTargetTrend } from '$lib/types/scan';
-	import { COL } from './columns';
+	import { COL, actionsTone } from './columns';
 	import { historyPrefs } from './prefs.svelte';
 	import TargetCell from './target-cell.svelte';
 	import StatusCell from './status-cell.svelte';
@@ -108,7 +108,7 @@
 	{/if}
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<div
-		class="flex cursor-pointer items-center gap-3 px-4 {rowPadding(
+		class="group/row flex cursor-pointer items-center gap-3 px-4 {rowPadding(
 			compact ? 'compact' : 'cozy'
 		)} transition-colors {rowTone(false, focused)} {nested ? 'pl-10' : ''}"
 		role="row"
@@ -185,7 +185,7 @@
 		</div>
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<div
-			class="{COL.actions} items-center gap-0.5"
+			class="{COL.actions} {actionsTone({ selected, expanded, focused })} items-center gap-0.5"
 			role="cell"
 			onclick={(e) => e.stopPropagation()}
 		>

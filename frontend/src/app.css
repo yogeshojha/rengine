@@ -92,7 +92,7 @@
 	--code-fn: oklch(0.53 0.125 60);
 	--code-meta: oklch(0.53 0.19 285);
 	--code-comment: oklch(0.55 0.022 265);
-	--code-punct: oklch(0.62 0.016 265);
+	--code-punct: oklch(0.54 0.016 265);
 	--code-gutter: oklch(0.65 0.014 265);
 	--code-mark: oklch(0.88 0.09 95);
 	--info: oklch(0.52 0.12 215);
@@ -284,6 +284,9 @@
 	--color-code-surface: var(--code-surface);
 	--color-code-fg: var(--code-fg);
 	--color-code-gutter: var(--code-gutter);
+	--color-code-keyword: var(--code-keyword);
+	--color-query-key: color-mix(in oklch, var(--code-key) 75%, var(--foreground));
+	--color-query-key-wash: color-mix(in oklch, var(--code-key) 11%, transparent);
 	--color-sidebar: var(--sidebar);
 	--color-sidebar-foreground: var(--sidebar-foreground);
 	--color-sidebar-primary: var(--sidebar-primary);
@@ -372,6 +375,29 @@
 ::view-transition-group(ask-composer) {
 	animation-duration: 450ms;
 	animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* 24px hit area on a clipped line */
+@utility hit-line {
+	margin-block: -0.3125rem;
+	padding-block: 0.3125rem;
+}
+
+/* 24px hit area */
+@utility hit-24 {
+	position: relative;
+
+	&::after {
+		content: '';
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 100%;
+		height: 100%;
+		min-width: 1.5rem;
+		min-height: 1.5rem;
+		translate: -50% -50%;
+	}
 }
 
 @keyframes ask-rise {

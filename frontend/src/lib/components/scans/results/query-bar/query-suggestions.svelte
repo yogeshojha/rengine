@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import CornerDownLeft from '@lucide/svelte/icons/corner-down-left';
 	import Clock from '@lucide/svelte/icons/clock';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
@@ -85,7 +86,7 @@
 						<div
 							class="group/recent flex min-w-0 items-center gap-2 rounded-md pr-1 pl-2 transition-colors hover:bg-accent"
 						>
-							<Clock class="size-3.5 shrink-0 text-muted-foreground/70" />
+							<Clock class="size-3.5 shrink-0 text-muted-foreground" />
 							<Hint text={recent}>
 								{#snippet child(props)}
 									<button
@@ -100,7 +101,7 @@
 							</Hint>
 							<button
 								type="button"
-								class="shrink-0 rounded-sm p-1 text-muted-foreground/50 opacity-0 group-hover/recent:opacity-100 hover:text-foreground focus-visible:opacity-100 [@media(hover:none)]:opacity-100 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/70"
+								class="shrink-0 rounded-sm p-1 text-muted-foreground opacity-0 group-hover/recent:opacity-100 hover:text-foreground focus-visible:opacity-100 [@media(hover:none)]:opacity-100 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/70"
 								aria-label="Remove {recent} from recent searches"
 								onclick={() => onForget(recent)}
 							>
@@ -125,7 +126,7 @@
 							onclick={onShowAll}
 						>
 							{moreCount > 0
-								? `Show ${moreCount.toLocaleString()} more ${moreCount === 1 ? 'query' : 'queries'}`
+								? `Show ${formatCount(moreCount)} more ${moreCount === 1 ? 'query' : 'queries'}`
 								: 'Show all queries'}
 							<ArrowRight class="size-3.5" />
 						</button>
@@ -152,7 +153,7 @@
 					>
 						<span
 							class="shrink-0 rounded-[3px] font-mono text-xs {entry.item.keepOpen
-								? 'bg-primary/10 px-1 py-0.5 text-primary'
+								? 'bg-query-key-wash px-1 py-0.5 text-query-key'
 								: 'text-foreground'}">{entry.item.label}</span
 						>
 						{#if entry.item.detail}

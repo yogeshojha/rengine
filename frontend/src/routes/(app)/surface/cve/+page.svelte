@@ -343,7 +343,7 @@
 					</EmptyState>
 				{:else}
 					<ScrollArea orientation="horizontal" class="min-h-0">
-						<div class="min-w-max">
+						<div class="min-w-max" role="table" aria-label="CVEs">
 							<ListHeader
 								lead={CVE_LEAD_COLUMNS}
 								columns={CVE_COLUMNS}

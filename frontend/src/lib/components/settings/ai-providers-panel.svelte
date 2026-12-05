@@ -1,15 +1,11 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import CpuIcon from '@lucide/svelte/icons/cpu';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
-	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
+	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Switch } from '$lib/components/ui/switch/index.js';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
-	import EmptyState from '$lib/components/empty-state.svelte';
-	import PanelHead from '$lib/components/panel-head.svelte';
 	import AiProviderDialog from './ai-provider-dialog.svelte';
 	import CheckStatus from './check-status.svelte';
 	import { BODY_ROW, CONNECTION_COL, HEAD_ROW } from './columns';
@@ -31,12 +27,11 @@
 	let editing = $state<AiConnection | null>(null);
 	let removing = $state<AiConnection | null>(null);
 	let deleting = $state(false);
-	let switching = $state(false);
+	let switching = $state<string | null>(null);
 
 	const isAdmin = $derived(auth.user?.is_superuser ?? false);
-	const status = $derived(ai.status);
 	const rows = $derived(ai.connections);
-	const inUse = $derived(rows.find((c) => c.in_use) ?? null);
+	const hasRows = $derived(rows.length > 0);
 
 	function kind(row: AiConnection): string {
 		return ai.provider(row.provider)?.label ?? row.provider;
@@ -52,16 +47,14 @@
 		dialogOpen = true;
 	}
 
-	async function use(id: string) {
-		const row = rows.find((c) => c.id === id);
-		if (!row || row.in_use || !isAdmin) return;
-		if (await ai.use(id)) toast.success(`${row.name} in use`);
-	}
-
-	function useKey(e: KeyboardEvent, id: string) {
-		if (e.key !== ' ') return;
-		e.preventDefault();
-		void use(id);
+	async function use(row: AiConnection) {
+		if (row.in_use || !isAdmin) return;
+		switching = row.id;
+		try {
+			if (await ai.use(row.id)) toast.success(`${row.name} in use`);
+		} finally {
+			switching = null;
+		}
 	}
 
 	async function test(row: AiConnection) {
@@ -85,17 +78,6 @@
 		}
 	}
 
-	async function setEnabled(value: boolean) {
-		switching = true;
-		try {
-			if (await ai.save({ enabled: value })) toast.success(value ? 'AI enabled' : 'AI disabled');
-		} finally {
-			switching = false;
-		}
-	}
-
-	const hasRows = $derived(rows.length > 0);
-
 	$effect(() => {
 		if (!isAdmin || !hasRows) return;
 		settingsActions.set(addAction);
@@ -110,137 +92,111 @@
 	</Button>
 {/snippet}
 
-<div id="ai-connection" class="scroll-mt-20"></div>
-<PanelHead title="Providers" class="px-4">
-	{#if rows.length && !inUse}
-		<span class="text-warning">No provider in use</span>
-	{/if}
-	<label class="flex items-center gap-2 text-sm text-foreground" for="ai-enabled">
-		Enabled
-		<Switch
-			id="ai-enabled"
-			checked={status?.enabled ?? false}
-			disabled={!isAdmin || switching || (!status?.enabled && !status?.configured)}
-			onCheckedChange={setEnabled}
-		/>
-	</label>
-</PanelHead>
-
-{#if rows.length === 0}
-	<EmptyState
-		compact
-		icon={CpuIcon}
-		title="No providers"
-		class="rounded-none border-0 bg-transparent"
-	>
+{#if !hasRows}
+	<div class="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-3">
+		<span class="text-sm text-muted-foreground">No providers</span>
 		{#if isAdmin}
 			<Button size="sm" onclick={() => openDialog(null)}>
 				<PlusIcon class="size-4" />
 				Add provider
 			</Button>
 		{/if}
-	</EmptyState>
+	</div>
 {:else}
-	<div class="@container/ai w-full">
-		<div class={HEAD_ROW} aria-hidden="true">
-			<div class={CONNECTION_COL.use}></div>
-			<div class={CONNECTION_COL.provider}>Provider</div>
-			<div class={CONNECTION_COL.model}>Model</div>
-			<div class={CONNECTION_COL.key}>Key</div>
-			<div class={CONNECTION_COL.status}>Status</div>
-			<div class={CONNECTION_COL.actions}></div>
+	<div class="@container/ai w-full" role="table" aria-label="Providers">
+		<div class={HEAD_ROW} role="row">
+			<div class={CONNECTION_COL.provider} role="columnheader">Provider</div>
+			<div class={CONNECTION_COL.model} role="columnheader">Model</div>
+			<div class={CONNECTION_COL.key} role="columnheader">Key</div>
+			<div class={CONNECTION_COL.status} role="columnheader">Status</div>
+			<div class={CONNECTION_COL.actions} role="columnheader"></div>
 		</div>
-		<RadioGroup.Root
-			value={inUse?.id ?? ''}
-			readonly
-			disabled={!isAdmin}
-			aria-label="Provider in use"
-			class="gap-0"
-		>
-			{#each rows as row (row.id)}
-				{@const check = checkState(true, row.last_test_ok)}
-				{@const busy = ai.isTesting(row.id)}
-				<div class={BODY_ROW}>
-					<div class={CONNECTION_COL.use}>
-						<RadioGroup.Item
-							value={row.id}
-							id="ai-use-{row.id}"
-							aria-label={row.name}
-							onclick={() => void use(row.id)}
-							onkeydown={(e: KeyboardEvent) => useKey(e, row.id)}
-						/>
+		{#each rows as row (row.id)}
+			{@const check = checkState(true, row.last_test_ok)}
+			{@const busy = ai.isTesting(row.id)}
+			<div class={BODY_ROW} role="row">
+				<div class="{CONNECTION_COL.provider} flex flex-col" role="cell">
+					<span class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm leading-5 font-medium">
+						<span class="min-w-0 wrap-anywhere">{row.name}</span>
 						{#if row.in_use}
-							<label
-								for="ai-use-{row.id}"
-								class="hidden text-xs text-muted-foreground @md/ai:inline"
-							>
-								In use
-							</label>
+							<Badge variant="secondary" class="h-5 px-1.5 text-2xs">In use</Badge>
 						{/if}
-					</div>
-					<div class="{CONNECTION_COL.provider} flex flex-col">
-						<span class="text-sm leading-5 font-medium wrap-anywhere">{row.name}</span>
-						{#if kind(row) !== row.name}
-							<span class="text-2xs text-muted-foreground">{kind(row)}</span>
-						{/if}
-						<span class="font-mono text-2xs text-muted-foreground wrap-anywhere @lg/ai:hidden">
-							{row.model}
+					</span>
+					{#if kind(row) !== row.name}
+						<span class="text-2xs text-muted-foreground">{kind(row)}</span>
+					{/if}
+					<span class="font-mono text-2xs wrap-anywhere text-muted-foreground @lg/ai:hidden">
+						{row.model}
+					</span>
+				</div>
+				<div class="{CONNECTION_COL.model} font-mono text-xs wrap-anywhere" role="cell">
+					{row.model}
+				</div>
+				<div class={CONNECTION_COL.key} role="cell">
+					<code class="font-mono text-xs text-muted-foreground">{keyText(row)}</code>
+				</div>
+				<div class="{CONNECTION_COL.status} flex flex-col" role="cell">
+					<CheckStatus
+						{check}
+						label={STATUS_LABEL[check]}
+						message={check === 'failed' ? row.last_test_message : null}
+						{busy}
+						busyLabel="Testing"
+						muted={check !== 'ok' && check !== 'failed'}
+					/>
+					{#if row.last_test_at && !busy}
+						<span class="pl-4 text-2xs text-muted-foreground tabular-nums">
+							{relativeTime(row.last_test_at)}
 						</span>
-					</div>
-					<div class="{CONNECTION_COL.model} font-mono text-xs wrap-anywhere">{row.model}</div>
-					<div class={CONNECTION_COL.key}>
-						<code class="font-mono text-xs text-muted-foreground">{keyText(row)}</code>
-					</div>
-					<div class="{CONNECTION_COL.status} flex flex-col">
-						<CheckStatus
-							{check}
-							label={STATUS_LABEL[check]}
-							message={check === 'failed' ? row.last_test_message : null}
-							{busy}
-							busyLabel="Testing"
-							muted={check !== 'ok' && check !== 'failed'}
-						/>
-						{#if row.last_test_at && !busy}
-							<span class="pl-4 text-2xs text-muted-foreground tabular-nums">
-								{relativeTime(row.last_test_at)}
-							</span>
+					{/if}
+				</div>
+				<div class={CONNECTION_COL.actions} role="cell">
+					{#if isAdmin}
+						{#if !row.in_use}
+							<Button
+								variant="outline"
+								size="sm"
+								class="hidden h-7 px-2.5 @md/ai:inline-flex"
+								disabled={switching !== null}
+								onclick={() => use(row)}
+							>
+								Use
+							</Button>
 						{/if}
-					</div>
-					<div class={CONNECTION_COL.actions}>
-						{#if isAdmin}
-							<DropdownMenu.Root>
-								<DropdownMenu.Trigger>
-									{#snippet child({ props })}
-										<Button
-											{...props}
-											variant="ghost"
-											size="icon"
-											class="size-7"
-											aria-label="{row.name} actions"
-										>
-											<EllipsisIcon class="size-4" />
-										</Button>
-									{/snippet}
-								</DropdownMenu.Trigger>
-								<DropdownMenu.Content align="end">
-									<DropdownMenu.Item disabled={row.in_use} onSelect={() => use(row.id)}>
+						<DropdownMenu.Root>
+							<DropdownMenu.Trigger>
+								{#snippet child({ props })}
+									<Button
+										{...props}
+										variant="ghost"
+										size="icon"
+										class="size-7"
+										aria-label="{row.name} actions"
+									>
+										<EllipsisIcon class="size-4" />
+									</Button>
+								{/snippet}
+							</DropdownMenu.Trigger>
+							<DropdownMenu.Content align="end">
+								{#if !row.in_use}
+									<DropdownMenu.Item disabled={switching !== null} onSelect={() => use(row)}>
 										Use
 									</DropdownMenu.Item>
-									<DropdownMenu.Item onSelect={() => openDialog(row)}>Edit</DropdownMenu.Item>
-									<DropdownMenu.Item disabled={busy} onSelect={() => test(row)}>
-										Test
-									</DropdownMenu.Item>
-									<DropdownMenu.Separator />
-									<DropdownMenu.Item variant="destructive" onSelect={() => (removing = row)}>
-										Remove
-									</DropdownMenu.Item>
-								</DropdownMenu.Content>
-							</DropdownMenu.Root>
-						{/if}
-					</div>
+								{/if}
+								<DropdownMenu.Item onSelect={() => openDialog(row)}>Edit</DropdownMenu.Item>
+								<DropdownMenu.Item disabled={busy} onSelect={() => test(row)}>
+									Test
+								</DropdownMenu.Item>
+								<DropdownMenu.Separator />
+								<DropdownMenu.Item variant="destructive" onSelect={() => (removing = row)}>
+									Remove
+								</DropdownMenu.Item>
+							</DropdownMenu.Content>
+						</DropdownMenu.Root>
+					{/if}
 				</div>
-			{/each}
-		</RadioGroup.Root>
+			</div>
+		{/each}
 	</div>
 {/if}
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import type { Snippet } from 'svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import Hint from '$lib/components/hint.svelte';
@@ -100,7 +101,7 @@
 							<Badge variant="warning" class="h-4 px-1 text-2xs">{r.badge}</Badge>
 						</span>
 					{/if}
-					<span class="text-sm font-medium tabular-nums">{r.count.toLocaleString()}</span>
+					<span class="text-sm font-medium tabular-nums">{formatCount(r.count)}</span>
 					<span class="w-9 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
 						{shareLabel(r.count)}
 					</span>

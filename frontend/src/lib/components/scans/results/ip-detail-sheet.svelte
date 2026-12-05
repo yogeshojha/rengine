@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import { SHEET_ROW, SHEET_DT, SHEET_HEAD, sheetStep } from './sheet';
 	import SheetTop from './sheet-top.svelte';
@@ -217,7 +218,7 @@
 									onclick={() => onServices?.(filterToken('ip', group.ip))}
 								>
 									<Plug data-icon="inline-start" />
-									{group.ports.length.toLocaleString()} in {SERVICES.label}
+									{formatCount(group.ports.length)} in {SERVICES.label}
 								</Button>
 							{/if}
 						</div>
@@ -255,7 +256,7 @@
 									onclick={() => onHosts?.(filterToken('ip', group.ip))}
 								>
 									<Globe data-icon="inline-start" />
-									{group.host_count.toLocaleString()} in {WEB.label}
+									{formatCount(group.host_count)} in {WEB.label}
 								</Button>
 							{/if}
 						</div>
@@ -273,7 +274,7 @@
 													<Item.Title class="font-mono text-xs font-normal">{h}</Item.Title>
 												</Item.Content>
 												<Item.Actions>
-													<ChevronRight class="size-4 text-muted-foreground/60" />
+													<ChevronRight class="size-4 text-muted-foreground" />
 												</Item.Actions>
 											</button>
 										{/snippet}
@@ -282,7 +283,7 @@
 							</Item.Group>
 							{#if group.host_count > group.hosts.length}
 								<p class="px-3 text-xs text-muted-foreground">
-									{group.hosts.length.toLocaleString()} of {group.host_count.toLocaleString()} shown.
+									{formatCount(group.hosts.length)} of {formatCount(group.host_count)} shown.
 								</p>
 							{/if}
 						{:else}

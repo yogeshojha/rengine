@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { toast } from 'svelte-sonner';
 	import EmptyState from '$lib/components/empty-state.svelte';
+	import SectionHead from '$lib/components/section-head.svelte';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -28,8 +30,6 @@
 	}
 
 	let { open = $bindable(), onSaved }: Props = $props();
-
-	const LABEL = 'text-2xs font-semibold tracking-wide text-muted-foreground uppercase';
 
 	let settings = $state<BountySettings | null>(null);
 	let vocabulary = $state<BountyVocabulary | null>(null);
@@ -99,13 +99,7 @@
 		</Sheet.Header>
 
 		{#if loadError && !settings}
-			<EmptyState
-				icon={TriangleAlertIcon}
-				title="Settings not loaded"
-				description={loadError}
-				compact
-				class="rounded-none border-0 bg-transparent py-16"
-			>
+			<EmptyState bare icon={TriangleAlertIcon} title="Settings not loaded" description={loadError}>
 				<Button variant="outline" size="sm" onclick={() => load()}>Retry</Button>
 			</EmptyState>
 		{:else if !settings}
@@ -118,15 +112,15 @@
 			<ScrollArea class="min-h-0 flex-1">
 				<div class="flex flex-col divide-y px-5">
 					<section class="flex flex-col gap-3 py-5">
-						<h3 class={LABEL}>Platforms</h3>
+						<SectionHead title="Platforms" />
 						{#each connectable as platform (platform.platform)}
 							<div class="flex items-center justify-between gap-4 text-sm">
 								<span class="font-medium">{platform.label}</span>
 								{#if platform.configured}
 									<span class="text-xs text-muted-foreground tabular-nums">
-										{platform.programs.toLocaleString()} programs
+										{formatCount(platform.programs)} programs
 										{#if platform.private_programs > 0}
-											· {platform.private_programs.toLocaleString()} private
+											· {formatCount(platform.private_programs)} private
 										{/if}
 									</span>
 								{:else}
@@ -142,7 +136,7 @@
 					</section>
 
 					<section class="flex flex-col gap-4 py-5">
-						<h3 class={LABEL}>Sync</h3>
+						<SectionHead title="Sync" />
 						<div class="flex items-start justify-between gap-4">
 							<div class="flex min-w-0 flex-col gap-0.5">
 								<span class="text-sm font-medium">Platform APIs</span>
@@ -204,7 +198,7 @@
 					</section>
 
 					<section class="flex flex-col gap-3 py-5">
-						<h3 class={LABEL}>Alerts</h3>
+						<SectionHead title="Alerts" />
 						<label class="flex items-start justify-between gap-4" for="bounty-notify">
 							<span class="flex min-w-0 flex-col gap-0.5">
 								<span class="text-sm font-medium">Program changes</span>
@@ -241,7 +235,7 @@
 							</div>
 						{/if}
 						<p class="text-xs text-muted-foreground tabular-nums">
-							{settings.events_recorded.toLocaleString()} changes recorded ·
+							{formatCount(settings.events_recorded)} changes recorded ·
 							<a
 								href={ROUTES.settings('notifications')}
 								class="text-primary transition-colors hover:text-foreground"

@@ -184,7 +184,7 @@
 					{#if currentTags.length === 0}
 						<button
 							{...props}
-							class="inline-flex items-center gap-1 text-xs text-muted-foreground/60 hover:text-muted-foreground border border-dashed border-border/60 hover:border-border rounded-md px-2 py-0.5 transition-colors cursor-pointer"
+							class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground border border-dashed border-border/60 hover:border-border rounded-md h-6 px-2 transition-colors cursor-pointer"
 						>
 							<Plus class="h-3 w-3" />
 							Tag
@@ -193,7 +193,7 @@
 						<button
 							{...props}
 							aria-label="Manage tags"
-							class="inline-flex items-center justify-center h-5 w-5 rounded-full text-muted-foreground/50 hover:text-muted-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
+							class="inline-flex items-center justify-center h-5 w-5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
 						>
 							<Plus class="h-3 w-3" />
 						</button>

@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { useScopedRoutes } from './scope-links';
 	import Cell from './cell.svelte';
 	import RankedBars, { type BarRow } from './ranked-bars.svelte';
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import type { SoftwareCoverage, SoftwareFacets } from '$lib/types/software';
-	import { cappedCount, percentLabel } from '$lib/utilities/strings';
+	import { cappedPlural, percentLabel, plural } from '$lib/utilities/strings';
 	import { quoted } from '$lib/utilities/query-lexer';
 
 	const routes = useScopedRoutes();
@@ -62,7 +63,7 @@
 					<span class="size-2.5 rounded-[2px] bg-muted"></span>
 					Unmapped
 					<span class="font-medium text-foreground tabular-nums"
-						>{coverage.unmapped.toLocaleString()}</span
+						>{formatCount(coverage.unmapped)}</span
 					>
 				</span>
 			</div>
@@ -71,8 +72,8 @@
 	{#snippet footer()}
 		{#if coverage}
 			<span>
-				{cappedCount(coverage.findings, coverage.capped_at != null)} matches on {coverage.matched.toLocaleString()}
-				components{#if coverage.feed_age_hours !== null}{` · corpus ${
+				{cappedPlural(coverage.findings, coverage.capped_at != null, 'match', 'matches')} on
+				{plural(coverage.matched, 'component')}{#if coverage.feed_age_hours !== null}{` · corpus ${
 						coverage.feed_age_hours < 24
 							? `${Math.round(coverage.feed_age_hours)}h`
 							: `${Math.round(coverage.feed_age_hours / 24)}d`

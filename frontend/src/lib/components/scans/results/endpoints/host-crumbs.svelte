@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -121,7 +122,7 @@
 											/>
 											<span class="min-w-0 flex-1 truncate font-mono text-xs">{n.name}</span>
 											<span class="text-xs tabular-nums text-muted-foreground">
-												{n.subtree_count.toLocaleString()}
+												{formatCount(n.subtree_count)}
 											</span>
 										</Command.Item>
 									{/each}
@@ -137,7 +138,7 @@
 	<div class="ml-auto flex shrink-0 items-center gap-1">
 		{#if position > 0 && total > 0}
 			<span class="text-xs tabular-nums text-muted-foreground">
-				{position.toLocaleString()} of {total.toLocaleString()}
+				{formatCount(position)} of {formatCount(total)}
 			</span>
 		{/if}
 		<Hint text="Previous web asset  [">

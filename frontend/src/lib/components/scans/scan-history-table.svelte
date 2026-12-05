@@ -35,6 +35,8 @@
 	import * as InputGroup from '$lib/components/ui/input-group';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import Hint from '$lib/components/hint.svelte';
+	import Stat from '$lib/components/stat.svelte';
+	import { formatCount } from '$lib/utilities/numbers';
 	import { mergeProps } from 'bits-ui';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import LoadingButton from '$lib/components/loading-button.svelte';
@@ -42,7 +44,7 @@
 	import ResultsPagination from '$lib/components/scans/results/table/results-pagination.svelte';
 
 	import { projectsStore } from '$lib/stores/projects.svelte';
-	import { HISTORY_DAYS, scansStore } from '$lib/stores/scans.svelte';
+	import { HISTORY_WINDOW, scansStore } from '$lib/stores/scans.svelte';
 	import { liveScans } from '$lib/stores/live-scans.svelte';
 	import { engineCatalogStore } from '$lib/stores/engine-catalog.svelte';
 	import {
@@ -67,7 +69,7 @@
 	import ShortcutsDialog, { type Shortcut } from '$lib/components/shortcuts-dialog.svelte';
 	import HistoryChart from './history/history-chart.svelte';
 	import CompareSheet from './history/compare-sheet.svelte';
-	import { COL } from './history/columns';
+	import { ACTIONS_HEAD, COL } from './history/columns';
 	import { forgetFindings } from './history/findings';
 	import {
 		BRIEF_TABS,
@@ -529,7 +531,7 @@
 	>
 		<button
 			type="button"
-			class="flex w-full items-center gap-1 text-left tracking-wide uppercase hover:text-foreground {end
+			class="relative after:absolute after:inset-x-0 after:-inset-y-2 flex w-full items-center gap-1 text-left tracking-wide uppercase hover:text-foreground {end
 				? 'justify-end'
 				: ''} {active ? 'text-foreground' : ''}"
 			onclick={() => sortBy(key)}
@@ -583,45 +585,46 @@
 		<!-- strip -->
 		<div class="grid gap-x-8 gap-y-4 border-b px-4 py-4 lg:grid-cols-[auto_minmax(0,1fr)]">
 			<div class="flex flex-wrap items-start gap-x-8 gap-y-3">
-				<div class="flex flex-col gap-0.5">
-					<span class="text-2xs tracking-wide text-muted-foreground uppercase"
-						>Scans · {HISTORY_DAYS} days</span
-					>
-					<span class="flex h-8 items-center font-mono text-2xl font-semibold tabular-nums">
+				<Stat label="Scans · {HISTORY_WINDOW.words}">
+					{#snippet number()}
 						{#if windowTotals}
-							{windowRuns.toLocaleString()}
+							<span class={windowRuns ? '' : 'text-muted-foreground'}
+								>{formatCount(windowRuns)}</span
+							>
 						{:else}
 							{@render unknown(scansStore.dailyFailed, 'w-12')}
 						{/if}
-					</span>
-				</div>
-				<div class="flex flex-col gap-0.5">
-					<span class="text-2xs tracking-wide text-muted-foreground uppercase">Running now</span>
-					<span class="flex h-8 items-center gap-2 font-mono text-2xl font-semibold tabular-nums">
+					{/snippet}
+				</Stat>
+				<Stat label="Running now">
+					{#snippet number()}
 						{#if byStatus}
-							{byStatus.running}
+							<span class={byStatus.running ? '' : 'text-muted-foreground'}>
+								{formatCount(byStatus.running)}
+							</span>
 							{#if byStatus.running > 0}
 								<span class="size-2 rounded-full bg-info" aria-hidden="true"></span>
 							{/if}
 						{:else}
 							{@render unknown(scansStore.statsFailed, 'w-8')}
 						{/if}
-					</span>
-					<span class="flex h-4 items-center text-2xs text-muted-foreground">
+					{/snippet}
+					{#snippet sub()}
 						{#if byStatus}
 							{byStatus.pending} queued · {byStatus.paused} paused
 						{:else if !scansStore.statsFailed}
 							<Skeleton class="h-3 w-24" />
 						{/if}
-					</span>
-				</div>
-				<div class="flex flex-col gap-1">
-					<span class="text-2xs tracking-wide text-muted-foreground uppercase"
-						>Scans with findings · {HISTORY_DAYS} days</span
-					>
+					{/snippet}
+				</Stat>
+				<div
+					class="flex flex-col gap-1"
+					hidden={!!windowTotals && !sevRuns.some((s) => s.n > 0 || s.active)}
+				>
+					<span class="text-2xs tracking-wide text-muted-foreground uppercase">With findings</span>
 					<div class="flex h-8 items-center gap-1.5">
 						{#if windowTotals}
-							{#each sevRuns as s (s.sev)}
+							{#each sevRuns.filter((s) => s.n > 0 || s.active) as s (s.sev)}
 								<SevCountChip
 									severity={s.sev}
 									count={s.n}
@@ -633,9 +636,7 @@
 						{:else if scansStore.dailyFailed}
 							<Hint text="Not loaded">
 								{#snippet child(props)}
-									<span {...props} class="font-mono text-2xl font-semibold text-muted-foreground"
-										>—</span
-									>
+									<span {...props} class="text-2xl font-semibold text-muted-foreground">—</span>
 								{/snippet}
 							</Hint>
 						{:else}
@@ -663,26 +664,53 @@
 				onChange={(tab) =>
 					scansStore.setStatuses(SCAN_STATUS_TABS.find((t) => t.key === tab)?.statuses ?? [])}
 			/>
-			{#if !targetId}
-				<ToggleGroup.Root
-					type="single"
-					variant="outline"
-					size="sm"
-					value={latest ? 'latest' : 'all'}
-					onValueChange={(v) => v && scansStore.setLatest(v === 'latest')}
-					aria-label="View"
-					class="my-1.5"
-				>
-					<ToggleGroup.Item value="all" class="px-3 text-xs">All scans</ToggleGroup.Item>
-					<ToggleGroup.Item value="latest" class="px-3 text-xs">Latest per target</ToggleGroup.Item>
-				</ToggleGroup.Root>
-			{/if}
+			<div class="ml-auto flex flex-wrap items-center gap-2 py-1.5 pr-2">
+				{#if !targetId}
+					<ToggleGroup.Root
+						type="single"
+						variant="outline"
+						value={latest ? 'latest' : 'all'}
+						onValueChange={(v) => v && scansStore.setLatest(v === 'latest')}
+						aria-label="View"
+					>
+						<ToggleGroup.Item value="all" class="px-3 text-xs">All scans</ToggleGroup.Item>
+						<ToggleGroup.Item value="latest" class="px-3 text-xs"
+							>Latest per target</ToggleGroup.Item
+						>
+					</ToggleGroup.Root>
+				{/if}
+				<Hint text={refusal(Feature.SCANS) ?? (canCancelAll ? null : 'No unfinished scans.')}>
+					{#snippet child(props)}
+						<span {...props} class="inline-flex">
+							<LoadingButton
+								size="sm"
+								variant="outline"
+								disabled={!canCancelAll || !may(Feature.SCANS)}
+								loading={cancellingAll}
+								loadingLabel="Cancelling"
+								onclick={() => (cancelAllOpen = true)}
+							>
+								<Ban class="size-4" /> Cancel all
+							</LoadingButton>
+						</span>
+					{/snippet}
+				</Hint>
+				{#if onLaunch}
+					<GrantedControl feature={Feature.SCANS}>
+						{#snippet children({ denied, props })}
+							<Button size="sm" {...props} disabled={denied} onclick={onLaunch}>
+								<Plus class="size-4" /> New scan
+							</Button>
+						{/snippet}
+					</GrantedControl>
+				{/if}
+			</div>
 		</div>
 
 		<!-- filters -->
 		<div class="flex flex-wrap items-start gap-2 border-b px-4 py-3">
 			<div class="flex min-w-[240px] flex-1 flex-col gap-1">
-				<InputGroup.Root>
+				<InputGroup.Root class="h-8">
 					<InputGroup.Addon><Search /></InputGroup.Addon>
 					<InputGroup.Input
 						bind:ref={searchEl}
@@ -846,31 +874,6 @@
 						</Button>
 					{/snippet}
 				</Hint>
-				<Hint text={refusal(Feature.SCANS) ?? (canCancelAll ? null : 'No unfinished scans.')}>
-					{#snippet child(props)}
-						<span {...props} class="inline-flex">
-							<LoadingButton
-								size="sm"
-								variant="outline"
-								disabled={!canCancelAll || !may(Feature.SCANS)}
-								loading={cancellingAll}
-								loadingLabel="Cancelling"
-								onclick={() => (cancelAllOpen = true)}
-							>
-								<Ban class="size-4" /> Cancel all
-							</LoadingButton>
-						</span>
-					{/snippet}
-				</Hint>
-				{#if onLaunch}
-					<GrantedControl feature={Feature.SCANS}>
-						{#snippet children({ denied, props })}
-							<Button size="sm" {...props} disabled={denied} onclick={onLaunch}>
-								<Plus class="size-4" /> New scan
-							</Button>
-						{/snippet}
-					</GrantedControl>
-				{/if}
 			</div>
 		</div>
 
@@ -916,11 +919,10 @@
 
 	{#if loadFailed}
 		<EmptyState
-			compact
+			bare
 			icon={TriangleAlert}
 			title="Scans not loaded"
 			description={scansStore.loadError ?? undefined}
-			class="border-0 bg-transparent py-16"
 		>
 			<Button
 				size="sm"
@@ -936,13 +938,13 @@
 			</div>
 		</ScrollArea>
 	{:else if scans.length === 0 && filtered}
-		<EmptyState compact icon={SearchX} title="No scans match" class="border-0 bg-transparent py-16">
+		<EmptyState bare icon={SearchX} title="No scans match">
 			<Button size="sm" variant="outline" onclick={clearAll}>
 				<X class="size-4" /> Clear filters
 			</Button>
 		</EmptyState>
 	{:else if scans.length === 0}
-		<EmptyState compact icon={History} title="No scans" class="border-0 bg-transparent py-16">
+		<EmptyState bare icon={History} title="No scans">
 			{#if onLaunch && may(Feature.SCANS)}
 				<Button size="sm" onclick={onLaunch}><Plus class="size-4" /> New scan</Button>
 			{/if}
@@ -978,7 +980,9 @@
 						{@render sortHead('Duration', 'duration', COL.duration, true)}
 					{/if}
 					{@render sortHead('Started', 'started', COL.started, true)}
-					<div class={COL.actions} role="columnheader"><span class="sr-only">Actions</span></div>
+					<div class="{COL.actions} {ACTIONS_HEAD}" role="columnheader">
+						<span class="sr-only">Actions</span>
+					</div>
 				</div>
 				{#each visible as v, i (v.scan.id)}
 					<ScanRow

@@ -3,7 +3,7 @@
 	import { ROUTES } from '$lib/config/routes';
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import type { ScanRead } from '$lib/types/scan';
-	import { compactCount } from '$lib/utilities/numbers';
+	import { compactCount, formatCount } from '$lib/utilities/numbers';
 
 	const LEAD = [SurfaceDimension.WEB_ASSETS, SurfaceDimension.ENDPOINTS, SurfaceDimension.SERVICES];
 	const OK_QUERY = 'status:2xx';
@@ -24,7 +24,7 @@
 	);
 
 	const SEGMENT =
-		'inline-flex h-full items-center gap-1 px-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
+		'relative inline-flex h-full items-center gap-1 px-1.5 transition-colors after:absolute after:inset-x-0 after:-inset-y-px first:rounded-l-[5px] last:rounded-r-[5px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 </script>
 
 <div class="flex items-center gap-1">
@@ -32,17 +32,17 @@
 		{@const Icon = spec.icon}
 		{@const live = spec.key === SurfaceDimension.WEB_ASSETS && ok !== null && n > 0}
 		<span
-			class="inline-flex h-6 items-stretch overflow-hidden rounded-md border font-mono text-xs tabular-nums {live
+			class="inline-flex h-6 items-stretch rounded-md border font-mono text-xs tabular-nums {live
 				? 'border-success/30'
 				: 'border-border/70 hover:border-foreground/30'}"
 		>
-			<Hint text="{n.toLocaleString()} {n === 1 ? spec.noun : spec.nounPlural}">
+			<Hint text="{formatCount(n)} {n === 1 ? spec.noun : spec.nounPlural}">
 				{#snippet child(props)}
 					<a
 						{...props}
 						href={ROUTES.results(spec.tab, scan.id)}
 						onclick={(e) => e.stopPropagation()}
-						class="{SEGMENT} hover:bg-muted {n ? '' : 'text-muted-foreground/50'}"
+						class="{SEGMENT} hover:bg-muted {n ? '' : 'text-muted-foreground'}"
 						aria-label="{n} {spec.nounPlural}"
 					>
 						<Icon class="size-3 text-muted-foreground" />
@@ -51,7 +51,7 @@
 				{/snippet}
 			</Hint>
 			{#if live && ok !== null}
-				<Hint text="{ok.toLocaleString()} of {n.toLocaleString()} {spec.nounPlural} returned 2xx">
+				<Hint text="{formatCount(ok)} of {formatCount(n)} {spec.nounPlural} returned 2xx">
 					{#snippet child(props)}
 						<a
 							{...props}

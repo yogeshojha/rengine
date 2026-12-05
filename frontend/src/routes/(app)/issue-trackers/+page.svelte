@@ -306,10 +306,10 @@
 			{#if tab === 'issues'}
 				{#if issueTrackers.issuesError}
 					<EmptyState
+						bare
 						icon={TriangleAlertIcon}
 						title="Issues not loaded"
 						description={issueTrackers.issuesError}
-						class="rounded-none border-0 bg-transparent py-16"
 					>
 						{#if project}
 							<Button
@@ -332,11 +332,7 @@
 						onClear={() => (trackerFilter = null)}
 					/>
 					{#if !shownIssues.length}
-						<EmptyState
-							icon={SquareKanbanIcon}
-							title="No issues filed"
-							class="rounded-none border-0 bg-transparent py-16"
-						/>
+						<EmptyState bare icon={SquareKanbanIcon} title="No issues filed" />
 					{:else}
 						<IssuesTable
 							issues={shownIssues}
@@ -360,11 +356,7 @@
 					onOpenIssues={openIssues}
 				/>
 			{:else if !issueTrackers.routes.length}
-				<EmptyState
-					icon={SquareKanbanIcon}
-					title="No routes"
-					class="rounded-none border-0 bg-transparent py-16"
-				>
+				<EmptyState bare icon={SquareKanbanIcon} title="No routes">
 					{#if canAdmin}
 						<Button size="sm" variant="outline" onclick={() => openRoute(null)}>
 							<PlusIcon class="size-4" />

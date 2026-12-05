@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import MessagesSquare from '@lucide/svelte/icons/messages-square';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import ScopeBar from '$lib/components/dashboard/scope-bar.svelte';
@@ -119,7 +120,7 @@
 				{#snippet body()}
 					<span class="min-w-0 flex-1 text-sm leading-5">{s.question}</span>
 					<span class="shrink-0 text-sm font-semibold tabular-nums"
-						>{s.count.toLocaleString()}{s.capped ? '+' : ''}</span
+						>{formatCount(s.count)}{s.capped ? '+' : ''}</span
 					>
 				{/snippet}
 				{#if href}

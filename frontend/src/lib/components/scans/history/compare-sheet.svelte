@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import * as Sheet from '$lib/components/ui/sheet';
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import { Button } from '$lib/components/ui/button';
@@ -55,7 +56,7 @@
 		};
 	});
 
-	const n = (v: number) => v.toLocaleString();
+	const n = (v: number) => formatCount(v);
 	const delta = (a: number, b: number) =>
 		b - a > 0 ? `+${n(b - a)}` : b - a < 0 ? `−${n(a - b)}` : '0';
 	const side = (r: RunSide) =>

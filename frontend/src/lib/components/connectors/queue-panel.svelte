@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { formatCount } from '$lib/utilities/numbers';
 	export const QUEUE_PARAMS = ['state', 'host', 'q', 'page'] as const;
 </script>
 
@@ -254,7 +255,7 @@
 		const urls = rows.filter((row) => picked.has(row.id)).map((row) => row.url);
 		if (!urls.length) return;
 		if (await writeClipboard(urls.join('\n')))
-			toast.success(`${urls.length.toLocaleString()} URLs copied`);
+			toast.success(`${formatCount(urls.length)} URLs copied`);
 		else toast.error('Clipboard not available');
 	}
 
@@ -306,7 +307,7 @@
 </script>
 
 <div class="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-	<InputGroup.Root class="min-w-52 flex-1">
+	<InputGroup.Root class="h-8 min-w-52 flex-1">
 		<InputGroup.Addon><SearchIcon class="size-4" /></InputGroup.Addon>
 		<InputGroup.Input bind:value={search} placeholder="Filter by URL" aria-label="Filter by URL" />
 	</InputGroup.Root>
@@ -319,7 +320,7 @@
 				pageNumber = 0;
 			}}
 		>
-			<Select.Trigger class="w-64" aria-label="Host">
+			<Select.Trigger size="sm" class="w-64" aria-label="Host">
 				{host || `All hosts · ${hosts.length}`}
 			</Select.Trigger>
 			<Select.Content>
@@ -338,7 +339,7 @@
 			pageNumber = 0;
 		}}
 	>
-		<Select.Trigger class="w-36" aria-label="State">
+		<Select.Trigger size="sm" class="w-36" aria-label="State">
 			{stateFilter ? CANDIDATE_STATE_LABELS[stateFilter as Candidate['state']] : 'Any state'}
 		</Select.Trigger>
 		<Select.Content>
@@ -371,10 +372,10 @@
 	</div>
 {:else if connectors.queueError && rows.length === 0}
 	<EmptyState
+		bare
 		icon={TriangleAlertIcon}
 		title="Requests not loaded"
 		description={connectors.queueError}
-		class="rounded-none border-0 bg-transparent py-16"
 	>
 		<Button
 			variant="outline"
@@ -385,11 +386,7 @@
 		</Button>
 	</EmptyState>
 {:else if rows.length === 0}
-	<EmptyState
-		icon={RadarIcon}
-		title={VIEW_EMPTY[view]}
-		class="rounded-none border-0 bg-transparent py-16"
-	/>
+	<EmptyState bare icon={RadarIcon} title={VIEW_EMPTY[view]} />
 {:else}
 	<Table.Root class="min-w-[760px] table-fixed">
 		<Table.Header>
@@ -468,7 +465,7 @@
 									</Hint>
 								{/each}
 								{#if row.title}
-									<span class="text-muted-foreground/70 min-w-0 text-2xs wrap-anywhere"
+									<span class="text-muted-foreground min-w-0 text-2xs wrap-anywhere"
 										>{row.title}</span
 									>
 								{/if}
@@ -487,7 +484,7 @@
 								{/snippet}
 							</Hint>
 						{:else}
-							<span class="text-muted-foreground/40 text-2xs leading-5">—</span>
+							<span class="text-muted-foreground text-2xs leading-5">—</span>
 						{/if}
 					</Table.Cell>
 					<Table.Cell

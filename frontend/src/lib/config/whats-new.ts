@@ -1,6 +1,7 @@
 // mirrors shared/definitions/whats_new.py
 import { SurfaceDimension } from './surface';
 import { Severity } from './vulnerabilities';
+import { windows } from './windows';
 import type { ScanStatus } from '$lib/types/scan';
 
 export const NewKind = {
@@ -84,9 +85,7 @@ export const Fact = {
 
 export const NEW_WINDOWS = [
 	{ key: 'since', label: 'Since caught up', words: 'since caught up' },
-	{ key: '24h', label: '24h', words: '24 hours' },
-	{ key: '7d', label: '7d', words: '7 days' },
-	{ key: '30d', label: '30d', words: '30 days' }
+	...windows('24h', '7d', '30d')
 ] as const;
 export type NewWindowKey = (typeof NEW_WINDOWS)[number]['key'];
 export const SINCE_KEY: NewWindowKey = 'since';

@@ -268,10 +268,8 @@
 	</div>
 {:else if style && branding && narrative}
 	<div class="flex flex-col gap-6">
-		<div
-			class="sticky top-0 z-20 -mx-6 -mt-6 flex flex-col gap-3 border-b bg-background px-6 pt-4 pb-4"
-		>
-			<BackLink href={ROUTES.reports('templates')} label="Templates" />
+		<BackLink href={ROUTES.reports('templates')} label="Templates" />
+		<div class="sticky top-0 z-20 -mx-6 -mt-4 border-b bg-background px-6 pt-4 pb-4">
 			<PageHeader title={name.trim() || 'Untitled template'} description={description || undefined}>
 				{#snippet titleAside()}
 					{#if template.is_builtin}<Badge variant="outline">Default</Badge>{/if}

@@ -1,3 +1,4 @@
+import { formatCount } from '$lib/utilities/numbers';
 import type { CaretContext } from '$lib/utilities/query-lexer';
 import { quoteValue } from '$lib/utilities/query-lexer';
 import type { Facet } from '$lib/utilities/scan-insights';
@@ -103,7 +104,7 @@ function optionsFor(
 		return observed.map((f) => ({
 			value: f.value,
 			detail: f.label !== f.value ? f.label : undefined,
-			hint: f.count ? f.count.toLocaleString() : undefined
+			hint: f.count ? formatCount(f.count) : undefined
 		}));
 	}
 	if (field.values.length) return field.values.map((v) => ({ value: v }));

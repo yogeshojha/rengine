@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { SEND_SHORTCUT, type ActionKind } from '$lib/config/connectors';
@@ -250,7 +251,7 @@
 							{#if row}
 								<div class={SHEET_ROW}>
 									<dt class={SHEET_DT}>Siblings in folder</dt>
-									<dd class="text-sm tabular-nums">{row.siblings.toLocaleString()}</dd>
+									<dd class="text-sm tabular-nums">{formatCount(row.siblings)}</dd>
 								</div>
 							{/if}
 							{#if endpoint.found_on}
@@ -366,7 +367,7 @@
 							<p class="text-xs text-muted-foreground">Not requested.</p>
 						{:else}
 							<dl class="flex flex-col divide-y divide-border/60">
-								{#each [['Status', endpoint.status_code], ['Content type', endpoint.content_type], ['Size', formatBytes(endpoint.content_length)], ['Words', endpoint.words?.toLocaleString()], ['Lines', endpoint.lines?.toLocaleString()], ['Response time', endpoint.response_time ? formatResponseTime(endpoint.response_time) : null]] as [label, value] (label)}
+								{#each [['Status', endpoint.status_code], ['Content type', endpoint.content_type], ['Size', formatBytes(endpoint.content_length)], ['Words', endpoint.words == null ? null : formatCount(endpoint.words)], ['Lines', endpoint.lines == null ? null : formatCount(endpoint.lines)], ['Response time', endpoint.response_time ? formatResponseTime(endpoint.response_time) : null]] as [label, value] (label)}
 									{#if value !== null && value !== undefined}
 										<div class={SHEET_ROW}>
 											<dt class={SHEET_DT}>{label}</dt>

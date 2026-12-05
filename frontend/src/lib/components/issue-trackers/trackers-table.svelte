@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { Button } from '$lib/components/ui/button';
@@ -101,13 +102,13 @@
 						class="hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 						onclick={() => onOpenIssues(tracker)}
 					>
-						{count.total.toLocaleString()}{capped ? '+' : ''}
+						{formatCount(count.total)}{capped ? '+' : ''}
 					</button>
 				{:else}
 					<span class="text-muted-foreground">0{capped ? '+' : ''}</span>
 				{/if}
 				{#if count.failed}
-					<div class="text-2xs text-destructive">{count.failed.toLocaleString()} not filed</div>
+					<div class="text-2xs text-destructive">{formatCount(count.failed)} not filed</div>
 				{/if}
 			</div>
 			<div class="{TRACKER_COL.check} text-sm leading-5" role="cell">

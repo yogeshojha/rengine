@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
+	import StatTile from '$lib/components/stat.svelte';
 	import { goto } from '$app/navigation';
 	import Cell from '$lib/components/cell.svelte';
 	import Hint from '$lib/components/hint.svelte';
@@ -76,39 +78,36 @@
 	title="Findings"
 	description={risk.observed_at ? `From the ${formatShortDate(risk.observed_at)} run` : undefined}
 	href={link()}
-	hrefLabel="{total.toLocaleString()} open"
+	hrefLabel="{formatCount(total)} open"
 	loading={loading && !total}
 	class={className}
 >
 	{#if total > 0}
 		<SeverityBar {counts} height="h-2.5" onPick={(s) => goto(link(`severity:${s}`))} />
-		<div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+		<div class="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
 			{#each legend as c (c.severity)}
 				<a
 					href={link(`severity:${c.severity}`)}
-					class="flex items-center gap-1.5 hover:text-foreground"
+					class="flex min-h-6 items-center gap-1.5 hover:text-foreground"
 				>
 					<span class="size-2.5 rounded-[2px]" style="background:{SEVERITY_FILL[c.severity]}"
 					></span>
 					{c.label}
-					<span class="font-medium text-foreground tabular-nums">{c.count.toLocaleString()}</span>
+					<span class="font-medium text-foreground tabular-nums">{formatCount(c.count)}</span>
 				</a>
 			{/each}
 		</div>
 		{#if stats.length}
 			<div class="grid grid-cols-3 gap-2">
 				{#each stats as s (s.key)}
-					<a
+					<StatTile
+						boxed
+						size="sm"
+						label={s.label}
+						value={s.value}
+						tone={s.tone}
 						href={link(s.query)}
-						class="flex flex-col gap-0.5 rounded-lg border bg-muted/20 px-2.5 py-2 transition-colors hover:bg-muted/50"
-					>
-						<span class="text-2xs text-muted-foreground">{s.label}</span>
-						<span
-							class="text-lg leading-none font-semibold tracking-tight tabular-nums {s.tone ?? ''}"
-						>
-							{s.value.toLocaleString()}
-						</span>
-					</a>
+					/>
 				{/each}
 			</div>
 		{/if}
@@ -172,12 +171,12 @@
 	{#snippet footer()}
 		{#if vulns}
 			<span>
-				{plural(vulns.affected_hosts, 'web asset')} affected · {vulns.scanned_hosts.toLocaleString()}
-				targets tested{#if suppressed}
-					· {suppressed.toLocaleString()} suppressed{/if}
+				{plural(vulns.affected_hosts, 'web asset')} affected ·
+				{plural(vulns.scanned_hosts, 'target')} tested{#if suppressed}
+					· {formatCount(suppressed)} suppressed{/if}
 			</span>
 		{:else if suppressed}
-			<span>{suppressed.toLocaleString()} suppressed</span>
+			<span>{formatCount(suppressed)} suppressed</span>
 		{/if}
 	{/snippet}
 </Cell>

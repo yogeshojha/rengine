@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { useScopedRoutes } from './scope-links';
 	import Cell from './cell.svelte';
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
@@ -39,7 +40,8 @@
 	id="hygiene"
 	description="Failing share per check"
 	href={routes.results(WEB.tab, scanId, { [WEB.queryParam]: ANY_QUERY })}
-	hrefLabel={ANY_QUERY}
+	hrefLabel="All failing"
+	hrefHint={ANY_QUERY}
 	loading={loading && !hygiene}
 	class={className}
 >
@@ -66,7 +68,7 @@
 	{#snippet footer()}
 		{#if hygiene}
 			<span>
-				{hygiene.evaluated.toLocaleString()} checked{#if hygiene.pending}{` · ${hygiene.pending.toLocaleString()} pending`}{/if}
+				{formatCount(hygiene.evaluated)} checked{#if hygiene.pending}{` · ${formatCount(hygiene.pending)} pending`}{/if}
 			</span>
 		{/if}
 	{/snippet}

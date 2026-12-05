@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import * as Table from '$lib/components/ui/table';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { compareApi } from '$lib/api/compare';
@@ -43,7 +44,7 @@
 		};
 	});
 
-	const n = (v: number) => v.toLocaleString();
+	const n = (v: number) => formatCount(v);
 </script>
 
 {#if scan.is_first_scan}

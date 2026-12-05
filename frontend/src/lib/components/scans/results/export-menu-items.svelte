@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import History from '@lucide/svelte/icons/history';
 	import { toast } from 'svelte-sonner';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
@@ -40,8 +41,8 @@
 			toast.error(row.error || 'Export not written');
 			return;
 		}
-		const capped = row.capped ? ` of ${row.total_rows.toLocaleString()}` : '';
-		toast.success(`${row.row_count.toLocaleString()}${capped} rows exported`);
+		const capped = row.capped ? ` of ${formatCount(row.total_rows)}` : '';
+		toast.success(`${formatCount(row.row_count)}${capped} rows exported`);
 		window.location.href = exportsStore.downloadUrl(row.id);
 	}
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { useScopedRoutes } from './scope-links';
 	import Cell from './cell.svelte';
 	import Hint from '$lib/components/hint.svelte';
@@ -47,7 +48,7 @@
 <Cell
 	id="board"
 	href={routes.rows(SurfaceDimension.VULNERABILITIES, '')}
-	hrefLabel="{risk.total.toLocaleString()} open"
+	hrefLabel="{formatCount(risk.total)} open"
 	class={className}
 	bodyClass="pt-2"
 >
@@ -65,7 +66,7 @@
 							<span
 								class="rounded bg-muted px-1.5 font-sans text-xs tracking-normal text-foreground tabular-nums normal-case"
 							>
-								{col.count.toLocaleString()}
+								{formatCount(col.count)}
 							</span>
 						</a>
 					{/snippet}
@@ -179,10 +180,8 @@
 							href={col.href}
 							class="w-fit rounded-sm px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 focus-visible:outline-none"
 						>
-							View {col.count.toLocaleString()} findings
+							View {formatCount(col.count)} findings
 						</a>
-					{:else}
-						<span class="px-1 text-xs text-muted-foreground">No findings</span>
 					{/if}
 				{/if}
 			</div>

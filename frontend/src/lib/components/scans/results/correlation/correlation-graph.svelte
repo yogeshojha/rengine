@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { formatCount } from '$lib/utilities/numbers';
 	export interface GraphNode {
 		id: string;
 		kind: 'hub' | 'host';
@@ -624,7 +625,7 @@
 				kind: n.hub.kind,
 				title: n.hub.value,
 				lines: [
-					`Shared by ${n.hub.count.toLocaleString()} web assets`,
+					`Shared by ${formatCount(n.hub.count)} web assets`,
 					n.hub.common ? 'Common in this scan' : '',
 					n.hub.platform_label ? `${n.hub.platform_label} infrastructure` : ''
 				]

@@ -6,7 +6,7 @@
 	let { title, onClear }: { title: string; onClear?: () => void } = $props();
 </script>
 
-<EmptyState icon={FileTextIcon} {title} class="rounded-none border-0 bg-transparent py-16">
+<EmptyState bare icon={FileTextIcon} {title}>
 	{#if onClear}
 		<Button variant="outline" size="sm" onclick={onClear}>Clear filters</Button>
 	{/if}

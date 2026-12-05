@@ -171,24 +171,16 @@
 			{/each}
 		</div>
 	{:else if errored}
-		<EmptyState
-			icon={TriangleAlert}
-			title="Cloud storage not loaded"
-			class="rounded-none border-0 bg-transparent py-16"
-		>
+		<EmptyState bare icon={TriangleAlert} title="Cloud storage not loaded">
 			<Button variant="outline" size="sm" onclick={() => load()}>Retry</Button>
 		</EmptyState>
 	{:else if !summary?.covered}
-		<EmptyState
-			icon={CLOUD_STORAGE_TAB_ICON}
-			title="Not scanned"
-			class="rounded-none border-0 bg-transparent py-16"
-		/>
+		<EmptyState bare icon={CLOUD_STORAGE_TAB_ICON} title="Not scanned" />
 	{:else if shown.length === 0}
 		<EmptyState
+			bare
 			icon={filter === 'all' ? CLOUD_STORAGE_TAB_ICON : SearchX}
 			title={filter === 'all' ? 'No buckets' : 'No matches'}
-			class="rounded-none border-0 bg-transparent py-16"
 		/>
 	{:else}
 		<div

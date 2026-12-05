@@ -50,7 +50,7 @@
 	function formatNext(iso: string | null): string {
 		if (!iso) return '—';
 		const date = new Date(iso);
-		return new Intl.DateTimeFormat(undefined, {
+		return new Intl.DateTimeFormat('en-US', {
 			timeZone: schedule.timezone,
 			year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
 			month: 'short',
@@ -134,7 +134,7 @@
 				<span {...props} class="truncate">{cadence}</span>
 			{/snippet}
 		</Hint>
-		<span class="text-muted-foreground/40">·</span>
+		<span class="text-muted-foreground">·</span>
 		<span class="shrink-0">{schedule.timezone}</span>
 		{#if schedule.timezone_stale}
 			<Hint text="The instance timezone changed. This schedule fires in {schedule.timezone}.">

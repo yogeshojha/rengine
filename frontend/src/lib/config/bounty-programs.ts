@@ -26,7 +26,13 @@ import SmartphoneIcon from '@lucide/svelte/icons/smartphone';
 
 import type { Tab } from '$lib/components/count-tabs.svelte';
 import type { IconComponent } from '$lib/config/icons';
-import { EventTone, ProgramState, ScopeState, SubmissionState } from '$lib/types/bounty-program';
+import {
+	EventTone,
+	ProgramState,
+	ScopeFilter,
+	ScopeState,
+	SubmissionState
+} from '$lib/types/bounty-program';
 
 export const ASSET_ICONS: Record<string, IconComponent> = {
 	globe: GlobeIcon,
@@ -82,6 +88,21 @@ export const SUBMISSION_STATE_LABELS: Record<SubmissionState, string> = {
 	[SubmissionState.Paused]: 'Paused',
 	[SubmissionState.Closed]: 'Closed',
 	[SubmissionState.Unknown]: 'Not reported'
+};
+
+export enum RewardFilter {
+	Bounty = 'bounty',
+	Vdp = 'vdp'
+}
+
+export const REWARD_LABELS: Record<RewardFilter, string> = {
+	[RewardFilter.Bounty]: 'Bounty',
+	[RewardFilter.Vdp]: 'VDP'
+};
+
+export const SCOPE_FILTER_LABELS: Record<ScopeFilter, string> = {
+	[ScopeFilter.Importable]: 'Scannable assets',
+	[ScopeFilter.None]: 'No scope recorded'
 };
 
 export const SOURCE_LABELS: Record<string, string> = {

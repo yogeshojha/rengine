@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import type { Snippet } from 'svelte';
 	import Copy from '@lucide/svelte/icons/copy';
 	import EyeOff from '@lucide/svelte/icons/eye-off';
@@ -78,15 +79,15 @@
 
 	const body = $derived(
 		goes
-			? `${count.toLocaleString()} ${label} and ${count === 1 ? 'its' : 'their'} ${goes} are removed.`
-			: `${count.toLocaleString()} ${label} ${count === 1 ? 'is' : 'are'} removed.`
+			? `${formatCount(count)} ${label} and ${count === 1 ? 'its' : 'their'} ${goes} are removed.`
+			: `${formatCount(count)} ${label} ${count === 1 ? 'is' : 'are'} removed.`
 	);
 
 	async function copyValues(option: CopyOption) {
 		const values = option.values();
 		if (!values.length) return;
 		if (await writeClipboard(values.join('\n')))
-			toast.success(`${values.length.toLocaleString()} ${option.label} copied`);
+			toast.success(`${formatCount(values.length)} ${option.label} copied`);
 		else toast.error(`${option.label.charAt(0).toUpperCase()}${option.label.slice(1)} not copied`);
 	}
 
@@ -110,7 +111,7 @@
 			);
 			confirming = false;
 			toast.success(
-				`${result.deleted.toLocaleString()} ${result.deleted === 1 ? spec.noun : spec.nounPlural} deleted`
+				`${formatCount(result.deleted)} ${result.deleted === 1 ? spec.noun : spec.nounPlural} deleted`
 			);
 			onDeleted?.(result);
 		} catch (e) {
@@ -200,7 +201,7 @@
 
 <ConfirmDialog
 	bind:open={confirming}
-	title="Delete {count.toLocaleString()} {label}"
+	title="Delete {formatCount(count)} {label}"
 	description={body}
 	confirmLabel="Delete"
 	loadingLabel="Deleting"

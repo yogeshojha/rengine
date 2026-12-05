@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { useScopedRoutes } from './scope-links';
 	import { SvelteMap } from 'svelte/reactivity';
 	import Cell from './cell.svelte';
@@ -48,7 +49,7 @@
 							{/snippet}
 						</Hint>
 						<span class="text-2xs whitespace-nowrap text-muted-foreground tabular-nums">
-							{h.targets} targets · {h.count.toLocaleString()}
+							{h.targets} targets · {formatCount(h.count)}
 						</span>
 					</a>
 				</li>

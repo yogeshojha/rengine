@@ -15,6 +15,7 @@
 		description?: string;
 		href?: string;
 		hrefLabel?: string;
+		hrefHint?: string;
 		loading?: boolean;
 		skeleton?: SkeletonShape;
 		class?: string;
@@ -31,6 +32,7 @@
 		description,
 		href,
 		hrefLabel = 'Open',
+		hrefHint,
 		loading = false,
 		skeleton = 'text',
 		class: className = '',
@@ -42,6 +44,17 @@
 	}: Props = $props();
 </script>
 
+{#snippet link(props: Record<string, unknown>)}
+	<a
+		{...props}
+		{href}
+		class="-mx-1 -my-1 flex min-h-6 items-center gap-1 rounded-sm px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+	>
+		{hrefLabel}
+		<ArrowUpRight class="size-3" />
+	</a>
+{/snippet}
+
 <section
 	class="group/cell -mr-px -mb-px flex min-w-0 flex-col border-r border-b bg-card {className}"
 	data-widget={id}
@@ -49,21 +62,21 @@
 	<div class="flex items-start justify-between gap-3 px-4 pt-3.5">
 		<!-- the end padding is where the hover-revealed Hide button lands -->
 		<div class={['flex min-w-0 flex-col gap-0.5', onHide && 'pe-4']}>
-			<h3 class="text-sm leading-5 font-semibold">{title}</h3>
+			<h2 class="text-sm leading-5 font-semibold">{title}</h2>
 			{#if description}
 				<p class="text-xs text-muted-foreground">{description}</p>
 			{/if}
 		</div>
 		<div class="relative flex shrink-0 items-center gap-2">
 			{#if tools}{@render tools()}{/if}
-			{#if href}
-				<a
-					{href}
-					class="flex items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-				>
-					{hrefLabel}
-					<ArrowUpRight class="size-3" />
-				</a>
+			{#if href && hrefHint}
+				<Hint text={hrefHint}>
+					{#snippet child(props)}
+						{@render link(props)}
+					{/snippet}
+				</Hint>
+			{:else if href}
+				{@render link({})}
 			{/if}
 			{#if onHide}
 				<Hint text="Hide">

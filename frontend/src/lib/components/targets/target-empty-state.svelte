@@ -24,11 +24,10 @@
 </script>
 
 <EmptyState
-	compact
+	bare
 	icon={hasFilters ? Funnel : CrosshairIcon}
 	title={hasFilters ? 'No matching targets' : 'No targets'}
 	description={hasFilters ? undefined : `Target types: ${TYPES}.`}
-	class="border-0 bg-transparent py-16"
 >
 	{#if hasFilters}
 		<Button size="sm" variant="outline" onclick={onClearFilters}>Clear filters</Button>

@@ -61,7 +61,7 @@
 					<subject.icon class="size-3.5" />
 				</span>
 				<span class="min-w-0 font-mono text-foreground wrap-anywhere">{subject.label}</span>
-				<span class="text-muted-foreground/60" aria-hidden="true">·</span>
+				<span class="text-muted-foreground" aria-hidden="true">·</span>
 				<span class="text-muted-foreground">{subject.type}</span>
 				{#if note.triage_state}
 					<TriageBadge state={note.triage_state} class="ml-1" />

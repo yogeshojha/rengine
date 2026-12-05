@@ -1,3 +1,4 @@
+import { formatCount } from '$lib/utilities/numbers';
 import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 import FileX from '@lucide/svelte/icons/file-x';
@@ -501,9 +502,9 @@ function buildNetwork(target: Target, detail: TargetDetailRead | null): TargetIn
 			routing.rows.push({
 				key: 'prefixes',
 				label: 'Prefixes',
-				value: prefixCount.toLocaleString(),
+				value: formatCount(prefixCount),
 				sub: prefixes.length
-					? `${v4.toLocaleString()} IPv4 · ${(prefixes.length - v4).toLocaleString()} IPv6`
+					? `${formatCount(v4)} IPv4 · ${formatCount(prefixes.length - v4)} IPv6`
 					: undefined
 			});
 		}
@@ -512,9 +513,9 @@ function buildNetwork(target: Target, detail: TargetDetailRead | null): TargetIn
 			routing.rows.push({
 				key: 'peers',
 				label: 'Peers',
-				value: peerCount.toLocaleString(),
+				value: formatCount(peerCount),
 				sub: neigh.length
-					? `${upstream.length.toLocaleString()} upstream · ${downstream.length.toLocaleString()} downstream`
+					? `${formatCount(upstream.length)} upstream · ${formatCount(downstream.length)} downstream`
 					: undefined
 			});
 		const top = [...upstream].sort((x, y) => (y.power ?? 0) - (x.power ?? 0))[0];

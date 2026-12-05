@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Stat from '$lib/components/stat.svelte';
 	import Cell from './cell.svelte';
 	import DailyBars, { type DailyPoint } from './daily-bars.svelte';
 	import { ROUTES } from '$lib/config/routes';
@@ -61,18 +62,7 @@
 	{#if tiles.length}
 		<div class="grid grid-cols-2 gap-2">
 			{#each tiles as t (t.key)}
-				<a
-					href={t.href}
-					class="flex flex-col gap-0.5 rounded-lg border bg-muted/20 px-2.5 py-2 transition-colors hover:bg-muted/50"
-				>
-					<span class="text-2xs text-muted-foreground">{t.label}</span>
-					<span class="flex items-baseline gap-1">
-						<span class="text-lg leading-none font-semibold tracking-tight tabular-nums">
-							{t.value.toLocaleString()}
-						</span>
-						{#if t.sub}<span class="text-2xs text-muted-foreground">{t.sub}</span>{/if}
-					</span>
-				</a>
+				<Stat boxed size="sm" label={t.label} value={t.value} caption={t.sub} href={t.href} />
 			{/each}
 		</div>
 	{/if}

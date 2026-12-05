@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Plug from '@lucide/svelte/icons/plug';
 	import Cell from '$lib/components/cell.svelte';
 	import Hint from '$lib/components/hint.svelte';
@@ -62,7 +63,7 @@
 				status: 'warn',
 				label: sensitive === 1 ? 'Sensitive service' : 'Sensitive services',
 				detail: 'Databases, remote access and admin ports open',
-				count: sensitive.toLocaleString(),
+				count: formatCount(sensitive),
 				icon: Plug,
 				href: ROUTES.scanTab(servicesScanId, SERVICES.tab, {
 					[SERVICES.queryParam]: 'is:sensitive'

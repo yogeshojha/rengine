@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import type { ActionKind } from '$lib/config/connectors';
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -9,6 +10,7 @@
 	import ListHeader from '../table/list-header.svelte';
 	import OutlineNode from './outline-node.svelte';
 	import { OUTLINE_LEAD_COLUMNS } from './columns';
+	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import {
 		CRUMB_HEIGHT,
 		OUTLINE_ROW_ATTR,
@@ -380,29 +382,31 @@
 
 <div bind:this={container}>
 	<ScrollArea orientation="horizontal">
-		<ListHeader lead={OUTLINE_LEAD_COLUMNS} {columns} {sortKey} {sortDir} {onSort} />
-		<div class="transition-opacity {loading && !pending ? 'opacity-60' : ''}">
-			{#if pending}
-				<div class="divide-y divide-border/50">
-					{#each Array(8) as _, i (i)}
-						<div class="flex items-center gap-3 px-4 py-3">
-							<Skeleton class="h-5 flex-1" />
-							<Skeleton class="hidden h-5 w-16 sm:block" />
-							<Skeleton class="hidden h-5 w-40 sm:block" />
-						</div>
+		<div role="table" aria-label={SURFACE[SurfaceDimension.ENDPOINTS].nounPlural}>
+			<ListHeader lead={OUTLINE_LEAD_COLUMNS} {columns} {sortKey} {sortDir} {onSort} />
+			<div class="transition-opacity {loading && !pending ? 'opacity-60' : ''}">
+				{#if pending}
+					<div class="divide-y divide-border/50">
+						{#each Array(8) as _, i (i)}
+							<div class="flex items-center gap-3 px-4 py-3">
+								<Skeleton class="h-5 flex-1" />
+								<Skeleton class="hidden h-5 w-16 sm:block" />
+								<Skeleton class="hidden h-5 w-40 sm:block" />
+							</div>
+						{/each}
+					</div>
+				{:else}
+					{#each shownRoots as node (node.key)}
+						<OutlineNode {node} depth={0} {ctx} {headless} />
 					{/each}
-				</div>
-			{:else}
-				{#each shownRoots as node (node.key)}
-					<OutlineNode {node} depth={0} {ctx} {headless} />
-				{/each}
-			{/if}
+				{/if}
+			</div>
 		</div>
 	</ScrollArea>
 
 	{#if tree?.truncated}
 		<p class="border-b px-4 py-2 text-2xs text-muted-foreground">
-			Tree capped at {tree.total_nodes.toLocaleString()} folders. Narrow the search.
+			Tree capped at {formatCount(tree.total_nodes)} folders. Narrow the search.
 		</p>
 	{/if}
 </div>

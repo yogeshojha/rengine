@@ -56,10 +56,15 @@
 	{:else if scan.status === 'pending' && scan.queue_position != null}
 		<span class="text-2xs text-muted-foreground">{queueLabel(scan.queue_position)}</span>
 	{:else if ended && scan.error}
-		<Hint text={scan.error}>
+		{@const cancelled = scan.status === 'cancelled'}
+		{@const reason = cancelled ? scan.error.replace(/\.$/, '') : scan.error}
+		<Hint text={reason}>
 			{#snippet child(props)}
-				<span {...props} class="line-clamp-2 max-w-[140px] text-2xs wrap-anywhere text-destructive"
-					>{scan.error}</span
+				<span
+					{...props}
+					class="line-clamp-2 max-w-[140px] text-2xs wrap-anywhere {cancelled
+						? 'text-muted-foreground'
+						: 'text-destructive'}">{reason}</span
 				>
 			{/snippet}
 		</Hint>

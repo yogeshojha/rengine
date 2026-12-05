@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import { percentLabel } from '$lib/utilities/strings';
 
@@ -37,7 +38,7 @@
 								<button
 									{...props}
 									type="button"
-									class="relative h-full min-w-1.5 cursor-pointer rounded-full transition-opacity before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] hover:opacity-75"
+									class="relative h-full min-w-1.5 cursor-pointer rounded-full transition-opacity before:absolute before:inset-x-0 before:-inset-y-[9px] before:content-[''] hover:opacity-75"
 									style="flex:{s.count} 1 0;background:{s.color}"
 									aria-label="{s.label}, {s.count}"
 									onclick={() => onSelect(s.filter!)}
@@ -52,7 +53,7 @@
 						{/snippet}
 					</Tooltip.Trigger>
 					<Tooltip.Content side="top" class="tabular-nums">
-						{s.label} · {s.count.toLocaleString()} · {pctLabel(s.count)}
+						{s.label} · {formatCount(s.count)} · {pctLabel(s.count)}
 					</Tooltip.Content>
 				</Tooltip.Root>
 			{/each}
@@ -86,7 +87,7 @@
 	<span class="size-2 shrink-0 rounded-[2px]" style="background:{s.color}" aria-hidden="true"
 	></span>
 	<span class="min-w-0 {inline ? '' : 'flex-1'} truncate text-sm leading-5">{s.label}</span>
-	<span class="text-sm font-medium tabular-nums">{s.count.toLocaleString()}</span>
+	<span class="text-sm font-medium tabular-nums">{formatCount(s.count)}</span>
 	<span
 		class="{inline ? '' : 'w-9'} shrink-0 text-right text-xs text-muted-foreground tabular-nums"
 	>

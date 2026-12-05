@@ -125,21 +125,15 @@
 			</div>
 		{:else if error && watches.length === 0}
 			<EmptyState
+				bare
 				icon={TriangleAlertIcon}
 				title="Watched programs not loaded"
 				description={error}
-				compact
-				class="rounded-none border-0 bg-transparent py-16"
 			>
 				<Button variant="outline" size="sm" onclick={() => onRetry()}>Retry</Button>
 			</EmptyState>
 		{:else if watches.length === 0}
-			<EmptyState
-				icon={RadarIcon}
-				title="No watched programs"
-				compact
-				class="rounded-none border-0 bg-transparent py-16"
-			>
+			<EmptyState bare icon={RadarIcon} title="No watched programs">
 				<Button variant="outline" size="sm" onclick={onBrowsePrograms}>Programs</Button>
 			</EmptyState>
 		{:else}

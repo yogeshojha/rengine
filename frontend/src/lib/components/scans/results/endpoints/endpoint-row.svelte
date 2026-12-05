@@ -163,7 +163,7 @@
 		active,
 		focused
 	)}"
-	role="button"
+	role="row"
 	tabindex="0"
 	{...attrs}
 	onclick={() => onOpen?.(endpoint)}
@@ -177,8 +177,8 @@
 >
 	{#if onCheck}
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div class="hidden h-5 shrink-0 items-center sm:flex" onclick={stopProp}>
+		<!-- svelte-ignore a11y_interactive_supports_focus -->
+		<div role="cell" class="hidden h-5 shrink-0 items-center sm:flex" onclick={stopProp}>
 			<Checkbox
 				{checked}
 				onCheckedChange={() => onCheck(endpoint)}
@@ -189,13 +189,13 @@
 	{/if}
 
 	{#if outline}
-		<div class="min-w-0 flex-1 {OUTLINE_LEAD_COLUMNS[0].width}">
+		<div role="cell" class="min-w-0 flex-1 {OUTLINE_LEAD_COLUMNS[0].width}">
 			<div class="flex items-start gap-x-1.5 leading-5">
 				{#each Array(depth) as _, i (i)}
 					<span class={GUIDE}></span>
 				{/each}
 				<span class="size-4 shrink-0"></span>
-				<span class="flex h-5 shrink-0 items-center {dim ? 'text-muted-foreground/70' : classTone}">
+				<span class="flex h-5 shrink-0 items-center {dim ? 'text-muted-foreground' : classTone}">
 					<ClassIcon class="size-4" />
 				</span>
 				<span class="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-1">
@@ -215,15 +215,15 @@
 				</span>
 			</div>
 		</div>
-		<div class="{OUTLINE_LEAD_COLUMNS[1].width} shrink-0">
+		<div role="cell" class="{OUTLINE_LEAD_COLUMNS[1].width} shrink-0">
 			{@render statusCell()}
 		</div>
 	{:else}
-		<div class="{ENDPOINT_LEAD_COLUMNS[0].width} shrink-0">
+		<div role="cell" class="{ENDPOINT_LEAD_COLUMNS[0].width} shrink-0">
 			{@render statusCell()}
 		</div>
 
-		<div class="min-w-0 flex-1 {ENDPOINT_LEAD_COLUMNS[1].width}">
+		<div role="cell" class="min-w-0 flex-1 {ENDPOINT_LEAD_COLUMNS[1].width}">
 			<div class="flex flex-wrap items-baseline gap-x-1 leading-5">
 				<span class="font-mono text-xs text-muted-foreground">{dirLabel}</span>
 				{#if leaf}
@@ -245,7 +245,10 @@
 	{/if}
 
 	{#each shown as column (column.key)}
-		<div class="{column.width} min-w-0 shrink-0 {column.align === 'right' ? 'text-right' : ''}">
+		<div
+			role="cell"
+			class="{column.width} min-w-0 shrink-0 {column.align === 'right' ? 'text-right' : ''}"
+		>
 			{#if column.key === 'host'}
 				<button
 					type="button"
@@ -338,7 +341,7 @@
 		</div>
 	{/each}
 
-	<div class="{ACTIONS_PIN} {pinTone(active, focused)}">
+	<div role="cell" class="{ACTIONS_PIN} {pinTone(active, focused)}">
 		<div class={ACTIONS_BODY}>
 			<Hint text="Copy URL">
 				{#snippet child(props)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import LoadingButton from '$lib/components/loading-button.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
@@ -39,7 +40,7 @@
 
 <ConfirmDialog
 	bind:open={confirming}
-	title="Rescan {count.toLocaleString()} {label}"
+	title="Rescan {formatCount(count)} {label}"
 	confirmLabel="Rescan"
 	loadingLabel="Starting"
 	loading={busy}

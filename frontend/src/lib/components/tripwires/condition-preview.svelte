@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Badge } from '$lib/components/ui/badge';
@@ -38,7 +39,7 @@
 	let verb = $derived(FIRE_ON_VERB[request.fire_on as FireOn] ?? 'fired');
 	let signature = $derived(JSON.stringify(request));
 	let noun = $derived((n: number) => (n === 1 ? spec.noun : spec.nounPlural));
-	let count = $derived((n: number, capped: boolean) => `${n.toLocaleString()}${capped ? '+' : ''}`);
+	let count = $derived((n: number, capped: boolean) => `${formatCount(n)}${capped ? '+' : ''}`);
 
 	$effect(() => {
 		void signature;

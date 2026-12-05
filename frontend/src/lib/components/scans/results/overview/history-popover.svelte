@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -48,7 +49,7 @@
 			? formatSeconds(s.duration_seconds)
 			: null}
 	{@const state = s.status === 'completed' ? null : SCAN_STATUS_LABEL[s.status]}
-	{@const count = (n: number) => (state ? '—' : n.toLocaleString())}
+	{@const count = (n: number) => (state ? '—' : formatCount(n))}
 	<span class="flex min-w-0 flex-col">
 		<span class="flex items-center gap-1.5">
 			<span class="truncate text-sm leading-5 {isCurrent ? 'font-medium' : ''}">
@@ -69,7 +70,7 @@
 		<span class="font-medium">{count(s.subdomains_found)}</span>
 		{#if added > 0}
 			<span class="inline-flex items-center text-xs text-muted-foreground">
-				<ArrowUpRight class="size-3" />{added.toLocaleString()}
+				<ArrowUpRight class="size-3" />{formatCount(added)}
 			</span>
 		{/if}
 	</span>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { Button } from '$lib/components/ui/button';
@@ -64,10 +65,10 @@
 				{/if}
 			</div>
 			<div class="{ISSUE_COL.findings} text-sm leading-5 tabular-nums" role="cell">
-				{issue.findings.toLocaleString()}
+				{formatCount(issue.findings)}
 				{#if issue.present < issue.findings}
 					<div class="text-2xs text-muted-foreground">
-						{(issue.findings - issue.present).toLocaleString()} not observed
+						{formatCount(issue.findings - issue.present)} not observed
 					</div>
 				{/if}
 			</div>

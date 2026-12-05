@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -91,7 +92,7 @@
 	);
 	let tone = $derived(
 		node.archive_only
-			? 'text-muted-foreground/70'
+			? 'text-muted-foreground'
 			: (FOLDER_GLYPH_TONE[glyph] ?? 'text-muted-foreground')
 	);
 	let reason = $derived(whyReasons(node.interest, 1)[0] ?? '');
@@ -108,13 +109,14 @@
 </script>
 
 <div
+	role="row"
 	class="group flex items-start gap-3 border-b px-4 text-sm transition-colors {pad} {rowTone(
 		false,
 		focused
 	)}"
 	{...attrs}
 >
-	<div class="min-w-0 flex-1 {OUTLINE_LEAD_COLUMNS[0].width}">
+	<div role="cell" class="min-w-0 flex-1 {OUTLINE_LEAD_COLUMNS[0].width}">
 		<div class="flex items-start gap-x-1.5 leading-5">
 			{#each Array(depth) as _, i (i)}
 				<span class={GUIDE}></span>
@@ -181,29 +183,28 @@
 			<span
 				class="ml-auto flex shrink-0 items-center gap-1.5 pl-3 text-xs tabular-nums text-muted-foreground"
 			>
-				<span class="font-medium text-foreground">{node.subtree_count.toLocaleString()}</span>
+				<span class="font-medium text-foreground">{formatCount(node.subtree_count)}</span>
 				{#if node.new_count}
 					<Hint
-						text="{node.new_count.toLocaleString()} {node.new_count === 1
+						text="{formatCount(node.new_count)} {node.new_count === 1
 							? 'endpoint'
 							: 'endpoints'} absent from every earlier scan"
 					>
 						{#snippet child(props)}
-							<span {...props} class="font-medium text-success"
-								>+{node.new_count.toLocaleString()}</span
+							<span {...props} class="font-medium text-success">+{formatCount(node.new_count)}</span
 							>
 						{/snippet}
 					</Hint>
 				{/if}
 				{#if node.gone_count}
 					<Hint
-						text="{node.gone_count.toLocaleString()} {node.gone_count === 1
+						text="{formatCount(node.gone_count)} {node.gone_count === 1
 							? 'endpoint'
 							: 'endpoints'} from the previous scan not found in this scan"
 					>
 						{#snippet child(props)}
 							<span {...props} class="font-medium text-muted-foreground"
-								>−{node.gone_count.toLocaleString()}</span
+								>−{formatCount(node.gone_count)}</span
 							>
 						{/snippet}
 					</Hint>
@@ -212,7 +213,7 @@
 		</div>
 	</div>
 
-	<div class="{OUTLINE_LEAD_COLUMNS[1].width} shrink-0">
+	<div role="cell" class="{OUTLINE_LEAD_COLUMNS[1].width} shrink-0">
 		{#if node.verified > 0}
 			<div class="flex h-5 items-center">
 				<StatusBar mix={node.status_mix} total={node.verified} />
@@ -221,10 +222,13 @@
 	</div>
 
 	{#each columns as column (column.key)}
-		<div class="{column.width} min-w-0 shrink-0 {column.align === 'right' ? 'text-right' : ''}">
+		<div
+			role="cell"
+			class="{column.width} min-w-0 shrink-0 {column.align === 'right' ? 'text-right' : ''}"
+		>
 			{#if column.key === 'params' && node.params > 0}
 				<span class="flex h-5 items-center text-xs text-muted-foreground">
-					{node.params.toLocaleString()}
+					{formatCount(node.params)}
 					{node.params === 1 ? 'takes' : 'take'} input
 				</span>
 			{:else if column.key === 'sources'}
@@ -233,7 +237,7 @@
 		</div>
 	{/each}
 
-	<div class="{ACTIONS_PIN} {pinTone(false, focused)}">
+	<div role="cell" class="{ACTIONS_PIN} {pinTone(false, focused)}">
 		<div class={ACTIONS_BODY}>
 			<Hint text="Copy every URL in this branch">
 				{#snippet child(props)}
@@ -278,7 +282,7 @@
 							<ShieldCheck class="size-4" />
 							Verify this {noun}
 							<span class="ml-auto text-xs tabular-nums text-muted-foreground">
-								{unverified.toLocaleString()} unchecked
+								{formatCount(unverified)} unchecked
 							</span>
 						</DropdownMenu.Item>
 					{/if}

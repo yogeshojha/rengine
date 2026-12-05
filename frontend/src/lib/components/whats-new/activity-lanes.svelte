@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import {
 		KIND_LABELS,
 		NewKind,
@@ -164,7 +165,7 @@
 			>
 				<span>{KIND_LABELS[kind]}</span>
 				<span class="font-mono font-medium tabular-nums {counts[kind] ? 'text-foreground' : ''}"
-					>{(counts[kind] ?? 0).toLocaleString()}</span
+					>{formatCount(counts[kind] ?? 0)}</span
 				>
 			</button>
 		{/each}
@@ -305,7 +306,7 @@
 								<span class="size-2 rounded-full" style="background: {row.color}"></span>
 								{row.label}
 							</span>
-							<span class="font-mono tabular-nums">{row.n.toLocaleString()}</span>
+							<span class="font-mono tabular-nums">{formatCount(row.n)}</span>
 						</div>
 					{:else}
 						<div class="text-muted-foreground">Nothing new</div>

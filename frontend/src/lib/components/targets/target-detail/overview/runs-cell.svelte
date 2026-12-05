@@ -4,8 +4,10 @@
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import { ROUTES } from '$lib/config/routes';
 	import { SURFACE, SURFACE_ORDER, SurfaceDimension } from '$lib/config/surface';
-	import { formatShortDate } from '$lib/utilities/dates';
-	import { compactCount, COMPACT_FROM_SHORT } from '$lib/utilities/numbers';
+	import { formatClock, formatDayOrDate, formatShortDate } from '$lib/utilities/dates';
+	import { COMPACT_FROM_SHORT, compactCount, formatCount } from '$lib/utilities/numbers';
+	import { plural } from '$lib/utilities/strings';
+	import { countTicks } from '$lib/utilities/ticks';
 	import type { ScanRead } from '$lib/types/scan';
 	import { completedCensusRuns } from './derive';
 
@@ -17,8 +19,8 @@
 
 	let { history, targetId, class: className = '' }: Props = $props();
 
-	const W = 320;
 	const H = 150;
+	const LABEL_GAP = 64;
 	const PAD = { top: 6, left: 34, right: 8, bottom: 22 };
 
 	let dimension = $state<SurfaceDimension>(SurfaceDimension.WEB_ASSETS);
@@ -33,14 +35,28 @@
 			at: s.started_at ?? s.created_at
 		}))
 	);
+	let width = $state(320);
 	let max = $derived(Math.max(1, ...points.map((p) => p.value)));
-	let plotW = W - PAD.left - PAD.right;
-	let plotH = H - PAD.top - PAD.bottom;
+	let plotW = $derived(Math.max(1, width - PAD.left - PAD.right));
+	const plotH = H - PAD.top - PAD.bottom;
 	let slot = $derived(plotW / Math.max(1, points.length));
 	let barW = $derived(Math.max(4, Math.min(28, slot * 0.55)));
 	const y = (v: number) => PAD.top + plotH - (v / max) * plotH;
-	let ticks = $derived([0, max / 2, max].map((v) => ({ v, y: y(v) })));
-	let every = $derived(points.length <= 6 ? 1 : Math.ceil(points.length / 6));
+	let ticks = $derived(countTicks(max).map((v) => ({ v, y: y(v) })));
+	const dayOf = (at: string) => new Date(at).toDateString();
+	let labels = $derived.by(() => {
+		const out: Record<string, string> = {};
+		let edge = Infinity;
+		for (let i = points.length - 1; i >= 0; i--) {
+			const x = PAD.left + i * slot + slot / 2;
+			if (edge - x < LABEL_GAP) continue;
+			const p = points[i];
+			const repeats = i > 0 && dayOf(points[i - 1].at) === dayOf(p.at);
+			out[p.scan.id] = repeats ? formatClock(p.at) : formatDayOrDate(p.at);
+			edge = x;
+		}
+		return out;
+	});
 	let first = $derived(points[0]?.value ?? 0);
 	let last = $derived(points.at(-1)?.value ?? 0);
 </script>
@@ -75,39 +91,51 @@
 			{/each}
 		</ToggleGroup.Root>
 	{/snippet}
-	<svg viewBox="0 0 {W} {H}" class="h-[150px] w-full" preserveAspectRatio="none" aria-hidden="true">
-		{#each ticks as t (t.v)}
-			<line x1={PAD.left} x2={W - PAD.right} y1={t.y} y2={t.y} class="stroke-border/60" />
-			<text x={PAD.left - 6} y={t.y + 3} text-anchor="end" class="fill-muted-foreground text-2xs"
-				>{compactCount(t.v, COMPACT_FROM_SHORT)}</text
+	{#if points.every((p) => p.value === 0)}
+		<span class="text-sm text-muted-foreground">No {spec.nounPlural}</span>
+	{:else}
+		<div bind:clientWidth={width}>
+			<svg
+				viewBox="0 0 {width} {H}"
+				class="h-[150px] w-full"
+				role="group"
+				aria-label="{spec.label} per completed run, {plural(points.length, 'run')}"
 			>
-		{/each}
-		{#each points as p, i (p.scan.id)}
-			{@const x = PAD.left + i * slot + slot / 2}
-			<a href={ROUTES.scanTab(p.scan.id, spec.tab)}>
-				<title
-					>{p.value.toLocaleString()}
-					{spec.nounPlural} · {p.scan.engine_name} · {formatShortDate(p.at)}</title
-				>
-				<rect
-					x={x - barW / 2}
-					y={y(p.value)}
-					width={barW}
-					height={Math.max(p.value ? 2 : 0, PAD.top + plotH - y(p.value))}
-					rx="2"
-					class="fill-series transition-opacity hover:opacity-80"
-				/>
-			</a>
-			{#if i % every === 0 || i === points.length - 1}
-				<text {x} y={H - 6} text-anchor="middle" class="fill-muted-foreground text-2xs">
-					{formatShortDate(p.at)}
-				</text>
-			{/if}
-		{/each}
-	</svg>
+				{#each ticks as t (t.v)}
+					<line x1={PAD.left} x2={width - PAD.right} y1={t.y} y2={t.y} class="stroke-border/60" />
+					<text
+						x={PAD.left - 6}
+						y={t.y + 3}
+						text-anchor="end"
+						class="fill-muted-foreground text-2xs">{compactCount(t.v, COMPACT_FROM_SHORT)}</text
+					>
+				{/each}
+				{#each points as p, i (p.scan.id)}
+					{@const x = PAD.left + i * slot + slot / 2}
+					{@const about = `${formatCount(p.value)} ${spec.nounPlural} · ${p.scan.engine_name} · ${formatShortDate(p.at)}`}
+					<a href={ROUTES.scanTab(p.scan.id, spec.tab)} aria-label={about}>
+						<title>{about}</title>
+						<rect
+							x={x - barW / 2}
+							y={y(p.value)}
+							width={barW}
+							height={Math.max(p.value ? 2 : 0, PAD.top + plotH - y(p.value))}
+							rx="2"
+							class="fill-series transition-opacity hover:opacity-80"
+						/>
+					</a>
+					{#if labels[p.scan.id]}
+						<text {x} y={H - 6} text-anchor="middle" class="fill-muted-foreground text-2xs">
+							{labels[p.scan.id]}
+						</text>
+					{/if}
+				{/each}
+			</svg>
+		</div>
+	{/if}
 	{#snippet footer()}
 		<span class="tabular-nums">
-			{first.toLocaleString()} → {last.toLocaleString()} over {points.length} runs
+			{formatCount(first)} → {formatCount(last)} over {plural(points.length, 'run')}
 		</span>
 	{/snippet}
 </Cell>

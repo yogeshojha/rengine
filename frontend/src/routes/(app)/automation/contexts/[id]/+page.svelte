@@ -8,7 +8,7 @@
 	import { goto, beforeNavigate } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import BackLink from '$lib/components/back-link.svelte';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Save from '@lucide/svelte/icons/save';
@@ -497,14 +497,7 @@
 	{:else if draft}
 		<header class="topbar">
 			<div class="left">
-				<Button
-					variant="ghost"
-					size="icon-sm"
-					aria-label="Back to contexts"
-					onclick={() => goto(ROUTES.contexts)}
-				>
-					<ArrowLeft size={15} />
-				</Button>
+				<BackLink iconOnly href={ROUTES.contexts} label={routeLabels.contexts} />
 				<Separator orientation="vertical" class="data-[orientation=vertical]:h-[18px]" />
 				<Input
 					bind:value={draft.name}
@@ -608,16 +601,15 @@
 				<ToggleGroup.Root
 					type="single"
 					variant="outline"
-					size="sm"
 					value={mobileView}
 					onValueChange={(v) => v && (mobileView = v as 'form' | 'effect')}
 					aria-label="Editor view"
 				>
-					<ToggleGroup.Item value="form" class="h-7 gap-1.5 px-3 text-xs">
+					<ToggleGroup.Item value="form" class="gap-1.5 px-3 text-xs">
 						<SlidersHorizontal size={13} />
 						Settings
 					</ToggleGroup.Item>
-					<ToggleGroup.Item value="effect" class="h-7 gap-1.5 px-3 text-xs">
+					<ToggleGroup.Item value="effect" class="gap-1.5 px-3 text-xs">
 						<GitCompare size={13} />
 						Effect
 					</ToggleGroup.Item>

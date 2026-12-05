@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import * as Popover from '$lib/components/ui/popover';
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
@@ -44,7 +45,7 @@
 			<span class="tabular-nums">{formatSeconds(run.duration_seconds)}</span>
 		{/if}
 		<span class="opacity-40">·</span>
-		<span class="tabular-nums">{runRows(run.counts).toLocaleString()} rows</span>
+		<span class="tabular-nums">{formatCount(runRows(run.counts))} rows</span>
 	</span>
 {/snippet}
 

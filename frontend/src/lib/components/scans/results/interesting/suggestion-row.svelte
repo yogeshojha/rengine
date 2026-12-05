@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Sparkle from '@lucide/svelte/icons/sparkle';
 	import X from '@lucide/svelte/icons/x';
 	import { toast } from 'svelte-sonner';
@@ -53,7 +54,7 @@
 		</span>
 		<span class="font-mono text-2xs break-all text-muted-foreground">{suggestion.query}</span>
 		<span class="text-2xs text-muted-foreground">
-			Matches {suggestion.matches.toLocaleString()}
+			Matches {formatCount(suggestion.matches)}
 			{suggestion.matches === 1 ? 'asset' : 'assets'} on this scan.
 		</span>
 	</div>

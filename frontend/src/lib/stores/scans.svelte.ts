@@ -12,12 +12,14 @@ import type {
 	ScanTimeRange
 } from '$lib/types/scan';
 import { SCAN_TIME_RANGES } from '$lib/types/scan';
+import { WINDOWS } from '$lib/config/windows';
 import { isLiveStatus, scanStatusTab } from '$lib/utilities/scan-status';
 import { parseScanQuery, type ParsedScanQuery } from '$lib/utilities/scan-query';
 import type { PaginatedResponse } from '$lib/types/pagination';
 import { SvelteURLSearchParams } from 'svelte/reactivity';
 
-export const HISTORY_DAYS = 30;
+export const HISTORY_WINDOW = WINDOWS['30d'];
+export const HISTORY_DAYS = HISTORY_WINDOW.days;
 const DAY_MS = 86_400_000;
 const DEFAULT_SORT_KEY: ScanSortKey = 'started';
 const DEFAULT_SORT_DIR: ScanSortDir = 'desc';

@@ -43,12 +43,7 @@
 </script>
 
 {#if failed}
-	<EmptyState
-		compact
-		icon={TriangleAlert}
-		title="Findings not loaded"
-		class="rounded-none border-0 bg-transparent"
-	>
+	<EmptyState bare compact icon={TriangleAlert} title="Findings not loaded">
 		<Button variant="outline" size="sm" onclick={() => attempt++}>Retry</Button>
 	</EmptyState>
 {:else if rows === null}

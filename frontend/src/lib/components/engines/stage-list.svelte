@@ -80,7 +80,7 @@
 						<li
 							class={cn(
 								'flex min-w-0 items-center gap-1.5 text-xs',
-								state === 'on' ? 'text-foreground' : 'text-muted-foreground/70'
+								state === 'on' ? 'text-foreground' : 'text-muted-foreground'
 							)}
 						>
 							{#if state === 'on'}

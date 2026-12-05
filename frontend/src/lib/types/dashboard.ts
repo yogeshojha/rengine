@@ -2,12 +2,9 @@ import type { ScanStatus } from './scan';
 import type { EstateSignal } from './estate';
 import type { SeverityCount } from '$lib/utilities/vulns';
 import type { ActivityKind, ActivityTone, QueueTier } from '$lib/config/dashboard';
+import { windows } from '$lib/config/windows';
 
-export const DASHBOARD_WINDOWS = [
-	{ key: '7d', label: '7d', text: 'last 7 days', days: 7 },
-	{ key: '14d', label: '14d', text: 'last 14 days', days: 14 },
-	{ key: '30d', label: '30d', text: 'last 30 days', days: 30 }
-] as const;
+export const DASHBOARD_WINDOWS = windows('7d', '14d', '30d');
 export type DashboardWindow = (typeof DASHBOARD_WINDOWS)[number]['key'];
 export const DEFAULT_DASHBOARD_WINDOW: DashboardWindow = '7d';
 export const windowDays = (w: DashboardWindow) =>

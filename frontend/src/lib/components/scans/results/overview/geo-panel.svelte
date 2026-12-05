@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -60,7 +61,7 @@
 				<span class="min-w-0 flex-1 truncate text-sm font-medium">
 					{countryName(dominant.name)}
 				</span>
-				<span class="text-sm font-medium tabular-nums">{dominant.count.toLocaleString()}</span>
+				<span class="text-sm font-medium tabular-nums">{formatCount(dominant.count)}</span>
 				<span class="w-9 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
 					{shareLabel}
 				</span>
@@ -68,7 +69,7 @@
 
 			{#if rest.length}
 				<p class="text-xs text-muted-foreground">
-					<span class="font-medium text-foreground tabular-nums">{elsewhere.toLocaleString()}</span>
+					<span class="font-medium text-foreground tabular-nums">{formatCount(elsewhere)}</span>
 					{elsewhere === 1 ? 'address' : 'addresses'} in {rest.length}
 					{rest.length === 1 ? 'other country' : 'other countries'}
 				</p>
@@ -87,7 +88,7 @@
 						>
 							<CountryFlag code={item.name} showCode={false} />
 							<span>{item.name.toUpperCase()}</span>
-							<span class="text-muted-foreground tabular-nums">{item.count.toLocaleString()}</span>
+							<span class="text-muted-foreground tabular-nums">{formatCount(item.count)}</span>
 						</button>
 					{/each}
 					{#if more > 0}
@@ -102,7 +103,7 @@
 				</div>
 			{:else}
 				<p class="text-xs text-muted-foreground">
-					All {total.toLocaleString()} addresses in one country.
+					All {formatCount(total)} addresses in one country.
 				</p>
 			{/if}
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import PanelSkeleton from '$lib/components/skeleton/panel-skeleton.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import SectionHead from '$lib/components/section-head.svelte';
@@ -292,14 +293,14 @@
 			<div class="flex items-center gap-2 text-sm text-muted-foreground">
 				<span>
 					<span class="font-semibold text-foreground tabular-nums"
-						>{discovered.length.toLocaleString()}</span
+						>{formatCount(discovered.length)}</span
 					>
 					discovered {discovered.length === 1 ? 'domain' : 'domains'}
 					across {sourceResults.filter((s) => s.cache).length}
 					{sourceResults.filter((s) => s.cache).length === 1 ? 'source' : 'sources'}
 					{#if settled && !matchFailed}
 						· <span class="font-medium text-foreground tabular-nums"
-							>{newDomains.length.toLocaleString()}</span
+							>{formatCount(newDomains.length)}</span
 						>
 						new
 					{/if}
@@ -323,7 +324,7 @@
 									</span>
 									{#if sr.cache}
 										<Badge variant="outline" class="text-2xs h-5 px-1.5 font-normal tabular-nums">
-											{sr.domains.length.toLocaleString()} domains
+											{formatCount(sr.domains.length)} domains
 										</Badge>
 										{#if settled && !matchFailed}
 											{@const fresh = sr.domains.filter(isNew).length}
@@ -332,7 +333,7 @@
 													variant="outline"
 													class="text-2xs h-5 px-1.5 font-normal tabular-nums"
 												>
-													{fresh.toLocaleString()} new
+													{formatCount(fresh)} new
 												</Badge>
 											{/if}
 										{/if}
@@ -430,7 +431,7 @@
 				</div>
 				{#if discovered.length > PREVIEW_LIMIT}
 					<p class="text-2xs text-muted-foreground text-center">
-						and {(discovered.length - PREVIEW_LIMIT).toLocaleString()} more
+						and {formatCount(discovered.length - PREVIEW_LIMIT)} more
 					</p>
 				{/if}
 			</div>
@@ -445,13 +446,13 @@
 				onclick={() => addTargets(pending)}
 			>
 				<Plus class="h-4 w-4" />
-				Add {pending.length.toLocaleString()}
+				Add {formatCount(pending.length)}
 				{pending.length === 1 ? 'domain as a target' : 'domains as targets'}
 			</Button>
 		{/if}
 
 		{#if sourceResults.some((s) => s.cache)}
-			<p class="text-2xs text-muted-foreground/60 text-center">ViewDNS.info · cached data</p>
+			<p class="text-2xs text-muted-foreground text-center">ViewDNS.info · cached data</p>
 		{/if}
 	</div>
 {/if}

@@ -260,7 +260,7 @@
 						onclick={(e) => pivot(e, exactToken('target', v.target_value ?? ''))}
 						>{v.target_value}</button
 					>
-					<span class="text-muted-foreground/50 {NARROW.target}">·</span>
+					<span class="text-muted-foreground {NARROW.target}">·</span>
 				{/if}
 				<button
 					type="button"
@@ -269,7 +269,7 @@
 				>
 					<HighlightText text={v.template_id} {term} />
 				</button>
-				<span class="text-muted-foreground/50">·</span>
+				<span class="text-muted-foreground">·</span>
 				<Hint text={v.matched_at}>
 					{#snippet child(props)}
 						<button
@@ -310,7 +310,7 @@
 					<div class="flex h-6 min-w-0 items-center gap-1.5">
 						{#if asset?.status_code != null}
 							<span
-								class="shrink-0 font-mono text-xs tabular-nums {httpStatusTextClass(
+								class="hit-24 shrink-0 font-mono text-xs tabular-nums {httpStatusTextClass(
 									asset.status_code
 								)}">{asset.status_code}</span
 							>

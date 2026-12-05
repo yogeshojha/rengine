@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import PlugIcon from '@lucide/svelte/icons/plug';
 	import PauseIcon from '@lucide/svelte/icons/pause';
 	import PlayIcon from '@lucide/svelte/icons/play';
@@ -7,7 +8,6 @@
 	import UnplugIcon from '@lucide/svelte/icons/unplug';
 	import * as Card from '$lib/components/ui/card';
 	import { Button } from '$lib/components/ui/button';
-	import LoadingButton from '$lib/components/loading-button.svelte';
 	import {
 		CONNECTOR_STATE_DOT,
 		CONNECTOR_STATE_LABELS,
@@ -22,24 +22,13 @@
 	interface Props {
 		spec: ConnectorSpec;
 		connector: Connector | null;
-		connecting: boolean;
-		onConnect: () => void;
 		onSetup: () => void;
 		onSettings: () => void;
 		onPause: () => void;
 		onDisconnect: () => void;
 	}
 
-	let {
-		spec,
-		connector,
-		connecting,
-		onConnect,
-		onSetup,
-		onSettings,
-		onPause,
-		onDisconnect
-	}: Props = $props();
+	let { spec, connector, onSetup, onSettings, onPause, onDisconnect }: Props = $props();
 
 	const isAdmin = $derived(auth.user?.is_superuser ?? false);
 	const version = $derived(clientVersion(connector?.last_client));
@@ -50,7 +39,7 @@
 		if (connector.last_seen_at) out.push(`Last request ${relativeTime(connector.last_seen_at)}`);
 		out.push(plural(connector.requests_seen, 'request'));
 		if (connector.pending_actions)
-			out.push(`${connector.pending_actions.toLocaleString()} queued for ${spec.title}`);
+			out.push(`${formatCount(connector.pending_actions)} queued for ${spec.title}`);
 		return out;
 	});
 </script>
@@ -116,11 +105,6 @@
 				>
 					<UnplugIcon class="size-4" /> Disconnect
 				</Button>
-			{:else}
-				<LoadingButton size="sm" loading={connecting} loadingLabel="Connecting" onclick={onConnect}>
-					<PlugIcon class="size-4" />
-					Connect {spec.title}
-				</LoadingButton>
 			{/if}
 		</div>
 	</div>

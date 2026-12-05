@@ -43,7 +43,7 @@
 			: state === 'implied'
 				? 'border-dashed border-primary/40 bg-primary/5 text-foreground'
 				: state === 'blocked'
-					? 'border-border/60 text-muted-foreground/60'
+					? 'border-border/60 text-muted-foreground'
 					: 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground'}"
 >
 	<Hint text={hint}>

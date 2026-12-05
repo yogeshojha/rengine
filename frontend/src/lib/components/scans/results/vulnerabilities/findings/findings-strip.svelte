@@ -4,6 +4,9 @@
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import Hint from '$lib/components/hint.svelte';
+	import Stat from '$lib/components/stat.svelte';
+	import { formatCount } from '$lib/utilities/numbers';
+	import { plural } from '$lib/utilities/strings';
 	import { Button } from '$lib/components/ui/button';
 	import { findingPrefs } from './prefs.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -61,6 +64,7 @@
 	let hosts = $derived(overview?.top_hosts ?? []);
 	let max = $derived(Math.max(1, ...hosts.map((h) => h.total)));
 	let tested = $derived(overview?.scanned_hosts ?? 0);
+	let anySeverity = $derived(SHOWN.some((s) => (counts?.[s] ?? 0) > 0 || severities.includes(s)));
 
 	function count(h: (typeof hosts)[number], sev: string): number {
 		return h.counts.find((c) => c.severity === sev)?.count ?? 0;
@@ -68,34 +72,22 @@
 </script>
 
 {#snippet toggle(label: string, n: number, on: boolean, click: () => void, tone: string)}
-	<button
-		type="button"
-		class="-mx-1.5 flex flex-col items-start gap-0.5 rounded-md px-1.5 text-left transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-		aria-pressed={on}
-		onclick={click}
-	>
-		<span class="text-2xs tracking-wide text-muted-foreground uppercase">{label}</span>
-		<span
-			class="font-mono text-2xl font-semibold tabular-nums underline-offset-4 {n
-				? tone
-				: 'text-muted-foreground'} {on ? 'underline decoration-2' : ''}"
-		>
-			{n.toLocaleString()}
-		</span>
-	</button>
+	<Stat {label} value={n} {tone} pressed={on} onclick={click} />
 {/snippet}
 
 {#snippet sevChip(sev: string, small: boolean)}
 	{@const n = counts?.[sev] ?? 0}
 	{@const on = severities.includes(sev)}
-	<SevCountChip
-		severity={sev}
-		count={n}
-		size={small ? 'sm' : 'default'}
-		pressed={on}
-		aria-label="{SEVERITY_LABELS[sev]}: {n}"
-		onclick={() => onSeverity(sev)}
-	/>
+	{#if n > 0 || on}
+		<SevCountChip
+			severity={sev}
+			count={n}
+			size={small ? 'sm' : 'default'}
+			pressed={on}
+			aria-label="{SEVERITY_LABELS[sev]}: {n}"
+			onclick={() => onSeverity(sev)}
+		/>
+	{/if}
 {/snippet}
 
 {#snippet notLoaded()}
@@ -114,47 +106,48 @@
 	>
 		{#if overview}
 			<span class="text-muted-foreground">
-				<span class="font-mono font-semibold text-foreground tabular-nums"
-					>{overview.total.toLocaleString()}</span
+				<span class="font-semibold text-foreground tabular-nums">{formatCount(overview.total)}</span
 				> open
 			</span>
 			<span class="text-muted-foreground">
-				<span class="font-mono font-semibold text-foreground tabular-nums"
-					>{overview.affected_hosts.toLocaleString()}</span
+				<span class="font-semibold text-foreground tabular-nums"
+					>{formatCount(overview.affected_hosts)}</span
 				>
-				{WEB.nounPlural}
+				{overview.affected_hosts === 1 ? WEB.noun : WEB.nounPlural}
 			</span>
-			<button
-				type="button"
-				class="text-muted-foreground hover:text-foreground {newOn ? 'underline' : ''}"
-				aria-pressed={newOn}
-				onclick={onNew}
-			>
-				<span class="font-mono font-semibold text-info tabular-nums"
-					>{overview.new_count.toLocaleString()}</span
-				> new
-			</button>
-			{#if overview.kev_count}
+			{#if overview.new_count || newOn}
 				<button
 					type="button"
-					class="text-muted-foreground hover:text-foreground {kevOn ? 'underline' : ''}"
+					class="hit-line text-muted-foreground hover:text-foreground {newOn ? 'underline' : ''}"
+					aria-pressed={newOn}
+					onclick={onNew}
+				>
+					<span class="font-semibold text-info tabular-nums">{formatCount(overview.new_count)}</span
+					>
+					new
+				</button>
+			{/if}
+			{#if overview.kev_count || kevOn}
+				<button
+					type="button"
+					class="hit-line text-muted-foreground hover:text-foreground {kevOn ? 'underline' : ''}"
 					aria-pressed={kevOn}
 					onclick={onKev}
 				>
-					<span class="font-mono font-semibold text-destructive tabular-nums"
-						>{overview.kev_count.toLocaleString()}</span
+					<span class="font-semibold text-destructive tabular-nums"
+						>{formatCount(overview.kev_count)}</span
 					> known exploited
 				</button>
 			{/if}
 			{#if overview.proven_count || provenOn}
 				<button
 					type="button"
-					class="text-muted-foreground hover:text-foreground {provenOn ? 'underline' : ''}"
+					class="hit-line text-muted-foreground hover:text-foreground {provenOn ? 'underline' : ''}"
 					aria-pressed={provenOn}
 					onclick={onProven}
 				>
-					<span class="font-mono font-semibold text-foreground tabular-nums"
-						>{overview.proven_count.toLocaleString()}</span
+					<span class="font-semibold text-foreground tabular-nums"
+						>{formatCount(overview.proven_count)}</span
 					> proven
 				</button>
 			{/if}
@@ -208,32 +201,29 @@
 					{/each}
 				</div>
 			{:else}
-				<div class="flex flex-wrap items-start gap-x-8 gap-y-3">
-					<div class="flex flex-col gap-0.5">
-						<span class="text-2xs tracking-wide text-muted-foreground uppercase">Open findings</span
-						>
-						<span class="font-mono text-2xl font-semibold tabular-nums"
-							>{overview.total.toLocaleString()}</span
-						>
-						<span class="text-2xs text-muted-foreground">
-							{overview.issues.toLocaleString()}
-							{overview.issues === 1 ? 'check' : 'checks'}
-						</span>
-					</div>
-					<div class="flex flex-col gap-0.5">
-						<span class="text-2xs tracking-wide text-muted-foreground uppercase"
-							>{WEB.nounPlural} affected</span
-						>
-						<span class="font-mono text-2xl font-semibold tabular-nums"
-							>{overview.affected_hosts.toLocaleString()}</span
-						>
-						{#if tested}
-							<span class="text-2xs text-muted-foreground">of {tested.toLocaleString()} tested</span
-							>
-						{/if}
-					</div>
-					{@render toggle('New', overview.new_count, newOn, onNew, 'text-info')}
-					{@render toggle('Known exploited', overview.kev_count, kevOn, onKev, 'text-destructive')}
+				<div class="flex flex-wrap items-start gap-x-8 gap-y-3 pr-8 lg:pr-0">
+					<Stat
+						label="Open findings"
+						value={overview.total}
+						caption={plural(overview.issues, 'check')}
+					/>
+					<Stat
+						label="{WEB.nounPlural} affected"
+						value={overview.affected_hosts}
+						caption={tested ? `of ${formatCount(tested)} tested` : null}
+					/>
+					{#if overview.new_count || newOn}
+						{@render toggle('New', overview.new_count, newOn, onNew, 'text-info')}
+					{/if}
+					{#if overview.kev_count || kevOn}
+						{@render toggle(
+							'Known exploited',
+							overview.kev_count,
+							kevOn,
+							onKev,
+							'text-destructive'
+						)}
+					{/if}
 					{#if overview.proven_count || provenOn}
 						{@render toggle(
 							EVIDENCE_LABELS[Evidence.PROVEN],
@@ -244,7 +234,7 @@
 						)}
 					{/if}
 				</div>
-				<div class="flex flex-col gap-1">
+				<div class="flex flex-col gap-1" hidden={!anySeverity}>
 					<span class="text-2xs tracking-wide text-muted-foreground uppercase">
 						{unit} by severity
 					</span>
@@ -287,7 +277,7 @@
 						<li>
 							<button
 								type="button"
-								class="group/h grid w-full grid-cols-[minmax(0,1fr)_40%_2rem] sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_2.5rem] items-center gap-3 rounded px-1 py-0.5 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {on
+								class="group/h grid w-full grid-cols-[minmax(0,1fr)_40%_2rem] sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_2.5rem] items-center gap-3 rounded px-1 py-1 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {on
 									? 'bg-muted'
 									: ''}"
 								aria-pressed={on}

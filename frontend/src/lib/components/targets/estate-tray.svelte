@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Link2 from '@lucide/svelte/icons/link-2';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { Button } from '$lib/components/ui/button';
@@ -55,11 +56,11 @@
 		const shared = candidates.length - direct;
 		const parts: string[] = [];
 		if (direct)
-			parts.push(`${ESTATE_STRENGTH_LABELS[EstateStrength.DIRECT]} ${direct.toLocaleString()}`);
+			parts.push(`${ESTATE_STRENGTH_LABELS[EstateStrength.DIRECT]} ${formatCount(direct)}`);
 		if (shared)
-			parts.push(`${ESTATE_STRENGTH_LABELS[EstateStrength.SHARED]} ${shared.toLocaleString()}`);
-		if (inProgram) parts.push(`${inProgram.toLocaleString()} in a bounty program`);
-		if (takeovers) parts.push(`${takeovers.toLocaleString()} possible takeover`);
+			parts.push(`${ESTATE_STRENGTH_LABELS[EstateStrength.SHARED]} ${formatCount(shared)}`);
+		if (inProgram) parts.push(`${formatCount(inProgram)} in a bounty program`);
+		if (takeovers) parts.push(`${formatCount(takeovers)} possible takeover`);
 		return parts.join(' · ');
 	});
 	let subline = $derived(detail || strengths);
@@ -67,7 +68,7 @@
 		const basis = `Tied to ${subject ?? 'the targets'} by scans and infostealer logs.`;
 		const shown = domains.filter((d) => !d.target_id && d.state === EstateTriageState.OPEN).length;
 		if (shown >= count) return basis;
-		return `${basis} ${shown.toLocaleString()} of ${count.toLocaleString()} shown.`;
+		return `${basis} ${formatCount(shown)} of ${formatCount(count)} shown.`;
 	});
 
 	function evidence(d: EstateDomain): string | null {
@@ -86,7 +87,7 @@
 		</span>
 		<span class="flex min-w-0 flex-col">
 			<span class="text-sm">
-				<span class="font-semibold tabular-nums">{total.toLocaleString()}</span>
+				<span class="font-semibold tabular-nums">{formatCount(total)}</span>
 				candidate {total === 1 ? 'target' : 'targets'}
 			</span>
 			{#if subline}

@@ -285,7 +285,7 @@
 				{#each group.items as provider (provider.provider)}
 					{@const key = keys.get(provider.provider)}
 					{@const check = stateOf(provider)}
-					<div class={BODY_ROW} role="row">
+					<div class="{BODY_ROW} flex-wrap gap-y-1 @md/keys:flex-nowrap" role="row">
 						<div class="{KEY_COL.provider} flex flex-col" role="cell">
 							<span class="flex items-center gap-1.5 text-sm leading-5 font-medium">
 								{provider.name}
@@ -293,13 +293,15 @@
 									href={externalHref(provider.docs_url)}
 									target="_blank"
 									rel="noopener noreferrer"
-									class="text-muted-foreground transition-colors hover:text-foreground"
+									class="hit-24 text-muted-foreground transition-colors hover:text-foreground"
 									aria-label="{provider.name} documentation"
 								>
 									<ExternalLinkIcon class="size-3" />
 								</a>
 							</span>
-							<span class="text-2xs text-muted-foreground">{provider.description}</span>
+							<span class="hidden text-2xs text-muted-foreground @md/keys:inline">
+								{provider.description}
+							</span>
 						</div>
 						<div class={KEY_COL.key} role="cell">
 							{#if key}
@@ -433,6 +435,9 @@
 									Add key
 								</Button>
 							{/if}
+						</div>
+						<div role="cell" class="basis-full text-2xs text-muted-foreground @md/keys:hidden">
+							{provider.description}
 						</div>
 					</div>
 				{/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ListFilter from '@lucide/svelte/icons/list-filter';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -141,7 +142,7 @@
 {#snippet count(n: number | null | undefined, capped?: boolean)}
 	{#if n != null}
 		<span class="ml-auto pl-3 text-xs text-muted-foreground tabular-nums">
-			{n.toLocaleString()}{capped ? '+' : ''}
+			{formatCount(n)}{capped ? '+' : ''}
 		</span>
 	{/if}
 {/snippet}
@@ -348,7 +349,7 @@
 						<span class="truncate font-mono">{suggestion.query}</span>
 						{#if suggestion.count != null}
 							<span class="shrink-0 tabular-nums"
-								>{suggestion.count.toLocaleString()}{suggestion.capped ? '+' : ''}</span
+								>{formatCount(suggestion.count)}{suggestion.capped ? '+' : ''}</span
 							>
 						{/if}
 					</button>

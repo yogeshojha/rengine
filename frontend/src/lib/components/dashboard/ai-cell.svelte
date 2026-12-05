@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { useScopedRoutes } from './scope-links';
 	import Cell from './cell.svelte';
 	import RankedBars, { type BarRow } from './ranked-bars.svelte';
@@ -36,7 +37,8 @@
 	id="ai"
 	description="Services per product"
 	href={link(aiQuery(AI_YES))}
-	hrefLabel={aiQuery(AI_YES)}
+	hrefLabel="AI services"
+	hrefHint={aiQuery(AI_YES)}
 	loading={loading && !ai}
 	class={className}
 >
@@ -58,10 +60,10 @@
 			<span>
 				{#if ai.models_listed}
 					<a href={link(`${AI_MODEL_FIELD}:${AI_YES}`)} class="hover:text-foreground">
-						{ai.models_listed.toLocaleString()} listing models</a
+						{formatCount(ai.models_listed)} listing models</a
 					> ·
 				{/if}
-				{ai.evaluated.toLocaleString()} checked
+				{formatCount(ai.evaluated)} checked
 			</span>
 		{/if}
 	{/snippet}

@@ -724,7 +724,7 @@
 	>
 		<button
 			type="button"
-			class="{cls} items-center gap-1 text-left tracking-wide uppercase hover:text-foreground {targetsStore
+			class="{cls} relative after:absolute after:inset-x-0 after:-inset-y-2 items-center gap-1 text-left tracking-wide uppercase hover:text-foreground {targetsStore
 				.filters.sortKey === key
 				? 'text-foreground'
 				: ''}"
@@ -910,11 +910,10 @@
 
 		{#if loadFailed}
 			<EmptyState
-				compact
+				bare
 				icon={TriangleAlert}
 				title="Targets not loaded"
 				description={targetsStore.loadError ?? undefined}
-				class="border-0 bg-transparent py-16"
 			>
 				<Button
 					size="sm"

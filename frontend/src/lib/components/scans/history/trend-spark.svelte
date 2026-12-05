@@ -7,6 +7,7 @@
 	const W = 72;
 	const H = 20;
 	const PAD = 2.5;
+	const HIT = 24;
 
 	interface Props {
 		points: ScanTrendPoint[];
@@ -26,6 +27,7 @@
 			y: H - PAD - (v / max) * (H - 2 * PAD)
 		}))
 	);
+	let hitW = $derived(points.length > 1 ? Math.min(HIT, (W - 2 * PAD) / (points.length - 1)) : HIT);
 	let line = $derived(
 		xy.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('')
 	);
@@ -49,14 +51,8 @@
 			<Tooltip.Root>
 				<Tooltip.Trigger>
 					{#snippet child({ props })}
-						<circle
+						<g
 							{...props}
-							cx={xy[i].x}
-							cy={xy[i].y}
-							r={p.scan_id === current ? 2.75 : 1.75}
-							fill={p.scan_id === current ? 'var(--foreground)' : 'var(--series)'}
-							stroke="var(--background)"
-							stroke-width="1"
 							class="cursor-pointer outline-none"
 							role="button"
 							tabindex="-1"
@@ -66,7 +62,23 @@
 								onJump(p.scan_id);
 							}}
 							onkeydown={() => {}}
-						/>
+						>
+							<rect
+								x={xy[i].x - hitW / 2}
+								y={(H - HIT) / 2}
+								width={hitW}
+								height={HIT}
+								fill="transparent"
+							/>
+							<circle
+								cx={xy[i].x}
+								cy={xy[i].y}
+								r={p.scan_id === current ? 2.75 : 1.75}
+								fill={p.scan_id === current ? 'var(--foreground)' : 'var(--series)'}
+								stroke="var(--background)"
+								stroke-width="1"
+							/>
+						</g>
 					{/snippet}
 				</Tooltip.Trigger>
 				<Tooltip.Content class="font-mono text-2xs">

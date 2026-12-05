@@ -78,7 +78,9 @@
 {/snippet}
 
 {#snippet key(text: string)}
-	<span class="rounded-[3px] bg-primary/10 px-1 py-0.5 font-mono text-xs text-primary">{text}</span>
+	<span class="rounded-[3px] bg-query-key-wash px-1 py-0.5 font-mono text-xs text-query-key"
+		>{text}</span
+	>
 {/snippet}
 
 <Sheet.Root {open} {onOpenChange}>
@@ -181,11 +183,11 @@
 
 				{#if groups.length === 0 && flags.length === 0}
 					<EmptyState
+						bare
 						icon={SearchX}
 						title="No fields match"
 						description="Shorten the filter."
 						compact
-						class="border-0 bg-transparent"
 					/>
 				{/if}
 

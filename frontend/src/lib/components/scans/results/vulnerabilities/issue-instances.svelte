@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import NewBadge from '$lib/components/new-badge.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -142,7 +143,7 @@
 		{#if total > items.length}
 			<div class="py-2">
 				<Button variant="ghost" size="sm" class="h-7 text-xs" onclick={onMore}>
-					Show {Math.min(total - items.length, pageSize)} more of {total.toLocaleString()} findings
+					Show {Math.min(total - items.length, pageSize)} more of {formatCount(total)} findings
 				</Button>
 			</div>
 		{/if}

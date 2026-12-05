@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { useScopedRoutes } from './scope-links';
 	import Cell from './cell.svelte';
 	import Hint from '$lib/components/hint.svelte';
@@ -23,7 +24,7 @@
 	const WEB = SURFACE[SurfaceDimension.WEB_ASSETS];
 	const IPS = SURFACE[SurfaceDimension.IPS];
 	const capped = (q: string) => hosting?.capped?.[q] ?? false;
-	const reads = (n: number, q: string) => `${n.toLocaleString()}${capped(q) ? '+' : ''}`;
+	const reads = (n: number, q: string) => `${formatCount(n)}${capped(q) ? '+' : ''}`;
 
 	let segments = $derived(
 		hosting
@@ -67,19 +68,20 @@
 	id="hosting"
 	description="By fronting and network"
 	href={routes.surface(WEB.tab, { [WEB.queryParam]: HOSTING_QUERIES.resolved })}
-	hrefLabel={HOSTING_QUERIES.resolved}
+	hrefLabel="{reads(resolved, HOSTING_QUERIES.resolved)} resolved"
+	hrefHint={HOSTING_QUERIES.resolved}
 	loading={loading && !hosting}
 	class={className}
 >
 	{#if segments.length}
-		<div class="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-muted">
+		<div class="flex h-2 w-full gap-0.5 rounded-full bg-muted">
 			{#each segments as s (s.key)}
 				<Hint text="{reads(s.n, s.q)} web assets · {s.label}">
 					{#snippet child(props)}
 						<a
 							{...props}
 							href={routes.surface(WEB.tab, { [WEB.queryParam]: s.q })}
-							class="block h-full transition-opacity hover:opacity-80"
+							class="relative after:absolute after:inset-x-0 after:-inset-y-2 first:rounded-l-full last:rounded-r-full block h-full transition-opacity hover:opacity-80"
 							style="width:{(s.n / Math.max(1, resolved)) * 100}%;background:{s.color}"
 							aria-label="{s.label}: {s.n}"
 						></a>
@@ -87,11 +89,11 @@
 				</Hint>
 			{/each}
 		</div>
-		<div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+		<div class="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
 			{#each segments as s (s.key)}
 				<a
 					href={routes.surface(WEB.tab, { [WEB.queryParam]: s.q })}
-					class="flex items-center gap-1.5 hover:text-foreground"
+					class="flex min-h-6 items-center gap-1.5 hover:text-foreground"
 				>
 					<span class="size-2.5 rounded-[2px]" style="background:{s.color}"></span>
 					{s.label}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Cell from '$lib/components/cell.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import LookalikeName from './lookalike-name.svelte';
@@ -62,7 +63,7 @@
 								style="width:{(l.count / peak) * 100}%"
 							></span>
 						</span>
-						<span class="text-right font-medium tabular-nums">{l.count.toLocaleString()}</span>
+						<span class="text-right font-medium tabular-nums">{formatCount(l.count)}</span>
 					</button>
 				</li>
 			{/each}
@@ -89,8 +90,8 @@
 	{/if}
 	{#snippet footer()}
 		<span>
-			{#if summary.permutations != null}{summary.permutations.toLocaleString()} permutations ·
-			{/if}{summary.registered.toLocaleString()} registered
+			{#if summary.permutations != null}{formatCount(summary.permutations)} permutations ·
+			{/if}{formatCount(summary.registered)} registered
 		</span>
 		<span class="font-mono">{summary.apex}</span>
 	{/snippet}

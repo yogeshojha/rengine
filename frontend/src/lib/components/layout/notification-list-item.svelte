@@ -101,7 +101,7 @@
 				{NOTIFICATION_TYPE_LABELS[notification.type]}
 			</span>
 			{#if meta?.url}
-				<span class="text-muted-foreground/40" aria-hidden="true">·</span>
+				<span class="text-muted-foreground" aria-hidden="true">·</span>
 				<button
 					type="button"
 					class="inline-flex items-center gap-0.5 text-2xs font-medium text-primary hover:text-primary/80"

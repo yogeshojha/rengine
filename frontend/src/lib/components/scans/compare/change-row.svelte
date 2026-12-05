@@ -83,7 +83,7 @@
 					<spec.icon class="size-3" />
 					{spec.label}
 				</span>
-				{#if row.subtitle}<span class="text-muted-foreground/40">·</span>{/if}
+				{#if row.subtitle}<span class="text-muted-foreground">·</span>{/if}
 			{/if}
 			{#if row.subtitle}
 				<span class="min-w-0 truncate text-muted-foreground">{row.subtitle}</span>
@@ -99,7 +99,7 @@
 							<span class="min-w-0 text-muted-foreground line-through wrap-anywhere"
 								>{f.before}</span
 							>
-							<span class="shrink-0 text-muted-foreground/60">→</span>
+							<span class="shrink-0 text-muted-foreground">→</span>
 							<span class="min-w-0 font-medium wrap-anywhere">{f.after}</span>
 						{:else if f.after !== null}
 							<span class="min-w-0 font-medium wrap-anywhere">{f.after}</span>

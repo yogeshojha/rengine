@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Check from '@lucide/svelte/icons/check';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -60,7 +61,7 @@
 	let deleting = $state(false);
 
 	const sameColor = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-	const targetsLabel = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'target' : 'targets'}`;
+	const targetsLabel = (n: number) => `${formatCount(n)} ${n === 1 ? 'target' : 'targets'}`;
 
 	let deleteDescription = $derived(
 		pendingDelete

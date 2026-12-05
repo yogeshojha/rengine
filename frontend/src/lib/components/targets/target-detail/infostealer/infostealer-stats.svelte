@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import Handshake from '@lucide/svelte/icons/handshake';
 	import Hint from '$lib/components/hint.svelte';
@@ -26,19 +27,19 @@
 			key: 'employees',
 			label: AUDIENCE[Audience.EMPLOYEE].label,
 			icon: AUDIENCE[Audience.EMPLOYEE].icon,
-			value: report.employees.toLocaleString()
+			value: formatCount(report.employees)
 		},
 		{
 			key: 'users',
 			label: AUDIENCE[Audience.USER].label,
 			icon: AUDIENCE[Audience.USER].icon,
-			value: report.users.toLocaleString()
+			value: formatCount(report.users)
 		},
 		{
 			key: 'third',
 			label: 'Third parties',
 			icon: Handshake,
-			value: report.third_parties.toLocaleString()
+			value: formatCount(report.third_parties)
 		}
 	]);
 	let dates = $derived<Stat[]>(

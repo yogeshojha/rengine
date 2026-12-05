@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { toast } from 'svelte-sonner';
 	import Star from '@lucide/svelte/icons/star';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
@@ -143,7 +144,7 @@
 	let findingsHint = $derived(
 		[
 			...Object.entries(s.vuln_severities ?? {}).map(
-				([severity, count]) => `${count.toLocaleString()} ${severityLabel(severity)}`
+				([severity, count]) => `${formatCount(count)} ${severityLabel(severity)}`
 			),
 			...(s.vuln_kev ? ['Known exploited'] : [])
 		].join(' · ')
@@ -254,7 +255,7 @@
 
 <div
 	class="group flex cursor-pointer items-center gap-3 px-4 transition-colors {pad} {tone}"
-	role="button"
+	role="row"
 	tabindex={0}
 	data-row-index={index}
 	aria-label="Open {s.name}"
@@ -268,8 +269,8 @@
 	}}
 >
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class="hidden shrink-0 sm:flex" onclick={stopProp}>
+	<!-- svelte-ignore a11y_interactive_supports_focus -->
+	<div role="cell" class="hidden shrink-0 sm:flex" onclick={stopProp}>
 		<Checkbox
 			{checked}
 			onCheckedChange={() => onCheck(s.id)}
@@ -278,7 +279,7 @@
 		/>
 	</div>
 
-	<div class="flex flex-col gap-1 {WEB_ASSET_LEAD_COLUMNS[0].width}">
+	<div role="cell" class="flex flex-col gap-1 {WEB_ASSET_LEAD_COLUMNS[0].width}">
 		<div class="flex flex-wrap items-start gap-x-1.5 gap-y-1">
 			<span class="flex max-w-full min-w-0 items-start gap-1.5">
 				{#if s.is_important}
@@ -331,7 +332,7 @@
 							}}
 						>
 							<FolderTree class="size-3" />
-							{s.endpoint_count?.toLocaleString()}
+							{formatCount(s.endpoint_count ?? 0)}
 						</button>
 					{/snippet}
 				</Hint>
@@ -506,7 +507,7 @@
 		{/if}
 	</div>
 
-	<div class={WEB_ASSET_LEAD_COLUMNS[1].width}>
+	<div role="cell" class={WEB_ASSET_LEAD_COLUMNS[1].width}>
 		<Tooltip.Root>
 			<Tooltip.Trigger>
 				{#snippet child({ props })}
@@ -544,12 +545,16 @@
 		</Tooltip.Root>
 	</div>
 
-	<div class="items-start gap-1.5 text-xs text-muted-foreground {WEB_ASSET_LEAD_COLUMNS[2].width}">
+	<div
+		role="cell"
+		class="items-start gap-1.5 text-xs text-muted-foreground {WEB_ASSET_LEAD_COLUMNS[2].width}"
+	>
 		{@render title('line-clamp-2')}
 	</div>
 
 	{#each columns as col (col.key)}
 		<div
+			role="cell"
 			class="hidden sm:block {col.grow ? 'min-w-0 flex-1' : 'shrink-0'} {col.width} {col.align ===
 			'right'
 				? 'text-right'
@@ -802,7 +807,7 @@
 		</div>
 	{/each}
 
-	<div class={ACTIONS_PIN}>
+	<div role="cell" class={ACTIONS_PIN}>
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="{ACTIONS_BODY} {pin}" onclick={stopProp}>

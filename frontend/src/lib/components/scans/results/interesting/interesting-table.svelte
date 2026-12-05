@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { RowCursor } from '../table/row-cursor.svelte';
 	import ShortcutsDialog, { type Shortcut } from '$lib/components/shortcuts-dialog.svelte';
 	import { keyTaken, topLayer } from '$lib/utilities/layers';
@@ -261,7 +262,7 @@
 			);
 			picked.clear();
 			toast.success(
-				`${result.dismissed.toLocaleString()} ${result.dismissed === 1 ? 'exposure' : 'exposures'} dismissed`
+				`${formatCount(result.dismissed)} ${result.dismissed === 1 ? 'exposure' : 'exposures'} dismissed`
 			);
 			await run();
 		} catch {
@@ -275,7 +276,7 @@
 		const names = [...picked.values()].map((row) => row.host);
 		if (!names.length) return;
 		if (await writeClipboard(names.join('\n')))
-			toast.success(`${names.length.toLocaleString()} web assets copied`);
+			toast.success(`${formatCount(names.length)} web assets copied`);
 		else toast.error('Clipboard not available');
 	}
 
@@ -335,9 +336,9 @@
 				{/if}
 				{#if summary && summary.total > 0}
 					<p class="text-xs text-muted-foreground">
-						{summary.total.toLocaleString()}
+						{formatCount(summary.total)}
 						{summary.total === 1 ? WEB.noun : WEB.nounPlural} flagged
-						{#each activeSources as s (s.key)}{` · ${(summary.sources[s.key] ?? 0).toLocaleString()} ${
+						{#each activeSources as s (s.key)}{` · ${formatCount(summary.sources[s.key] ?? 0)} ${
 								s.key === INTEREST_SOURCE.AI ? 'judged by AI' : `from ${s.label.toLowerCase()}`
 							}`}{/each}
 					</p>
@@ -512,19 +513,14 @@
 		{#if loading && !data}
 			<TableSkeleton lead={INTEREST_SKELETON_COLUMNS} header={false} actions={false} rows={6} />
 		{:else if error}
-			<EmptyState
-				icon={TriangleAlert}
-				title="Exposures not loaded"
-				description={error}
-				class="rounded-none border-0 bg-transparent py-16"
-			>
+			<EmptyState bare icon={TriangleAlert} title="Exposures not loaded" description={error}>
 				<Button variant="outline" size="sm" onclick={() => run()}>Retry</Button>
 			</EmptyState>
 		{:else if !data?.rows.length}
 			<EmptyState
+				bare
 				icon={Eye}
 				title={filtered || band !== ALL ? 'No exposures match' : 'No exposures'}
-				class="rounded-none border-0 bg-transparent py-16"
 			/>
 		{:else}
 			<div class="divide-y" {@attach rows.track}>
@@ -559,12 +555,12 @@
 				{#if summary.judged_at}
 					<span class="flex items-center gap-1.5">
 						<Sparkle class="size-3 text-info" />
-						{summary.judged_hosts.toLocaleString()} judged by {summary.model ?? 'AI'}
+						{formatCount(summary.judged_hosts)} judged by {summary.model ?? 'AI'}
 						{relativeTime(summary.judged_at)}
 					</span>
 				{/if}
 				{#if summary.dismissed > 0}
-					<span>{summary.dismissed.toLocaleString()} dismissed</span>
+					<span>{formatCount(summary.dismissed)} dismissed</span>
 				{/if}
 			</div>
 		{/if}

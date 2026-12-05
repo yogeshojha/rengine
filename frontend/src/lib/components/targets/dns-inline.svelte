@@ -86,7 +86,7 @@
 		<Skeleton class="h-3 w-24" />
 	</div>
 {:else if status === TaskStatus.FAILED}
-	<div class="flex items-center gap-1.5 text-xs text-destructive/70">
+	<div class="flex items-center gap-1.5 text-xs text-destructive">
 		<TriangleAlert class="h-3 w-3" />
 		<span>DNS failed</span>
 	</div>

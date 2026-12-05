@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -175,7 +176,7 @@
 								{#each figures as figure (figure.key)}
 									<div class="rounded-lg border px-3 py-2.5">
 										<div class="text-lg leading-none font-semibold tracking-tight tabular-nums">
-											{figure.value.toLocaleString()}
+											{formatCount(figure.value)}
 										</div>
 										<div class="mt-1.5 text-xs text-muted-foreground">
 											{figure.label}
@@ -223,7 +224,7 @@
 												: 'text-muted-foreground'}"
 											role="cell"
 										>
-											{row.names.toLocaleString()}
+											{formatCount(row.names)}
 										</div>
 										<div
 											class="{SOURCE_COUNT} text-sm leading-5 {row.only
@@ -231,7 +232,7 @@
 												: 'text-muted-foreground'}"
 											role="cell"
 										>
-											{row.only.toLocaleString()}
+											{formatCount(row.only)}
 										</div>
 									</div>
 								{/each}

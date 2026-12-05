@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Info from '@lucide/svelte/icons/info';
 	import * as Popover from '$lib/components/ui/popover';
 	import { Button } from '$lib/components/ui/button';
@@ -82,7 +83,7 @@
 									<span class="min-w-0 flex-1 truncate">{label(b)}</span>
 									{#if total != null && b.kind !== BlockKind.CVE}
 										<span class="tabular-nums"
-											>{total.toLocaleString()}{(d?.capped ?? b.capped) ? '+' : ''}</span
+											>{formatCount(total)}{(d?.capped ?? b.capped) ? '+' : ''}</span
 										>
 									{/if}
 								</button>

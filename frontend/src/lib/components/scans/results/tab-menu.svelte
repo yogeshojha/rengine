@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import { Button } from '$lib/components/ui/button';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
@@ -61,7 +62,7 @@
 				</span>
 				{#if row.count != null}
 					<span class="text-2xs tabular-nums text-muted-foreground">
-						{row.count.toLocaleString()}
+						{formatCount(row.count)}
 					</span>
 				{/if}
 			</DropdownMenu.CheckboxItem>

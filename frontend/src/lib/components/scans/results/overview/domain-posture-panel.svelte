@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import * as Card from '$lib/components/ui/card';
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
@@ -47,17 +48,17 @@
 				{#if summary.warning > 0}
 					<span class="flex items-center gap-1.5 tabular-nums">
 						<span class="size-1.5 rounded-full {TONE_DOT.warning}" aria-hidden="true"></span>
-						{summary.warning.toLocaleString()} warning
+						{formatCount(summary.warning)} warning
 					</span>
 				{/if}
 				{#if summary.info > 0}
 					<span class="flex items-center gap-1.5 tabular-nums">
 						<span class="size-1.5 rounded-full {TONE_DOT.info}" aria-hidden="true"></span>
-						{summary.info.toLocaleString()} info
+						{formatCount(summary.info)} info
 					</span>
 				{/if}
 				{#if summary.spoofable > 0}
-					<span class="tabular-nums">{summary.spoofable.toLocaleString()} spoofable</span>
+					<span class="tabular-nums">{formatCount(summary.spoofable)} spoofable</span>
 				{/if}
 			{/if}
 		</PanelHead>

@@ -409,11 +409,11 @@
 						<li class="flex items-center gap-1">
 							<button
 								type="button"
-								class="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs transition-colors disabled:cursor-default {current
+								class="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs transition-colors disabled:cursor-default disabled:opacity-60 {current
 									? 'font-medium text-foreground'
 									: index <= reached
 										? 'text-muted-foreground hover:text-foreground'
-										: 'text-muted-foreground/60'}"
+										: 'text-muted-foreground'}"
 								aria-current={current ? 'step' : undefined}
 								disabled={index > reached}
 								onclick={() => goTo(index)}

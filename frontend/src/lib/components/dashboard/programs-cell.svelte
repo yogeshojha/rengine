@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
+	import { plural } from '$lib/utilities/strings';
+	import Stat from '$lib/components/stat.svelte';
 	import { untrack } from 'svelte';
 	import Cell from './cell.svelte';
 	import DailyBars, { type DailyPoint } from './daily-bars.svelte';
@@ -42,7 +45,7 @@
 	let platforms = $derived(
 		Object.entries(programs.by_platform)
 			.sort((a, b) => b[1] - a[1])
-			.map(([key, n]) => `${bountyVocabulary.label(key)} ${n.toLocaleString()}`)
+			.map(([key, n]) => `${bountyVocabulary.label(key)} ${formatCount(n)}`)
 			.join(' · ')
 	);
 </script>
@@ -52,20 +55,12 @@
 	projectWide
 	description="Programs and scope changes per day"
 	href={ROUTES.bountyHubTab('updates')}
-	hrefLabel="{programs.programs_total.toLocaleString()} programs"
+	hrefLabel={plural(programs.programs_total, 'program')}
 	class={className}
 >
 	<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
 		{#each totals as t (t.key)}
-			<div class="flex flex-col gap-0.5 rounded-lg border bg-muted/20 px-2.5 py-2">
-				<span class="flex items-center gap-1.5 text-2xs text-muted-foreground">
-					<span class="size-1.5 rounded-full" style="background:{t.color}"></span>
-					<span class="truncate">{t.label}</span>
-				</span>
-				<span class="text-lg leading-none font-semibold tracking-tight tabular-nums">
-					{t.count.toLocaleString()}
-				</span>
-			</div>
+			<Stat boxed size="sm" label={t.label} value={t.count} dot={t.color} />
 		{/each}
 	</div>
 	{#if inWindow > 0}

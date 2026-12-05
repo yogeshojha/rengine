@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
@@ -94,7 +95,7 @@
 	}
 
 	function tokens(n: number): string {
-		return n.toLocaleString();
+		return formatCount(n);
 	}
 
 	function featureLabel(feature: string): string {
@@ -110,7 +111,7 @@
 		try {
 			const removed = await ai.clearCache();
 			if (removed === null) return;
-			toast.success(`${removed.toLocaleString()} cached narratives removed`);
+			toast.success(`${formatCount(removed)} cached narratives removed`);
 			clearOpen = false;
 		} finally {
 			clearing = false;
@@ -152,10 +153,10 @@
 								<div class="{BODY_ROW} text-sm" role="row">
 									<div class={USAGE_COL.feature} role="cell">{f.label}</div>
 									<div class="{USAGE_COL.calls} tabular-nums" role="cell">
-										{f.calls.toLocaleString()}
+										{formatCount(f.calls)}
 									</div>
 									<div class="{USAGE_COL.cached} tabular-nums text-muted-foreground" role="cell">
-										{f.cached.toLocaleString()}
+										{formatCount(f.cached)}
 									</div>
 									<div
 										class="{USAGE_COL.failed} tabular-nums {f.failed
@@ -163,7 +164,7 @@
 											: 'text-muted-foreground'}"
 										role="cell"
 									>
-										{f.failed.toLocaleString()}
+										{formatCount(f.failed)}
 									</div>
 									<Hint text={cacheHint(f.cache_read_tokens, f.cache_write_tokens)}>
 										{#snippet child(props)}
@@ -197,7 +198,7 @@
 				{#if isAdmin}
 					<section class="mt-4 flex flex-col">
 						<SettingRow label="Cached narratives" class="border-y px-5">
-							<span class="text-sm tabular-nums">{cached.toLocaleString()}</span>
+							<span class="text-sm tabular-nums">{formatCount(cached)}</span>
 							<Button
 								variant="outline"
 								size="sm"
@@ -314,7 +315,7 @@
 <ConfirmDialog
 	open={clearOpen}
 	title="Clear cached narratives"
-	description={`${cached.toLocaleString()} cached narratives are removed.`}
+	description={`${formatCount(cached)} cached narratives are removed.`}
 	confirmLabel="Clear"
 	loadingLabel="Clearing"
 	destructive

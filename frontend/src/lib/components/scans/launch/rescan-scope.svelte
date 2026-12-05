@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import X from '@lucide/svelte/icons/x';
 	import Search from '@lucide/svelte/icons/search';
 	import { Label } from '$lib/components/ui/label';
@@ -66,7 +67,7 @@
 				class="inline-flex items-center gap-1.5 rounded border bg-background px-1.5 py-0.5 text-xs"
 			>
 				<span class="font-mono">{t.target_value}</span>
-				<span class="text-muted-foreground tabular-nums">{t.count.toLocaleString()}</span>
+				<span class="text-muted-foreground tabular-nums">{formatCount(t.count)}</span>
 			</span>
 		{/each}
 	</div>
@@ -102,7 +103,7 @@
 	{:else if preview}
 		<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
 			<span class="font-medium text-foreground tabular-nums">
-				{preview.asset_count.toLocaleString()}
+				{formatCount(preview.asset_count)}
 				{noun}
 			</span>
 			{#if preview.target_count > 1}

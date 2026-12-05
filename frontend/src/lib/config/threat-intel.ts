@@ -161,6 +161,11 @@ export const BAND_FILL: Record<string, string> = {
 	[ExploitBand.UNLIKELY]: 'var(--muted-foreground)'
 };
 
+export const BAND_TEXT: Record<string, string> = {
+	...BAND_FILL,
+	[ExploitBand.LIKELY]: 'var(--sev-high-ink)'
+};
+
 export const MAX_EXPLOIT_SCORE = 100;
 
 export function exploitTone(score: number): string {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
 	import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
@@ -122,7 +123,7 @@
 	let hasError = $derived(notice?.level === 'error');
 	let countLabel = $derived.by(() => {
 		if (!value.trim() || hasError || total == null || busy) return null;
-		const n = capped ? `${total.toLocaleString()}+` : total.toLocaleString();
+		const n = capped ? `${formatCount(total)}+` : formatCount(total);
 		return `${n} ${total === 1 && !capped ? (countNoun ?? noun) : (countNounPlural ?? nounPlural)}`;
 	});
 

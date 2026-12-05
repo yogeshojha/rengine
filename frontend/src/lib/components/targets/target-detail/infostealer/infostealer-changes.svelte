@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import History from '@lucide/svelte/icons/history';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { Badge } from '$lib/components/ui/badge';
@@ -63,9 +64,9 @@
 									</span>
 									<span class="text-muted-foreground">{audience.label}</span>
 									<span class="tabular-nums">
-										{c.from.toLocaleString()} to {c.to.toLocaleString()}
+										{formatCount(c.from)} to {formatCount(c.to)}
 									</span>
-									<span class="font-medium tabular-nums">+{(c.to - c.from).toLocaleString()}</span>
+									<span class="font-medium tabular-nums">+{formatCount(c.to - c.from)}</span>
 								</span>
 							{/each}
 						</div>
@@ -88,9 +89,9 @@
 									{/if}
 									<span class="ml-auto shrink-0 text-muted-foreground tabular-nums">
 										{#if h.new}
-											{h.credentials_to.toLocaleString()}
+											{formatCount(h.credentials_to)}
 										{:else}
-											{h.credentials_from.toLocaleString()} to {h.credentials_to.toLocaleString()}
+											{formatCount(h.credentials_from)} to {formatCount(h.credentials_to)}
 										{/if}
 										{h.credentials_to === 1 ? 'credential' : 'credentials'}
 									</span>
@@ -107,7 +108,7 @@
 							>
 								{expanded
 									? 'Show fewer'
-									: `Show ${(change.hosts.length - SHOWN_HOSTS).toLocaleString()} more`}
+									: `Show ${formatCount(change.hosts.length - SHOWN_HOSTS)} more`}
 							</Button>
 						{/if}
 					{/if}

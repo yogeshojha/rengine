@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import * as Select from '$lib/components/ui/select';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
@@ -296,7 +297,7 @@
 					</ScrollArea>
 					{#if plan.issues.length > SHOWN_ISSUES}
 						<p class="text-xs text-muted-foreground">
-							{(plan.issues.length - SHOWN_ISSUES).toLocaleString()} more issues
+							{formatCount(plan.issues.length - SHOWN_ISSUES)} more issues
 						</p>
 					{/if}
 				{/if}

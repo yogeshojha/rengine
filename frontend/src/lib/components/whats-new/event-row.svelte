@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
 	import Award from '@lucide/svelte/icons/award';
@@ -132,13 +133,13 @@
 		}
 		const names = items.slice(0, SUMMARY_NAMES).map((i) => i.value);
 		const more = total - names.length;
-		return [...names, ...(more > 0 ? [`${more.toLocaleString()} more`] : [])].join(' · ');
+		return [...names, ...(more > 0 ? [`${formatCount(more)} more`] : [])].join(' · ');
 	});
 
 	function sentence(kind: string, n: number): string {
 		return (KIND_SUMMARY[kind as NewKindKey]?.[n === 1 ? 0 : 1] ?? '').replace(
 			'{n}',
-			n.toLocaleString()
+			formatCount(n)
 		);
 	}
 	function stop(e: Event) {
@@ -291,7 +292,7 @@
 				</div>
 				{#if total > items.length}
 					<span class="text-xs text-muted-foreground">
-						{items.length} of {total.toLocaleString()} shown
+						{items.length} of {formatCount(total)} shown
 					</span>
 				{/if}
 			{/if}

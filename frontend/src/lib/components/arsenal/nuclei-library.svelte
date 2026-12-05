@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Stat from '$lib/components/stat.svelte';
+	import { formatCount } from '$lib/utilities/numbers';
 	import { onMount, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { browser } from '$app/environment';
@@ -481,10 +483,10 @@
 
 	{#if unsynced}
 		<EmptyState
+			bare
 			icon={Download}
 			title="No checks synced"
 			description="Sync the library to download the official Nuclei checks."
-			class="rounded-none border-0 bg-transparent py-16"
 		>
 			{@render syncButton()}
 		</EmptyState>
@@ -506,37 +508,17 @@
 					<p class="text-sm font-medium">Library not synced</p>
 				</div>
 			{:else}
-				<div class="flex flex-wrap items-end gap-x-10 gap-y-4">
-					<div class="flex flex-col">
-						<span class="font-mono text-2xl leading-8 font-semibold tabular-nums">
-							{stats.total.toLocaleString()}
-						</span>
-						<span class="text-xs text-muted-foreground">checks</span>
-					</div>
-					<div class="flex flex-col">
-						<span class="font-mono text-sm leading-6 tabular-nums">
-							{stats.official.toLocaleString()}
-						</span>
-						<span class="text-xs text-muted-foreground">{TEMPLATE_ORIGIN_LABELS.official}</span>
-					</div>
-					<div class="flex flex-col">
-						<span class="font-mono text-sm leading-6 tabular-nums">
-							{stats.custom.toLocaleString()}
-						</span>
-						<span class="text-xs text-muted-foreground">{TEMPLATE_ORIGIN_LABELS.custom}</span>
-					</div>
+				<div class="flex flex-wrap items-start gap-x-10 gap-y-4">
+					<Stat label="Checks" value={stats.total} />
+					<Stat label={TEMPLATE_ORIGIN_LABELS.official} value={stats.official} />
+					<Stat label={TEMPLATE_ORIGIN_LABELS.custom} value={stats.custom} />
 					{#if stats.callback > 0}
-						<button
-							type="button"
-							class="-mx-2 -my-1 flex flex-col rounded-md px-2 py-1 text-left transition-colors outline-none hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/70 aria-pressed:bg-muted"
-							aria-pressed={onlyCallback}
+						<Stat
+							label="Need a callback"
+							value={stats.callback}
+							pressed={onlyCallback}
 							onclick={() => (onlyCallback = !onlyCallback)}
-						>
-							<span class="font-mono text-sm leading-6 tabular-nums">
-								{stats.callback.toLocaleString()}
-							</span>
-							<span class="text-xs text-muted-foreground">Need a callback</span>
-						</button>
+						/>
 					{/if}
 					<div class="flex min-w-64 flex-1 flex-col gap-2">
 						<SeverityBar counts={severityCounts} height="h-1.5" />
@@ -545,7 +527,7 @@
 								<span class="flex items-center gap-1.5 text-xs">
 									<SeverityMark severity={part.key} showLabel={false} />
 									<span class="text-muted-foreground">{part.label}</span>
-									<span class="font-mono tabular-nums">{part.count.toLocaleString()}</span>
+									<span class="tabular-nums">{formatCount(part.count)}</span>
 								</span>
 							{/each}
 						</div>
@@ -555,7 +537,7 @@
 		</div>
 
 		<div class="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-			<InputGroup.Root class="w-full sm:max-w-xs">
+			<InputGroup.Root class="h-8 w-full sm:max-w-xs">
 				<InputGroup.Addon><Search /></InputGroup.Addon>
 				<InputGroup.Input
 					bind:value={search}
@@ -564,7 +546,7 @@
 				/>
 			</InputGroup.Root>
 			<Select.Root type="single" bind:value={severity}>
-				<Select.Trigger class="w-36" aria-label="Severity">
+				<Select.Trigger size="sm" class="w-36" aria-label="Severity">
 					{severity === ALL ? 'Any severity' : SEVERITY_LABELS[severity]}
 				</Select.Trigger>
 				<Select.Content>
@@ -577,7 +559,7 @@
 				</Select.Content>
 			</Select.Root>
 			<Select.Root type="single" bind:value={set}>
-				<Select.Trigger class="w-44" aria-label="Check set">
+				<Select.Trigger size="sm" class="w-44" aria-label="Check set">
 					{set === ALL ? 'Any check set' : (sets.find((s) => s.key === set)?.label ?? set)}
 				</Select.Trigger>
 				<Select.Content>
@@ -586,14 +568,14 @@
 						<Select.Item value={spec.key} label={spec.label}>
 							{spec.label}
 							<span class="ml-auto text-xs text-muted-foreground tabular-nums">
-								{spec.count.toLocaleString()}
+								{formatCount(spec.count)}
 							</span>
 						</Select.Item>
 					{/each}
 				</Select.Content>
 			</Select.Root>
 			<Select.Root type="single" bind:value={origin}>
-				<Select.Trigger class="w-40" aria-label="Origin">
+				<Select.Trigger size="sm" class="w-40" aria-label="Origin">
 					{origin === ALL ? 'Any origin' : TEMPLATE_ORIGIN_LABELS[origin]}
 				</Select.Trigger>
 				<Select.Content>
@@ -611,9 +593,9 @@
 					variant="outline"
 					aria-label="New checks"
 				>
-					<ToggleGroup.Item value="new" class="h-9 gap-1.5 px-3 text-sm font-normal">
+					<ToggleGroup.Item value="new" class="gap-1.5 px-3 text-sm font-normal">
 						New
-						<span class="text-info tabular-nums">{newCount.toLocaleString()}</span>
+						<span class="text-info tabular-nums">{formatCount(newCount)}</span>
 					</ToggleGroup.Item>
 				</ToggleGroup.Root>
 			{/if}
@@ -645,20 +627,11 @@
 		{#if listLoading && items.length === 0}
 			<RowSkeleton rows={6} avatar="size-7 rounded-md" trailing="h-5 w-20 rounded-full" />
 		{:else if listError}
-			<EmptyState
-				icon={TriangleAlert}
-				title="Checks not loaded"
-				description={listError}
-				class="rounded-none border-0 bg-transparent py-16"
-			>
+			<EmptyState bare icon={TriangleAlert} title="Checks not loaded" description={listError}>
 				<Button variant="outline" size="sm" onclick={() => void loadList()}>Retry</Button>
 			</EmptyState>
 		{:else if items.length === 0}
-			<EmptyState
-				icon={SearchX}
-				title="No checks match"
-				class="rounded-none border-0 bg-transparent py-16"
-			/>
+			<EmptyState bare icon={SearchX} title="No checks match" />
 		{:else}
 			<div class="divide-y">
 				{#each items as template (template.id)}

@@ -25,7 +25,7 @@
 	);
 
 	function countClass(tab: string, n: number): string {
-		if (n === 0) return 'text-muted-foreground/50';
+		if (n === 0) return 'text-muted-foreground';
 		if (tab === 'failed') return 'text-destructive';
 		if (tab === 'active') return 'text-info';
 		return 'text-muted-foreground';

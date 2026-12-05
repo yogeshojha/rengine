@@ -1,3 +1,4 @@
+import { formatCount } from '$lib/utilities/numbers';
 import Clock from '@lucide/svelte/icons/clock';
 import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 import CircleCheck from '@lucide/svelte/icons/circle-check';
@@ -176,7 +177,7 @@ export const ACTIVITY_STATUS_LABEL: Record<ScanActivityStatus, string> = {
 };
 
 export function activitySummary(figures: StageFigure[] | undefined): string {
-	return (figures ?? []).map((f) => `${f.value.toLocaleString()} ${f.label}`).join(' · ');
+	return (figures ?? []).map((f) => `${formatCount(f.value)} ${f.label}`).join(' · ');
 }
 
 export const SCAN_POLL_MS = 4000;

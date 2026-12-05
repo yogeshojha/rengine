@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Stat from '$lib/components/stat.svelte';
+	import { formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
@@ -185,8 +187,8 @@
 		const n = appears ? run.fired : run.matched;
 		const noun = n === 1 ? spec.noun : spec.nounPlural;
 		return appears
-			? `Open ${n.toLocaleString()} ${noun} that appeared`
-			: `Open ${n.toLocaleString()} matching ${noun}`;
+			? `Open ${formatCount(n)} ${noun} that appeared`
+			: `Open ${formatCount(n)} matching ${noun}`;
 	}
 </script>
 
@@ -224,26 +226,19 @@
 			</Sheet.Header>
 
 			<div class="grid grid-cols-3 divide-x border-b">
-				<div class="flex flex-col gap-0.5 px-5 py-3">
-					<span class="text-xl font-semibold tabular-nums"
-						>{tripwire.recent_fired.toLocaleString()}</span
-					>
-					<span class="text-xs text-muted-foreground">Firings, {RECENT_DAYS} days</span>
-				</div>
-				<div class="flex flex-col gap-0.5 px-5 py-3">
-					<span class="text-xl font-semibold tabular-nums"
-						>{tripwire.fired_count.toLocaleString()}</span
-					>
-					<span class="text-xs text-muted-foreground">Firings, all time</span>
-				</div>
-				<div class="flex flex-col gap-0.5 px-5 py-3">
-					<span class="text-xl font-semibold tabular-nums"
-						>{(counts?.total ?? 0).toLocaleString()}</span
-					>
-					<span class="text-xs text-muted-foreground"
-						>{daily ? 'Changes checked' : 'Runs checked'}</span
-					>
-				</div>
+				<Stat
+					size="sm"
+					class="px-5 py-3"
+					label="Firings, {RECENT_DAYS} days"
+					value={tripwire.recent_fired}
+				/>
+				<Stat size="sm" class="px-5 py-3" label="Firings, all time" value={tripwire.fired_count} />
+				<Stat
+					size="sm"
+					class="px-5 py-3"
+					label={daily ? 'Changes checked' : 'Runs checked'}
+					value={counts?.total ?? 0}
+				/>
 			</div>
 
 			<div class="border-b px-2">
@@ -254,20 +249,16 @@
 				{#if loading && shown.length === 0}
 					<RowSkeleton rows={5} padding="px-5" />
 				{:else if failed && shown.length === 0}
-					<EmptyState
-						icon={TriangleAlert}
-						title="Checks not loaded"
-						class="rounded-none border-0 bg-transparent py-16"
-					>
+					<EmptyState bare icon={TriangleAlert} title="Checks not loaded">
 						<Button size="sm" variant="outline" onclick={() => void load(tripwire.id)}>
 							Retry
 						</Button>
 					</EmptyState>
 				{:else if shown.length === 0}
 					<EmptyState
+						bare
 						icon={Zap}
 						title={tab === CheckStatus.Fired ? 'No firings' : 'No checks'}
-						class="rounded-none border-0 bg-transparent py-16"
 					/>
 				{:else}
 					<div class="flex flex-col divide-y divide-border/60">
@@ -291,18 +282,18 @@
 										<span class="truncate font-mono text-sm">{run.target_value}</span>
 										<span class="text-xs text-muted-foreground">
 											{#if fired && daily}
-												{run.fired.toLocaleString()}
+												{formatCount(run.fired)}
 												{run.fired === 1
 													? (source?.noun ?? 'change')
 													: (source?.noun_plural ?? 'changes')}
 											{:else if fired}
-												{run.fired.toLocaleString()}
+												{formatCount(run.fired)}
 												{run.fired === 1 ? spec.noun : spec.nounPlural}
-												{verb} · {run.matched.toLocaleString()} matching
+												{verb} · {formatCount(run.matched)} matching
 											{:else if run.detail}
 												{run.detail}
 											{:else}
-												{run.matched.toLocaleString()} matching
+												{formatCount(run.matched)} matching
 											{/if}
 										</span>
 									</span>
@@ -339,7 +330,7 @@
 											</div>
 											{#if run.fired > run.rows.length}
 												<span class="text-2xs text-muted-foreground"
-													>{run.rows.length} of {run.fired.toLocaleString()} shown</span
+													>{run.rows.length} of {formatCount(run.fired)} shown</span
 												>
 											{/if}
 										{/if}

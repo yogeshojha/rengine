@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
 	import { toast } from 'svelte-sonner';
@@ -100,9 +101,9 @@
 	let subtitle = $derived(
 		[
 			summary.permutations != null
-				? `${summary.permutations.toLocaleString()} permutations checked`
+				? `${formatCount(summary.permutations)} permutations checked`
 				: null,
-			`${summary.registered.toLocaleString()} registered`,
+			`${formatCount(summary.registered)} registered`,
 			summary.observed_at ? `observed ${relativeTime(summary.observed_at)}` : null
 		]
 			.filter(Boolean)
@@ -168,11 +169,7 @@
 
 		<ScrollArea class="min-h-0 flex-1">
 			{#if shown.length === 0}
-				<EmptyState
-					compact
-					title="No {STATE_LABELS[tab].toLowerCase()} lookalikes"
-					class="m-4 border-dashed"
-				/>
+				<EmptyState compact title="No {STATE_LABELS[tab].toLowerCase()} lookalikes" bare />
 			{:else}
 				<ul class="flex flex-col divide-y divide-border/60 px-1">
 					{#each shown as r (r.domain)}

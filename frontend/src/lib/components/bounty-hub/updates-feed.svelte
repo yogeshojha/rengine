@@ -100,22 +100,11 @@
 	{#if loading}
 		<RowSkeleton rows={6} avatar="size-7 rounded-md" trailing="h-3.5 w-20" />
 	{:else if failed}
-		<EmptyState
-			icon={TriangleAlertIcon}
-			title="Updates not loaded"
-			description={failed}
-			compact
-			class="rounded-none border-0 bg-transparent py-16"
-		>
+		<EmptyState bare icon={TriangleAlertIcon} title="Updates not loaded" description={failed}>
 			<Button variant="outline" size="sm" onclick={() => load(filter, pageIndex)}>Retry</Button>
 		</EmptyState>
 	{:else if events.length === 0}
-		<EmptyState
-			icon={BellOffIcon}
-			title="No changes"
-			compact
-			class="rounded-none border-0 bg-transparent py-16"
-		/>
+		<EmptyState bare icon={BellOffIcon} title="No changes" />
 	{:else}
 		{#each events as event (event.id)}
 			{@const Icon = assetIcon(event.icon)}

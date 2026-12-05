@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import * as Collapsible from '$lib/components/ui/collapsible';
 	import { cn } from '$lib/utils';
@@ -198,7 +199,7 @@
 			</Collapsible.Root>
 		{:else if comparison.settings_identical}
 			<p class="text-xs text-muted-foreground">
-				{comparison.settings_identical.toLocaleString()} stage settings are identical.
+				{formatCount(comparison.settings_identical)} stage settings are identical.
 			</p>
 		{/if}
 	</div>

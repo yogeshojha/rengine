@@ -15,7 +15,6 @@
 	<ToggleGroup.Root
 		type="single"
 		variant="outline"
-		size="sm"
 		value={String(value)}
 		onValueChange={(v) => v && onChange(Number(v))}
 		aria-label="Scans shown"
@@ -24,7 +23,7 @@
 			<ToggleGroup.Item
 				value={String(n)}
 				aria-label="Last {n} scans"
-				class="h-7 px-2.5 text-xs font-normal tabular-nums"
+				class="px-2.5 text-xs font-normal tabular-nums"
 			>
 				{n}
 			</ToggleGroup.Item>
