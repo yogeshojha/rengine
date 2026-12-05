@@ -44,6 +44,7 @@ const QUANTITY = new Set([
 	'plural',
 	'relativeTime',
 	'relativeTimeLong',
+	'runLabel',
 	'toFixed'
 ]);
 

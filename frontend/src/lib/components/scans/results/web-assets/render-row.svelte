@@ -1,6 +1,6 @@
 <script lang="ts">
+	import NewBadge from '$lib/components/new-badge.svelte';
 	import { formatCount } from '$lib/utilities/numbers';
-	import { Badge } from '$lib/components/ui/badge';
 	import ScreenshotThumb from '../screenshot-thumb.svelte';
 	import RenderStrip from './render-strip.svelte';
 	import {
@@ -148,16 +148,16 @@
 					onPick={pick}
 				/>
 			{:else if col.key === 'now'}
-				<span class="flex min-w-0 items-center gap-2">
+				<span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
 					{#if nowCaptured && now?.path}
 						<ScreenshotThumb path={now.path} alt={host.name} class="h-9 w-16" preview />
 					{:else if now}
-						<span class="truncate text-xs text-muted-foreground"
+						<span class="text-xs text-muted-foreground"
 							>{nowCaptured ? 'Image removed' : RENDER_STATE_LABELS[now.state]}</span
 						>
 					{/if}
 					{#if isNew}
-						<Badge variant="outline" class="px-1.5 text-2xs">New</Badge>
+						<NewBadge />
 					{/if}
 				</span>
 			{:else if col.key === 'first'}
@@ -176,7 +176,7 @@
 				{#if lastChange}
 					<button
 						type="button"
-						class="truncate rounded-sm text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70"
+						class="hit-line truncate rounded-sm text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70"
 						aria-label="Open {host.name} as recorded when its screenshot last changed"
 						onclick={openLastChange}
 					>

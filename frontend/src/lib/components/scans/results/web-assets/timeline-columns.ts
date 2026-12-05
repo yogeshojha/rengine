@@ -1,5 +1,6 @@
 import type { TableColumn } from '../table/columns';
 import { RenderSort, TimelineSort } from '$lib/config/timeline';
+import { sharesDay } from '$lib/utilities/dates';
 
 export const TIMELINE_LEAD_COLUMNS: TableColumn[] = [
 	{
@@ -54,6 +55,23 @@ export const RENDER_COLUMNS: TableColumn[] = [
 
 export const CELL_PX = 10;
 export const CELL_GAP_PX = 2;
+export const LABEL_PX = 40;
+export const TIME_PX = 58;
+const LABEL_END_PX = 10;
+
+type Run = { started_at: string | null };
+
+/** The width a run's axis label is given: a time is wider than a day. */
+export function labelPx(scans: Run[], index: number): number {
+	return sharesDay(scans[index]?.started_at, scans[index - 1]?.started_at) ? TIME_PX : LABEL_PX;
+}
+
+/** Left room a strip narrower than its last label takes. */
+export function stripLead(scans: Run[], px: number = CELL_PX): number {
+	const last = scans.length - 1;
+	if (last < 0) return 0;
+	return Math.max(0, labelPx(scans, last) - cellLeft(last, px) - LABEL_END_PX);
+}
 
 export function stripWidth(cells: number, px: number = CELL_PX): number {
 	return Math.max(0, cells * (px + CELL_GAP_PX) - CELL_GAP_PX);

@@ -103,7 +103,7 @@
 						<button
 							{...props}
 							type="button"
-							class="absolute bottom-0 rounded-sm whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {shiftClass(
+							class="absolute bottom-0 rounded-sm whitespace-nowrap outline-none after:absolute after:-inset-1 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {shiftClass(
 								label.align
 							)} {label.index === last || highlight === label.index ? 'text-foreground' : ''}"
 							style="left: {label.x}px"

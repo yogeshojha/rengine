@@ -1,5 +1,6 @@
 import type { TimelineScan } from '$lib/types/timeline';
-import { formatMonthDay } from '$lib/utilities/dates';
+import { runLabel, sharesDay } from '$lib/utilities/dates';
+import { TIME_PX } from '../../web-assets/timeline-columns';
 
 export const TRACK_PX = 560;
 export const MIN_COLUMN_PX = 10;
@@ -40,9 +41,10 @@ export function axisLabels(scans: TimelineScan[], width: number): AxisLabel[] {
 		columnLeft(i, n, width) + (align === 'start' ? 0 : align === 'end' ? col : col / 2);
 	const span = (i: number, align: AxisLabel['align']): [number, number] => {
 		const x = anchor(i, align);
-		if (align === 'start') return [x, x + LABEL_PX];
-		if (align === 'end') return [x - LABEL_PX, x];
-		return [x - LABEL_PX / 2, x + LABEL_PX / 2];
+		const w = sharesDay(scans[i].started_at, scans[i - 1]?.started_at) ? TIME_PX : LABEL_PX;
+		if (align === 'start') return [x, x + w];
+		if (align === 'end') return [x - w, x];
+		return [x - w / 2, x + w / 2];
 	};
 	const place = (index: number, align: AxisLabel['align']) => {
 		const next = span(index, align);
@@ -58,7 +60,7 @@ export function axisLabels(scans: TimelineScan[], width: number): AxisLabel[] {
 			index: p.index,
 			align: p.align,
 			x: anchor(p.index, p.align),
-			text: formatMonthDay(scans[p.index].started_at ?? '')
+			text: runLabel(scans[p.index].started_at, scans[p.index - 1]?.started_at)
 		}));
 }
 

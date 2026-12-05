@@ -19,9 +19,15 @@
 		type PortFlag
 	} from '$lib/config/timeline';
 	import type { ServiceTimelineResult } from '$lib/types/timeline';
-	import { formatDateTime, formatMonthDay } from '$lib/utilities/dates';
+	import { formatDateTime, formatMonthDay, runLabel } from '$lib/utilities/dates';
 	import { columnCell, type TableColumn } from '../table/columns';
-	import { CELL_PX, cellLeft, stripWidth } from '../web-assets/timeline-columns';
+	import {
+		CELL_PX,
+		cellLeft,
+		labelPx,
+		stripLead,
+		stripWidth
+	} from '../web-assets/timeline-columns';
 	import {
 		ADDRESS_COLUMNS,
 		ADDRESS_LEAD_COLUMNS,
@@ -79,16 +85,18 @@
 	const expanded = new SvelteSet<string>();
 
 	// the viewed scan, the first scan, then every few columns from the right, each kept clear of the others
-	const LABEL_PX = 40;
+	const before = (i: number) => scans[i - 1]?.started_at;
+	let stripPad = $derived(stripLead(scans, px));
 	let labels = $derived.by(() => {
 		const n = scans.length;
 		if (!n) return [];
 		const every = px > CELL_PX ? (n > 30 ? 4 : 2) : n > 30 ? 8 : n > 8 ? 4 : 2;
 		const span = (i: number, align: 'start' | 'center' | 'end'): [number, number] => {
 			const x = cellLeft(i, px) + offset(align);
-			if (align === 'start') return [x, x + LABEL_PX];
-			if (align === 'end') return [x - LABEL_PX, x];
-			return [x - LABEL_PX / 2, x + LABEL_PX / 2];
+			const w = labelPx(scans, i);
+			if (align === 'start') return [x, x + w];
+			if (align === 'end') return [x - w, x];
+			return [x - w / 2, x + w / 2];
 		};
 		const placed: { index: number; align: 'start' | 'center' | 'end'; span: [number, number] }[] =
 			[];
@@ -132,7 +140,7 @@
 	{#if col.sort}
 		<button
 			type="button"
-			class="flex items-center gap-1 rounded-sm uppercase outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {sortKey ===
+			class="relative flex items-center gap-1 rounded-sm uppercase outline-none after:absolute after:-inset-x-1 after:-inset-y-2 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {sortKey ===
 			col.sort
 				? 'text-foreground'
 				: ''}"
@@ -161,7 +169,7 @@
 			</div>
 		{/each}
 		{#each columns as col (col.key)}
-			<div class={columnCell(col)}>
+			<div class={columnCell(col)} style={col.key === 'strip' ? `padding-left: ${stripPad}px` : ''}>
 				{#if col.key === 'strip'}
 					<div class="relative h-4 normal-case tabular-nums" style="width: {width}px">
 						{#each labels as label (label.index)}
@@ -171,7 +179,7 @@
 									<button
 										{...props}
 										type="button"
-										class="absolute bottom-0 rounded-sm whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {shift(
+										class="absolute bottom-0 rounded-sm whitespace-nowrap outline-none after:absolute after:-inset-1 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {shift(
 											label.align
 										)} {label.index === last || highlight === label.index ? 'text-foreground' : ''}"
 										style="left: {cellLeft(label.index, px) + offset(label.align)}px"
@@ -180,7 +188,7 @@
 										onmouseleave={() => (highlight = -1)}
 										onclick={() => onOpenScan(scans[label.index].id)}
 									>
-										{at ? formatMonthDay(at) : ''}
+										{runLabel(at, before(label.index))}
 									</button>
 								{/snippet}
 							</Hint>

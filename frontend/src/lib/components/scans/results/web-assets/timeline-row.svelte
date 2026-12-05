@@ -1,6 +1,6 @@
 <script lang="ts">
+	import NewBadge from '$lib/components/new-badge.svelte';
 	import { formatCount } from '$lib/utilities/numbers';
-	import { Badge } from '$lib/components/ui/badge';
 	import TimelineStrip from './timeline-strip.svelte';
 	import {
 		ABSENT_STATES,
@@ -161,7 +161,7 @@
 						>{WEB_STATE_LABELS[row.state]}</span
 					>
 					{#if isNew}
-						<Badge variant="outline" class="px-1.5 text-2xs">New</Badge>
+						<NewBadge />
 					{/if}
 				</span>
 			{:else if col.key === 'first'}
@@ -180,7 +180,7 @@
 				{#if lastChange}
 					<button
 						type="button"
-						class="truncate rounded-sm text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70"
+						class="hit-line truncate rounded-sm text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70"
 						aria-label="Open {host.name} as recorded at its last change"
 						onclick={openLastChange}
 					>

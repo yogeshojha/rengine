@@ -1,4 +1,5 @@
 <script lang="ts">
+	import NewBadge from '$lib/components/new-badge.svelte';
 	import { formatCount } from '$lib/utilities/numbers';
 	import Hint from '$lib/components/hint.svelte';
 	import PortStrip from './port-strip.svelte';
@@ -11,7 +12,8 @@
 		relativeTimeLong
 	} from '$lib/utilities/dates';
 	import { columnCell, pinnedTone, rowTone } from '../table/columns';
-	import { PORT_COLUMNS, PORT_LEAD_COLUMNS } from './timeline-columns';
+	import { MATRIX_CELL_PX, PORT_COLUMNS, PORT_LEAD_COLUMNS } from './timeline-columns';
+	import { stripLead } from '../web-assets/timeline-columns';
 
 	interface Props {
 		row: ServicePortRow;
@@ -30,6 +32,7 @@
 	let tone = $derived(rowTone(false, focused));
 	let scanIndex = $derived(new Map(scans.map((s, i) => [s.id, i])));
 	let last = $derived(scans.length - 1);
+	let stripPad = $derived(stripLead(scans, MATRIX_CELL_PX));
 	let isNew = $derived(row.flags.includes(PortFlag.NEW));
 	let gone = $derived(row.flags.includes(PortFlag.GONE));
 
@@ -77,12 +80,12 @@
 		>
 		<span class="truncate text-xs text-muted-foreground">{software}</span>
 		{#if isNew}
-			<span class="rounded-sm border px-1 text-2xs text-muted-foreground">New</span>
+			<NewBadge />
 		{/if}
 	</div>
 
 	{#each PORT_COLUMNS as col (col.key)}
-		<div class={columnCell(col)}>
+		<div class={columnCell(col)} style={col.key === 'strip' ? `padding-left: ${stripPad}px` : ''}>
 			{#if col.key === 'strip'}
 				<PortStrip
 					cells={row.cells}

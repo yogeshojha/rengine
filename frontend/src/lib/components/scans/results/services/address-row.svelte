@@ -1,4 +1,5 @@
 <script lang="ts">
+	import NewBadge from '$lib/components/new-badge.svelte';
 	import { formatCount } from '$lib/utilities/numbers';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Hint from '$lib/components/hint.svelte';
@@ -16,6 +17,7 @@
 	import { stopProp } from '$lib/utilities';
 	import { columnCell, pinnedTone, rowTone } from '../table/columns';
 	import { ADDRESS_COLUMNS, ADDRESS_LEAD_COLUMNS } from './timeline-columns';
+	import { stripLead } from '../web-assets/timeline-columns';
 
 	interface Props {
 		row: ServiceAddressRow;
@@ -45,6 +47,8 @@
 		onAddress,
 		onOpenService
 	}: Props = $props();
+
+	let stripPad = $derived(stripLead(scans));
 
 	const MAX_CHIPS = 8;
 
@@ -150,7 +154,7 @@
 		<div class="min-w-0">
 			<button
 				type="button"
-				class="rounded-sm font-mono text-sm leading-5 font-medium outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/70"
+				class="hit-24 rounded-sm font-mono text-sm leading-5 font-medium outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/70"
 				onclick={(e) => {
 					stopProp(e);
 					onAddress(row.ip);
@@ -159,7 +163,7 @@
 				{row.ip}
 			</button>
 			{#if isNew}
-				<span class="ml-1.5 rounded-sm border px-1 text-2xs text-muted-foreground">New</span>
+				<NewBadge class="ml-1.5 align-middle" />
 			{/if}
 			<div class="truncate text-xs text-muted-foreground">
 				{hosts}{#if row.is_cdn}{hosts ? ' · ' : ''}CDN{/if}
@@ -168,7 +172,7 @@
 	</div>
 
 	{#each ADDRESS_COLUMNS as col (col.key)}
-		<div class={columnCell(col)}>
+		<div class={columnCell(col)} style={col.key === 'strip' ? `padding-left: ${stripPad}px` : ''}>
 			{#if col.key === 'strip'}
 				<AddressStrip
 					cells={row.cells}
@@ -218,7 +222,10 @@
 					<span class="truncate text-xs text-muted-foreground">{laneName(lane)}</span>
 				</div>
 				{#each ADDRESS_COLUMNS as col (col.key)}
-					<div class={columnCell(col)}>
+					<div
+						class={columnCell(col)}
+						style={col.key === 'strip' ? `padding-left: ${stripPad}px` : ''}
+					>
 						{#if col.key === 'strip'}
 							<LaneStrip
 								cells={lane.cells}

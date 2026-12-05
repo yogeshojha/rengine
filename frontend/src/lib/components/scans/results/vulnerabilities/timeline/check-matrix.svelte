@@ -7,8 +7,14 @@
 	import { SEVERITY_FILL, Severity } from '$lib/config/vulnerabilities';
 	import { plural } from '$lib/utilities/strings';
 	import type { CheckRow as CheckRowRead, FindingTimelineResult } from '$lib/types/timeline';
-	import { formatDateTime, formatMonthDay } from '$lib/utilities/dates';
-	import { CELL_GAP_PX, cellLeft, stripWidth } from '../../web-assets/timeline-columns';
+	import { formatDateTime, formatMonthDay, runLabel, sharesDay } from '$lib/utilities/dates';
+	import {
+		CELL_GAP_PX,
+		LABEL_PX,
+		TIME_PX,
+		cellLeft,
+		stripWidth
+	} from '../../web-assets/timeline-columns';
 	import { MATRIX_CELL_PX } from '../../services/timeline-columns';
 	import CheckRow from './check-row.svelte';
 	import { CHECK_PX, HOSTS_PX } from './columns';
@@ -38,11 +44,12 @@
 			: ''
 	);
 
-	const LABEL_PX = 40;
+	const before = (i: number) => scans[i - 1]?.started_at;
 	let labels = $derived.by(() => {
 		if (!n) return [];
 		const step = MATRIX_CELL_PX + CELL_GAP_PX;
-		const every = Math.max(2, Math.ceil((LABEL_PX + 8) / step));
+		const timed = scans.some((s, i) => sharesDay(s.started_at, before(i)));
+		const every = Math.max(2, Math.ceil(((timed ? TIME_PX : LABEL_PX) + 8) / step));
 		const out: { index: number; align: 'start' | 'center' | 'end' }[] = [
 			{ index: last, align: 'end' }
 		];
@@ -116,7 +123,7 @@
 						<button
 							{...props}
 							type="button"
-							class="absolute bottom-0 rounded-sm whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {shift(
+							class="absolute bottom-0 rounded-sm whitespace-nowrap outline-none after:absolute after:-inset-1 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {shift(
 								label.align
 							)} {label.index === last || highlight === label.index ? 'text-foreground' : ''}"
 							style="left: {cellLeft(label.index, MATRIX_CELL_PX) + offset(label.align)}px"
@@ -125,7 +132,7 @@
 							onmouseleave={() => (highlight = -1)}
 							onclick={() => onOpenScan(scans[label.index].id)}
 						>
-							{at ? formatMonthDay(at) : ''}
+							{runLabel(at, before(label.index))}
 						</button>
 					{/snippet}
 				</Hint>

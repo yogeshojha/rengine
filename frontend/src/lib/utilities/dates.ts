@@ -151,6 +151,20 @@ export function formatClock(date: string | Date, seconds = false): string {
 	});
 }
 
+/** Whether a run started on the local day of the run before it. */
+export function sharesDay(
+	at: string | null | undefined,
+	before: string | null | undefined
+): boolean {
+	return !!at && !!before && sameDay(new Date(at), new Date(before));
+}
+
+/** A run's axis label: its day, or its time when the run before it started that day. */
+export function runLabel(at: string | null | undefined, before?: string | null): string {
+	if (!at) return '';
+	return sharesDay(at, before) ? formatClock(at) : formatMonthDay(at);
+}
+
 export function formatDateTime(date: string | Date): string {
 	return new Date(date).toLocaleString('en-US', {
 		month: 'short',

@@ -3,9 +3,9 @@
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Hint from '$lib/components/hint.svelte';
 	import type { TimelineScan } from '$lib/types/timeline';
-	import { formatDateTime, formatMonthDay } from '$lib/utilities/dates';
+	import { formatDateTime, runLabel } from '$lib/utilities/dates';
 	import { columnCell, type TableColumn } from '../table/columns';
-	import { cellLeft, stripWidth } from './timeline-columns';
+	import { cellLeft, labelPx, stripWidth } from './timeline-columns';
 
 	type Align = 'start' | 'center' | 'end';
 
@@ -34,7 +34,7 @@
 		onOpenScan
 	}: Props = $props();
 
-	const LABEL_PX = 40;
+	const before = (i: number) => scans[i - 1]?.started_at;
 	let width = $derived(stripWidth(scans.length));
 	let last = $derived(scans.length - 1);
 
@@ -44,9 +44,10 @@
 		const every = n > 30 ? 8 : n > 8 ? 4 : 2;
 		const span = (i: number, align: Align): [number, number] => {
 			const x = cellLeft(i) + offset(align);
-			if (align === 'start') return [x, x + LABEL_PX];
-			if (align === 'end') return [x - LABEL_PX, x];
-			return [x - LABEL_PX / 2, x + LABEL_PX / 2];
+			const w = labelPx(scans, i);
+			if (align === 'start') return [x, x + w];
+			if (align === 'end') return [x - w, x];
+			return [x - w / 2, x + w / 2];
 		};
 		const placed: { index: number; align: Align; span: [number, number] }[] = [];
 		const place = (index: number, align: Align) => {
@@ -78,7 +79,7 @@
 	{#if col.sort}
 		<button
 			type="button"
-			class="flex items-center gap-1 rounded-sm uppercase outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {sortKey ===
+			class="relative flex items-center gap-1 rounded-sm uppercase outline-none after:absolute after:-inset-x-1 after:-inset-y-2 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {sortKey ===
 			col.sort
 				? 'text-foreground'
 				: ''}"
@@ -112,7 +113,7 @@
 								<button
 									{...props}
 									type="button"
-									class="absolute bottom-0 rounded-sm whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {shift(
+									class="absolute bottom-0 rounded-sm whitespace-nowrap outline-none after:absolute after:-inset-1 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {shift(
 										label.align
 									)} {label.index === last || highlight === label.index ? 'text-foreground' : ''}"
 									style="left: {cellLeft(label.index) + offset(label.align)}px"
@@ -121,7 +122,7 @@
 									onmouseleave={() => (highlight = -1)}
 									onclick={() => onOpenScan(scans[label.index].id)}
 								>
-									{at ? formatMonthDay(at) : ''}
+									{runLabel(at, before(label.index))}
 								</button>
 							{/snippet}
 						</Hint>
