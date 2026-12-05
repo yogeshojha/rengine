@@ -17,8 +17,7 @@
 	import { twoFactorApi } from '$lib/api/twoFactor';
 	import { TOTP_DIGITS } from '$lib/constants';
 
-	import Eye from '@lucide/svelte/icons/eye';
-	import EyeOff from '@lucide/svelte/icons/eye-off';
+	import PasswordField from '$lib/components/password-field.svelte';
 	import ShieldCheckIcon from '@lucide/svelte/icons/shield-check';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 
@@ -27,7 +26,6 @@
 	let error = $state('');
 	let missing = $state<{ username?: boolean; password?: boolean }>({});
 	let isLoading = $state(false);
-	let showPassword = $state(false);
 	let capsLock = $state(false);
 
 	let usernameEl = $state<HTMLInputElement | null>(null);
@@ -226,36 +224,20 @@
 						</Field>
 						<Field>
 							<FieldLabel for="password">Password</FieldLabel>
-							<div class="relative">
-								<Input
-									id="password"
-									name="password"
-									type={showPassword ? 'text' : 'password'}
-									autocomplete="current-password"
-									bind:ref={passwordEl}
-									bind:value={password}
-									class="pr-10"
-									required
-									aria-invalid={missing.password || undefined}
-									aria-describedby={missing.password ? 'password-error' : undefined}
-									oninput={() => (missing.password = false)}
-									onkeydown={readCapsLock}
-									onkeyup={readCapsLock}
-									onblur={() => (capsLock = false)}
-								/>
-								<button
-									type="button"
-									onclick={() => (showPassword = !showPassword)}
-									class="absolute right-0 top-0 h-full px-3 py-2 text-muted-foreground hover:text-foreground"
-									aria-label={showPassword ? 'Hide password' : 'Show password'}
-								>
-									{#if showPassword}
-										<EyeOff class="h-4 w-4" />
-									{:else}
-										<Eye class="h-4 w-4" />
-									{/if}
-								</button>
-							</div>
+							<PasswordField
+								id="password"
+								name="password"
+								autocomplete="current-password"
+								bind:ref={passwordEl}
+								bind:value={password}
+								required
+								invalid={missing.password}
+								describedby={missing.password ? 'password-error' : undefined}
+								oninput={() => (missing.password = false)}
+								onkeydown={readCapsLock}
+								onkeyup={readCapsLock}
+								onblur={() => (capsLock = false)}
+							/>
 							{#if missing.password}
 								<FieldError id="password-error">Enter the password</FieldError>
 							{/if}

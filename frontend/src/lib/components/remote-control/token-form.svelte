@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Input } from '$lib/components/ui/input';
+	import PasswordField from '$lib/components/password-field.svelte';
 	import LoadingButton from '$lib/components/loading-button.svelte';
 	import FormField from '$lib/components/form-field.svelte';
 	import { remoteControl } from '$lib/stores/remote-control.svelte';
@@ -32,19 +32,19 @@
 	<FormField label="Bot token" error={error ?? undefined}>
 		{#snippet children({ id })}
 			<div class="flex flex-wrap gap-2">
-				<Input
-					{id}
-					bind:value={token}
-					type="password"
-					autocomplete="off"
-					spellcheck={false}
-					placeholder={meta.tokenPlaceholder}
-					aria-invalid={error ? true : undefined}
-					oninput={() => (error = null)}
-					class="h-9 min-w-0 flex-1 font-mono text-xs"
-				/>
+				<div class="min-w-0 flex-1">
+					<PasswordField
+						{id}
+						bind:value={token}
+						autocomplete="off"
+						noun="token"
+						mono
+						placeholder={meta.tokenPlaceholder}
+						invalid={!!error}
+						oninput={() => (error = null)}
+					/>
+				</div>
 				<LoadingButton
-					size="sm"
 					type="submit"
 					loading={remoteControl.isSaving}
 					loadingLabel="Checking"

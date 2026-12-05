@@ -34,7 +34,10 @@
 </script>
 
 <Dialog.Root {open} {onOpenChange}>
-	<Dialog.Content size="2xl" class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0">
+	<Dialog.Content
+		size="2xl"
+		class="grid max-h-[90vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0"
+	>
 		{#if host}
 			<Dialog.Header class="gap-1 border-b px-6 py-4 pr-8">
 				<div class="flex items-center gap-2.5">
@@ -46,9 +49,7 @@
 				<Dialog.Description class="tabular-nums">{line}</Dialog.Description>
 			</Dialog.Header>
 
-			<ScrollArea
-				class="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]]:max-h-[calc(90vh-12rem)]"
-			>
+			<ScrollArea class="min-h-0">
 				<HostStructure
 					{host}
 					{projectId}

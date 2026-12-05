@@ -170,7 +170,10 @@
 {/snippet}
 
 <Dialog.Root bind:open {onOpenChange}>
-	<Dialog.Content size="md" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
+	<Dialog.Content
+		size="md"
+		class="grid max-h-[85vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0"
+	>
 		<Dialog.Header class="border-b px-6 py-4 pr-12">
 			<div class="flex items-center gap-3">
 				<div
@@ -185,7 +188,7 @@
 			</div>
 		</Dialog.Header>
 
-		<ScrollArea class="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]]:max-h-[calc(85vh-5rem)]">
+		<ScrollArea class="min-h-0">
 			<div class="px-6 py-5">
 				{#if isLoading}
 					<PanelSkeleton rows={5} />

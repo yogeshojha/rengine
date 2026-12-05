@@ -88,14 +88,15 @@
 </script>
 
 <Dialog.Root open={user !== null} onOpenChange={(next) => !next && !saving && guard.close()}>
-	<Dialog.Content size="md" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
+	<Dialog.Content
+		size="md"
+		class="grid max-h-[85vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0"
+	>
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>{PROJECT_ACCESS_LABELS.title}</Dialog.Title>
 			<Dialog.Description class="wrap-anywhere">{user?.username}</Dialog.Description>
 		</Dialog.Header>
-		<ScrollArea
-			class="min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]]:max-h-[calc(85vh-12rem)]"
-		>
+		<ScrollArea class="min-h-0">
 			<div class="flex flex-col gap-6 px-6 py-5">
 				<section class="flex flex-col gap-2">
 					<span class="text-sm font-medium">Projects</span>

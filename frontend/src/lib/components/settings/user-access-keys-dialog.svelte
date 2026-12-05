@@ -16,14 +16,15 @@
 </script>
 
 <Dialog.Root open={user !== null} onOpenChange={(next) => !next && onclose()}>
-	<Dialog.Content size="xl" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
+	<Dialog.Content
+		size="xl"
+		class="grid max-h-[85vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0"
+	>
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>{PROFILE_TAB_LABELS['access-keys']}</Dialog.Title>
 			<Dialog.Description class="wrap-anywhere">{user?.username}</Dialog.Description>
 		</Dialog.Header>
-		<ScrollArea
-			class="min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]]:max-h-[calc(85vh-10rem)]"
-		>
+		<ScrollArea class="min-h-0">
 			<div class="flex flex-col gap-4 px-6 py-5">
 				{#if user && !grants(user, Feature.API_ACCESS)}
 					<p class="rounded-lg border px-3 py-2.5 text-sm text-muted-foreground">

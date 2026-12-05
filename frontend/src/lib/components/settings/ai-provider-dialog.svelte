@@ -3,12 +3,11 @@
 	import { toast } from 'svelte-sonner';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import CircleXIcon from '@lucide/svelte/icons/circle-x';
-	import EyeIcon from '@lucide/svelte/icons/eye';
-	import EyeOffIcon from '@lucide/svelte/icons/eye-off';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import PasswordField from '$lib/components/password-field.svelte';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import FormField from '$lib/components/form-field.svelte';
 	import LoadingButton from '$lib/components/loading-button.svelte';
@@ -33,7 +32,6 @@
 	let nameTouched = $state(false);
 	let baseUrl = $state('');
 	let apiKey = $state('');
-	let showKey = $state(false);
 	let workspaceId = $state('');
 	let model = $state('');
 	let testing = $state(false);
@@ -92,7 +90,6 @@
 			provider = row?.provider ?? DEFAULT_AI_PROVIDER;
 			baseUrl = row?.base_url ?? '';
 			apiKey = '';
-			showKey = false;
 			workspaceId = row?.workspace_id ?? '';
 			model = row?.model ?? ai.provider(provider)?.default_model ?? '';
 			typedName = row?.name ?? '';
@@ -167,14 +164,15 @@
 <Dialog.Root
 	bind:open={() => open, (next) => (next ? (open = true) : !ai.isSaving && guard.close())}
 >
-	<Dialog.Content size="md" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
+	<Dialog.Content
+		size="md"
+		class="grid max-h-[85vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0"
+	>
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>{editing ? 'Edit provider' : 'Add provider'}</Dialog.Title>
 			<Dialog.Description>The model AI features call.</Dialog.Description>
 		</Dialog.Header>
-		<ScrollArea
-			class="min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]]:max-h-[calc(85vh-10rem)]"
-		>
+		<ScrollArea class="min-h-0">
 			<div class="flex flex-col gap-4 px-6 py-5">
 				<FormField
 					label="Provider"
@@ -231,28 +229,14 @@
 					required={!!spec && !spec.key_optional && !keyStored}
 				>
 					{#snippet children({ id })}
-						<div class="relative">
-							<Input
-								{id}
-								type={showKey ? 'text' : 'password'}
-								bind:value={apiKey}
-								placeholder={keyStored ? (connection?.key_masked ?? '') : (spec?.key_hint ?? '')}
-								autocomplete="off"
-								spellcheck={false}
-								class="pr-10 font-mono text-xs"
-							/>
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon"
-								class="absolute top-1/2 right-1.5 size-7 -translate-y-1/2 text-muted-foreground"
-								aria-label={showKey ? 'Hide key' : 'Show key'}
-								aria-pressed={showKey}
-								onclick={() => (showKey = !showKey)}
-							>
-								{#if showKey}<EyeOffIcon class="size-4" />{:else}<EyeIcon class="size-4" />{/if}
-							</Button>
-						</div>
+						<PasswordField
+							{id}
+							bind:value={apiKey}
+							autocomplete="off"
+							noun="key"
+							mono
+							placeholder={keyStored ? (connection?.key_masked ?? '') : (spec?.key_hint ?? '')}
+						/>
 					{/snippet}
 				</FormField>
 				{#if spec?.workspace}

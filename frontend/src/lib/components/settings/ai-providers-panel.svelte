@@ -7,6 +7,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import AiProviderDialog from './ai-provider-dialog.svelte';
+	import CheckFailure from './check-failure.svelte';
 	import CheckStatus from './check-status.svelte';
 	import { BODY_ROW, CONNECTION_COL, HEAD_ROW } from './columns';
 	import { checkState, type CheckState } from './status';
@@ -128,6 +129,7 @@
 					<span class="font-mono text-2xs wrap-anywhere text-muted-foreground @lg/ai:hidden">
 						{row.model}
 					</span>
+					<CheckFailure message={check === 'failed' ? row.last_test_message : null} />
 				</div>
 				<div class="{CONNECTION_COL.model} font-mono text-xs wrap-anywhere" role="cell">
 					{row.model}
@@ -139,7 +141,6 @@
 					<CheckStatus
 						{check}
 						label={STATUS_LABEL[check]}
-						message={check === 'failed' ? row.last_test_message : null}
 						{busy}
 						busyLabel="Testing"
 						muted={check !== 'ok' && check !== 'failed'}

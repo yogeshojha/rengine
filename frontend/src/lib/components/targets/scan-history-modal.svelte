@@ -18,7 +18,7 @@
 <Dialog.Root {open} {onOpenChange}>
 	<Dialog.Content
 		size="2xl"
-		class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0"
+		class="grid max-h-[85vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0"
 		onOpenAutoFocus={(e) => e.preventDefault()}
 	>
 		{#if target}
@@ -35,9 +35,7 @@
 				</Dialog.Description>
 			</Dialog.Header>
 
-			<ScrollArea
-				class="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]]:max-h-[calc(85vh-7rem)]"
-			>
+			<ScrollArea class="min-h-0">
 				<div class="px-6 py-5">
 					<ScanHistoryTable targetId={target.id} />
 				</div>

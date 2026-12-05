@@ -6,6 +6,7 @@
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import { Input } from '$lib/components/ui/input';
+	import PasswordField from '$lib/components/password-field.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import LoadingButton from '$lib/components/loading-button.svelte';
 	import FormField from '$lib/components/form-field.svelte';
@@ -13,7 +14,7 @@
 	import { DiscardGuard } from '$lib/utilities/discard-guard.svelte';
 	import DestinationPicker from './destination-picker.svelte';
 	import { toast } from 'svelte-sonner';
-	import { pluralLabel } from '$lib/utilities/strings';
+	import { lowerFirst, pluralLabel } from '$lib/utilities/strings';
 	import { issueTrackersApi } from '$lib/api/issue-trackers';
 	import { issueTrackers } from '$lib/stores/issue-trackers.svelte';
 	import { MASK } from '$lib/constants';
@@ -202,19 +203,28 @@
 							required={!(editing && stored[field.key])}
 						>
 							{#snippet children({ id })}
-								<Input
-									{id}
-									type={field.secret ? 'password' : 'text'}
-									autocomplete={field.secret ? 'new-password' : 'off'}
-									spellcheck={false}
-									value={config[field.key] ?? ''}
-									oninput={(e) => (config[field.key] = e.currentTarget.value)}
-									placeholder={editing && stored[field.key]
-										? field.secret
+								{#if field.secret}
+									<PasswordField
+										{id}
+										bind:value={() => config[field.key] ?? '', (v) => (config[field.key] = v)}
+										autocomplete="new-password"
+										noun={lowerFirst(field.label)}
+										placeholder={editing && stored[field.key]
 											? `Stored ${stored[field.key].replace(MASK, '•••')}`
-											: stored[field.key]
-										: field.placeholder}
-								/>
+											: field.placeholder}
+									/>
+								{:else}
+									<Input
+										{id}
+										autocomplete="off"
+										spellcheck={false}
+										value={config[field.key] ?? ''}
+										oninput={(e) => (config[field.key] = e.currentTarget.value)}
+										placeholder={editing && stored[field.key]
+											? stored[field.key]
+											: field.placeholder}
+									/>
+								{/if}
 							{/snippet}
 						</FormField>
 					{/each}

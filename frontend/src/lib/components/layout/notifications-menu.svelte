@@ -225,7 +225,7 @@
 				<Bell class="size-4" />
 				{#if notificationStore.unreadCount > 0}
 					<span
-						class="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-mono text-2xs leading-none font-semibold tabular-nums ring-2 ring-background {badgeClass}"
+						class="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-2xs leading-none font-semibold tabular-nums ring-2 ring-background {badgeClass}"
 					>
 						{badgeText}
 					</span>
@@ -296,14 +296,14 @@
 				<Tabs.Trigger value="unread" class="text-xs">
 					Unread
 					{#if notificationStore.unreadCount > 0}
-						<span class="font-mono text-2xs text-muted-foreground tabular-nums">
+						<span class="text-2xs text-muted-foreground tabular-nums">
 							{notificationStore.unreadCount}
 						</span>
 					{/if}
 				</Tabs.Trigger>
 				<Tabs.Trigger value="all" class="text-xs">
 					All
-					<span class="font-mono text-2xs text-muted-foreground tabular-nums">
+					<span class="text-2xs text-muted-foreground tabular-nums">
 						{notificationStore.totalCount}
 					</span>
 				</Tabs.Trigger>
@@ -392,7 +392,10 @@
 </Popover.Root>
 
 <Dialog.Root bind:open={modalOpen}>
-	<Dialog.Content size="xl" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
+	<Dialog.Content
+		size="xl"
+		class="grid max-h-[85vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0"
+	>
 		<Dialog.Header class="border-b px-6 py-4 pr-12">
 			<div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
 				<div class="min-w-0">
@@ -429,13 +432,13 @@
 		<Tabs.Root
 			value={selectedFilter}
 			onValueChange={(v) => (selectedFilter = v as NotificationType | 'all')}
-			class="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden"
+			class="grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden"
 		>
 			<div class="border-b px-6 py-3">
 				<Tabs.List class="flex h-auto w-full flex-wrap justify-start gap-1">
 					<Tabs.Trigger value="all" class="flex-none text-xs">
 						All
-						<span class="font-mono text-2xs text-muted-foreground tabular-nums">
+						<span class="text-2xs text-muted-foreground tabular-nums">
 							{typeCounts.all}
 						</span>
 					</Tabs.Trigger>
@@ -444,7 +447,7 @@
 						<Tabs.Trigger value={type} class="flex-none text-xs">
 							<TypeIcon class="size-3" />
 							{NOTIFICATION_TYPE_LABELS[type]}
-							<span class="font-mono text-2xs text-muted-foreground tabular-nums">
+							<span class="text-2xs text-muted-foreground tabular-nums">
 								{typeCounts[type]}
 							</span>
 						</Tabs.Trigger>
@@ -452,7 +455,7 @@
 				</Tabs.List>
 			</div>
 
-			<ScrollArea class="min-h-0 flex-1">
+			<ScrollArea class="min-h-0">
 				<div class="px-6 py-5">
 					{#if notificationStore.isLoading}
 						<div class="space-y-2">

@@ -234,7 +234,7 @@
 				</SettingRow>
 			{/each}
 			<SettingRow
-				label="Minimum severity"
+				label="Minimum level"
 				help="Applies to every channel above"
 				for="setup-min-severity"
 			>

@@ -11,16 +11,14 @@
 <Dialog.Root bind:open>
 	<Dialog.Content
 		size="lg"
-		class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0"
+		class="grid max-h-[85vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0"
 		onOpenAutoFocus={(e) => e.preventDefault()}
 	>
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Customize sidebar</Dialog.Title>
 			<Dialog.Description>Applies to this account in this browser</Dialog.Description>
 		</Dialog.Header>
-		<ScrollArea
-			class="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]]:max-h-[calc(85vh-10rem)]"
-		>
+		<ScrollArea class="min-h-0">
 			<div class="px-6 py-5">
 				<SidebarItems />
 			</div>

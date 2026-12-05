@@ -14,13 +14,13 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import PasswordField from '$lib/components/password-field.svelte';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import TableSkeleton from '$lib/components/skeleton/table-skeleton.svelte';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import FormField from '$lib/components/form-field.svelte';
-	import Hint from '$lib/components/hint.svelte';
 	import LoadingButton from '$lib/components/loading-button.svelte';
 	import UnsavedChangesDialog from '$lib/components/unsaved-changes-dialog.svelte';
 	import { proxiesStore } from '$lib/stores/proxies.svelte';
@@ -36,6 +36,7 @@
 		type ProxyEndpoint,
 		type ProxyRead
 	} from '$lib/types/proxy';
+	import CheckFailure from './check-failure.svelte';
 	import CheckStatus from './check-status.svelte';
 	import { BODY_ROW, HEAD_ROW, PROXY_COL, PROXY_SKELETON } from './columns';
 	import { checkState, type CheckState } from './status';
@@ -285,15 +286,12 @@
 									? `Pool of ${proxy.endpoint_count} endpoints`
 									: 'Single endpoint')}
 						</span>
+						<CheckFailure message={check === 'failed' ? proxy.last_test_message : null} />
 					</div>
 					<div class="{PROXY_COL.endpoint} flex min-w-0 flex-col" role="cell">
-						<Hint text={proxy.endpoints[0]?.url_masked}>
-							{#snippet child(props)}
-								<code {...props} class="truncate font-mono text-xs text-muted-foreground">
-									{proxy.endpoints[0]?.url_masked ?? ''}
-								</code>
-							{/snippet}
-						</Hint>
+						<code class="block font-mono text-xs wrap-anywhere text-muted-foreground">
+							{proxy.endpoints[0]?.url_masked ?? ''}
+						</code>
 						{#if proxy.endpoint_count > 1}
 							<span class="text-2xs text-muted-foreground">
 								+{proxy.endpoint_count - 1} more
@@ -307,7 +305,6 @@
 						<CheckStatus
 							{check}
 							label={STATUS_LABEL[check]}
-							message={check === 'failed' ? proxy.last_test_message : null}
 							busy={testing === proxy.id}
 							busyLabel="Testing"
 							muted={check !== 'ok' && check !== 'failed'}
@@ -368,16 +365,17 @@
 <Dialog.Root
 	bind:open={() => dialogOpen, (next) => (next ? (dialogOpen = true) : !saving && guard.close())}
 >
-	<Dialog.Content size="xl" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
+	<Dialog.Content
+		size="xl"
+		class="grid max-h-[85vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0"
+	>
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>{editing ? 'Edit proxy' : 'Add proxy'}</Dialog.Title>
 			<Dialog.Description
 				>Scans send their traffic through one of these endpoints.</Dialog.Description
 			>
 		</Dialog.Header>
-		<ScrollArea
-			class="min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]]:max-h-[calc(85vh-10rem)]"
-		>
+		<ScrollArea class="min-h-0">
 			<div class="flex flex-col gap-5 px-6 py-5">
 				<div class="grid gap-4 sm:grid-cols-2">
 					<FormField label="Name" error={nameError} required>
@@ -467,13 +465,13 @@
 									autocomplete="off"
 									class="h-9 font-mono text-xs"
 								/>
-								<Input
+								<PasswordField
+									id="proxy-password-{i}"
 									bind:value={row.password}
-									type="password"
-									placeholder={row.stored ? 'Stored' : 'Optional'}
-									aria-label="Password"
+									label="Password"
 									autocomplete="new-password"
-									class="h-9 font-mono text-xs"
+									mono
+									placeholder={row.stored ? 'Stored' : 'Optional'}
 								/>
 								<Button
 									variant="ghost"

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
+	import { Switch } from '$lib/components/ui/switch/index.js';
 	import SectionHead from '$lib/components/section-head.svelte';
 	import {
 		countOffered,
@@ -20,6 +19,8 @@
 	}
 
 	let { offered, selected = $bindable([]), disabled = false }: Props = $props();
+
+	const uid = $props.id();
 
 	const groups = $derived(
 		FEATURE_GROUPS.map((group) => ({
@@ -51,7 +52,7 @@
 				disabled={disabled || held === offered.length}
 				onclick={() => set(every)}
 			>
-				Select all
+				All on
 			</Button>
 			<Button
 				variant="ghost"
@@ -62,7 +63,7 @@
 				Defaults
 			</Button>
 			<Button variant="ghost" size="xs" disabled={disabled || held === 0} onclick={() => set([])}>
-				Clear
+				All off
 			</Button>
 		</div>
 	</div>
@@ -71,21 +72,18 @@
 			<SectionHead title={group.label} />
 			<div class="divide-y overflow-hidden rounded-lg border" role="group" aria-label={group.label}>
 				{#each group.features as spec (spec.key)}
-					<Label
-						class="flex cursor-pointer items-start gap-3 px-3 py-2.5 font-normal transition-colors hover:bg-muted/40"
-					>
-						<span class="flex h-5 items-center">
-							<Checkbox
-								checked={selected.includes(spec.key)}
-								onCheckedChange={(v) => toggle(spec.key, v === true)}
-								{disabled}
-							/>
+					<label class="flex items-start justify-between gap-4 px-3 py-2.5" for="{uid}-{spec.key}">
+						<span class="flex min-w-0 flex-col gap-0.5">
+							<span class="text-sm font-medium">{spec.label}</span>
+							<span class="text-xs text-muted-foreground">{spec.help}</span>
 						</span>
-						<span class="flex min-w-0 flex-1 flex-col gap-0.5">
-							<span class="text-sm leading-5 font-medium">{spec.label}</span>
-							<span class="text-xs leading-4 text-muted-foreground">{spec.help}</span>
-						</span>
-					</Label>
+						<Switch
+							id="{uid}-{spec.key}"
+							checked={selected.includes(spec.key)}
+							onCheckedChange={(v) => toggle(spec.key, v)}
+							{disabled}
+						/>
+					</label>
 				{/each}
 			</div>
 		</section>

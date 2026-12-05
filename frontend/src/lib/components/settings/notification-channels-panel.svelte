@@ -3,23 +3,21 @@
 	import { toast } from 'svelte-sonner';
 	import BellIcon from '@lucide/svelte/icons/bell';
 	import CheckIcon from '@lucide/svelte/icons/check';
+	import XIcon from '@lucide/svelte/icons/x';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
-	import EyeIcon from '@lucide/svelte/icons/eye';
-	import EyeOffIcon from '@lucide/svelte/icons/eye-off';
-	import KeyRoundIcon from '@lucide/svelte/icons/key-round';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
-	import * as InputGroup from '$lib/components/ui/input-group/index.js';
 	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import PasswordField from '$lib/components/password-field.svelte';
+	import { lowerFirst } from '$lib/utilities/strings';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import { Separator } from '$lib/components/ui/separator/index.js';
@@ -55,6 +53,7 @@
 	import { relativeTime } from '$lib/utilities/dates';
 	import { DiscardGuard } from '$lib/utilities/discard-guard.svelte';
 	import { externalHref } from '$lib/utilities/links';
+	import CheckFailure from './check-failure.svelte';
 	import CheckStatus from './check-status.svelte';
 	import { BODY_ROW, CHANNEL_COL, HEAD_ROW, CHANNEL_SKELETON } from './columns';
 	import type { CheckState } from './status';
@@ -71,9 +70,9 @@
 	let formConfig = $state<Record<string, unknown>>({});
 	let formMasked = $state<Record<string, boolean>>({});
 	let formPref = $state<NotificationPreference>(defaultNotificationPreference());
-	let revealed = $state<Record<string, boolean>>({});
 	let saving = $state(false);
 	let testingDraft = $state(false);
+	let draftResult = $state<{ success: boolean; message: string } | null>(null);
 	let nameError = $state('');
 	let eventsError = $state('');
 	let fieldErrors = $state<Record<string, string>>({});
@@ -178,7 +177,7 @@
 		nameError = '';
 		eventsError = '';
 		fieldErrors = {};
-		revealed = {};
+		draftResult = null;
 	}
 
 	function openAdd() {
@@ -219,11 +218,13 @@
 		formProvider = value as NotifProvider;
 		applyDefaults(metaFor(value));
 		fieldErrors = {};
+		draftResult = null;
 	}
 
 	function setField(key: string, value: unknown) {
 		formConfig = { ...formConfig, [key]: value };
 		formMasked = { ...formMasked, [key]: false };
+		draftResult = null;
 		if (fieldErrors[key]) {
 			const next = { ...fieldErrors };
 			delete next[key];
@@ -312,11 +313,9 @@
 		if (config === null) return;
 		testingDraft = true;
 		try {
-			const result = await notificationChannelsApi.testConfig({ provider: formProvider, config });
-			if (result.success) toast.success(result.message);
-			else toast.error(result.message);
+			draftResult = await notificationChannelsApi.testConfig({ provider: formProvider, config });
 		} catch (e) {
-			toast.error(e instanceof Error ? e.message : 'Test not sent');
+			draftResult = { success: false, message: e instanceof Error ? e.message : 'Test not sent' };
 		} finally {
 			testingDraft = false;
 		}
@@ -414,6 +413,7 @@
 					<div class="{CHANNEL_COL.channel} flex flex-col" role="cell">
 						<span class="text-sm leading-5 font-medium wrap-anywhere">{channel.name}</span>
 						<span class="text-2xs text-muted-foreground">{meta.name}</span>
+						<CheckFailure message={sent.message} />
 					</div>
 					<div class="{CHANNEL_COL.events} text-sm" role="cell">{eventSummary(channel)}</div>
 					<div class="{CHANNEL_COL.level} text-sm" role="cell">{levelOf(channel)}</div>
@@ -421,7 +421,6 @@
 						<CheckStatus
 							check={sent.check}
 							label={sent.label}
-							message={sent.message}
 							busy={testingId === channel.id}
 							busyLabel="Sending"
 							muted={sent.check !== 'failed'}
@@ -572,35 +571,22 @@
 										class="sm:col-span-2"
 									>
 										{#snippet children({ id })}
-											<InputGroup.Root>
-												<InputGroup.Addon>
-													<KeyRoundIcon />
-												</InputGroup.Addon>
-												<InputGroup.Input
-													{id}
-													type={revealed[field.key] ? 'text' : 'password'}
-													value={formConfig[field.key] === undefined
-														? ''
-														: String(formConfig[field.key])}
-													placeholder={stored ? 'Stored' : (field.placeholder ?? '')}
-													autocomplete="off"
-													class="font-mono text-xs"
-													disabled={saving}
-													aria-invalid={!!fieldErrors[field.key]}
-													oninput={(e) => setField(field.key, e.currentTarget.value)}
-												/>
-												<InputGroup.Addon align="inline-end">
-													<InputGroup.Button
-														size="icon-xs"
-														aria-label={revealed[field.key] ? 'Hide value' : 'Show value'}
-														aria-pressed={!!revealed[field.key]}
-														onclick={() =>
-															(revealed = { ...revealed, [field.key]: !revealed[field.key] })}
-													>
-														{#if revealed[field.key]}<EyeOffIcon />{:else}<EyeIcon />{/if}
-													</InputGroup.Button>
-												</InputGroup.Addon>
-											</InputGroup.Root>
+											<PasswordField
+												{id}
+												bind:value={
+													() =>
+														formConfig[field.key] === undefined
+															? ''
+															: String(formConfig[field.key]),
+													(v) => setField(field.key, v)
+												}
+												autocomplete="off"
+												noun={lowerFirst(field.label)}
+												mono
+												placeholder={stored ? 'Stored' : (field.placeholder ?? '')}
+												disabled={saving}
+												invalid={!!fieldErrors[field.key]}
+											/>
 										{/snippet}
 									</FormField>
 								{:else}
@@ -643,7 +629,7 @@
 								onclick={toggleAll}
 								disabled={saving}
 							>
-								{allEvents ? 'Clear all' : 'Select all'}
+								{allEvents ? 'All off' : 'All on'}
 							</Button>
 						</div>
 						<div
@@ -652,19 +638,21 @@
 								: ''}"
 						>
 							{#each events as event (event.type)}
-								<Label
-									class="flex cursor-pointer items-center gap-3 px-3 py-2.5 font-normal transition-colors hover:bg-muted/40"
+								<label
+									class="flex items-start justify-between gap-4 px-3 py-2.5"
+									for="channel-event-{event.type}"
 								>
-									<Checkbox
-										checked={formPref.types.includes(event.type)}
-										onCheckedChange={(v) => toggleEvent(event.type, v === true)}
-										disabled={saving}
-									/>
-									<span class="flex min-w-0 flex-1 flex-col">
+									<span class="flex min-w-0 flex-col gap-0.5">
 										<span class="text-sm font-medium">{event.label}</span>
 										<span class="text-xs text-muted-foreground">{event.hint}</span>
 									</span>
-								</Label>
+									<Switch
+										id="channel-event-{event.type}"
+										checked={formPref.types.includes(event.type)}
+										onCheckedChange={(v) => toggleEvent(event.type, v)}
+										disabled={saving}
+									/>
+								</label>
 							{/each}
 						</div>
 						{#if eventsError}
@@ -696,6 +684,21 @@
 		</div>
 
 		<div class="flex flex-wrap items-center justify-between gap-3 border-t px-6 py-4">
+			{#if draftResult}
+				<p
+					class="flex w-full min-w-0 items-start gap-1.5 text-sm {draftResult.success
+						? 'text-success'
+						: 'text-destructive'}"
+					role="status"
+				>
+					<span class="flex h-5 shrink-0 items-center">
+						{#if draftResult.success}<CheckIcon class="size-4" />{:else}<XIcon
+								class="size-4"
+							/>{/if}
+					</span>
+					<span class="wrap-anywhere">{draftResult.message}</span>
+				</p>
+			{/if}
 			<div class="flex flex-wrap items-center gap-4">
 				<Label class="cursor-pointer gap-3" for="channel-active">
 					<Switch

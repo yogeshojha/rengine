@@ -8,10 +8,10 @@
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import { Switch } from '$lib/components/ui/switch/index.js';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import Hint from '$lib/components/hint.svelte';
@@ -233,20 +233,17 @@
 					{#if mode === OastMode.PUBLIC}
 						<section class="flex flex-col gap-2.5 py-5">
 							<SectionHead title="Public server" />
-							<div class="flex items-start gap-2 text-xs">
-								<span class="flex h-4 shrink-0 items-center"
-									><TriangleAlertIcon class="size-3.5 text-warning" /></span
-								>
-								<span>{PUBLIC_ACK}</span>
-							</div>
-							<label class="flex w-fit cursor-pointer items-center gap-2 text-sm" for="oast-ack">
-								<Checkbox
+							<label class="flex items-start justify-between gap-4" for="oast-ack">
+								<span class="flex min-w-0 flex-col gap-0.5">
+									<span class="text-sm font-medium">Accept for every scan</span>
+									<span class="text-xs text-muted-foreground">{PUBLIC_ACK}</span>
+								</span>
+								<Switch
 									id="oast-ack"
 									checked={acknowledged}
 									disabled={!isAdmin || saving}
-									onCheckedChange={(v) => (acknowledged = v === true)}
+									onCheckedChange={(v) => (acknowledged = v)}
 								/>
-								Accepted for every scan
 							</label>
 							<p class="font-mono text-2xs text-muted-foreground">
 								{settings.public_servers.join(' · ')}

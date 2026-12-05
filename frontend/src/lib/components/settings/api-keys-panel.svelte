@@ -6,7 +6,6 @@
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 	import EyeIcon from '@lucide/svelte/icons/eye';
-	import EyeOffIcon from '@lucide/svelte/icons/eye-off';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import KeyRoundIcon from '@lucide/svelte/icons/key-round';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
@@ -17,6 +16,7 @@
 	import * as Popover from '$lib/components/ui/popover/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import PasswordField from '$lib/components/password-field.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import TableSkeleton from '$lib/components/skeleton/table-skeleton.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
@@ -35,6 +35,7 @@
 	import { externalHref } from '$lib/utilities/links';
 	import type { APIKeyRead, ProviderInfo } from '$lib/types/api-key';
 	import { ProviderGroup, accountMeta } from '$lib/config/api-keys';
+	import CheckFailure from './check-failure.svelte';
 	import CheckStatus from './check-status.svelte';
 	import { BODY_ROW, GROUP_ROW, HEAD_ROW, KEY_COL, KEY_SKELETON } from './columns';
 	import { checkState, type CheckState } from './status';
@@ -59,7 +60,6 @@
 	let keyValue = $state('');
 	let account = $state('');
 	let initialAccount = $state('');
-	let showKey = $state(false);
 	let saving = $state(false);
 	let accountInput = $state<HTMLInputElement | null>(null);
 	let keyInput = $state<HTMLInputElement | null>(null);
@@ -141,7 +141,6 @@
 		keyValue = '';
 		account = storedAccount(provider, keys.get(provider.provider));
 		initialAccount = account.trim();
-		showKey = false;
 		dialogOpen = true;
 		await tick();
 		(provider.account?.required && !account ? accountInput : keyInput)?.focus();
@@ -302,6 +301,7 @@
 							<span class="hidden text-2xs text-muted-foreground @md/keys:inline">
 								{provider.description}
 							</span>
+							<CheckFailure message={check === 'failed' ? key?.last_test_message : null} />
 						</div>
 						<div class={KEY_COL.key} role="cell">
 							{#if key}
@@ -376,7 +376,6 @@
 								<CheckStatus
 									{check}
 									label={STATUS_LABEL[check]}
-									message={check === 'failed' ? key.last_test_message : null}
 									busy={testing === provider.provider}
 									busyLabel="Testing"
 									muted={check !== 'ok' && check !== 'failed'}
@@ -494,29 +493,15 @@
 				{/if}
 				<FormField label="API key" required={!replacing}>
 					{#snippet children({ id })}
-						<div class="relative">
-							<Input
-								{id}
-								type={showKey ? 'text' : 'password'}
-								bind:ref={keyInput}
-								bind:value={keyValue}
-								autocomplete="off"
-								spellcheck={false}
-								class="pr-10 font-mono text-xs"
-								disabled={saving}
-							/>
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon"
-								class="absolute top-1/2 right-1.5 size-7 -translate-y-1/2 text-muted-foreground"
-								aria-label={showKey ? 'Hide key' : 'Show key'}
-								aria-pressed={showKey}
-								onclick={() => (showKey = !showKey)}
-							>
-								{#if showKey}<EyeOffIcon class="size-4" />{:else}<EyeIcon class="size-4" />{/if}
-							</Button>
-						</div>
+						<PasswordField
+							{id}
+							bind:ref={keyInput}
+							bind:value={keyValue}
+							autocomplete="off"
+							noun="key"
+							mono
+							disabled={saving}
+						/>
 					{/snippet}
 				</FormField>
 			</div>

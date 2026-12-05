@@ -254,7 +254,10 @@
 		}
 	}
 >
-	<Dialog.Content size="lg" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
+	<Dialog.Content
+		size="lg"
+		class="grid max-h-[85vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0"
+	>
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>{isEdit ? 'Watch settings' : `Watch ${program.name}`}</Dialog.Title>
 			<Dialog.Description>
@@ -262,7 +265,7 @@
 			</Dialog.Description>
 		</Dialog.Header>
 
-		<ScrollArea.Root class="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]]:max-h-[60vh]">
+		<ScrollArea.Root class="min-h-0">
 			<div class="flex flex-col gap-6 px-6 py-5">
 				{#if !isEdit}
 					<section class="flex flex-col gap-2">

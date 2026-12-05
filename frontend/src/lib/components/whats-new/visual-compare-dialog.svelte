@@ -101,7 +101,10 @@
 <svelte:window onkeydown={onKey} onkeyup={onKeyUp} onpointerup={up} onpointermove={move} />
 
 <Dialog.Root {open} {onOpenChange}>
-	<Dialog.Content size="full" class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0">
+	<Dialog.Content
+		size="full"
+		class="grid max-h-[90vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0"
+	>
 		{#if pair}
 			<Dialog.Header class="gap-2 border-b px-6 py-4 pr-12">
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -141,9 +144,7 @@
 				<Dialog.Description class="sr-only">Before and after screenshots.</Dialog.Description>
 			</Dialog.Header>
 
-			<ScrollArea
-				class="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]]:max-h-[calc(90vh-9.5rem)]"
-			>
+			<ScrollArea class="min-h-0">
 				{#if mode === 'side'}
 					<div class="grid grid-cols-2 gap-px bg-border">
 						<figure class="relative bg-muted">

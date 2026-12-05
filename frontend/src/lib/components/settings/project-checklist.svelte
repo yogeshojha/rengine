@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
+	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import type { Project } from '$lib/types/project';
 
@@ -11,6 +10,8 @@
 	}
 
 	let { projects, selected = $bindable([]), disabled = false }: Props = $props();
+
+	const uid = $props.id();
 
 	function toggle(id: string, on: boolean) {
 		selected = on ? [...selected.filter((s) => s !== id), id] : selected.filter((s) => s !== id);
@@ -24,16 +25,18 @@
 		<ScrollArea class="[&_[data-slot=scroll-area-viewport]]:max-h-64">
 			<div class="divide-y" role="group" aria-label="Projects">
 				{#each projects as project (project.id)}
-					<Label
-						class="flex cursor-pointer items-center gap-3 px-3 py-2.5 font-normal transition-colors hover:bg-muted/40"
+					<label
+						class="flex items-center justify-between gap-4 px-3 py-2.5"
+						for="{uid}-{project.id}"
 					>
-						<Checkbox
+						<span class="min-w-0 flex-1 text-sm font-medium wrap-anywhere">{project.name}</span>
+						<Switch
+							id="{uid}-{project.id}"
 							checked={selected.includes(project.id)}
-							onCheckedChange={(v) => toggle(project.id, v === true)}
+							onCheckedChange={(v) => toggle(project.id, v)}
 							{disabled}
 						/>
-						<span class="min-w-0 flex-1 text-sm font-medium wrap-anywhere">{project.name}</span>
-					</Label>
+					</label>
 				{/each}
 			</div>
 		</ScrollArea>

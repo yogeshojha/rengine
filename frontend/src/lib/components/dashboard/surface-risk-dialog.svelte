@@ -127,7 +127,7 @@
 <Dialog.Root bind:open>
 	<Dialog.Content
 		size="2xl"
-		class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0"
+		class="grid max-h-[90vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0"
 		showCloseButton={true}
 	>
 		<Dialog.Header class="border-b px-6 py-4 text-left">
@@ -135,102 +135,108 @@
 			<Dialog.Description>Live web assets against open findings, per target</Dialog.Description>
 		</Dialog.Header>
 
-		<div class="flex flex-wrap items-center gap-2 border-b px-6 py-3">
-			<Input
-				id="surface-risk-query"
-				type="search"
-				placeholder="Filter targets"
-				aria-label="Filter targets"
-				class="h-8 w-44 text-xs"
-				bind:value={query}
-			/>
-			<Select.Root
-				type="single"
-				value={organizationId || 'all'}
-				onValueChange={setOrganization}
-				disabled={!organizations.length}
-			>
-				<Select.Trigger class="h-8 w-44 text-xs" aria-label="Organization">
-					{organizations.length ? organizationLabel : 'No organizations'}
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value="all" label="All organizations">All organizations</Select.Item>
-					{#each organizations as o (o.id)}
-						<Select.Item value={o.id} label={o.name}>{o.name}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-			<Select.Root
-				type="single"
-				value={tagId || 'all'}
-				onValueChange={setTag}
-				disabled={!tags.length}
-			>
-				<Select.Trigger class="h-8 w-40 text-xs" aria-label="Tag">
-					{tags.length ? tagLabel : 'No tags'}
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value="all" label="All tags">All tags</Select.Item>
-					{#each tags as t (t.id)}
-						<Select.Item value={t.id} label={t.name}>
-							<span class="size-2 rounded-full" style="background:{t.color}"></span>
-							{t.name}
-						</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-			<span class="mx-1 hidden h-5 w-px bg-border sm:block"></span>
-			<ToggleGroup.Root
-				type="multiple"
-				variant="outline"
-				size="sm"
-				bind:value={severities}
-				aria-label="Severity"
-			>
-				{#each present as s (s)}
-					<ToggleGroup.Item value={s} class="gap-1.5 px-2.5 text-xs" aria-label={severityLabel(s)}>
-						<span class="size-2 rounded-full" style="background:{SEVERITY_FILL[s]}"></span>
-						{severityLabel(s)}
-					</ToggleGroup.Item>
-				{/each}
-			</ToggleGroup.Root>
-			<span class="mx-1 hidden h-5 w-px bg-border sm:block"></span>
-			<Select.Root type="single" bind:value={sort}>
-				<Select.Trigger class="h-8 w-48 text-xs" aria-label="Sort">{sortLabel}</Select.Trigger>
-				<Select.Content>
-					{#each SORTS as s (s.value)}
-						<Select.Item value={s.value} label={s.label}>{s.label}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-			{#if onScope && (organizationId || tagId)}
-				<Button
-					size="sm"
-					class="ml-auto h-8 text-xs"
-					onclick={() =>
-						scopeTo({ organizationId: organizationId || undefined, tagId: tagId || undefined })}
+		<div class="min-w-0">
+			<div class="flex flex-wrap items-center gap-2 border-b px-6 py-3">
+				<Input
+					id="surface-risk-query"
+					type="search"
+					placeholder="Filter targets"
+					aria-label="Filter targets"
+					class="h-8 w-44 text-xs"
+					bind:value={query}
+				/>
+				<Select.Root
+					type="single"
+					value={organizationId || 'all'}
+					onValueChange={setOrganization}
+					disabled={!organizations.length}
 				>
-					Scope dashboard
-				</Button>
+					<Select.Trigger class="h-8 w-44 text-xs" aria-label="Organization">
+						{organizations.length ? organizationLabel : 'No organizations'}
+					</Select.Trigger>
+					<Select.Content>
+						<Select.Item value="all" label="All organizations">All organizations</Select.Item>
+						{#each organizations as o (o.id)}
+							<Select.Item value={o.id} label={o.name}>{o.name}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+				<Select.Root
+					type="single"
+					value={tagId || 'all'}
+					onValueChange={setTag}
+					disabled={!tags.length}
+				>
+					<Select.Trigger class="h-8 w-40 text-xs" aria-label="Tag">
+						{tags.length ? tagLabel : 'No tags'}
+					</Select.Trigger>
+					<Select.Content>
+						<Select.Item value="all" label="All tags">All tags</Select.Item>
+						{#each tags as t (t.id)}
+							<Select.Item value={t.id} label={t.name}>
+								<span class="size-2 rounded-full" style="background:{t.color}"></span>
+								{t.name}
+							</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+				<span class="mx-1 hidden h-5 w-px bg-border sm:block"></span>
+				<ToggleGroup.Root
+					type="multiple"
+					variant="outline"
+					size="sm"
+					bind:value={severities}
+					aria-label="Severity"
+				>
+					{#each present as s (s)}
+						<ToggleGroup.Item
+							value={s}
+							class="gap-1.5 px-2.5 text-xs"
+							aria-label={severityLabel(s)}
+						>
+							<span class="size-2 rounded-full" style="background:{SEVERITY_FILL[s]}"></span>
+							{severityLabel(s)}
+						</ToggleGroup.Item>
+					{/each}
+				</ToggleGroup.Root>
+				<span class="mx-1 hidden h-5 w-px bg-border sm:block"></span>
+				<Select.Root type="single" bind:value={sort}>
+					<Select.Trigger class="h-8 w-48 text-xs" aria-label="Sort">{sortLabel}</Select.Trigger>
+					<Select.Content>
+						{#each SORTS as s (s.value)}
+							<Select.Item value={s.value} label={s.label}>{s.label}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
+				{#if onScope && (organizationId || tagId)}
+					<Button
+						size="sm"
+						class="ml-auto h-8 text-xs"
+						onclick={() =>
+							scopeTo({ organizationId: organizationId || undefined, tagId: tagId || undefined })}
+					>
+						Scope dashboard
+					</Button>
+				{/if}
+			</div>
+
+			{#if data}
+				<div class="grid grid-cols-3 gap-2 px-6 pt-3">
+					<Stat boxed size="sm" label="Live web assets" value={data.live} />
+					<Stat boxed size="sm" label="Open findings" value={data.findings} />
+					<Stat
+						boxed
+						size="sm"
+						label="Actionable"
+						value={data.actionable}
+						tone="text-sev-critical-ink"
+						caption="{formatCount(data.act)} act now"
+					/>
+				</div>
 			{/if}
 		</div>
 
-		{#if data}
-			<div class="grid grid-cols-3 gap-2 px-6 pt-3">
-				<Stat boxed size="sm" label="Live web assets" value={data.live} />
-				<Stat boxed size="sm" label="Open findings" value={data.findings} />
-				<Stat
-					boxed
-					size="sm"
-					label="Actionable"
-					value={data.actionable}
-					tone="text-sev-critical-ink"
-					caption="{formatCount(data.act)} act now"
-				/>
-			</div>
-		{/if}
-
-		<ScrollArea class="min-h-0 flex-1">
+		<ScrollArea class="min-h-0">
 			<div class="flex flex-col gap-3 px-6 py-3">
 				{#if loading && !data}
 					<div class="flex flex-col gap-2">

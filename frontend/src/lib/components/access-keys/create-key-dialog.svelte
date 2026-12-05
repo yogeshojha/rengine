@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '$lib/components/ui/dialog';
-	import * as RadioGroup from '$lib/components/ui/radio-group';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
+	import PasswordField from '$lib/components/password-field.svelte';
+	import SettingChoice from '$lib/components/settings/setting-choice.svelte';
 	import CodeBlock from '$lib/components/code-block.svelte';
 	import FormField from '$lib/components/form-field.svelte';
 	import LoadingButton from '$lib/components/loading-button.svelte';
@@ -148,27 +148,19 @@
 
 					<div class="flex flex-col gap-2">
 						<span class="text-sm font-medium">Access</span>
-						<RadioGroup.Root
-							bind:value={access}
-							aria-label="Access"
-							class="grid gap-2"
-							disabled={saving}
-						>
-							{#each ACCESS_KEY_LEVELS as level (level)}
-								<Label
-									class="flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 font-normal data-[active=true]:border-primary data-[active=true]:bg-muted"
-									data-active={access === level}
-								>
-									<span class="flex h-5 items-center">
-										<RadioGroup.Item value={level} />
-									</span>
-									<span class="flex flex-col gap-0.5">
-										<span class="text-sm leading-5 font-medium">{LEVEL_LABELS[level]}</span>
-										<span class="text-xs text-muted-foreground">{LEVEL_HELP[level]}</span>
-									</span>
-								</Label>
-							{/each}
-						</RadioGroup.Root>
+						<div class="overflow-hidden rounded-lg border">
+							<SettingChoice
+								label="Access"
+								value={access}
+								options={ACCESS_KEY_LEVELS.map((level) => ({
+									value: level,
+									label: LEVEL_LABELS[level],
+									help: LEVEL_HELP[level]
+								}))}
+								disabled={saving}
+								onChange={(level) => (access = level)}
+							/>
+						</div>
 					</div>
 
 					<div class="flex flex-col gap-2">
@@ -193,13 +185,12 @@
 
 					<FormField label="Current password" error={passwordError || undefined} required>
 						{#snippet children({ id })}
-							<Input
+							<PasswordField
 								{id}
-								type="password"
+								bind:value={password}
 								autocomplete="current-password"
 								disabled={saving}
-								aria-invalid={passwordError ? true : undefined}
-								bind:value={password}
+								invalid={!!passwordError}
 								oninput={() => (passwordError = '')}
 							/>
 						{/snippet}

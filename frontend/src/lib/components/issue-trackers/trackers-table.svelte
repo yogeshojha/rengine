@@ -3,6 +3,7 @@
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { Button } from '$lib/components/ui/button';
+	import CheckFailure from '$lib/components/settings/check-failure.svelte';
 	import CheckStatus from '$lib/components/settings/check-status.svelte';
 	import { checkState } from '$lib/components/settings/status';
 	import { TRACKERS_BY_KIND, trackerLabel } from '$lib/config/issue-trackers';
@@ -84,6 +85,7 @@
 				<div class="text-2xs text-muted-foreground wrap-anywhere">
 					{trackerLabel(tracker.kind)} · <span class="font-mono">{tracker.url}</span>
 				</div>
+				<CheckFailure message={check === 'failed' ? tracker.last_test_message : null} />
 			</div>
 			<div class="{TRACKER_COL.destination} text-sm leading-5 wrap-anywhere" role="cell">
 				{#if tracker.destination}
@@ -112,11 +114,7 @@
 				{/if}
 			</div>
 			<div class="{TRACKER_COL.check} text-sm leading-5" role="cell">
-				<CheckStatus
-					{check}
-					label={CHECK_LABEL[check]}
-					message={check === 'failed' ? tracker.last_test_message : null}
-				/>
+				<CheckStatus {check} label={CHECK_LABEL[check]} />
 				{#if tracker.last_test_at}
 					<div class="text-2xs text-muted-foreground">{relativeTime(tracker.last_test_at)}</div>
 				{/if}

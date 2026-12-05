@@ -139,14 +139,15 @@
 </script>
 
 <Dialog.Root bind:open={() => open, requestOpen}>
-	<Dialog.Content size="lg" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
+	<Dialog.Content
+		size="lg"
+		class="grid max-h-[85vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0"
+	>
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Upload a typeface</Dialog.Title>
 		</Dialog.Header>
 
-		<ScrollArea
-			class="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]]:max-h-[calc(85vh-13rem)]"
-		>
+		<ScrollArea class="min-h-0">
 			<div class="flex flex-col gap-4 px-6 py-5">
 				<div class="grid gap-4 sm:grid-cols-2">
 					<FormField label="Family name">

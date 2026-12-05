@@ -2,8 +2,6 @@
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
-	import EyeIcon from '@lucide/svelte/icons/eye';
-	import EyeOffIcon from '@lucide/svelte/icons/eye-off';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
@@ -15,6 +13,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import PasswordField from '$lib/components/password-field.svelte';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import TableSkeleton from '$lib/components/skeleton/table-skeleton.svelte';
@@ -58,7 +57,6 @@
 	let username = $state('');
 	let email = $state('');
 	let password = $state('');
-	let showPassword = $state(false);
 	let role = $state(MEMBER);
 	let projectIds = $state<string[]>([]);
 	let canCreateProjects = $state(false);
@@ -110,7 +108,6 @@
 		username = '';
 		email = '';
 		password = '';
-		showPassword = false;
 		role = MEMBER;
 		projectIds = [];
 		canCreateProjects = false;
@@ -317,21 +314,22 @@
 <Dialog.Root
 	bind:open={() => dialogOpen, (next) => (next ? (dialogOpen = true) : !saving && guard.close())}
 >
-	<Dialog.Content size="md" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
+	<Dialog.Content
+		size="md"
+		class="grid max-h-[85vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0"
+	>
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Add user</Dialog.Title>
 			<Dialog.Description>The user signs in with this username and password.</Dialog.Description>
 		</Dialog.Header>
 		<form
-			class="flex min-h-0 min-w-0 flex-1 flex-col"
+			class="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto]"
 			onsubmit={(e) => {
 				e.preventDefault();
 				void create();
 			}}
 		>
-			<ScrollArea
-				class="min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]]:max-h-[calc(85vh-10rem)]"
-			>
+			<ScrollArea class="min-h-0">
 				<div class="flex flex-col gap-4 px-6 py-5">
 					<FormField label="Username" required>
 						{#snippet children({ id })}
@@ -351,29 +349,12 @@
 					</FormField>
 					<FormField label="Password" required>
 						{#snippet children({ id })}
-							<div class="relative">
-								<Input
-									{id}
-									type={showPassword ? 'text' : 'password'}
-									bind:value={password}
-									autocomplete="new-password"
-									class="pr-10"
-									disabled={saving}
-								/>
-								<Button
-									type="button"
-									variant="ghost"
-									size="icon"
-									class="absolute top-1/2 right-1.5 size-7 -translate-y-1/2 text-muted-foreground"
-									aria-label={showPassword ? 'Hide password' : 'Show password'}
-									aria-pressed={showPassword}
-									onclick={() => (showPassword = !showPassword)}
-								>
-									{#if showPassword}<EyeOffIcon class="size-4" />{:else}<EyeIcon
-											class="size-4"
-										/>{/if}
-								</Button>
-							</div>
+							<PasswordField
+								{id}
+								bind:value={password}
+								autocomplete="new-password"
+								disabled={saving}
+							/>
 						{/snippet}
 					</FormField>
 					<FormField label="Role">

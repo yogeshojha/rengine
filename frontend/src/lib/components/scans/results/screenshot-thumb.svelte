@@ -55,11 +55,14 @@
 {/snippet}
 
 {#snippet lightbox(src: string)}
-	<Dialog.Content size="2xl" class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0">
+	<Dialog.Content
+		size="2xl"
+		class="grid max-h-[90vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0"
+	>
 		<Dialog.Header class="border-b px-6 py-4 pr-8">
 			<Dialog.Title class="font-mono break-all">{alt}</Dialog.Title>
 		</Dialog.Header>
-		<ScrollArea class="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]]:max-h-[calc(90vh-4rem)]">
+		<ScrollArea class="min-h-0">
 			<img {src} {alt} class="block w-full" />
 		</ScrollArea>
 	</Dialog.Content>

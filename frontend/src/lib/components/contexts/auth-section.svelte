@@ -5,8 +5,8 @@
 	import { Separator } from '$lib/components/ui/separator';
 	import * as RadioGroup from '$lib/components/ui/radio-group';
 	import FormField from '$lib/components/form-field.svelte';
-	import Eye from '@lucide/svelte/icons/eye';
-	import EyeOff from '@lucide/svelte/icons/eye-off';
+	import PasswordField from '$lib/components/password-field.svelte';
+	import { lowerFirst } from '$lib/utilities/strings';
 	import X from '@lucide/svelte/icons/x';
 	import { MASK } from '$lib/constants';
 	import { AUTH_TYPE_LABELS } from '$lib/config/scan-context';
@@ -38,14 +38,6 @@
 		header_value: wasSet.header_value ? null : auth.header_value,
 		cookie_value: wasSet.cookie_value ? null : auth.cookie_value,
 		api_key_value: wasSet.api_key_value ? null : auth.api_key_value
-	});
-
-	let show = $state<Record<SecretField, boolean>>({
-		bearer_token: false,
-		basic_password: false,
-		header_value: false,
-		cookie_value: false,
-		api_key_value: false
 	});
 
 	// svelte-ignore state_referenced_locally
@@ -135,26 +127,14 @@
 {#snippet secretInput(field: SecretField, label: string, ph: string)}
 	<FormField {label}>
 		{#snippet children({ id })}
-			<div class="flex items-center gap-2">
-				<Input
-					{id}
-					type={show[field] ? 'text' : 'password'}
-					value={local[field] ?? ''}
-					placeholder={secretHint(field) ? 'Stored' : ph}
-					class="h-9 flex-1 font-mono text-xs"
-					autocomplete="off"
-					oninput={(e) => onSecretInput(field, e.currentTarget.value)}
-				/>
-				<Button
-					variant="ghost"
-					size="icon"
-					class="h-9 w-9 shrink-0 text-muted-foreground"
-					onclick={() => (show[field] = !show[field])}
-					aria-label="Toggle visibility"
-				>
-					{#if show[field]}<EyeOff class="h-4 w-4" />{:else}<Eye class="h-4 w-4" />{/if}
-				</Button>
-			</div>
+			<PasswordField
+				{id}
+				bind:value={() => local[field] ?? '', (v) => onSecretInput(field, v)}
+				autocomplete="off"
+				noun={lowerFirst(label)}
+				mono
+				placeholder={secretHint(field) ? 'Stored' : ph}
+			/>
 			{#if secretHint(field)}
 				<div class="flex items-center gap-2">
 					<p class="text-sm text-muted-foreground">A value is stored.</p>
