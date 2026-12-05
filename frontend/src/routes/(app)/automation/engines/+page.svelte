@@ -24,12 +24,21 @@
 	import { projectsStore } from '$lib/stores/projects.svelte';
 	import { NEW_PARAM, ROUTES, routeLabels } from '$lib/config/routes';
 	import { Button } from '$lib/components/ui/button';
-	import { Skeleton } from '$lib/components/ui/skeleton';
+	import * as Card from '$lib/components/ui/card';
+	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import * as InputGroup from '$lib/components/ui/input-group';
 	import * as Select from '$lib/components/ui/select';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
-	import EngineListCard from '$lib/components/engines/engine-list-card.svelte';
+	import RowSkeleton from '$lib/components/skeleton/row-skeleton.svelte';
+	import ListHeader from '$lib/components/scans/results/table/list-header.svelte';
+	import {
+		fitColumns,
+		selectAllState,
+		trackWidth
+	} from '$lib/components/scans/results/table/columns';
+	import EngineRow from '$lib/components/engines/engine-row.svelte';
+	import { ENGINE_COLUMNS, ENGINE_LEAD_COLUMNS } from '$lib/components/engines/columns';
 	import NewEngineDialog from '$lib/components/engines/new-engine-dialog.svelte';
 	import ImportEngineDialog from '$lib/components/engines/import-engine-dialog.svelte';
 	import LaunchDialog from '$lib/components/scans/launch/launch-dialog.svelte';
@@ -243,6 +252,10 @@
 	const stageCount = $derived(stages.length);
 	const total = $derived(scanEnginesStore.engines.length);
 	const selectable = $derived(scanEnginesStore.engines.filter((e) => !e.builtin).length);
+	const picking = $derived(setup && selectable > 0);
+	let tableWidth = $state(0);
+	const columns = $derived(fitColumns(ENGINE_COLUMNS, tableWidth, ENGINE_LEAD_COLUMNS, picking));
+	const selectAll = $derived(selectAllState(selectedIds.size, selectable));
 	const loaded = $derived(
 		Boolean(projectsStore.activeProject) &&
 			scanEnginesStore.fetchedProjectId === projectsStore.activeProject?.id
@@ -297,88 +310,92 @@
 			<Button variant="outline" size="sm" onclick={handleRefresh}>Retry</Button>
 		</EmptyState>
 	{:else if !loaded}
-		<div class="flex flex-wrap items-center gap-2" aria-hidden="true">
-			<Skeleton class="h-9 w-full sm:max-w-xs" />
-			<Skeleton class="h-9 w-[170px]" />
-		</div>
-		<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
-			{#each Array(3) as _, i (i)}
-				<div class="flex flex-col gap-3 rounded-xl border border-border p-4">
-					<Skeleton class="h-[18px] w-40" />
-					<Skeleton class="h-3.5 w-4/5" />
-					<Skeleton class="mt-2 h-[22px] w-[200px]" />
-					<Skeleton class="h-3.5 w-[140px]" />
-					<Skeleton class="mt-3 h-6 w-full" />
-				</div>
-			{/each}
-		</div>
+		<Card.Root class="gap-0 overflow-hidden py-0">
+			<RowSkeleton rows={3} avatar={null} trailing="h-5 w-20 rounded-md" />
+		</Card.Root>
 	{:else if total > 0}
-		<div class="flex flex-wrap items-center gap-2">
-			<InputGroup.Root class="h-8 w-full sm:max-w-xs">
-				<InputGroup.Addon>
-					<Search />
-				</InputGroup.Addon>
-				<InputGroup.Input
-					bind:value={query}
-					placeholder="Search engines, tools…"
-					aria-label="Search engines"
-				/>
-			</InputGroup.Root>
-			<Select.Root
-				type="single"
-				value={sortKey}
-				onValueChange={(v) => v && (sortKey = v as SortKey)}
-			>
-				<Select.Trigger
-					size="sm"
-					class="w-[170px] gap-2 text-sm"
-					aria-label="Sort engines by {SORT_LABELS[sortKey]}"
-				>
-					<ArrowUpDown size={14} class="text-muted-foreground" />
-					{SORT_LABELS[sortKey]}
-				</Select.Trigger>
-				<Select.Content>
-					{#each Object.entries(SORT_LABELS) as [key, label] (key)}
-						<Select.Item value={key} {label}>{label}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-			<span class="ml-auto text-xs text-muted-foreground tabular-nums">
-				{#if query.trim()}
-					{visibleEngines.length} of {plural(total, 'engine')}
-				{:else}
-					{plural(total, 'engine')}
-				{/if}
-			</span>
-		</div>
-
-		{#if visibleEngines.length === 0}
-			<EmptyState icon={SearchX} title="No engines match" compact>
-				<Button variant="outline" size="sm" onclick={() => (query = '')}>Clear search</Button>
-			</EmptyState>
-		{:else}
-			<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-				{#each visibleEngines as engine (engine.id)}
-					<EngineListCard
-						{engine}
-						{stages}
-						isSelected={selectedIds.has(engine.id)}
-						onSelect={setup ? () => toggleSelect(engine.id) : undefined}
-						onEdit={() => goto(ROUTES.engine(engine.id))}
-						onRun={() => {
-							launchEngineId = engine.id;
-							showLaunch = true;
-						}}
-						onDuplicate={() => handleDuplicate(engine)}
-						onExport={() => handleExport(engine)}
-						onDelete={() => {
-							engineToDelete = engine;
-							showDeleteDialog = true;
-						}}
+		<Card.Root class="gap-0 overflow-hidden py-0" {@attach trackWidth((w) => (tableWidth = w))}>
+			<div class="flex flex-wrap items-center gap-2 border-b px-3 py-2">
+				<span class="px-1 text-xs text-muted-foreground tabular-nums">
+					{#if query.trim()}
+						{visibleEngines.length} of {plural(total, 'engine')}
+					{:else}
+						{plural(total, 'engine')}
+					{/if}
+				</span>
+				<InputGroup.Root class="ml-auto h-8 w-40 sm:w-72">
+					<InputGroup.Addon>
+						<Search />
+					</InputGroup.Addon>
+					<InputGroup.Input
+						bind:value={query}
+						placeholder="Search by name or tool"
+						aria-label="Search engines"
 					/>
-				{/each}
+				</InputGroup.Root>
+				<Select.Root
+					type="single"
+					value={sortKey}
+					onValueChange={(v) => v && (sortKey = v as SortKey)}
+				>
+					<Select.Trigger
+						size="sm"
+						class="w-[170px] gap-2 text-sm"
+						aria-label="Sort engines by {SORT_LABELS[sortKey]}"
+					>
+						<ArrowUpDown size={14} class="text-muted-foreground" />
+						{SORT_LABELS[sortKey]}
+					</Select.Trigger>
+					<Select.Content>
+						{#each Object.entries(SORT_LABELS) as [key, label] (key)}
+							<Select.Item value={key} {label}>{label}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
 			</div>
-		{/if}
+
+			{#if visibleEngines.length === 0}
+				<EmptyState bare icon={SearchX} title="No engines match" compact>
+					<Button variant="outline" size="sm" onclick={() => (query = '')}>Clear search</Button>
+				</EmptyState>
+			{:else}
+				<ScrollArea orientation="horizontal">
+					<div role="table" aria-label="Scan engines">
+						<ListHeader
+							lead={ENGINE_LEAD_COLUMNS}
+							{columns}
+							selectAllChecked={selectAll}
+							selectAllLabel="Select every engine"
+							onSelectAll={picking ? toggleSelectAll : undefined}
+							{sortKey}
+							sortDir={sortKey === 'name' ? 1 : -1}
+							onSort={(key) => (sortKey = key as SortKey)}
+						/>
+						{#each visibleEngines as engine (engine.id)}
+							<EngineRow
+								{engine}
+								{stages}
+								{columns}
+								selectable={picking}
+								checked={selectedIds.has(engine.id)}
+								onCheck={() => toggleSelect(engine.id)}
+								onEdit={() => goto(ROUTES.engine(engine.id))}
+								onRun={() => {
+									launchEngineId = engine.id;
+									showLaunch = true;
+								}}
+								onDuplicate={() => handleDuplicate(engine)}
+								onExport={() => handleExport(engine)}
+								onDelete={() => {
+									engineToDelete = engine;
+									showDeleteDialog = true;
+								}}
+							/>
+						{/each}
+					</div>
+				</ScrollArea>
+			{/if}
+		</Card.Root>
 	{/if}
 </div>
 

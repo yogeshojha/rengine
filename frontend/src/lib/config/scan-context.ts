@@ -8,5 +8,3 @@ export const AUTH_TYPE_LABELS: Record<AuthType, string> = {
 	cookie: 'Cookie',
 	api_key: 'API key'
 };
-
-export const NO_AUTH_LABEL = 'No auth';

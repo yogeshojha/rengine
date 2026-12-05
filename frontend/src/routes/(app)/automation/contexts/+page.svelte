@@ -24,14 +24,22 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { ROUTES, routeLabels } from '$lib/config/routes';
 	import { Button } from '$lib/components/ui/button';
-	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import * as InputGroup from '$lib/components/ui/input-group';
 	import * as Select from '$lib/components/ui/select';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import PanelHead from '$lib/components/panel-head.svelte';
 	import * as Card from '$lib/components/ui/card';
 	import PageHeader from '$lib/components/page-header.svelte';
-	import ContextListCard from '$lib/components/contexts/context-list-card.svelte';
+	import RowSkeleton from '$lib/components/skeleton/row-skeleton.svelte';
+	import ListHeader from '$lib/components/scans/results/table/list-header.svelte';
+	import {
+		fitColumns,
+		selectAllState,
+		trackWidth
+	} from '$lib/components/scans/results/table/columns';
+	import ContextRow from '$lib/components/contexts/context-row.svelte';
+	import { CONTEXT_COLUMNS, CONTEXT_LEAD_COLUMNS } from '$lib/components/contexts/columns';
 	import LaunchDialog from '$lib/components/scans/launch/launch-dialog.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import SelectionDeleteBar from '$lib/components/selection-delete-bar.svelte';
@@ -174,6 +182,9 @@
 	}
 
 	const total = $derived(scanContextsStore.contexts.length);
+	let tableWidth = $state(0);
+	const columns = $derived(fitColumns(CONTEXT_COLUMNS, tableWidth, CONTEXT_LEAD_COLUMNS, setup));
+	const selectAll = $derived(selectAllState(selectedIds.size, total));
 	const loaded = $derived(
 		Boolean(projectsStore.activeProject) &&
 			scanContextsStore.fetchedProjectId === projectsStore.activeProject?.id
@@ -212,16 +223,9 @@
 			<Button variant="outline" size="sm" onclick={handleRefresh}>Retry</Button>
 		</EmptyState>
 	{:else if !loaded}
-		<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-			{#each Array(3) as _, i (i)}
-				<div class="flex flex-col gap-3 rounded-xl border border-border p-4">
-					<Skeleton class="h-[18px] w-40" />
-					<Skeleton class="h-3.5 w-4/5" />
-					<Skeleton class="mt-2 h-24 w-full" />
-					<Skeleton class="h-6 w-full" />
-				</div>
-			{/each}
-		</div>
+		<Card.Root class="gap-0 overflow-hidden py-0">
+			<RowSkeleton rows={3} avatar={null} trailing="h-5 w-20 rounded-md" />
+		</Card.Root>
 	{:else if total === 0}
 		<Card.Root class="gap-0 overflow-hidden py-0">
 			<PanelHead title="No scan contexts" />
@@ -248,71 +252,87 @@
 			</div>
 		</Card.Root>
 	{:else}
-		<div class="flex flex-wrap items-center gap-2">
-			<InputGroup.Root class="h-8 w-full sm:max-w-xs">
-				<InputGroup.Addon>
-					<Search />
-				</InputGroup.Addon>
-				<InputGroup.Input
-					bind:value={query}
-					placeholder="Search contexts, auth, scope…"
-					aria-label="Search contexts"
-				/>
-			</InputGroup.Root>
-			<Select.Root
-				type="single"
-				value={sortKey}
-				onValueChange={(v) => v && (sortKey = v as SortKey)}
-			>
-				<Select.Trigger
-					size="sm"
-					class="w-[170px] gap-2 text-sm"
-					aria-label="Sort contexts by {SORT_LABELS[sortKey]}"
-				>
-					<ArrowUpDown size={14} class="text-muted-foreground" />
-					{SORT_LABELS[sortKey]}
-				</Select.Trigger>
-				<Select.Content>
-					{#each Object.entries(SORT_LABELS) as [key, label] (key)}
-						<Select.Item value={key} {label}>{label}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-			<span class="ml-auto text-xs text-muted-foreground tabular-nums">
-				{#if query.trim()}
-					{visibleContexts.length} of {plural(total, 'context')}
-				{:else}
-					{plural(total, 'context')}
-				{/if}
-			</span>
-		</div>
-
-		{#if visibleContexts.length === 0}
-			<EmptyState icon={SearchX} title="No contexts match" compact>
-				<Button variant="outline" size="sm" onclick={() => (query = '')}>Clear search</Button>
-			</EmptyState>
-		{:else}
-			<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-				{#each visibleContexts as context (context.id)}
-					<ContextListCard
-						{context}
-						proxyName={proxyName(context)}
-						isSelected={selectedIds.has(context.id)}
-						onSelect={setup ? () => toggleSelect(context.id) : undefined}
-						onEdit={() => goto(ROUTES.context(context.id))}
-						onRun={() => {
-							launchContextId = context.id;
-							showLaunch = true;
-						}}
-						onDuplicate={() => handleDuplicate(context)}
-						onDelete={() => {
-							contextToDelete = context;
-							showDeleteDialog = true;
-						}}
+		<Card.Root class="gap-0 overflow-hidden py-0" {@attach trackWidth((w) => (tableWidth = w))}>
+			<div class="flex flex-wrap items-center gap-2 border-b px-3 py-2">
+				<span class="px-1 text-xs text-muted-foreground tabular-nums">
+					{#if query.trim()}
+						{visibleContexts.length} of {plural(total, 'context')}
+					{:else}
+						{plural(total, 'context')}
+					{/if}
+				</span>
+				<InputGroup.Root class="ml-auto h-8 w-40 sm:w-72">
+					<InputGroup.Addon>
+						<Search />
+					</InputGroup.Addon>
+					<InputGroup.Input
+						bind:value={query}
+						placeholder="Search by name, auth or scope"
+						aria-label="Search contexts"
 					/>
-				{/each}
+				</InputGroup.Root>
+				<Select.Root
+					type="single"
+					value={sortKey}
+					onValueChange={(v) => v && (sortKey = v as SortKey)}
+				>
+					<Select.Trigger
+						size="sm"
+						class="w-[170px] gap-2 text-sm"
+						aria-label="Sort contexts by {SORT_LABELS[sortKey]}"
+					>
+						<ArrowUpDown size={14} class="text-muted-foreground" />
+						{SORT_LABELS[sortKey]}
+					</Select.Trigger>
+					<Select.Content>
+						{#each Object.entries(SORT_LABELS) as [key, label] (key)}
+							<Select.Item value={key} {label}>{label}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
 			</div>
-		{/if}
+
+			{#if visibleContexts.length === 0}
+				<EmptyState bare icon={SearchX} title="No contexts match" compact>
+					<Button variant="outline" size="sm" onclick={() => (query = '')}>Clear search</Button>
+				</EmptyState>
+			{:else}
+				<ScrollArea orientation="horizontal">
+					<div role="table" aria-label="Scan contexts">
+						<ListHeader
+							lead={CONTEXT_LEAD_COLUMNS}
+							{columns}
+							selectAllChecked={selectAll}
+							selectAllLabel="Select every context"
+							onSelectAll={setup ? toggleSelectAll : undefined}
+							{sortKey}
+							sortDir={sortKey === 'name' ? 1 : -1}
+							onSort={(key) => (sortKey = key as SortKey)}
+						/>
+						{#each visibleContexts as context (context.id)}
+							<ContextRow
+								{context}
+								{columns}
+								proxyName={proxyName(context)}
+								selectable={setup}
+								checked={selectedIds.has(context.id)}
+								onCheck={() => toggleSelect(context.id)}
+								onEdit={() => goto(ROUTES.context(context.id))}
+								onRun={() => {
+									launchContextId = context.id;
+									showLaunch = true;
+								}}
+								onDuplicate={() => handleDuplicate(context)}
+								onDelete={() => {
+									contextToDelete = context;
+									showDeleteDialog = true;
+								}}
+							/>
+						{/each}
+					</div>
+				</ScrollArea>
+			{/if}
+		</Card.Root>
 	{/if}
 </div>
 

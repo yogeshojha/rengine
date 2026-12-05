@@ -16,10 +16,19 @@
 	import { projectsStore } from '$lib/stores/projects.svelte';
 	import { instanceSettingsStore } from '$lib/stores/instanceSettings.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { Skeleton } from '$lib/components/ui/skeleton';
+	import * as Card from '$lib/components/ui/card';
+	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
-	import ScheduleListCard from '$lib/components/schedules/schedule-list-card.svelte';
+	import RowSkeleton from '$lib/components/skeleton/row-skeleton.svelte';
+	import ListHeader from '$lib/components/scans/results/table/list-header.svelte';
+	import {
+		fitColumns,
+		selectAllState,
+		trackWidth
+	} from '$lib/components/scans/results/table/columns';
+	import ScheduleRow from '$lib/components/schedules/schedule-row.svelte';
+	import { SCHEDULE_COLUMNS, SCHEDULE_LEAD_COLUMNS } from '$lib/components/schedules/columns';
 	import ScheduleModal from '$lib/components/schedules/schedule-modal.svelte';
 	import SelectionDeleteBar from '$lib/components/selection-delete-bar.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
@@ -30,9 +39,19 @@
 	const picked = new SvelteSet<string>();
 	const setup = $derived(may(Feature.SCAN_SETUP));
 
+	let tableWidth = $state(0);
+	const columns = $derived(fitColumns(SCHEDULE_COLUMNS, tableWidth, SCHEDULE_LEAD_COLUMNS, setup));
+	const selectAll = $derived(selectAllState(picked.size, scanSchedulesStore.schedules.length));
+
 	function toggleCheck(id: string) {
 		if (picked.has(id)) picked.delete(id);
 		else picked.add(id);
+	}
+
+	function toggleAll() {
+		const all = picked.size >= scanSchedulesStore.schedules.length;
+		picked.clear();
+		if (!all) for (const schedule of scanSchedulesStore.schedules) picked.add(schedule.id);
 	}
 
 	let isRefreshing = $state(false);
@@ -168,19 +187,9 @@
 			</Button>
 		</EmptyState>
 	{:else if !loaded}
-		<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-			{#each Array(3) as _, i (i)}
-				<div class="flex flex-col gap-3 rounded-xl border border-border p-4">
-					<Skeleton class="h-5 w-40" />
-					<Skeleton class="h-3.5 w-3/5" />
-					<div class="flex gap-1.5">
-						<Skeleton class="h-5 w-16" />
-						<Skeleton class="h-5 w-24" />
-					</div>
-					<Skeleton class="mt-2 h-3.5 w-full" />
-				</div>
-			{/each}
-		</div>
+		<Card.Root class="gap-0 overflow-hidden py-0">
+			<RowSkeleton rows={4} avatar={null} trailing="h-5 w-20 rounded-md" />
+		</Card.Root>
 	{:else if empty}
 		<EmptyState
 			icon={CalendarClock}
@@ -197,23 +206,35 @@
 			</GrantedControl>
 		</EmptyState>
 	{:else}
-		<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-			{#each scanSchedulesStore.schedules as schedule (schedule.id)}
-				<ScheduleListCard
-					{schedule}
-					checked={picked.has(schedule.id)}
-					onCheck={setup ? toggleCheck : undefined}
-					onEdit={() => handleEdit(schedule)}
-					onRunNow={() => handleRunNow(schedule)}
-					onTogglePause={() => handleTogglePause(schedule)}
-					onDelete={() => handleDeleteRequest(schedule)}
-				/>
-			{/each}
-		</div>
-
-		<p class="pt-2 text-center text-xs text-muted-foreground">
-			{plural(scanSchedulesStore.schedules.length, 'schedule')}
-		</p>
+		<Card.Root class="gap-0 overflow-hidden py-0" {@attach trackWidth((w) => (tableWidth = w))}>
+			<ScrollArea orientation="horizontal">
+				<div role="table" aria-label="Schedules">
+					<ListHeader
+						lead={SCHEDULE_LEAD_COLUMNS}
+						{columns}
+						selectAllChecked={selectAll}
+						selectAllLabel="Select every schedule"
+						onSelectAll={setup ? toggleAll : undefined}
+						sortKey=""
+						sortDir={1}
+						onSort={() => {}}
+					/>
+					{#each scanSchedulesStore.schedules as schedule (schedule.id)}
+						<ScheduleRow
+							{schedule}
+							{columns}
+							selectable={setup}
+							checked={picked.has(schedule.id)}
+							onCheck={() => toggleCheck(schedule.id)}
+							onEdit={() => handleEdit(schedule)}
+							onRunNow={() => handleRunNow(schedule)}
+							onTogglePause={() => handleTogglePause(schedule)}
+							onDelete={() => handleDeleteRequest(schedule)}
+						/>
+					{/each}
+				</div>
+			</ScrollArea>
+		</Card.Root>
 	{/if}
 </div>
 

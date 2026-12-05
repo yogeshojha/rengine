@@ -1,6 +1,6 @@
 import type { ScanContextRead, ScanContextCreate, HttpProtocol } from '$lib/types/scan-context';
 import { plural } from '$lib/utilities/strings';
-import { AUTH_TYPE_LABELS, NO_AUTH_LABEL } from '$lib/config/scan-context';
+import { AUTH_TYPE_LABELS } from '$lib/config/scan-context';
 
 type CtxLike = ScanContextRead | ScanContextCreate;
 
@@ -35,13 +35,6 @@ function namedPart(ctx: CtxLike): string | null {
 	if (ctx.auth_type === 'header') return ctx.auth?.header_name || null;
 	if (ctx.auth_type === 'api_key') return ctx.auth?.api_key_name || null;
 	return null;
-}
-
-export function authBadgeLabel(ctx: CtxLike): string {
-	if (!ctx.auth_type || ctx.auth_type === 'none') return NO_AUTH_LABEL;
-	const named = namedPart(ctx);
-	if (named && ctx.auth_type === 'basic') return `${AUTH_TYPE_LABELS.basic} · ${named}`;
-	return named ?? AUTH_TYPE_LABELS[ctx.auth_type];
 }
 
 function authLabel(ctx: CtxLike): string {
