@@ -21,6 +21,7 @@
 	import type { ServiceTimelineResult } from '$lib/types/timeline';
 	import { formatDateTime, formatMonthDay, runLabel } from '$lib/utilities/dates';
 	import { columnCell, type TableColumn } from '../table/columns';
+	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import {
 		CELL_PX,
 		cellLeft,
@@ -68,6 +69,8 @@
 		onPort,
 		track
 	}: Props = $props();
+
+	const IP = SURFACE[SurfaceDimension.IPS];
 
 	let byPort = $derived(result.mode === ServiceTimelineMode.PORT);
 	let px = $derived(byPort ? MATRIX_CELL_PX : CELL_PX);
@@ -123,6 +126,11 @@
 		const when = at ? formatDateTime(at) : '';
 		return i === last ? `${when} · This scan` : `${when} · Open this run's services`;
 	}
+	function sorted(col: TableColumn): 'none' | 'ascending' | 'descending' | undefined {
+		if (!col.sort) return undefined;
+		if (sortKey !== col.sort) return 'none';
+		return sortDir === 1 ? 'ascending' : 'descending';
+	}
 	function toggle(ip: string) {
 		if (expanded.has(ip)) expanded.delete(ip);
 		else expanded.add(ip);
@@ -149,7 +157,6 @@
 			{col.label}
 			{#if sortKey === col.sort}
 				{#if sortDir === 1}<ArrowUp class="size-3" />{:else}<ArrowDown class="size-3" />{/if}
-				<span class="sr-only">, sorted {sortDir === 1 ? 'ascending' : 'descending'}</span>
 			{/if}
 		</button>
 	{:else}
@@ -158,83 +165,95 @@
 {/snippet}
 
 <ScrollArea orientation="horizontal">
-	<div
-		class="flex items-end gap-3 border-b bg-muted/20 px-4 py-2 text-2xs font-medium tracking-wide text-muted-foreground uppercase"
-	>
-		{#each lead as col (col.key)}
-			<div
-				class="sticky left-0 z-[1] min-w-0 bg-[color-mix(in_oklch,var(--muted)_20%,var(--card))] pr-2 {col.width}"
-			>
-				{@render sortable(col)}
-			</div>
-		{/each}
-		{#each columns as col (col.key)}
-			<div class={columnCell(col)} style={col.key === 'strip' ? `padding-left: ${stripPad}px` : ''}>
-				{#if col.key === 'strip'}
-					<div class="relative h-4 normal-case tabular-nums" style="width: {width}px">
-						{#each labels as label (label.index)}
-							{@const at = scans[label.index].started_at}
-							<Hint text={scanHint(label.index)}>
-								{#snippet child(props)}
-									<button
-										{...props}
-										type="button"
-										class="absolute bottom-0 rounded-sm whitespace-nowrap outline-none after:absolute after:-inset-1 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {shift(
-											label.align
-										)} {label.index === last || highlight === label.index ? 'text-foreground' : ''}"
-										style="left: {cellLeft(label.index, px) + offset(label.align)}px"
-										disabled={label.index === last}
-										onmouseenter={() => (highlight = label.index)}
-										onmouseleave={() => (highlight = -1)}
-										onclick={() => onOpenScan(scans[label.index].id)}
-									>
-										{runLabel(at, before(label.index))}
-									</button>
-								{/snippet}
-							</Hint>
-						{/each}
-					</div>
-				{:else}
+	<div role="table" aria-label={byPort ? 'Ports' : IP.nounPlural}>
+		<div
+			role="row"
+			class="flex items-end gap-3 border-b bg-muted/20 px-4 py-2 text-2xs font-medium tracking-wide text-muted-foreground uppercase"
+		>
+			{#each lead as col (col.key)}
+				<div
+					role="columnheader"
+					aria-sort={sorted(col)}
+					class="sticky left-0 z-[1] min-w-0 bg-[color-mix(in_oklch,var(--muted)_20%,var(--card))] pr-2 {col.width}"
+				>
 					{@render sortable(col)}
-				{/if}
-			</div>
-		{/each}
-	</div>
+				</div>
+			{/each}
+			{#each columns as col (col.key)}
+				<div
+					role="columnheader"
+					aria-sort={sorted(col)}
+					class={columnCell(col)}
+					style={col.key === 'strip' ? `padding-left: ${stripPad}px` : ''}
+				>
+					{#if col.key === 'strip'}
+						<div class="relative h-4 normal-case tabular-nums" style="width: {width}px">
+							{#each labels as label (label.index)}
+								{@const at = scans[label.index].started_at}
+								<Hint text={scanHint(label.index)}>
+									{#snippet child(props)}
+										<button
+											{...props}
+											type="button"
+											class="absolute bottom-0 rounded-sm whitespace-nowrap outline-none after:absolute after:-inset-1 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {shift(
+												label.align
+											)} {label.index === last || highlight === label.index
+												? 'text-foreground'
+												: ''}"
+											style="left: {cellLeft(label.index, px) + offset(label.align)}px"
+											disabled={label.index === last}
+											onmouseenter={() => (highlight = label.index)}
+											onmouseleave={() => (highlight = -1)}
+											onclick={() => onOpenScan(scans[label.index].id)}
+										>
+											{runLabel(at, before(label.index))}
+										</button>
+									{/snippet}
+								</Hint>
+							{/each}
+						</div>
+					{:else}
+						{@render sortable(col)}
+					{/if}
+				</div>
+			{/each}
+		</div>
 
-	<div
-		class="divide-y divide-border/50 transition-opacity {loading ? 'opacity-60' : ''}"
-		{@attach track}
-	>
-		{#if byPort}
-			{#each result.ports as row, i (`${row.port}/${row.protocol}`)}
-				<PortRow
-					{row}
-					{scans}
-					index={i}
-					focused={focusedIndex === i}
-					{pad}
-					{highlight}
-					onHover={(col) => (highlight = col)}
-					onOpen={onPort}
-				/>
-			{/each}
-		{:else}
-			{#each result.addresses as row, i (row.ip)}
-				<AddressRow
-					{row}
-					{scans}
-					index={i}
-					focused={focusedIndex === i}
-					expanded={expanded.has(row.ip)}
-					{pad}
-					{highlight}
-					onHover={(col) => (highlight = col)}
-					onToggle={toggle}
-					{onAddress}
-					{onOpenService}
-				/>
-			{/each}
-		{/if}
+		<div
+			class="divide-y divide-border/50 transition-opacity {loading ? 'opacity-60' : ''}"
+			{@attach track}
+		>
+			{#if byPort}
+				{#each result.ports as row, i (`${row.port}/${row.protocol}`)}
+					<PortRow
+						{row}
+						{scans}
+						index={i}
+						focused={focusedIndex === i}
+						{pad}
+						{highlight}
+						onHover={(col) => (highlight = col)}
+						onOpen={onPort}
+					/>
+				{/each}
+			{:else}
+				{#each result.addresses as row, i (row.ip)}
+					<AddressRow
+						{row}
+						{scans}
+						index={i}
+						focused={focusedIndex === i}
+						expanded={expanded.has(row.ip)}
+						{pad}
+						{highlight}
+						onHover={(col) => (highlight = col)}
+						onToggle={toggle}
+						{onAddress}
+						{onOpenService}
+					/>
+				{/each}
+			{/if}
+		</div>
 	</div>
 </ScrollArea>
 

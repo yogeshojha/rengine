@@ -91,6 +91,15 @@
 		return [dateOf(row.last_change_scan_id), ...parts].join(' · ');
 	});
 
+	let facts = $derived(
+		[
+			`${formatCount(row.open_now)} open`,
+			firstSeen ? `First seen ${firstSeen}` : '',
+			row.changes ? plural(row.changes, 'change') : '',
+			lastChange ? `Last change ${lastChange}` : ''
+		].filter(Boolean)
+	);
+
 	function laneName(lane: ServiceLane): string {
 		const software = [lane.product, lane.version].filter(Boolean).join(' ');
 		return [lane.service_name, software].filter(Boolean).join(' · ');
@@ -127,11 +136,10 @@
 
 <div
 	class="group flex cursor-pointer items-center gap-3 px-4 transition-colors {pad} {tone}"
-	role="button"
+	role="row"
 	tabindex={0}
 	data-row-index={index}
 	aria-expanded={expanded}
-	aria-label="{expanded ? 'Collapse' : 'Expand'} {row.ip}"
 	onclick={() => onToggle(row.ip)}
 	onkeydown={(e) => {
 		if (e.target !== e.currentTarget) return;
@@ -142,6 +150,7 @@
 	}}
 >
 	<div
+		role="cell"
 		class="sticky left-0 z-[1] flex min-w-0 items-start gap-2 pr-2 transition-colors {pinnedTone(
 			focused
 		)} {ADDRESS_LEAD_COLUMNS[0].width}"
@@ -165,14 +174,19 @@
 			{#if isNew}
 				<NewBadge class="ml-1.5 align-middle" />
 			{/if}
-			<div class="truncate text-xs text-muted-foreground">
+			<div class="text-xs wrap-anywhere text-muted-foreground">
 				{hosts}{#if row.is_cdn}{hosts ? ' · ' : ''}CDN{/if}
 			</div>
+			<div class="text-xs wrap-anywhere text-muted-foreground sm:hidden">{facts.join(' · ')}</div>
 		</div>
 	</div>
 
 	{#each ADDRESS_COLUMNS as col (col.key)}
-		<div class={columnCell(col)} style={col.key === 'strip' ? `padding-left: ${stripPad}px` : ''}>
+		<div
+			role="cell"
+			class={columnCell(col)}
+			style={col.key === 'strip' ? `padding-left: ${stripPad}px` : ''}
+		>
 			{#if col.key === 'strip'}
 				<AddressStrip
 					cells={row.cells}
@@ -207,22 +221,31 @@
 					{formatCount(row.changes)}
 				</span>
 			{:else if col.key === 'last'}
-				<span class="truncate text-xs text-muted-foreground">{lastChange || 'Unchanged'}</span>
+				<span class="text-xs wrap-anywhere text-muted-foreground">
+					{lastChange || 'Unchanged'}
+				</span>
 			{/if}
 		</div>
 	{/each}
 </div>
 
 {#if expanded}
-	<div class="bg-muted/20">
+	<div role="rowgroup" class="bg-muted/20">
 		{#each row.lanes as lane (`${lane.port}/${lane.protocol}`)}
-			<div class="flex items-center gap-3 px-4 py-1.5">
-				<div class="flex min-w-0 items-baseline gap-2 pl-6 {ADDRESS_LEAD_COLUMNS[0].width}">
+			<div role="row" class="flex items-center gap-3 px-4 py-1.5">
+				<div
+					role="cell"
+					class="flex min-w-0 flex-wrap items-baseline gap-x-2 pl-6 {ADDRESS_LEAD_COLUMNS[0].width}"
+				>
 					<span class="font-mono text-xs font-medium">{lane.port}/{lane.protocol}</span>
-					<span class="truncate text-xs text-muted-foreground">{laneName(lane)}</span>
+					<span class="text-xs wrap-anywhere text-muted-foreground">{laneName(lane)}</span>
+					<span class="w-full text-xs wrap-anywhere text-muted-foreground sm:hidden">
+						{laneStatus(lane)}
+					</span>
 				</div>
 				{#each ADDRESS_COLUMNS as col (col.key)}
 					<div
+						role="cell"
 						class={columnCell(col)}
 						style={col.key === 'strip' ? `padding-left: ${stripPad}px` : ''}
 					>
@@ -236,7 +259,7 @@
 								onPick={(i) => pickLane(lane, i)}
 							/>
 						{:else if col.key === 'open'}
-							<span class="truncate text-xs text-muted-foreground">{laneStatus(lane)}</span>
+							<span class="text-xs wrap-anywhere text-muted-foreground">{laneStatus(lane)}</span>
 						{:else if col.key === 'changes'}
 							<span class="text-xs text-muted-foreground tabular-nums"
 								>{lane.events + lane.software_changes || ''}</span

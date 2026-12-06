@@ -9,7 +9,6 @@
 	import { certState } from '$lib/utilities/scan-insights';
 	import { externalHref } from '$lib/utilities/links';
 	import type { SubdomainRead } from '$lib/types/subdomain';
-	import { stopProp } from '$lib/utilities';
 	import { SvelteSet } from 'svelte/reactivity';
 
 	interface Props {
@@ -35,20 +34,10 @@
 		{@const cert = certState(s)}
 		{@const cls = httpStatusClass(s.http_status)}
 		<div
-			role="button"
-			tabindex={0}
-			class="group relative flex cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-card text-left transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {selectedId ===
+			class="group relative flex flex-col overflow-hidden rounded-lg border border-border bg-card text-left transition-colors focus-within:ring-2 focus-within:ring-ring hover:border-foreground/30 {selectedId ===
 			s.id
 				? 'ring-2 ring-primary'
 				: ''}"
-			onclick={() => onOpen(s)}
-			onkeydown={(e) => {
-				if (e.target !== e.currentTarget) return;
-				if (e.key === 'Enter' || e.key === ' ') {
-					e.preventDefault();
-					onOpen(s);
-				}
-			}}
 		>
 			<div class="relative aspect-video w-full overflow-hidden border-b border-border bg-muted/40">
 				{#if url}
@@ -90,8 +79,7 @@
 						href={externalHref(s.http_url)}
 						target="_blank"
 						rel="noreferrer noopener"
-						onclick={stopProp}
-						class="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-md border border-border/60 bg-background/90 text-muted-foreground opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"
+						class="absolute top-1.5 right-1.5 z-10 flex size-6 items-center justify-center rounded-md border border-border/60 bg-background/90 text-muted-foreground opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"
 						aria-label="Open {s.name} in browser"
 					>
 						<ExternalLink class="size-3" />
@@ -99,8 +87,14 @@
 				{/if}
 			</div>
 			<div class="flex flex-col gap-1 p-2.5">
-				<span class="truncate font-mono text-xs font-medium">{s.name}</span>
-				<span class="truncate text-2xs text-muted-foreground">
+				<button
+					type="button"
+					class="text-left font-mono text-xs font-medium wrap-anywhere outline-none after:absolute after:inset-0"
+					onclick={() => onOpen(s)}
+				>
+					{s.name}
+				</button>
+				<span class="line-clamp-2 text-2xs wrap-anywhere text-muted-foreground">
 					{s.page_title ?? (s.http_status ? 'No page title' : 'No HTTP service')}
 				</span>
 				{#if s.tech.length || s.is_cdn}

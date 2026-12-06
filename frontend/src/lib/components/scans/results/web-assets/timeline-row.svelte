@@ -20,6 +20,7 @@
 	} from '$lib/utilities/dates';
 	import Hint from '$lib/components/hint.svelte';
 	import { stopProp } from '$lib/utilities';
+	import { plural } from '$lib/utilities/strings';
 	import { columnCell, rowTone } from '../table/columns';
 	import { TIMELINE_COLUMNS, TIMELINE_LEAD_COLUMNS } from './timeline-columns';
 
@@ -95,6 +96,16 @@
 		return cell.changed.length ? `${date} · ${cell.changed.join(', ')}` : date;
 	});
 
+	let facts = $derived(
+		[
+			WEB_STATE_LABELS[row.state],
+			isNew ? 'New' : '',
+			firstSeen ? `First seen ${firstSeen}` : '',
+			changes ? plural(changes, 'change') : '',
+			lastChange ? `Last change ${lastChange}` : ''
+		].filter(Boolean)
+	);
+
 	function hasRow(i: number): boolean {
 		const state = row.cells[i]?.state;
 		return !!state && !ABSENT_STATES.has(state) && !SILENT_STATES.has(state);
@@ -116,10 +127,9 @@
 
 <div
 	class="group flex cursor-pointer items-center gap-3 px-4 transition-colors {pad} {tone}"
-	role="button"
+	role="row"
 	tabindex={0}
 	data-row-index={index}
-	aria-label="Open {host.name}"
 	onclick={() => onOpen(host)}
 	onkeydown={(e) => {
 		if (e.target !== e.currentTarget) return;
@@ -129,7 +139,7 @@
 		}
 	}}
 >
-	<div class="flex min-w-0 items-center {TIMELINE_LEAD_COLUMNS[0].width}">
+	<div role="cell" class="flex min-w-0 flex-col justify-center {TIMELINE_LEAD_COLUMNS[0].width}">
 		<span
 			class="min-w-0 font-mono text-sm leading-5 font-medium wrap-anywhere {gone
 				? 'text-muted-foreground'
@@ -140,10 +150,11 @@
 					>{apexSuffix}</span
 				>{/if}
 		</span>
+		<span class="text-xs wrap-anywhere text-muted-foreground sm:hidden">{facts.join(' · ')}</span>
 	</div>
 
 	{#each TIMELINE_COLUMNS as col (col.key)}
-		<div class={columnCell(col)}>
+		<div role="cell" class={columnCell(col)}>
 			{#if col.key === 'strip'}
 				<TimelineStrip
 					cells={row.cells}
@@ -180,7 +191,7 @@
 				{#if lastChange}
 					<button
 						type="button"
-						class="hit-line truncate rounded-sm text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70"
+						class="hit-line rounded-sm text-left text-xs wrap-anywhere text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70"
 						aria-label="Open {host.name} as recorded at its last change"
 						onclick={openLastChange}
 					>

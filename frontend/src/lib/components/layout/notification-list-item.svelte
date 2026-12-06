@@ -33,25 +33,13 @@
 	const TypeIcon = $derived(getTypeIcon(notification.type));
 	const meta = $derived(notification.notification_metadata);
 	const line = $derived(headline(notification.message));
-
-	function onKeydown(e: KeyboardEvent) {
-		if (e.target !== e.currentTarget) return;
-		if (e.key === 'Enter' || e.key === ' ') {
-			e.preventDefault();
-			onSelect(notification.id);
-		}
-	}
 </script>
 
 <div
-	role="button"
-	tabindex="0"
-	onclick={() => onSelect(notification.id)}
-	onkeydown={onKeydown}
 	class={cn(
-		'group relative flex cursor-pointer gap-3 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:bg-accent/60',
+		'group relative flex gap-3 text-left transition-colors hover:bg-accent/50 focus-within:bg-accent/60',
 		full ? 'rounded-lg border px-4 py-3' : 'px-4 py-2.5',
-		unread ? 'bg-primary/[0.03]' : 'opacity-70 hover:opacity-100 focus-visible:opacity-100'
+		unread ? 'bg-primary/[0.03]' : 'opacity-70 hover:opacity-100 focus-within:opacity-100'
 	)}
 >
 	<div
@@ -66,15 +54,16 @@
 
 	<div class="min-w-0 flex-1">
 		<div class="flex items-start gap-2">
-			<p
+			<button
+				type="button"
 				class={cn(
-					'min-w-0 flex-1 text-sm leading-snug',
-					unread ? 'font-medium text-foreground' : 'text-foreground/85',
-					!full && 'line-clamp-1'
+					'min-w-0 flex-1 text-left text-sm leading-snug outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset',
+					unread ? 'font-medium text-foreground' : 'text-foreground/85'
 				)}
+				onclick={() => onSelect(notification.id)}
 			>
-				{notification.title}
-			</p>
+				<span class={full ? 'wrap-anywhere' : 'line-clamp-1'}>{notification.title}</span>
+			</button>
 			<span
 				class="flex h-5 shrink-0 items-center text-2xs text-muted-foreground tabular-nums transition-opacity group-hover:opacity-0 group-focus-within:opacity-0"
 			>
@@ -104,7 +93,7 @@
 				<span class="text-muted-foreground" aria-hidden="true">·</span>
 				<button
 					type="button"
-					class="inline-flex items-center gap-0.5 text-2xs font-medium text-primary hover:text-primary/80"
+					class="hit-24 z-10 inline-flex items-center gap-0.5 text-2xs font-medium text-primary hover:text-primary/80"
 					onclick={(e) => onAction(notification.id, e)}
 				>
 					Open
@@ -116,7 +105,7 @@
 
 	<div
 		class={cn(
-			'absolute top-1.5 right-3 flex items-center gap-0.5 rounded-md border p-0.5 shadow-sm transition-opacity',
+			'absolute top-1.5 right-3 z-10 flex items-center gap-0.5 rounded-md border p-0.5 shadow-sm transition-opacity',
 			'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
 			full ? 'bg-card' : 'bg-popover'
 		)}

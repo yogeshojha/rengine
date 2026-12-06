@@ -1,6 +1,7 @@
 <script lang="ts">
 	import NewBadge from '$lib/components/new-badge.svelte';
 	import { formatCount } from '$lib/utilities/numbers';
+	import { plural } from '$lib/utilities/strings';
 	import Hint from '$lib/components/hint.svelte';
 	import PortStrip from './port-strip.svelte';
 	import { PortFlag } from '$lib/config/timeline';
@@ -53,14 +54,20 @@
 		return `${date} · ${delta} ${Math.abs(cell.delta) === 1 ? 'address' : 'addresses'}`;
 	});
 	let software = $derived([row.service_name, row.product].filter(Boolean).join(' · '));
+	let facts = $derived(
+		[
+			plural(row.now, 'address', 'addresses'),
+			firstSeen ? `First seen ${firstSeen}` : '',
+			lastChange ? `Last change ${lastChange}` : ''
+		].filter(Boolean)
+	);
 </script>
 
 <div
 	class="group flex cursor-pointer items-center gap-3 px-4 transition-colors {pad} {tone}"
-	role="button"
+	role="row"
 	tabindex={0}
 	data-row-index={index}
-	aria-label="Open services on port {row.port}"
 	onclick={() => onOpen(row.port, scans[last].id)}
 	onkeydown={(e) => {
 		if (e.target !== e.currentTarget) return;
@@ -71,21 +78,29 @@
 	}}
 >
 	<div
-		class="sticky left-0 z-[1] flex min-w-0 items-baseline gap-2 pr-2 transition-colors {pinnedTone(
+		role="cell"
+		class="sticky left-0 z-[1] flex min-w-0 flex-wrap items-baseline gap-x-2 pr-2 transition-colors {pinnedTone(
 			focused
 		)} {PORT_LEAD_COLUMNS[0].width}"
 	>
 		<span class="font-mono text-sm leading-5 font-medium {gone ? 'text-muted-foreground' : ''}"
 			>{row.port}/{row.protocol}</span
 		>
-		<span class="truncate text-xs text-muted-foreground">{software}</span>
+		<span class="text-xs wrap-anywhere text-muted-foreground">{software}</span>
 		{#if isNew}
 			<NewBadge />
 		{/if}
+		<span class="w-full text-xs wrap-anywhere text-muted-foreground sm:hidden">
+			{facts.join(' · ')}
+		</span>
 	</div>
 
 	{#each PORT_COLUMNS as col (col.key)}
-		<div class={columnCell(col)} style={col.key === 'strip' ? `padding-left: ${stripPad}px` : ''}>
+		<div
+			role="cell"
+			class={columnCell(col)}
+			style={col.key === 'strip' ? `padding-left: ${stripPad}px` : ''}
+		>
 			{#if col.key === 'strip'}
 				<PortStrip
 					cells={row.cells}
@@ -109,7 +124,9 @@
 					{/snippet}
 				</Hint>
 			{:else if col.key === 'last'}
-				<span class="truncate text-xs text-muted-foreground">{lastChange || 'Unchanged'}</span>
+				<span class="text-xs wrap-anywhere text-muted-foreground">
+					{lastChange || 'Unchanged'}
+				</span>
 			{/if}
 		</div>
 	{/each}

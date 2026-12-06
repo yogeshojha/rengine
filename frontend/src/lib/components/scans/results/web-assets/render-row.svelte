@@ -21,6 +21,7 @@
 	} from '$lib/utilities/dates';
 	import Hint from '$lib/components/hint.svelte';
 	import { stopProp } from '$lib/utilities';
+	import { plural } from '$lib/utilities/strings';
 	import { columnCell, rowTone } from '../table/columns';
 	import { RENDER_COLUMNS, RENDER_LEAD_COLUMNS } from './timeline-columns';
 
@@ -97,6 +98,16 @@
 		return `${date} · Changed`;
 	});
 
+	let facts = $derived(
+		[
+			now ? RENDER_STATE_LABELS[now.state] : '',
+			isNew ? 'New' : '',
+			firstCaptured ? `First screenshot ${firstCaptured}` : '',
+			row.changes ? plural(row.changes, 'change') : '',
+			lastChange ? `Last change ${lastChange}` : ''
+		].filter(Boolean)
+	);
+
 	function pick(i: number) {
 		const state = row.cells[i]?.state;
 		const hasRow = !!state && !RENDER_ABSENT_STATES.has(state) && !RENDER_SILENT_STATES.has(state);
@@ -114,10 +125,9 @@
 
 <div
 	class="group flex cursor-pointer items-center gap-3 px-4 transition-colors {pad} {tone}"
-	role="button"
+	role="row"
 	tabindex={0}
 	data-row-index={index}
-	aria-label="Open {host.name}"
 	onclick={() => onOpen(host)}
 	onkeydown={(e) => {
 		if (e.target !== e.currentTarget) return;
@@ -127,17 +137,18 @@
 		}
 	}}
 >
-	<div class="flex min-w-0 items-center {RENDER_LEAD_COLUMNS[0].width}">
+	<div role="cell" class="flex min-w-0 flex-col justify-center {RENDER_LEAD_COLUMNS[0].width}">
 		<span class="min-w-0 font-mono text-sm leading-5 font-medium wrap-anywhere">
 			{#each headLabels as part, i (i)}{part}{#if i < headLabels.length - 1}.<wbr
 					/>{/if}{/each}{#if apexSuffix}<wbr /><span class="font-normal text-muted-foreground"
 					>{apexSuffix}</span
 				>{/if}
 		</span>
+		<span class="text-xs wrap-anywhere text-muted-foreground sm:hidden">{facts.join(' · ')}</span>
 	</div>
 
 	{#each RENDER_COLUMNS as col (col.key)}
-		<div class={columnCell(col)}>
+		<div role="cell" class={columnCell(col)}>
 			{#if col.key === 'strip'}
 				<RenderStrip
 					cells={row.cells}
@@ -176,7 +187,7 @@
 				{#if lastChange}
 					<button
 						type="button"
-						class="hit-line truncate rounded-sm text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70"
+						class="hit-line rounded-sm text-left text-xs wrap-anywhere text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70"
 						aria-label="Open {host.name} as recorded when its screenshot last changed"
 						onclick={openLastChange}
 					>

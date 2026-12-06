@@ -12,6 +12,7 @@
 	import type { RenderSearchResult } from '$lib/types/timeline';
 	import type { SubdomainRead } from '$lib/types/subdomain';
 	import { RENDER_COLUMNS, RENDER_LEAD_COLUMNS } from './timeline-columns';
+	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import StripHeader from './strip-header.svelte';
 
 	interface Props {
@@ -51,6 +52,8 @@
 		track
 	}: Props = $props();
 
+	const WEB = SURFACE[SurfaceDimension.WEB_ASSETS];
+
 	let scans = $derived(result.scans);
 	let highlight = $state(-1);
 	let windowNote = $derived(
@@ -64,37 +67,39 @@
 </script>
 
 <ScrollArea orientation="horizontal">
-	<StripHeader
-		leadColumns={RENDER_LEAD_COLUMNS}
-		columns={RENDER_COLUMNS}
-		{scans}
-		{sortKey}
-		{sortDir}
-		openLabel="Open this scan's screenshots"
-		bind:highlight
-		{onSort}
-		{onOpenScan}
-	/>
+	<div role="table" aria-label={WEB.nounPlural}>
+		<StripHeader
+			leadColumns={RENDER_LEAD_COLUMNS}
+			columns={RENDER_COLUMNS}
+			{scans}
+			{sortKey}
+			{sortDir}
+			openLabel="Open this scan's screenshots"
+			bind:highlight
+			{onSort}
+			{onOpenScan}
+		/>
 
-	<div
-		class="divide-y divide-border/50 transition-opacity {loading ? 'opacity-60' : ''}"
-		{@attach track}
-	>
-		{#each result.items as row, i (row.host.id)}
-			<RenderRow
-				{row}
-				{scans}
-				index={i}
-				{apex}
-				selected={selectedId === row.host.id}
-				focused={focusedIndex === i}
-				{pad}
-				{highlight}
-				onHover={(col) => (highlight = col)}
-				{onOpen}
-				{onOpenAt}
-			/>
-		{/each}
+		<div
+			class="divide-y divide-border/50 transition-opacity {loading ? 'opacity-60' : ''}"
+			{@attach track}
+		>
+			{#each result.items as row, i (row.host.id)}
+				<RenderRow
+					{row}
+					{scans}
+					index={i}
+					{apex}
+					selected={selectedId === row.host.id}
+					focused={focusedIndex === i}
+					{pad}
+					{highlight}
+					onHover={(col) => (highlight = col)}
+					{onOpen}
+					{onOpenAt}
+				/>
+			{/each}
+		</div>
 	</div>
 </ScrollArea>
 

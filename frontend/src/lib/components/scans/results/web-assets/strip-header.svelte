@@ -68,6 +68,11 @@
 	function offset(align: Align): number {
 		return align === 'start' ? 0 : align === 'end' ? 10 : 5;
 	}
+	function sorted(col: TableColumn): 'none' | 'ascending' | 'descending' | undefined {
+		if (!col.sort) return undefined;
+		if (sortKey !== col.sort) return 'none';
+		return sortDir === 1 ? 'ascending' : 'descending';
+	}
 	function scanHint(i: number): string {
 		const at = scans[i]?.started_at;
 		const when = at ? formatDateTime(at) : '';
@@ -88,7 +93,6 @@
 			{col.label}
 			{#if sortKey === col.sort}
 				{#if sortDir === 1}<ArrowUp class="size-3" />{:else}<ArrowDown class="size-3" />{/if}
-				<span class="sr-only">, sorted {sortDir === 1 ? 'ascending' : 'descending'}</span>
 			{/if}
 		</button>
 	{:else}
@@ -97,13 +101,16 @@
 {/snippet}
 
 <div
+	role="row"
 	class="flex items-end gap-3 border-b bg-muted/20 px-4 py-2 text-2xs font-medium tracking-wide text-muted-foreground uppercase"
 >
 	{#each leadColumns as col (col.key)}
-		<div class="min-w-0 {col.width}">{@render sortable(col)}</div>
+		<div role="columnheader" aria-sort={sorted(col)} class="min-w-0 {col.width}">
+			{@render sortable(col)}
+		</div>
 	{/each}
 	{#each columns as col (col.key)}
-		<div class={columnCell(col)}>
+		<div role="columnheader" aria-sort={sorted(col)} class={columnCell(col)}>
 			{#if col.key === 'strip'}
 				<div class="relative h-4 normal-case tabular-nums" style="width: {width}px">
 					{#each labels as label (label.index)}
