@@ -41,3 +41,11 @@ async def test_feed_age_is_read_when_coverage_is_served_from_the_cache(
     assert result.feed_age_hours == pytest.approx(hours, abs=0.1)
     assert result.stale is True
     assert stored.feed_age_hours == 1.0
+
+
+async def test_coverage_of_a_project_with_no_scan_is_zero(session):
+    result = await SoftwareService(session).coverage(())
+
+    assert result.findings == 0
+    assert result.matched == 0
+    assert result.capped_at is None

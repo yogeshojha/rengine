@@ -309,6 +309,7 @@ class SoftwareService:
             per_scan = (
                 await self.session.execute(
                     select(func.count())
+                    .select_from(SoftwareCve)
                     .where(scope.match(SoftwareCve.scan_id))
                     .group_by(SoftwareCve.scan_id)
                 )
