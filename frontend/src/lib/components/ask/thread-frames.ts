@@ -55,11 +55,14 @@ export function applyFrame(
 		}
 		case StreamEvent.DELTA:
 			return { draft: { ...draft, said: draft.said + frame.data.text } };
-		case StreamEvent.BLOCK:
-			return {
-				draft: { ...draft, blocks: [...draft.blocks, frame.data.block] },
-				data: frame.data.data
-			};
+		case StreamEvent.BLOCK: {
+			const block = frame.data.block;
+			const held = draft.blocks.some((b) => b.id === block.id);
+			const blocks = held
+				? draft.blocks.map((b) => (b.id === block.id ? block : b))
+				: [...draft.blocks, block];
+			return { draft: { ...draft, blocks }, data: frame.data.data };
+		}
 		default:
 			return { draft };
 	}

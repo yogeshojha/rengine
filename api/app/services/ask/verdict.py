@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
+from app.services.ask import callback
 from shared.definitions.ask import (
     MAX_CITED_LINES,
     MAX_FACT_DETAIL,
@@ -110,7 +111,8 @@ def _supporting(
     precedent: Precedent | None,
 ) -> None:
     if v.evidence == Evidence.PROVEN.value:
-        facts.add(FactTone.FOR, "Callback received")
+        label, when = callback.heard(v)
+        facts.add(FactTone.FOR, label, detail=when)
     _matcher(facts, v, check)
     if v.extracted_results:
         facts.add(

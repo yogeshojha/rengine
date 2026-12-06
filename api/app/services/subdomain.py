@@ -276,7 +276,7 @@ class SubdomainService:
             {s.page_title for s in rows if s.page_title},
             {s.favicon_hash for s in rows if s.favicon_hash},
         )
-        render_counts = await self._render_counts(
+        render_counts = await self.render_counts(
             scope, {s.screenshot_phash for s in rows if s.screenshot_phash is not None}
         )
         findings = await self._findings_for(scope, [s.name for s in rows])
@@ -309,6 +309,7 @@ class SubdomainService:
                     vuln_count=findings.get(s.name, _NO_FINDINGS)[0],
                     vuln_severity=findings.get(s.name, _NO_FINDINGS)[1],
                     vuln_kev=findings.get(s.name, _NO_FINDINGS)[2],
+                    exposure_score=s.interest_score or 0,
                     vuln_severities=findings.get(s.name, _NO_FINDINGS)[3],
                     matched_in=evidence.get(s.id, []),
                     cross_links=links.get(s.id, []),
@@ -631,7 +632,7 @@ class SubdomainService:
             out.setdefault(int(raw), []).append(name)
         return out
 
-    async def _render_counts(
+    async def render_counts(
         self, scope: QueryScope, values: set[int]
     ) -> dict[int, tuple[int, int]]:
         """How many rows in scope render like each of the page's own hashes."""

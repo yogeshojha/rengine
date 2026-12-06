@@ -23,9 +23,17 @@ from mcp.tools.query_assets import _explain
 from shared.definitions.ask import (
     BLOCK_GROUPS,
     BLOCK_ROWS,
+    ESTATE_SORTS,
     MAX_BLOCK_QUERY,
     MAX_BLOCK_TITLE,
+    MAX_TOP_ROWS,
+    RANKED_FIELD,
+    SORT_DIRECTION_DIMENSIONS,
+    SORT_ORDERS,
     BlockKind,
+    EstateSort,
+    RankKind,
+    SortOrder,
 )
 from shared.definitions.surface import SURFACE_NOUN
 from shared.definitions.vulnerabilities import CVE_ID
@@ -36,6 +44,7 @@ from shared.models.ask import (
     BlockData,
     BlockFactRead,
     BlockGroup,
+    BlockRank,
 )
 from shared.models.vuln_template import VulnTemplate
 from shared.services.asset_query import QueryScope, QuerySyntaxError, lead_cache
@@ -45,6 +54,8 @@ from shared.utils.text import strip_control
 logger = get_logger(__name__)
 
 META_KEYS = ("id", "scan_id", "target_value", "targets", "fixed_in")
+RANKED = RANKED_FIELD
+PORTS = "ports"
 TERM = "TERM"
 CMP = "CMP"
 URL = re.compile(r"^[a-z][a-z0-9+.-]*://", re.I)
@@ -121,12 +132,23 @@ def clean_title(title: Any, dimension: str | None = None) -> str | None:
     return text or None
 
 
-def _row(dim: Dimension, item: Any) -> dict:
+def _numbers(ports: Any) -> Any:
+    """An address's port rows as their distinct numbers."""
+    if not isinstance(ports, list) or not all(isinstance(p, dict) for p in ports):
+        return ports
+    return sorted({p["number"] for p in ports if p.get("number") is not None})
+
+
+def _row(dim: Dimension, item: Any, rank_field: str | None = None) -> dict:
     data = item if isinstance(item, dict) else item.model_dump(mode="json")
     row = dim.compact(data)
+    if PORTS in row:
+        row[PORTS] = _numbers(row[PORTS])
     for key in META_KEYS:
         if data.get(key) not in (None, "", [], {}):
             row[f"_{key}"] = data[key]
+    if rank_field and data.get(rank_field) is not None:
+        row[RANKED] = data[rank_field]
     return row
 
 
@@ -173,11 +195,54 @@ def scoped(resolved: Resolved, query: str | None) -> str | None:
     return f"{resolved.clause} and ({query})" if query else resolved.clause
 
 
-def _filter(dim: Dimension, resolved: Resolved, query: str | None, **page: int):
+def _filter(dim: Dimension, resolved: Resolved, query: str | None, **page):
     try:
         return dim.build_filter(scoped(resolved, query), **page)
-    except (ValueError, InvalidParamsError) as exc:
+    except InvalidParamsError as exc:
+        raise BlockError(str(exc)) from None
+    except ValueError as exc:
         raise BlockError(TOO_LONG if resolved.clause else str(exc)) from None
+
+
+def ranking(block: AnswerBlock) -> EstateSort | None:
+    return ESTATE_SORTS.get(block.dimension or "", {}).get(block.sort or "")
+
+
+def _order(block: AnswerBlock) -> str:
+    return block.order if block.order in SORT_ORDERS else SortOrder.DESC.value
+
+
+def sort_args(dim: Dimension, block: AnswerBlock) -> dict[str, str]:
+    """The search arguments that rank a block's rows."""
+    if not block.sort:
+        return {}
+    if ranking(block) is None:
+        keys = ", ".join(ESTATE_SORTS.get(dim.key, {})) or "no key"
+        msg = f"{dim.label} sort by {keys}."
+        raise BlockError(msg)
+    arg = "direction" if dim.key in SORT_DIRECTION_DIMENSIONS else "order"
+    return {"sort": block.sort, arg: _order(block)}
+
+
+def ranked(block: AnswerBlock) -> BlockRank | None:
+    spec = ranking(block)
+    if spec is None:
+        return None
+    rank = BlockRank(
+        label=spec.label, kind=spec.kind, order=_order(block), fixed=spec.fixed
+    )
+    rank.line = rank_line(rank)
+    return rank
+
+
+def rank_line(rank: BlockRank) -> str:
+    """How a ranking reads after the row count."""
+    if rank.fixed:
+        return f"by {rank.label}"
+    first = "lowest" if rank.order == SortOrder.ASC.value else "highest"
+    if rank.kind == RankKind.DATE.value:
+        first = "oldest" if rank.order == SortOrder.ASC.value else "newest"
+    return f"by {rank.label}, {first} first"
 
 
 def _unscoped(text: str | None, wide: str | None, query: str | None) -> str | None:
@@ -219,10 +284,11 @@ async def _extras(
     pick: bool,
     single: bool,
     resolved: Resolved,
+    causes_on: bool = True,
 ) -> None:
     """Causes, counted facts and the rows in scope. A failure leaves them out."""
     skip = SINGLE_TARGET_SKIP if single else frozenset()
-    key = None if pick else block.cause_key
+    key = block.cause_key if causes_on and not pick else None
     wide = scoped(resolved, block.query)
 
     async def build() -> _Extras:
@@ -274,13 +340,18 @@ async def _extras(
         block.cause_key = got.causes.key if got.causes else None
 
 
+def first_rows(block: AnswerBlock) -> int:
+    """How many rows a block opens with."""
+    return max(1, min(block.top, MAX_TOP_ROWS)) if block.top else BLOCK_ROWS
+
+
 async def rows(
     session: AsyncSession,
     project_id: uuid.UUID,
     resolved: Resolved,
     block: AnswerBlock,
     *,
-    limit: int = BLOCK_ROWS,
+    limit: int | None = None,
     offset: int = 0,
     extras: bool = True,
     pick: bool = False,
@@ -299,13 +370,28 @@ async def rows(
     if not scope:
         out.total = 0
         return out
-    f = _filter(dim, resolved, block.query, limit=limit, offset=offset)
-    page = await facts.search(session, dim, scope, f, project_id)
-    if getattr(page, "error", None):
-        raise BlockError(_explain(page.error, block.query or ""))
+    size = limit or first_rows(block)
+    skip = 0 if dim.page_args[1] == "offset" else offset % size
+    items: list = []
+    for start in (offset - skip, offset - skip + size)[: 2 if skip else 1]:
+        f = _filter(
+            dim,
+            resolved,
+            block.query,
+            limit=size,
+            offset=start,
+            **sort_args(dim, block),
+        )
+        page = await facts.search(session, dim, scope, f, project_id)
+        if getattr(page, "error", None):
+            raise BlockError(_explain(page.error, block.query or ""))
+        items += page.items
     out.total = page.total
     out.capped = bool(page.total_capped)
-    out.rows = [_row(dim, item) for item in page.items]
+    spec = ranking(block)
+    out.ranked = ranked(block)
+    field = spec.field if spec else None
+    out.rows = [_row(dim, item, field) for item in items[skip : skip + size]]
     if extras:
         await _extras(
             session,
@@ -314,9 +400,10 @@ async def rows(
             scope,
             block,
             out,
-            pick=pick,
+            pick=pick and spec is None,
             single=resolved.count == 1,
             resolved=resolved,
+            causes_on=spec is None,
         )
     return out
 

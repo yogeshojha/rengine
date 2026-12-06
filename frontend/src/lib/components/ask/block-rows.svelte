@@ -15,20 +15,43 @@
 		STATUS_DOT,
 		httpStatusClass
 	} from '$lib/utilities/scan-correlation';
-	import { BLOCK_COLUMNS, aboutRow, rowHref, rowLabel, type Cell } from './block-columns';
-	import type { BlockRow } from '$lib/types/ask';
+	import {
+		BLOCK_COLUMNS,
+		aboutRow,
+		rankValue,
+		RANK_COLUMN_WIDTH,
+		rowHref,
+		rowLabel,
+		type Cell
+	} from './block-columns';
+	import type { BlockRank, BlockRow } from '$lib/types/ask';
 
 	interface Props {
 		dimension: string;
 		rows: BlockRow[];
 		onAbout?: (about: string, label: string) => void;
+		ranked?: BlockRank | null;
 	}
 
-	let { dimension, rows, onAbout }: Props = $props();
+	let { dimension, rows, onAbout, ranked = null }: Props = $props();
+
+	let rankColumn = $derived(ranked && !ranked.fixed ? ranked : null);
 
 	let columns = $derived(BLOCK_COLUMNS[dimension] ?? []);
 	let noun = $derived(surfaceSpec(dimension)?.noun ?? 'row');
 </script>
+
+{#snippet overflow(rest: string[])}
+	{#if rest.length}
+		<Hint text={rest.join(', ')}>
+			{#snippet child(props)}
+				<span {...props} class="hit-24 text-2xs text-muted-foreground tabular-nums"
+					>+{rest.length}</span
+				>
+			{/snippet}
+		</Hint>
+	{/if}
+{/snippet}
 
 {#snippet cell(c: Cell)}
 	{#if c.kind === 'mono'}
@@ -79,10 +102,13 @@
 					{name}
 				</span>
 			{/each}
-			{#if c.more > 0}
-				<span class="text-2xs text-muted-foreground tabular-nums">+{c.more}</span>
-			{/if}
+			{@render overflow(c.rest)}
 		</span>
+	{:else if c.kind === 'list'}
+		<span class="text-sm leading-5 wrap-anywhere text-muted-foreground"
+			>{c.items.join(', ')}
+			{@render overflow(c.rest)}</span
+		>
 	{:else if c.kind === 'country'}
 		<CountryFlag code={c.code} class="text-xs" />
 	{:else if c.kind === 'evidence'}
@@ -97,10 +123,15 @@
 <Table.Root class="border-collapse">
 	<Table.Header>
 		<Table.Row>
-			{#each columns as col (col.key)}
+			{#each columns as col, j (col.key)}
 				<Table.Head class="first:pl-4 {col.width}">
 					{col.label}
 				</Table.Head>
+				{#if j === 0 && rankColumn}
+					<Table.Head class="{RANK_COLUMN_WIDTH} text-right first-letter:uppercase"
+						>{rankColumn.label}</Table.Head
+					>
+				{/if}
 			{/each}
 			<Table.Head class="w-10 pr-3"><span class="sr-only">Actions</span></Table.Head>
 		</Table.Row>
@@ -122,6 +153,13 @@
 							{@render cell(col.cell(row))}
 						{/if}
 					</Table.Cell>
+					{#if j === 0 && rankColumn}
+						<Table.Cell
+							class="{RANK_COLUMN_WIDTH} text-right align-top text-sm font-medium tabular-nums"
+						>
+							{rankValue(rankColumn, row)}
+						</Table.Cell>
+					{/if}
 				{/each}
 				<Table.Cell class="w-10 text-right align-top">
 					{#if onAbout}

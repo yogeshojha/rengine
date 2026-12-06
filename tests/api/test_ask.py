@@ -137,7 +137,7 @@ def test_a_run_of_response_lines_is_one_citation():
         "A [R3-R5] B [R3\u20135] C [R6-R90] D [R5-R3] E [R40-R44] F [F1-F2] G [R3-R5]."
     )
     clean, cites = citations.resolve(text, [], [], response_lines=8)
-    assert clean == "A [[1]] B [[1]] C [[2]] D [[3]] E F [F1-F2] G [[1]]."
+    assert clean == "A [[1]] B [[1]] C [[2]] D [[3]] E F G [[1]]."
     assert [c.lines for c in cites] == [[3, 4, 5], [6, 7, 8], [5]]
     assert [c.label for c in cites] == [
         "Response lines 3 to 5",
@@ -145,6 +145,17 @@ def test_a_run_of_response_lines_is_one_citation():
         "Response line 5",
     ]
     assert {c.kind for c in cites} == {CitationKind.LINE.value}
+
+
+def test_a_list_a_range_and_a_stray_reference_never_reach_the_text():
+    facts = [Fact(n=i, tone="for", label=f"fact {i}") for i in (1, 2, 3)]
+    text = (
+        "A [F1, F3]. B [F2-F3]. C [T-none, from the finding history]. "
+        "D [F9]. E arr[1] stays."
+    )
+    clean, cites = citations.resolve(text, facts, [])
+    assert clean == "A [[1]][[2]]. B [[3]][[2]]. C. D. E arr[1] stays."
+    assert [c.label for c in cites] == ["fact 1", "fact 3", "fact 2"]
 
 
 def test_a_long_run_of_lines_is_cut_at_the_range_cap():

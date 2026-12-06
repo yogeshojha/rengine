@@ -19,8 +19,11 @@ from app.services.ask.context import (
     _clip,
     _fact_line,
     masked,
+    source_parts,
+    source_values,
     written,
 )
+from app.services.ask.source import Source
 from mcp.result import UNTRUSTED_NOTE
 from shared.definitions.ask import (
     INSTRUCTION_TEXT,
@@ -85,6 +88,12 @@ whether it sits in the affected range, and which caveat applies. Name what would
 confirm it and what would rule it out.
 - Never call the asset vulnerable on the version alone. Never invent a fix release, an \
 exploit or a check id.
+- The recorded row also carries `history` (this match over the target's census \
+runs), `checks_for_cve_on_this_host` (the library's checks for the CVE that completed \
+on this host, and whether any fired), `tested` (what the vulnerability scan did on \
+the host) and `run` (how the run was set up), each only when recorded. A check that \
+completed here without firing is evidence against the match. No completed check is \
+not evidence either way.
 - Plain declarative sentences. No preamble, no closing offer, no headings. Numbered \
 lines only when the question asks for steps. Under 180 words unless steps are asked for.
 - A greeting, or a message that is not about this software CVE, gets one short \
@@ -446,6 +455,7 @@ def build(
     verdict: str,
     target: str,
     notes: Sequence[str] = (),
+    sources: Sequence[Source] = (),
 ) -> Context:
     nonce = secrets.token_hex(4)
     observed = json.dumps(_observed(bundle), default=str, ensure_ascii=False)
@@ -455,12 +465,16 @@ def build(
         part, found = written("notes", list(notes))
         parts.append(part)
         flags.extend(found)
+    extra, found = source_parts(sources)
+    parts.extend(extra)
+    flags.extend(found)
+    recorded = _recorded(bundle) | source_values(sources)
     body = "\n".join(parts)
     sections = [
         RULES.format(target=target or "the row's target"),
         "CONTEXT",
         "SOFTWARE CVE AS RECORDED",
-        json.dumps(_recorded(bundle), default=str, ensure_ascii=False),
+        json.dumps(recorded, default=str, ensure_ascii=False),
         f"VERDICT FROM STORED ROWS: {VERDICT_LABELS[verdict]}",
         "FACTS",
         "\n".join(_fact_line(f) for f in facts) or "(none)",

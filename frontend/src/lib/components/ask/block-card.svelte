@@ -380,7 +380,7 @@
 		{/if}
 		{#if showRows && rows.length}
 			<div class={cn(causes && 'border-t')}>
-				<BlockRows dimension={block.dimension ?? ''} {rows} {onAbout} />
+				<BlockRows dimension={block.dimension ?? ''} {rows} {onAbout} ranked={data?.ranked} />
 			</div>
 		{/if}
 	{/if}
@@ -413,6 +413,9 @@
 					{formatCount(total ?? 0)}{capped ? '+' : ''}
 					{noun}
 				</button>
+			{/if}
+			{#if data.ranked}
+				<span class="text-muted-foreground">Ranked {data.ranked.line}</span>
 			{/if}
 			<span class="ml-auto flex items-center gap-3">
 				{#if showRows && rest > 0}

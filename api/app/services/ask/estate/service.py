@@ -48,6 +48,7 @@ from shared.definitions.ask import (
     ASK_CLIENT,
     ASK_OFF_REASONS,
     BLOCK_REF,
+    BLOCK_ROWS,
     EMPTY_THREAD_SECONDS,
     ESTATE_CALLS_PER_ROUND,
     ESTATE_TOOL_ROUNDS,
@@ -91,7 +92,7 @@ from shared.models.user import User
 from shared.services.ai import AIError, ledger, load_config_async
 from shared.services.ai.agent import CALL, DONE, RESULT, TEXT, AgentEvent, converse
 from shared.services.ai.config import AIConfig
-from shared.services.features import instance_mode, refusal
+from shared.services.features import holds, instance_mode, refusal
 from shared.services.project_access import ProjectSet, may_open, member_projects
 from shared.utils.datetime import utc_now
 from shared.utils.text import strip_control
@@ -344,6 +345,7 @@ class EstateService:
                 project_id,
                 resolved,
                 block,
+                limit=BLOCK_ROWS,
                 offset=offset,
                 extras=False,
             )
@@ -507,7 +509,12 @@ async def _open(
     rows = await service.messages(thread.id)
     resolved = await scope.resolve(session, thread.project_id, thread.scope)
     project = await session.get(Project, thread.project_id)
-    board = show.Board(thread.project_id, resolved, held_blocks(rows))
+    board = show.Board(
+        thread.project_id,
+        resolved,
+        held_blocks(rows),
+        programs=holds(user, Feature.BOUNTY_HUB, mode),
+    )
     earlier = context.history(rows)
     await session.commit()
     asked = AskMessage(

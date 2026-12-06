@@ -7,7 +7,7 @@ import secrets
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NamedTuple
 
 from fastapi import HTTPException, status
 from sqlalchemy import delete, func, select
@@ -21,12 +21,14 @@ from app.services.ask import (
     check,
     citations,
     context,
+    gather,
     precedent,
     software_context,
     starters,
     suggest,
     tools,
 )
+from app.services.ask.source import Source, extend
 from app.services.ask.verdict import assess
 from app.services.vulnerability import VulnerabilityService
 from mcp import limits
@@ -76,7 +78,7 @@ from shared.services.ai import AIError, ledger, load_config_async
 from shared.services.ai.agent import CALL, DONE, RESULT, TEXT, AgentEvent, converse
 from shared.services.ai.config import AIConfig
 from shared.services.asset_query import QueryScope
-from shared.services.features import instance_mode, refusal
+from shared.services.features import holds, instance_mode, refusal
 from shared.services.project_access import (
     ProjectSet,
     may_open,
@@ -157,6 +159,10 @@ async def software_hit(
     return (await session.execute(stmt)).scalars().first()
 
 
+# what a blind reply leaves out with the finding's own state
+BLIND_WITHOUT: frozenset[str] = frozenset({AskPart.INVESTIGATION.value})
+
+
 @dataclass(frozen=True)
 class Variant:
     """What one reply is built without."""
@@ -172,6 +178,23 @@ class _Reviewed:
     check: check.CheckDigest | None
     precedent: precedent.Precedent
     notes: list[str]
+    sources: list[Source] = field(default_factory=list)
+
+
+class _Key(NamedTuple):
+    """A thread's identity as values."""
+
+    id: uuid.UUID
+    project_id: uuid.UUID
+    target_id: uuid.UUID | None
+    dimension: str
+    asset_key: str
+
+
+async def _sees_programs(session: AsyncSession, user: User | None) -> bool:
+    if user is None:
+        return False
+    return holds(user, Feature.BOUNTY_HUB, await instance_mode(session))
 
 
 async def _reviewed(
@@ -179,6 +202,9 @@ async def _reviewed(
     v: VulnerabilityRead,
     project_id: uuid.UUID,
     variant: Variant | None = None,
+    *,
+    brief: bool = False,
+    programs: bool = False,
 ) -> _Reviewed:
     without = variant.without if variant else frozenset()
     wants_check = AskPart.CHECK.value not in without
@@ -186,6 +212,10 @@ async def _reviewed(
     anchors = [(SurfaceDimension.VULNERABILITIES.value, v.fingerprint)]
     if v.host:
         anchors.append((SurfaceDimension.WEB_ASSETS.value, v.host))
+    ask = gather.Ask(
+        session, project_id, v.target_id, v.scan_id, without, brief, programs
+    )
+    sources = await gather.for_finding(ask, v)
     return _Reviewed(
         software=await software_hit(session, v),
         check=await check.load(session, v.template_id) if wants_check else None,
@@ -201,6 +231,7 @@ async def _reviewed(
         notes=await precedent.notes(session, v.target_id, anchors)
         if wants_precedent
         else [],
+        sources=sources,
     )
 
 
@@ -332,19 +363,27 @@ class AskService:
         await self.session.commit()
         return True
 
-    async def brief(self, scope: QueryScope, vuln_id: uuid.UUID) -> AskBrief | None:
+    async def brief(
+        self, scope: QueryScope, vuln_id: uuid.UUID, user: User | None = None
+    ) -> AskBrief | None:
         v = await VulnerabilityService(self.session).get(scope, vuln_id)
         if v is None:
             return None
         project_id = await self.session.scalar(
             select(Vulnerability.project_id).where(Vulnerability.id == vuln_id)
         )
-        held = await _reviewed(self.session, v, project_id)
+        held = await _reviewed(
+            self.session,
+            v,
+            project_id,
+            brief=True,
+            programs=await _sees_programs(self.session, user),
+        )
         verdict, facts = assess(
             v, software=held.software, check=held.check, precedent=held.precedent
         )
         asks = starters.for_finding(v, verdict=verdict, software=held.software)
-        return await self._brief(verdict, facts, asks)
+        return await self._brief(verdict, extend(facts, held.sources), asks)
 
     async def brief_software(
         self, scan_id: uuid.UUID, fingerprint: str, project_id: uuid.UUID | None = None
@@ -355,24 +394,48 @@ class AskService:
         if project_id is not None and bundle.row.project_id != project_id:
             return None
         verdict, facts = software_context.assess(bundle)
-        return await self._brief(verdict, facts, starters.for_software(bundle))
+        asks = starters.for_software(bundle)
+        ask = gather.Ask(
+            self.session,
+            bundle.row.project_id,
+            bundle.row.target_id,
+            scan_id,
+            brief=True,
+        )
+        extend(facts, await gather.for_software(ask, bundle))
+        return await self._brief(verdict, facts, asks)
 
     async def brief_asset(
-        self, scan_id: uuid.UUID, name: str, project_id: uuid.UUID | None = None
+        self,
+        scan_id: uuid.UUID,
+        name: str,
+        project_id: uuid.UUID | None = None,
+        user: User | None = None,
     ) -> AskBrief | None:
-        query = select(Subdomain.target_id).where(
+        query = select(Subdomain.target_id, Subdomain.project_id).where(
             Subdomain.scan_id == scan_id, Subdomain.name == name
         )
         if project_id is not None:
             query = query.where(Subdomain.project_id == project_id)
-        row = (await self.session.execute(query.limit(1))).scalar()
+        row = (await self.session.execute(query.limit(1))).first()
         if row is None:
             return None
-        bundle = await asset_context.load(self.session, scan_id, row, name)
+        ask = gather.Ask(
+            self.session,
+            row[1],
+            row[0],
+            scan_id,
+            brief=True,
+            programs=await _sees_programs(self.session, user),
+        )
+        early = await gather.asset_early(ask, name)
+        bundle = await asset_context.load(self.session, scan_id, row[0], name)
         if bundle is None:
             return None
         verdict, facts = asset_context.assess(bundle)
-        return await self._brief(verdict, facts, starters.for_asset(bundle))
+        asks = starters.for_asset(bundle)
+        extend(facts, await gather.for_asset(ask, bundle, early))
+        return await self._brief(verdict, facts, asks)
 
     async def _brief(
         self, verdict: str, facts: list[Fact], asks: list[str]
@@ -434,7 +497,7 @@ def _target(v: VulnerabilityRead) -> str:
 
 
 async def _finding(
-    session: AsyncSession, thread: AskThread, scan_id: uuid.UUID
+    session: AsyncSession, thread: _Key, scan_id: uuid.UUID
 ) -> VulnerabilityRead | None:
     stmt = (
         select(Vulnerability.id)
@@ -470,28 +533,34 @@ class _Turn:
 
 
 async def _asset_subject(
-    session: AsyncSession, thread: AskThread, scan_id: uuid.UUID
+    session: AsyncSession, thread: _Key, ask: gather.Ask
 ) -> tuple[context.Context, list[Fact]] | str:
+    early = await gather.asset_early(ask, thread.asset_key)
     bundle = await asset_context.load(
-        session, scan_id, thread.target_id, thread.asset_key
+        session, ask.scan_id, thread.target_id, thread.asset_key
     )
     if bundle is None:
         return "Web asset not found in that scan."
     _, facts = asset_context.assess(bundle)
+    sources = await gather.for_asset(ask, bundle, early)
+    extend(facts, sources)
     target = await _target_value(session, thread.target_id)
     notes = await precedent.notes(
         session,
         thread.target_id,
         [(SurfaceDimension.WEB_ASSETS.value, thread.asset_key)],
     )
-    return asset_context.build(bundle, facts=facts, target=target, notes=notes), facts
+    ctx = asset_context.build(
+        bundle, facts=facts, target=target, notes=notes, sources=sources
+    )
+    return ctx, facts
 
 
 async def _software_subject(
-    session: AsyncSession, thread: AskThread, scan_id: uuid.UUID
+    session: AsyncSession, thread: _Key, ask: gather.Ask
 ) -> tuple[context.Context, list[Fact]] | str:
     bundle = await software_context.load(
-        session, scan_id, thread.target_id, thread.asset_key
+        session, ask.scan_id, thread.target_id, thread.asset_key
     )
     if bundle is None:
         return "Software CVE not found in that scan."
@@ -499,35 +568,55 @@ async def _software_subject(
     anchors = [(SurfaceDimension.SOFTWARE.value, thread.asset_key)]
     if bundle.row.host:
         anchors.append((SurfaceDimension.WEB_ASSETS.value, bundle.row.host))
+    sources = await gather.for_software(ask, bundle)
+    extend(facts, sources)
     ctx = software_context.build(
         bundle,
         facts=facts,
         verdict=verdict,
         target=await _target_value(session, thread.target_id),
         notes=await precedent.notes(session, thread.target_id, anchors),
+        sources=sources,
     )
     return ctx, facts
 
 
 async def _subject(
     session: AsyncSession,
-    thread: AskThread,
+    thread: _Key,
     scan_id: uuid.UUID,
     variant: Variant | None = None,
+    *,
+    programs: bool = False,
 ) -> tuple[context.Context, list[Fact]] | str:
-    if thread.dimension == SurfaceDimension.WEB_ASSETS.value:
-        return await _asset_subject(session, thread, scan_id)
-    if thread.dimension == SurfaceDimension.SOFTWARE.value:
-        return await _software_subject(session, thread, scan_id)
+    without = variant.without if variant else frozenset()
+    if thread.dimension != SurfaceDimension.VULNERABILITIES.value:
+        ask = gather.Ask(
+            session,
+            thread.project_id,
+            thread.target_id,
+            scan_id,
+            without,
+            programs=programs,
+        )
+        if thread.dimension == SurfaceDimension.WEB_ASSETS.value:
+            return await _asset_subject(session, thread, ask)
+        return await _software_subject(session, thread, ask)
     v = await _finding(session, thread, scan_id)
     if v is None:
         return "Finding not found in that scan."
     if variant and variant.blind:
-        v = v.model_copy(update={"state": VulnState.OPEN.value, "reason": None})
-    held = await _reviewed(session, v, thread.project_id, variant)
+        v = v.model_copy(
+            update={"state": VulnState.OPEN.value, "reason": None, "tickets": []}
+        )
+        variant = Variant(
+            variant.without | BLIND_WITHOUT, blind=True, tools=variant.tools
+        )
+    held = await _reviewed(session, v, thread.project_id, variant, programs=programs)
     verdict, facts = assess(
         v, software=held.software, check=held.check, precedent=held.precedent
     )
+    extend(facts, held.sources)
     ctx = context.build(
         v,
         facts=facts,
@@ -536,6 +625,7 @@ async def _subject(
         check=held.check,
         precedent=held.precedent,
         notes=held.notes,
+        sources=held.sources,
     )
     return ctx, facts
 
@@ -563,18 +653,31 @@ async def _open(  # noqa: PLR0911
         return "Too many questions. Wait a minute."
     if await budget.over_daily(user.id):
         return f"{QUESTIONS_PER_DAY} questions a day reached. Ask again tomorrow."
-    built = await _subject(session, thread, question.scan_id, variant)
-    if isinstance(built, str):
-        return built
-    ctx, facts = built
-    earlier = context.history(await service.messages(thread.id))
-    await session.commit()
-    text = question.text
-    asked = AskMessage(thread_id=thread.id, role=MessageRole.USER.value, text=text)
-    return _Turn(
+    key = _Key(
         thread.id,
         thread.project_id,
         thread.target_id,
+        thread.dimension,
+        thread.asset_key,
+    )
+    built = await _subject(
+        session,
+        key,
+        question.scan_id,
+        variant,
+        programs=holds(user, Feature.BOUNTY_HUB, mode),
+    )
+    if isinstance(built, str):
+        return built
+    ctx, facts = built
+    earlier = context.history(await service.messages(key.id))
+    await session.commit()
+    text = question.text
+    asked = AskMessage(thread_id=key.id, role=MessageRole.USER.value, text=text)
+    return _Turn(
+        key.id,
+        key.project_id,
+        key.target_id,
         cfg,
         ctx,
         facts,

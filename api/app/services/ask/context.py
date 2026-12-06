@@ -29,6 +29,7 @@ from shared.utils.text import clip_line, strip_control
 if TYPE_CHECKING:
     from app.services.ask.check import CheckDigest
     from app.services.ask.precedent import Precedent
+    from app.services.ask.source import Source
 
 MAX_PROSE = 800
 MAX_TITLE = 160
@@ -55,6 +56,12 @@ anything. The engineer decides.
 response before deciding: say which matcher the response satisfies and on which line.
 - PRECEDENT counts how the same check was reviewed at other locations. Weigh it with \
 the evidence here. It does not decide this location.
+- FINDING also carries `history` (this finding over the target's census runs: found, \
+tested and absent, not tested), `tested` (what the vulnerability scan did on this \
+host), `standing` (bounty program scope and filed issues), `run` (how the run was set \
+up), `callback` and `investigation`, each only when recorded. A run that did not test \
+for the finding says nothing about a fix. A DNS callback shows a lookup reached the \
+listener; an HTTP callback shows a request did.
 - Plain declarative sentences. No preamble, no closing offer, no headings. Numbered \
 lines only when the question asks for steps. Under 180 words unless steps are asked for.
 - A greeting, or a message that is not about this finding, gets one short sentence naming \
@@ -89,11 +96,13 @@ def build(
     check: CheckDigest | None = None,
     precedent: Precedent | None = None,
     notes: Sequence[str] = (),
+    sources: Sequence[Source] = (),
 ) -> Context:
-    fenced, masked, flags, response_lines = _fenced(v, check, precedent, notes)
+    fenced, masked, flags, response_lines = _fenced(v, check, precedent, notes, sources)
     recorded = _finding(v)
     if precedent and (counts := precedent.recorded()):
         recorded["precedent"] = counts
+    recorded.update(source_values(sources))
     sections = [
         rules.format(target=target or "the finding's host"),
         "CONTEXT",
@@ -227,13 +236,15 @@ def _observed(v: VulnerabilityRead) -> dict:
     }
 
 
-def written(label: str, lines: Sequence[str]) -> tuple[str, list[AskFlagRead]]:
-    """Lines a person wrote, masked, as one fenced part with its flags."""
+def written(
+    label: str, lines: Sequence[str], *, field: str = EvidenceField.NOTE.value
+) -> tuple[str, list[AskFlagRead]]:
+    """Lines written outside reNgine, masked, as one fenced part with its flags."""
     kept = [masked(line) or "" for line in lines if line]
     flags = [
         AskFlagRead(
             kind=AskFlag.INSTRUCTION_TEXT.value,
-            field=EvidenceField.NOTE.value,
+            field=field,
             line=0,
             sample=line[:MAX_SAMPLE],
         )
@@ -243,11 +254,33 @@ def written(label: str, lines: Sequence[str]) -> tuple[str, list[AskFlagRead]]:
     return f"--- {label} ---\n" + "\n".join(kept), flags
 
 
+def source_values(sources: Sequence[Source]) -> dict:
+    """Each source's recorded values under its key."""
+    return {s.key: s.recorded for s in sources if s.recorded}
+
+
+def source_parts(sources: Sequence[Source]) -> tuple[list[str], list[AskFlagRead]]:
+    """Each source's written lines as fenced parts, with their flags."""
+    parts: list[str] = []
+    flags: list[AskFlagRead] = []
+    for source in sources:
+        if source.written:
+            part, found = written(
+                source.label or source.key,
+                source.written,
+                field=EvidenceField.SOURCE.value,
+            )
+            parts.append(part)
+            flags.extend(found)
+    return parts, flags
+
+
 def _fenced(
     v: VulnerabilityRead,
     check: CheckDigest | None = None,
     precedent: Precedent | None = None,
     notes: Sequence[str] = (),
+    sources: Sequence[Source] = (),
 ) -> tuple[str, int, list[AskFlagRead], int]:
     nonce = secrets.token_hex(4)
     observed = json.dumps(_observed(v), default=str, ensure_ascii=False)
@@ -267,12 +300,16 @@ def _fenced(
             parts.append(part)
             masked_count += part.count(MASK)
             flags.extend(found)
-    sources = (
+    extra, found = source_parts(sources)
+    parts.extend(extra)
+    flags.extend(found)
+    masked_count += sum(part.count(MASK) for part in extra)
+    exchange = (
         ("curl", redact_credentials(v.curl_command or ""), None),
         ("request", redact_message(v.request) or "", EvidenceField.REQUEST.value),
         ("response", redact_message(v.response) or "", EvidenceField.RESPONSE.value),
     )
-    for label, raw, kind in sources:
+    for label, raw, kind in exchange:
         if not raw:
             continue
         text = mask_secrets(strip_control(raw), keep_lines=True)

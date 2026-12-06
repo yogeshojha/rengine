@@ -9,6 +9,7 @@ from sqlalchemy import Text, bindparam, func, select
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shared.definitions.bounty_programs import ScopeState
 from shared.definitions.relations import MAX_COVERED_PROGRAMS
 from shared.definitions.watch import excluded_by, plan_scope
 from shared.models.bounty_program import BountyProgram, BountyScope
@@ -77,8 +78,8 @@ class ProgramCoverageService:
         items.sort(key=lambda m: (not m.in_scope, not m.offers_bounties, m.name))
         return TargetPrograms(items=items[:MAX_COVERED_PROGRAMS], total=len(items))
 
-    async def best_for_hosts(self, hosts: set[str]) -> dict[str, ProgramMatch]:
-        """The strongest program match for each host."""
+    async def every_for_hosts(self, hosts: set[str]) -> dict[str, list[ProgramMatch]]:
+        """Every program match for each host, strongest first."""
         clean = {host_of(h) for h in hosts} - {""}
         if not clean:
             return {}
@@ -87,7 +88,7 @@ class ProgramCoverageService:
             program.id: plan_scope(scopes_by_program.get(program.id, []))
             for program in programs
         }
-        best: dict[str, ProgramMatch] = {}
+        found: dict[str, list[ProgramMatch]] = {}
         for host in clean:
             matches: list[ProgramMatch] = []
             for program in programs:
@@ -103,8 +104,30 @@ class ProgramCoverageService:
                 matches.sort(
                     key=lambda m: (not m.in_scope, not m.offers_bounties, m.name)
                 )
-                best[host] = matches[0]
-        return best
+                found[host] = matches
+        return found
+
+    async def out_of_scope(self, program_ids: set[UUID]) -> dict[UUID, list[str]]:
+        """Each program's out-of-scope entries as the platform wrote them."""
+        if not program_ids:
+            return {}
+        rows = await self.session.execute(
+            select(BountyScope.program_id, BountyScope.asset_identifier)
+            .where(
+                BountyScope.program_id.in_(program_ids),
+                BountyScope.scope_state == ScopeState.OUT_OF_SCOPE.value,
+            )
+            .order_by(BountyScope.asset_identifier)
+        )
+        found: dict[UUID, list[str]] = {}
+        for program_id, identifier in rows.all():
+            found.setdefault(program_id, []).append(identifier or "")
+        return found
+
+    async def best_for_hosts(self, hosts: set[str]) -> dict[str, ProgramMatch]:
+        """The strongest program match for each host."""
+        found = await self.every_for_hosts(hosts)
+        return {host: matches[0] for host, matches in found.items()}
 
     async def _load(self, hosts: set[str]) -> tuple[list, dict[UUID, list]]:
         """Programs with a scope entry these hosts could sit under, and their scopes."""

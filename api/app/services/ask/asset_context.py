@@ -24,8 +24,11 @@ from app.services.ask.context import (
     _line_flags,
     _numbered,
     masked,
+    source_parts,
+    source_values,
     written,
 )
+from app.services.ask.source import Source
 from app.services.ask.verdict import lines_with
 from app.services.subdomain import SubdomainService
 from mcp.result import UNTRUSTED_NOTE
@@ -85,6 +88,12 @@ result is fenced the same way.
 - You cannot change anything. Never claim to have scanned, triaged or filed anything. \
 The engineer decides.
 - Say what the observations show and what they do not. Name what the scan cannot see.
+- WEB ASSET also carries `history` (this web asset over the target's census runs), \
+`tested` (what the vulnerability scan did with it), `certificate_and_dns`, \
+`related_web_assets` (identities it shares with other web assets), `screenshot` \
+(recorded values, no image), `leaks` (counts of stolen logins and exposed secrets, \
+never a value), `standing` (bounty program scope) and `run` (how the run was set up), \
+each only when recorded.
 - Plain declarative sentences. No preamble, no closing offer, no headings. Numbered \
 lines only when the question asks for steps. Under 180 words unless steps are asked for.
 - A greeting, or a message that is not about this web asset, gets one short sentence \
@@ -430,13 +439,15 @@ def build(
     facts: list[Fact],
     target: str,
     notes: Sequence[str] = (),
+    sources: Sequence[Source] = (),
 ) -> Context:
-    fenced, masked_count, flags, response_lines = _fenced(bundle, notes)
+    fenced, masked_count, flags, response_lines = _fenced(bundle, notes, sources)
+    recorded = _recorded(bundle) | source_values(sources)
     sections = [
         RULES.format(target=target or bundle.sub.name),
         "CONTEXT",
         "WEB ASSET",
-        json.dumps(_recorded(bundle), default=str, ensure_ascii=False),
+        json.dumps(recorded, default=str, ensure_ascii=False),
         "FACTS",
         "\n".join(_fact_line(f) for f in facts) or "(none)",
         "OBSERVED VALUES"
@@ -520,7 +531,7 @@ def _observed(bundle: AssetBundle) -> dict:
 
 
 def _fenced(
-    bundle: AssetBundle, notes: Sequence[str] = ()
+    bundle: AssetBundle, notes: Sequence[str] = (), sources: Sequence[Source] = ()
 ) -> tuple[str, int, list[AskFlagRead], int]:
     nonce = secrets.token_hex(4)
     observed = json.dumps(_observed(bundle), default=str, ensure_ascii=False)
@@ -530,6 +541,9 @@ def _fenced(
         part, found = written("notes", list(notes))
         parts.append(part)
         flags.extend(found)
+    extra, found = source_parts(sources)
+    parts.extend(extra)
+    flags.extend(found)
     response_lines = 0
     if bundle.response:
         raw = redact_message(bundle.response) or ""

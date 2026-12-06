@@ -148,6 +148,17 @@ export interface AnswerBlock {
 	about: string | null;
 	edited: boolean;
 	cause_key?: string | null;
+	sort?: string | null;
+	order?: string | null;
+	top?: number | null;
+}
+
+export interface BlockRank {
+	label: string;
+	kind: string;
+	order: string;
+	fixed: boolean;
+	line: string;
 }
 
 export interface BlockGroup {
@@ -263,6 +274,7 @@ export interface BlockData {
 	reading?: ReadToken[];
 	scope_total?: number | null;
 	scope_capped?: boolean;
+	ranked?: BlockRank | null;
 }
 
 export interface FollowUp {

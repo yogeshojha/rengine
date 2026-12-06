@@ -6,7 +6,9 @@ import re
 
 from shared.definitions.ask import (
     CITATION,
+    CITATION_LIST,
     MAX_CITED_RANGE,
+    STRAY_CITATION,
     CitationKind,
     EvidenceField,
     TraceStatus,
@@ -64,11 +66,7 @@ def resolve(
             lines=list(range(first, last + 1)),
         )
 
-    def replace(match: re.Match) -> str:
-        space, kind, index = match.group(1), match.group(2), int(match.group(3))
-        last = int(match.group(4)) if match.group(4) else None
-        if last is not None and kind != "R":
-            return match.group(0)
+    def mark(kind: str, index: int, last: int | None = None) -> str:
         key = f"{kind}{index}" if last is None else f"{kind}{index}-{last}"
         if key not in numbered:
             cite = source(kind, index) if last is None else span(index, last)
@@ -77,6 +75,21 @@ def resolve(
             cite.n = len(citations) + 1
             numbered[key] = cite.n
             citations.append(cite)
-        return f"{space}[[{numbered[key]}]]"
+        return f"[[{numbered[key]}]]"
 
-    return CITATION.sub(replace, text).strip(), citations
+    def replace(match: re.Match) -> str:
+        space, kind, index = match.group(1), match.group(2), int(match.group(3))
+        last = int(match.group(4)) if match.group(4) else None
+        if last is None or kind == "R":
+            marked = mark(kind, index, last)
+        else:
+            end = min(last, index + MAX_CITED_RANGE - 1)
+            marked = "".join(mark(kind, i) for i in range(index, end + 1))
+        return f"{space}{marked}" if marked else ""
+
+    def split(match: re.Match) -> str:
+        return "".join(f"[{part.strip()}]" for part in re.split(r"[,;]", match[1]))
+
+    listed = CITATION_LIST.sub(split, text)
+    marked = CITATION.sub(replace, listed)
+    return STRAY_CITATION.sub("", marked).strip(), citations

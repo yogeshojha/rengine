@@ -81,6 +81,7 @@ def order(query, f: SubdomainFilter, host=Subdomain):
         "title": host.page_title,
         "cert": host.tls_not_after,
         "discovered": host.discovered_at,
+        "exposure": host.interest_score,
         "ip": cast(host.resolved_ips, JSONB).op("->>")(0),
     }.get(f.sort, host.name)
     primary = col.desc() if f.order == "desc" else col.asc()

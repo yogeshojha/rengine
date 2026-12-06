@@ -65,13 +65,13 @@ BlockId = Annotated[
 
 @router.get("/brief/web-asset", response_model=AskBrief)
 async def brief_asset(
-    _user: CurrentUser,
+    user: CurrentUser,
     service: Service,
     scan_id: Annotated[UUID, Query(description="Scan ID")],
     name: Annotated[str, Query(min_length=1, max_length=MAX_ASSET_KEY)],
     project_id: ProjectId,
 ):
-    found = await service.brief_asset(scan_id, name, project_id)
+    found = await service.brief_asset(scan_id, name, project_id, user)
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Web asset not found.")
     return found
@@ -93,12 +93,12 @@ async def brief_software(
 
 @router.get("/brief/{vulnerability_id}", response_model=AskBrief)
 async def brief(
-    _user: CurrentUser,
+    user: CurrentUser,
     service: Service,
     vulnerability_id: Annotated[UUID, Path(description="Vulnerability ID")],
     scope: VulnScope,
 ):
-    found = await service.brief(scope, vulnerability_id)
+    found = await service.brief(scope, vulnerability_id, user)
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Finding not found.")
     return found

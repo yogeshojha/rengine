@@ -72,4 +72,17 @@ describe('estate stream frames', () => {
 		expect(draft.blocks.map((b) => b.id)).toEqual(['B1']);
 		expect(got?.total).toBe(9);
 	});
+
+	it('replaces a block that arrives again under the same id', () => {
+		const empty = { ...block, query: 'status:500', total: 0 };
+		let draft = applyFrame(newDraft('q', null, false), {
+			event: 'block',
+			data: { block: empty, data: { ...data, total: 0 } }
+		}).draft;
+		const next = applyFrame(draft, { event: 'block', data: { block, data } });
+		draft = next.draft;
+		expect(draft.blocks).toHaveLength(1);
+		expect(draft.blocks[0].query).toBe('tech:wordpress');
+		expect(next.data?.total).toBe(9);
+	});
 });

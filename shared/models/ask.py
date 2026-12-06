@@ -202,6 +202,9 @@ class AnswerBlock(BaseModel):
     about: str | None = None
     edited: bool = False
     cause_key: str | None = None
+    sort: str | None = None
+    order: str | None = None
+    top: int | None = None
 
 
 class FollowUp(BaseModel):
@@ -383,6 +386,16 @@ class ReadToken(BaseModel):
     hint: str | None = None
 
 
+class BlockRank(BaseModel):
+    """How a block's rows are ranked."""
+
+    label: str
+    kind: str
+    order: str
+    fixed: bool = False
+    line: str = ""
+
+
 class BlockData(BaseModel):
     """What a block shows now, read from its stored query."""
 
@@ -402,6 +415,7 @@ class BlockData(BaseModel):
     reading: list[ReadToken] = []
     scope_total: int | None = None
     scope_capped: bool = False
+    ranked: BlockRank | None = None
 
 
 class BlockQueryEdit(BaseModel):

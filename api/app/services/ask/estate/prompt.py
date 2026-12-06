@@ -7,7 +7,12 @@ import secrets
 from app.services.ask.estate.catalog import catalog
 from app.services.ask.estate.scope import Resolved
 from mcp.result import UNTRUSTED_NOTE
-from shared.definitions.ask import ABOUT_SEPARATOR, BlockKind
+from shared.definitions.ask import (
+    ABOUT_SEPARATOR,
+    ESTATE_STARTERS,
+    BlockKind,
+    SortOrder,
+)
 from shared.definitions.surface import SURFACE_NOUN
 from shared.models.ask import AnswerBlock
 
@@ -45,9 +50,30 @@ panels" are admin rows; add no condition the question did not ask for.
 query tests: "without a login" needs not is:auth in the query.
 - Prefer one block. Show a second block only when it answers a different part of the \
 question.
+- A ranking question, such as the riskiest, largest, newest or oldest rows or a top \
+ten, is show_rows with sort and order, and top set to the number asked for. The \
+riskiest web assets sort by exposure, the riskiest findings by risk. The count stays \
+every matching row and first_rows are the first by that sort, each with the value \
+that ranks it. Name the first rows. A question that asks for no order takes no sort, \
+whatever an earlier block was sorted by: an unsorted block comes back reduced to what \
+its rows have in common.
+- Bounty program scope is lookup_values with key program: each program whose scope \
+names a target in scope, whether it pays bounties, the targets in and out of its scope \
+and the query that selects its rows, with the hosts it lists out of scope left out. \
+Leave text empty for every program. Show rows with that query, joined by and to any \
+other test. When exclusions_not_applied is above zero, say that many exclusions are \
+not applied. When targets_not_read or programs_not_listed is above zero, say the \
+answer covers part of the scope. Which targets a program covers is answered from the \
+lookup with no block.
 - Targets are what the engineer added, not rows. Answer how many or which targets from SCOPE in one sentence and show no block; lookup_values with key target names them.
-- A zero is an answer: say what was searched and stop, with no guess at why. When \
-targets in scope were not scanned for a dimension, say so. Not scanned is not zero.
+- A zero is an answer once the question has been read twice. When a block holds no \
+rows and the question has another reading, such as a wider field, the same test in \
+another dimension or a spelling from lookup_values, show that reading once with \
+replaces set to the empty block. When there is none, or it is empty too, say what was \
+searched and stop, with no guess at why. When targets in scope were not scanned for a \
+dimension, say so. Not scanned is not zero.
+- Leaked credentials are two records: stolen logins, infostealer: on web assets, and \
+secrets found in responses, the secrets dimension through show_groups. Read both.
 - Follow-ups: "these", "them" and "it" mean the ABOUT block when one is given, else the \
 most recent block. Narrow a block by reusing its query and adding clauses with and. \
 Cross dimensions through shared fields: web assets carry cve:, vuln:, tech: and asn:; \
@@ -95,8 +121,21 @@ the question needs rows it does not hold.
 """
 
 
+READINGS = """\
+READINGS
+How reNgine reads these questions. A question that asks the same thing takes the same \
+dimension and query, joined by and to whatever else it names.
+"""
+
+
+def readings() -> str:
+    """The landing page's questions with the queries they open."""
+    lines = [f"{s.question}: {s.dimension} · {s.query}" for s in ESTATE_STARTERS]
+    return READINGS + "\n".join(lines)
+
+
 def system() -> str:
-    return f"{RULES}\n\n{catalog()}"
+    return f"{RULES}\n\n{readings()}\n\n{catalog()}"
 
 
 def _noun(dimension: str | None, count: int | None) -> str:
@@ -115,6 +154,8 @@ def block_line(block: AnswerBlock) -> str:
     if block.kind == BlockKind.GROUPS.value:
         parts.append(f"grouped by {block.group_by}")
     parts.append(f"{block.total}{plus} {noun}" if block.total is not None else noun)
+    if block.sort:
+        parts.append(f"sorted {block.sort} {block.order or SortOrder.DESC.value}")
     if block.about:
         parts.append(f"narrows {block.about}")
     if block.edited:

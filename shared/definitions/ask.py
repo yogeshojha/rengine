@@ -36,6 +36,19 @@ MAX_PRECEDENT_REASONS = 3
 MAX_SUBJECT_NOTES = 3
 MAX_NOTE_CHARS = 300
 MAX_MATCHER_WORDS = 8
+MAX_HISTORY_RUNS = 12
+MAX_HISTORY_CHANGES = 6
+MAX_SCOPE_PROGRAMS = 3
+MAX_TICKETS = 4
+MAX_SETUP_VALUES = 8
+MAX_CERT_NAMES = 12
+MAX_RELATED_KINDS = 5
+MAX_RELATED_HOSTS = 4
+MAX_SECRET_KINDS = 6
+MAX_CALLBACK_CHARS = 1_200
+MAX_RATIONALE_CHARS = 800
+MAX_SOURCE_LINE = 300
+CERT_EXPIRY_DAYS = 30
 MIN_MATCHER_WORD = 3
 TOOL_TEXT_CHARS = 12_000
 MAX_TOOL_ROUNDS = 6
@@ -91,6 +104,7 @@ class EvidenceField(StrEnum):
     TITLE = "title"
     NOTE = "note"
     MATCHED_AT = "matched_at"
+    SOURCE = "source"
 
 
 class StreamEvent(StrEnum):
@@ -158,6 +172,16 @@ ASK_DIMENSIONS: tuple[str, ...] = (
 class AskPart(StrEnum):
     CHECK = "check"
     PRECEDENT = "precedent"
+    TESTED = "tested"
+    HISTORY = "history"
+    STANDING = "standing"
+    SETUP = "setup"
+    CERTIFICATE = "certificate"
+    RELATED = "related"
+    SCREENSHOT = "screenshot"
+    LEAKS = "leaks"
+    CALLBACK = "callback"
+    INVESTIGATION = "investigation"
 
 
 ASK_PARTS: tuple[str, ...] = tuple(p.value for p in AskPart)
@@ -170,8 +194,15 @@ EVAL_STATES: tuple[str, ...] = (
     Decision.FALSE_POSITIVE.value,
 )
 
-CITATION = re.compile(r"( ?)\[(F|T|R)(\d{1,3})(?:\s?[-\u2013]\s?R?(\d{1,3}))?\]")
+CITATION = re.compile(r"( ?)\[(F|T|R)(\d{1,3})(?:\s?[-\u2013]\s?[FTR]?(\d{1,3}))?\]")
 CITATION_MARK = re.compile(r" ?\[\[(\d{1,2})\]\]")
+# [F1, F3] or [F1; T2]
+CITATION_LIST = re.compile(
+    r"\[((?:[FTR]\d{1,3}(?:\s?[-\u2013]\s?[FTR]?\d{1,3})?\s*[,;]\s*)+"
+    r"[FTR]\d{1,3}(?:\s?[-\u2013]\s?[FTR]?\d{1,3})?)\]"
+)
+# a reference the model wrote that names nothing, such as [T-none]
+STRAY_CITATION = re.compile(r" ?\[[FTR](?:\d|-|\s*none)[^\[\]\n]{0,80}\]")
 # a row a person points at travels as dimension:value
 ABOUT_SEPARATOR = ":"
 
@@ -205,6 +236,10 @@ MAX_BLOCKS_PER_THREAD = 60
 BLOCK_ROWS = 8
 BLOCK_GROUPS = 12
 BLOCK_SAMPLE = 6
+# the most rows a top N question opens with
+MAX_TOP_ROWS = 20
+# the row key a ranked block carries its ranking value under
+RANKED_FIELD = "_ranked"
 MAX_BLOCK_QUERY = 2_000
 MAX_BLOCK_TITLE = 120
 MAX_SCOPE_VALUES = 40
@@ -223,10 +258,84 @@ class FollowUpSource(StrEnum):
     MODEL = "model"
 
 
+class SortOrder(StrEnum):
+    DESC = "desc"
+    ASC = "asc"
+
+
+SORT_ORDERS: tuple[str, ...] = tuple(o.value for o in SortOrder)
+
+
+class RankKind(StrEnum):
+    NUMBER = "number"
+    DATE = "date"
+    BYTES = "bytes"
+    PERCENT = "percent"
+
+
+@dataclass(frozen=True)
+class EstateSort:
+    """One ranking a rows block takes: the search's sort key and the value it ranks."""
+
+    key: str
+    label: str
+    field: str | None = None
+    kind: str = RankKind.NUMBER.value
+    fixed: bool = False
+
+
+_DATE = RankKind.DATE.value
+_SORTS: dict[str, tuple[EstateSort, ...]] = {
+    SurfaceDimension.WEB_ASSETS.value: (
+        EstateSort("exposure", "exposure score", "exposure_score"),
+        EstateSort("discovered", "first seen", "discovered_at", _DATE),
+        EstateSort("cert", "certificate expiry", "tls_not_after", _DATE),
+        EstateSort("size", "response size", "content_length", RankKind.BYTES.value),
+    ),
+    SurfaceDimension.VULNERABILITIES.value: (
+        EstateSort("risk", "risk", fixed=True),
+        EstateSort("cvss", "CVSS score", "cvss_score"),
+        EstateSort("epss", "EPSS score", "epss_score", RankKind.PERCENT.value),
+        EstateSort("exploit", "exploit score", "exploit_score"),
+        EstateSort("seen", "first seen", "discovered_at", _DATE),
+    ),
+    SurfaceDimension.SERVICES.value: (
+        EstateSort("hosts", "names on its address", "host_count"),
+    ),
+    SurfaceDimension.IPS.value: (
+        EstateSort("assets", "web assets", "asset_count"),
+        EstateSort("ports", "open ports", "port_count"),
+        EstateSort("hosts", "names", "host_count"),
+    ),
+    SurfaceDimension.ENDPOINTS.value: (
+        EstateSort("relevance", "relevance", fixed=True),
+        EstateSort("params", "parameter count", "param_count"),
+        EstateSort("length", "response size", "content_length", RankKind.BYTES.value),
+        EstateSort("seen", "first seen", "discovered_at", _DATE),
+    ),
+    SurfaceDimension.SOFTWARE.value: (
+        EstateSort("rank", "exploit score", "exploit_score"),
+        EstateSort("cvss", "CVSS score", "cvss_score"),
+        EstateSort("epss", "EPSS score", "epss_score", RankKind.PERCENT.value),
+        EstateSort("seen", "first seen", "discovered_at", _DATE),
+    ),
+}
+ESTATE_SORTS: dict[str, dict[str, EstateSort]] = {
+    dimension: {s.key: s for s in sorts} for dimension, sorts in _SORTS.items()
+}
+# dimensions whose search names its sort order `direction`
+SORT_DIRECTION_DIMENSIONS: frozenset[str] = frozenset(
+    {SurfaceDimension.ENDPOINTS.value, SurfaceDimension.SOFTWARE.value}
+)
+MAX_PROGRAM_TARGETS = 60
+MAX_PROGRAM_EXCLUSIONS = 12
+
+
 class TargetKey(StrEnum):
     TARGET = "target"
     TAG = "tag"
     ORGANIZATION = "organization"
+    PROGRAM = "program"
 
 
 @dataclass(frozen=True)

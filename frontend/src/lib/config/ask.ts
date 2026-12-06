@@ -39,7 +39,8 @@ export const EvidenceField = {
 	RESPONSE: 'response',
 	TITLE: 'title',
 	NOTE: 'note',
-	MATCHED_AT: 'matched_at'
+	MATCHED_AT: 'matched_at',
+	SOURCE: 'source'
 } as const;
 
 export const EVIDENCE_FIELD_LABELS: Record<EvidenceFieldValue, string> = {
@@ -47,7 +48,8 @@ export const EVIDENCE_FIELD_LABELS: Record<EvidenceFieldValue, string> = {
 	response: 'response',
 	title: 'page title',
 	note: 'triage reason',
-	matched_at: 'matched URL'
+	matched_at: 'matched URL',
+	source: 'recorded context'
 };
 export type EvidenceFieldValue = (typeof EvidenceField)[keyof typeof EvidenceField];
 
@@ -111,6 +113,17 @@ export const BlockKind = {
 	CVE: 'cve'
 } as const;
 export type BlockKindValue = (typeof BlockKind)[keyof typeof BlockKind];
+
+export const SortOrder = { DESC: 'desc', ASC: 'asc' } as const;
+
+export const RANKED_FIELD = '_ranked';
+
+export const RankKind = {
+	NUMBER: 'number',
+	DATE: 'date',
+	BYTES: 'bytes',
+	PERCENT: 'percent'
+} as const;
 
 export const FollowUpSource = {
 	PIVOT: 'pivot',

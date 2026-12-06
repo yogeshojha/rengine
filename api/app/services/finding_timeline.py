@@ -78,7 +78,7 @@ from shared.utils.datetime import utc_now
 from shared.utils.net import host_port
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Sequence
 
 logger = get_logger(__name__)
 
@@ -117,7 +117,7 @@ class Locator(NamedTuple):
     url: str | None = None
 
 
-class _Probe(NamedTuple):
+class Probe(NamedTuple):
     scanner: str
     host: str
     port: int | None
@@ -165,7 +165,7 @@ class Tested:
         )
 
     def judges(self, col: TimelineColumn, head: Sighting, loc: Locator) -> bool:
-        probe = _Probe(
+        probe = Probe(
             head.scanner, loc.host, loc.port, head.template_id, head.tags, loc.url
         )
         return retest.retested(
@@ -354,6 +354,14 @@ class FindingTimelineService(TimelineService):
             else:
                 out[fp] = source
         return out
+
+    async def sent(self, scan: Scan, probes: Sequence[Probe]) -> list[bool]:
+        """Per probe: this run sent the check to its location and finished that work."""
+        if not probes:
+            return []
+        columns = await self._columns([scan])
+        tested = await self._tested(columns, probes)
+        return [tested.covers(columns[0], probe) for probe in probes]
 
     async def _tested(
         self, columns: list[TimelineColumn], rows: Iterable[Sighting]

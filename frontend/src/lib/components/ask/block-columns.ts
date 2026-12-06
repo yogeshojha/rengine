@@ -1,17 +1,21 @@
-import { ABOUT_SEPARATOR } from '$lib/config/ask';
+import { ABOUT_SEPARATOR, RANKED_FIELD, RankKind } from '$lib/config/ask';
 import { ROUTES } from '$lib/config/routes';
 import { MAX_QUERY_LENGTH, SurfaceDimension, surfaceSpec } from '$lib/config/surface';
+import { formatShortDate } from '$lib/utilities/dates';
+import { formatBytes } from '$lib/utilities/format';
 import { hostPort } from '$lib/utilities/net';
+import { formatCount } from '$lib/utilities/numbers';
 import { exactToken } from '$lib/utilities/scan-insights';
 import { scopeClause, withClause } from '$lib/components/dashboard/scope-links';
-import type { BlockRow } from '$lib/types/ask';
+import type { BlockRank, BlockRow } from '$lib/types/ask';
 
 export type Cell =
 	| { kind: 'mono'; text: string; strong?: boolean }
 	| { kind: 'text'; text: string; muted?: boolean }
 	| { kind: 'status'; code: number | null }
 	| { kind: 'severity'; value: string | null; count?: number | null; kev?: boolean }
-	| { kind: 'tech'; items: string[]; more: number }
+	| { kind: 'tech'; items: string[]; rest: string[] }
+	| { kind: 'list'; items: string[]; rest: string[] }
 	| { kind: 'country'; code: string | null }
 	| { kind: 'evidence'; value: string | null }
 	| { kind: 'kev'; on: boolean }
@@ -25,6 +29,8 @@ export interface BlockColumn {
 }
 
 const MAX_TECH = 3;
+const MAX_HOSTS = 2;
+const MAX_PORTS = 5;
 
 const str = (v: unknown): string => (v == null ? '' : String(v));
 const num = (v: unknown): number | null => (typeof v === 'number' ? v : null);
@@ -35,7 +41,13 @@ const text = (v: unknown, muted = false): Cell =>
 function tech(v: unknown): Cell {
 	const items = list(v);
 	if (!items.length) return { kind: 'empty' };
-	return { kind: 'tech', items: items.slice(0, MAX_TECH), more: items.length - MAX_TECH };
+	return { kind: 'tech', items: items.slice(0, MAX_TECH), rest: items.slice(MAX_TECH) };
+}
+
+function some(v: unknown, max: number): Cell {
+	const items = list(v);
+	if (!items.length) return { kind: 'empty' };
+	return { kind: 'list', items: items.slice(0, max), rest: items.slice(max) };
 }
 
 function hostOf(url: unknown): string {
@@ -136,7 +148,7 @@ export const BLOCK_COLUMNS: Record<string, BlockColumn[]> = {
 			key: 'hosts',
 			label: 'Web assets',
 			width: 'min-w-[10rem]',
-			cell: (r) => text(list(r.hosts).slice(0, 2).join(', '), true)
+			cell: (r) => some(r.hosts, MAX_HOSTS)
 		}
 	],
 	[SurfaceDimension.IPS]: [
@@ -162,7 +174,7 @@ export const BLOCK_COLUMNS: Record<string, BlockColumn[]> = {
 			key: 'ports',
 			label: 'Ports',
 			width: 'min-w-[7rem]',
-			cell: (r) => text(list(r.ports).slice(0, 5).join(', '), true)
+			cell: (r) => some(r.ports, MAX_PORTS)
 		},
 		{
 			key: 'hosts',
@@ -289,6 +301,21 @@ export function rowHref(dimension: string, row: BlockRow): string | null {
 	}
 }
 
+export const RANK_COLUMN_WIDTH = 'w-32 pr-6';
+
+/** The value a ranked block sorts a row by, as it is drawn. */
+export function rankValue(rank: BlockRank, row: BlockRow): string {
+	const value = row[RANKED_FIELD];
+	if (value == null || value === '') return '';
+	if (rank.kind === RankKind.DATE) return formatShortDate(String(value), true);
+	const n = Number(value);
+	if (!Number.isFinite(n)) return String(value);
+	if (rank.kind === RankKind.BYTES) return formatBytes(n);
+	if (rank.kind === RankKind.PERCENT) return `${(n * 100).toFixed(1)}%`;
+	return Number.isInteger(n) ? formatCount(n) : n.toFixed(1);
+}
+
+/** How a block's ranking reads in its footer. */
 /** The dimension's page holding exactly the rows a block counted; none for an empty scope. */
 export function blockHref(
 	dimension: string | null,
