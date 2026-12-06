@@ -14,7 +14,7 @@
 		FORMAT_ICONS,
 		FORMAT_LABELS,
 		REPORT_STATUS_LABELS,
-		REPORT_STATUS_TONE,
+		REPORT_STATUS_VARIANT,
 		ReportFormat,
 		ReportStatus,
 		isLive
@@ -112,9 +112,9 @@
 				{/if}
 			</div>
 			<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-				<span class={REPORT_STATUS_TONE[report.status]}>
+				<Badge variant={REPORT_STATUS_VARIANT[report.status]} class="h-4 px-1 text-2xs">
 					{REPORT_STATUS_LABELS[report.status] ?? report.status}
-				</span>
+				</Badge>
 				<span>{report.template_name}</span>
 				{#if report.page_count}<span>{report.page_count} pages</span>{/if}
 				{#if report.duration_seconds}<span>{formatSeconds(report.duration_seconds)}</span>{/if}

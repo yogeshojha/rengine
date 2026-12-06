@@ -209,7 +209,9 @@
 						<span class="font-mono text-2xs text-muted-foreground">{origin}</span>
 					{/if}
 					{#if endpoint.param_count > 0}
-						<span class="font-mono text-xs text-primary">?{endpoint.params.join('&')}</span>
+						<span class="font-mono text-xs wrap-anywhere text-primary"
+							>?{endpoint.params.join('&')}</span
+						>
 					{/if}
 					{@render badges(true)}
 				</span>
@@ -225,14 +227,14 @@
 
 		<div role="cell" class="min-w-0 flex-1 {ENDPOINT_LEAD_COLUMNS[1].width}">
 			<div class="flex flex-wrap items-baseline gap-x-1 leading-5">
-				<span class="font-mono text-xs text-muted-foreground">{dirLabel}</span>
+				<span class="font-mono text-xs wrap-anywhere text-muted-foreground">{dirLabel}</span>
 				{#if leaf}
 					<span class="font-mono text-sm font-medium break-all">
 						<HighlightText text={leaf} {terms} />
 					</span>
 				{/if}
 				{#if endpoint.param_count > 0}
-					<span class="font-mono text-xs text-primary">
+					<span class="font-mono text-xs wrap-anywhere text-primary">
 						?{endpoint.params.join('&')}
 					</span>
 				{/if}

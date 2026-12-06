@@ -155,7 +155,7 @@
 			</Button>
 		</div>
 		<div class="px-4 pt-3 pb-1">
-			<SectionHead title="Shared identities" />
+			<SectionHead level={2} title="Shared identities" />
 		</div>
 		<ScrollArea class="min-h-0 flex-1">
 			<ul class="divide-y divide-border/60">
@@ -180,7 +180,7 @@
 		</ScrollArea>
 	{:else}
 		<div class="px-4 pt-3 pb-1">
-			<SectionHead title="Largest clusters" />
+			<SectionHead level={2} title="Largest clusters" />
 		</div>
 		<ScrollArea class="min-h-0 flex-1">
 			<ul class="divide-y divide-border/60">

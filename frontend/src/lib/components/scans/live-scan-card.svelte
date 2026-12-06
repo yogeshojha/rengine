@@ -2,6 +2,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import Hint from '$lib/components/hint.svelte';
+	import { Badge } from '$lib/components/ui/badge';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Ban from '@lucide/svelte/icons/ban';
 	import { ROUTES } from '$lib/config/routes';
@@ -123,9 +124,9 @@
 					</Hint>
 				{/each}
 				{#if failed > 0}
-					<span class="text-2xs font-medium text-destructive">
+					<Badge variant="destructive" class="h-4 px-1 text-2xs">
 						{plural(failed, 'stage')} failed
-					</span>
+					</Badge>
 				{/if}
 			</div>
 		{/if}

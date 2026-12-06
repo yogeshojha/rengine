@@ -153,7 +153,7 @@
 				>
 				<button
 					type="button"
-					class="text-xs text-muted-foreground hover:text-foreground"
+					class="hit-24 text-xs text-muted-foreground hover:text-foreground"
 					onclick={onHistory}>History</button
 				>
 			</div>
@@ -162,12 +162,14 @@
 					<li>
 						<button
 							type="button"
-							class="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-muted/60"
+							class="flex w-full items-start gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-muted/60"
 							onclick={() => onOpen(t.id)}
 						>
-							<MessagesSquare class="size-3.5 shrink-0 text-muted-foreground" />
-							<span class="min-w-0 flex-1 truncate text-sm">{t.title}</span>
-							<span class="shrink-0 text-xs text-muted-foreground tabular-nums"
+							<span class="flex h-5 shrink-0 items-center">
+								<MessagesSquare class="size-3.5 text-muted-foreground" />
+							</span>
+							<span class="line-clamp-2 min-w-0 flex-1 text-sm wrap-anywhere">{t.title}</span>
+							<span class="shrink-0 text-xs leading-5 text-muted-foreground tabular-nums"
 								>{relativeTime(t.last_at)}</span
 							>
 						</button>

@@ -1,4 +1,9 @@
-import type { TableColumn } from '../table/columns';
+import { TARGET_COLUMN, type TableColumn } from '../table/columns';
+
+export const SOFTWARE_TARGET_COLUMN: TableColumn = {
+	...TARGET_COLUMN,
+	width: 'hidden shrink-0 sm:block sm:w-40'
+};
 
 export const SOFTWARE_LEAD_COLUMNS: TableColumn[] = [
 	{

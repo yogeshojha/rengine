@@ -9,6 +9,7 @@
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { Button } from '$lib/components/ui/button';
 	import Hint from '$lib/components/hint.svelte';
+	import NewBadge from '$lib/components/new-badge.svelte';
 	import TechIcon from '$lib/components/scans/results/tech-icon.svelte';
 	import OverflowPopover from '$lib/components/scans/results/table/overflow-popover.svelte';
 	import HighlightText from '$lib/components/scans/results/table/highlight-text.svelte';
@@ -68,29 +69,19 @@
 	class="group flex items-center gap-3 px-4 py-2.5 transition-colors {rowTone(false, false)}"
 >
 	<div role="cell" class="flex flex-col gap-0.5 {HOST_COL.width}">
-		<div class="flex min-w-0 items-center gap-1.5">
-			<Hint text={asset.name}>
-				{#snippet child(props)}
-					<a
-						{...props}
-						href={scanHref}
-						class="truncate font-mono text-sm {asset.current
-							? ''
-							: 'text-muted-foreground line-through decoration-muted-foreground/40'} hover:text-primary"
-					>
-						<HighlightText text={asset.name} terms={[term]} />
-					</a>
-				{/snippet}
-			</Hint>
+		<div class="flex min-w-0 items-start gap-1.5">
+			<a
+				href={scanHref}
+				class="hit-24 min-w-0 font-mono text-sm leading-5 wrap-anywhere {asset.current
+					? ''
+					: 'text-muted-foreground line-through decoration-muted-foreground/40'} hover:text-primary"
+			>
+				<HighlightText text={asset.name} terms={[term]} />
+			</a>
 			{#if asset.is_new}
 				<Hint text="First seen in the latest scan">
 					{#snippet child(props)}
-						<span
-							{...props}
-							class="flex h-5 shrink-0 items-center text-2xs font-medium text-info uppercase"
-						>
-							New
-						</span>
+						<span {...props} class="flex h-5 shrink-0 items-center"><NewBadge /></span>
 					{/snippet}
 				</Hint>
 			{/if}
@@ -114,13 +105,7 @@
 			{/if}
 		</div>
 		{#if asset.cname}
-			<Hint text={asset.cname}>
-				{#snippet child(props)}
-					<span {...props} class="truncate font-mono text-xs text-muted-foreground"
-						>→ {asset.cname}</span
-					>
-				{/snippet}
-			</Hint>
+			<span class="font-mono text-xs wrap-anywhere text-muted-foreground">→ {asset.cname}</span>
 		{/if}
 	</div>
 
@@ -147,12 +132,12 @@
 				<div
 					{...props}
 					role="cell"
-					class="hidden {grow('title')} {width(
-						'title'
-					)} truncate text-sm text-muted-foreground sm:block"
+					class="hidden {grow('title')} {width('title')} text-sm text-muted-foreground sm:block"
 				>
 					{#if asset.title}
-						<HighlightText text={asset.title} terms={[term]} />
+						<span class="line-clamp-2 wrap-anywhere">
+							<HighlightText text={asset.title} terms={[term]} />
+						</span>
 					{:else}
 						—
 					{/if}
@@ -175,7 +160,7 @@
 			{#if asset.tech.length > MAX_TECH}
 				<OverflowPopover items={asset.tech} shown={MAX_TECH} label="technologies" icons />
 			{:else if asset.tech.length === 0 && asset.webserver}
-				<span class="truncate text-xs text-muted-foreground">{asset.webserver}</span>
+				<span class="min-w-0 text-xs wrap-anywhere text-muted-foreground">{asset.webserver}</span>
 			{:else if asset.tech.length === 0}
 				<span class="text-xs text-muted-foreground">—</span>
 			{/if}
@@ -185,18 +170,18 @@
 	{#if shown.has('ip')}
 		<div role="cell" class="hidden {width('ip')} shrink-0 flex-col sm:flex">
 			{#if asset.ip}
-				<span class="truncate font-mono text-xs">
+				<span class="font-mono text-xs wrap-anywhere">
 					<HighlightText text={asset.ip} terms={[term]} />
 				</span>
 				{#if asset.is_cdn}
-					<span class="truncate text-xs text-muted-foreground">{asset.cdn_name || 'CDN'}</span>
+					<span class="text-xs wrap-anywhere text-muted-foreground">{asset.cdn_name || 'CDN'}</span>
 				{:else if asset.asn_org}
-					<span class="truncate text-xs text-muted-foreground">{asset.asn_org}</span>
+					<span class="text-xs wrap-anywhere text-muted-foreground">{asset.asn_org}</span>
 				{:else if isPrivateIp(asset.ip)}
-					<span class="truncate text-xs text-muted-foreground">Private range</span>
+					<span class="text-xs text-muted-foreground">Private range</span>
 				{/if}
 			{:else if asset.resolved_ips.length}
-				<span class="truncate font-mono text-xs">{asset.resolved_ips[0]}</span>
+				<span class="font-mono text-xs wrap-anywhere">{asset.resolved_ips[0]}</span>
 			{:else}
 				<span class="text-xs text-muted-foreground">Does not resolve</span>
 			{/if}

@@ -47,7 +47,7 @@
 				{#if onRemove}
 					<button
 						type="button"
-						class="rounded-sm px-0.5 text-muted-foreground hover:text-foreground"
+						class="hit-24 rounded-sm px-0.5 text-muted-foreground hover:text-foreground"
 						aria-label="Remove {asset}"
 						{disabled}
 						onclick={() => onRemove(asset)}
@@ -85,7 +85,7 @@
 		<div class="rounded-md border bg-muted/20 p-2">
 			<div class="flex items-center gap-2 font-mono text-xs">
 				<Search class="size-3.5 shrink-0 text-muted-foreground" />
-				<span class="min-w-0 truncate">{queryLabel}</span>
+				<span class="min-w-0 wrap-anywhere">{queryLabel}</span>
 			</div>
 		</div>
 	{:else if assets.length > CHIP_SCROLL_AT}

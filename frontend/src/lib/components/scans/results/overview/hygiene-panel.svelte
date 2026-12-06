@@ -145,10 +145,10 @@
 								<span class="flex min-w-0 flex-1 flex-col">
 									<Hint text={r.spec.help}>
 										{#snippet child(props)}
-											<span {...props} class="truncate text-sm leading-5">{r.spec.label}</span>
+											<span {...props} class="text-sm leading-5 wrap-anywhere">{r.spec.label}</span>
 										{/snippet}
 									</Hint>
-									<span class="truncate text-xs leading-4 text-muted-foreground">
+									<span class="text-xs leading-4 wrap-anywhere text-muted-foreground">
 										of {plural(r.count.applicable, 'applicable web asset', 'applicable web assets')}
 									</span>
 								</span>

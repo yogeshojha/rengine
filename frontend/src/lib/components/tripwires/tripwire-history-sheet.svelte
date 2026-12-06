@@ -214,7 +214,7 @@
 						>
 					{:else}
 						<span>{spec.label}</span>
-						<QueryChip dimension={tripwire.dimension} query={tripwire.query} wrap />
+						<QueryChip dimension={tripwire.dimension} query={tripwire.query} />
 						<span
 							>· {fireOnLabel(tripwire.fire_on)} · {scopeText(
 								tripwire.scope,

@@ -197,7 +197,7 @@
 							<button
 								{...props}
 								type="button"
-								class="hit-24 inline-flex h-5 items-center gap-1 rounded border px-1.5 font-mono text-2xs leading-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {paramClass(
+								class="hit-24 inline-flex min-h-5 max-w-full items-center gap-1 rounded border px-1.5 py-0.5 text-left font-mono text-2xs leading-3.5 wrap-anywhere hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {paramClass(
 									p
 								)}"
 								onclick={() => onPivot(filterToken('param', p.name))}

@@ -1,4 +1,5 @@
 import type { IconComponent } from '$lib/config/icons';
+import type { BadgeVariant } from '$lib/components/ui/badge';
 import FileTextIcon from '@lucide/svelte/icons/file-text';
 import FileCodeIcon from '@lucide/svelte/icons/file-code';
 import FileJsonIcon from '@lucide/svelte/icons/file-json';
@@ -21,12 +22,12 @@ export const REPORT_STATUS_LABELS: Record<ReportStatusValue, string> = {
 	expired: 'Expired'
 };
 
-export const REPORT_STATUS_TONE: Record<ReportStatusValue, string> = {
-	queued: 'text-muted-foreground',
-	running: 'text-info',
-	completed: 'text-success',
-	failed: 'text-destructive',
-	expired: 'text-muted-foreground'
+export const REPORT_STATUS_VARIANT: Record<ReportStatusValue, BadgeVariant> = {
+	queued: 'secondary',
+	running: 'info',
+	completed: 'success',
+	failed: 'destructive',
+	expired: 'outline'
 };
 
 export const ReportFormat = {

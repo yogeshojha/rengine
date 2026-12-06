@@ -71,18 +71,18 @@
 			<div class="{TRIPWIRE_COL.tripwire} flex flex-col gap-1" role="cell">
 				<button
 					type="button"
-					class="w-fit text-left text-sm leading-5 font-medium wrap-anywhere hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+					class="hit-24 w-fit text-left text-sm leading-5 font-medium wrap-anywhere hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 					onclick={() => onOpen(tripwire)}
 				>
 					{tripwire.name}
 				</button>
 				{#if isDaily(tripwire.trigger)}
 					{@const SourceIcon = sourceIcon(tripwire.source)}
-					<div class="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
+					<div class="flex min-w-0 items-start gap-1.5 text-2xs text-muted-foreground">
 						<span class="flex h-4 shrink-0 items-center">
 							<SourceIcon class="size-3.5" strokeWidth={1.75} aria-hidden="true" />
 						</span>
-						<span class="truncate">
+						<span class="wrap-anywhere">
 							{[
 								tripwiresStore.source(tripwire.source)?.label ?? tripwire.source,
 								...tripwiresStore.paramLabels(tripwire.source, tripwire.params)
@@ -90,13 +90,9 @@
 						</span>
 					</div>
 				{:else}
-					<div class="flex min-w-0 items-center gap-1.5">
-						<span class="shrink-0 text-2xs text-muted-foreground">{spec.label}</span>
-						<QueryChip
-							dimension={tripwire.dimension}
-							query={tripwire.query}
-							class="min-w-0 truncate"
-						/>
+					<div class="flex min-w-0 items-start gap-1.5">
+						<span class="shrink-0 text-2xs leading-6 text-muted-foreground">{spec.label}</span>
+						<QueryChip dimension={tripwire.dimension} query={tripwire.query} class="min-w-0" />
 					</div>
 				{/if}
 			</div>

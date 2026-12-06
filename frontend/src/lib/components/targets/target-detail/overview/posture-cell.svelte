@@ -2,7 +2,6 @@
 	import { formatCount } from '$lib/utilities/numbers';
 	import Plug from '@lucide/svelte/icons/plug';
 	import Cell from '$lib/components/cell.svelte';
-	import Hint from '$lib/components/hint.svelte';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import { ROUTES } from '$lib/config/routes';
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
@@ -107,13 +106,7 @@
 								>{r.label}</span
 							>
 							{#if r.detail}
-								<Hint text={r.detail}>
-									{#snippet child(props)}
-										<span {...props} class="truncate text-2xs text-muted-foreground"
-											>{r.detail}</span
-										>
-									{/snippet}
-								</Hint>
+								<span class="text-2xs wrap-anywhere text-muted-foreground">{r.detail}</span>
 							{/if}
 						</span>
 						{#if r.count}

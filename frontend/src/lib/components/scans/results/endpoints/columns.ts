@@ -2,7 +2,13 @@ import type { TableColumn } from '../table/columns';
 
 export const ENDPOINT_LEAD_COLUMNS: TableColumn[] = [
 	{ key: 'status', label: 'Status', width: 'w-[5.5rem]', sort: 'status' },
-	{ key: 'path', label: 'Path', width: 'min-w-64 contain-inline-size', grow: true, sort: 'path' }
+	{
+		key: 'path',
+		label: 'Path',
+		width: 'min-w-0 contain-inline-size sm:min-w-64',
+		grow: true,
+		sort: 'path'
+	}
 ];
 
 export const OUTLINE_LEAD_COLUMNS: TableColumn[] = [

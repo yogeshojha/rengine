@@ -37,29 +37,9 @@
 
 	const share = (n: number) => (base > 0 ? (n / base) * 100 : 0);
 	const shareLabel = (n: number) => percentLabel(share(n));
-
-	let list = $state<HTMLElement | null>(null);
-	let clipped = $state<Record<string, boolean>>({});
-
-	$effect(() => {
-		void rows;
-		const el = list;
-		if (!el) return;
-		const measure = () => {
-			const next: Record<string, boolean> = {};
-			for (const node of el.querySelectorAll<HTMLElement>('[data-ranked-label]')) {
-				next[node.dataset.rankedLabel ?? ''] = node.scrollWidth > node.clientWidth + 1;
-			}
-			clipped = next;
-		};
-		measure();
-		const observer = new ResizeObserver(measure);
-		observer.observe(el);
-		return () => observer.disconnect();
-	});
 </script>
 
-<ul bind:this={list} class="-mx-2 flex flex-col gap-0.5">
+<ul class="-mx-2 flex flex-col gap-0.5">
 	{#each rows as r (r.key)}
 		{@const clickable = !!r.filter && !!onSelect}
 		<li>
@@ -71,19 +51,18 @@
 				disabled={!clickable}
 				onclick={() => r.filter && onSelect?.(r.filter)}
 			>
-				<span class="flex w-full items-center gap-2">
+				<span class="flex w-full items-start gap-2">
 					{#if icon}
 						<span class="flex h-5 w-4 shrink-0 items-center justify-center">
 							{@render icon(r)}
 						</span>
 					{/if}
 					<span class="flex min-w-0 flex-1 flex-col">
-						<Hint text={r.hint ?? (clipped[r.key] ? r.label : null)}>
+						<Hint text={r.hint ?? null}>
 							{#snippet child(props)}
 								<span
 									{...props}
-									data-ranked-label={r.key}
-									class="truncate leading-5 {r.mono ? 'font-mono text-xs' : 'text-sm'}"
+									class="leading-5 wrap-anywhere {r.mono ? 'font-mono text-xs' : 'text-sm'}"
 								>
 									{r.label}
 									{#if r.meta}<span class="ml-1.5 text-2xs text-muted-foreground tabular-nums"
@@ -93,7 +72,7 @@
 							{/snippet}
 						</Hint>
 						{#if r.sub}
-							<span class="truncate text-xs leading-4 text-muted-foreground">{r.sub}</span>
+							<span class="text-xs leading-4 wrap-anywhere text-muted-foreground">{r.sub}</span>
 						{/if}
 					</span>
 					{#if r.badge}
@@ -101,8 +80,10 @@
 							<Badge variant="warning" class="h-4 px-1 text-2xs">{r.badge}</Badge>
 						</span>
 					{/if}
-					<span class="text-sm font-medium tabular-nums">{formatCount(r.count)}</span>
-					<span class="w-9 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+					<span class="text-sm leading-5 font-medium tabular-nums">{formatCount(r.count)}</span>
+					<span
+						class="w-9 shrink-0 text-right text-xs leading-5 text-muted-foreground tabular-nums"
+					>
 						{shareLabel(r.count)}
 					</span>
 				</span>

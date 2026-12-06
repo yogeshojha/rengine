@@ -111,9 +111,9 @@
 				<li>
 					<a
 						href={r.href}
-						class="grid min-h-6 grid-cols-[7.5rem_1fr_2.75rem] items-center gap-2.5 text-xs hover:text-foreground"
+						class="grid min-h-6 grid-cols-[minmax(0,10rem)_minmax(2rem,1fr)_2.75rem] items-center gap-2.5 py-0.5 text-xs hover:text-foreground"
 					>
-						<span class="truncate text-muted-foreground">{r.spec.label}</span>
+						<span class="wrap-anywhere text-muted-foreground">{r.spec.label}</span>
 						<span class="h-1.5 overflow-hidden rounded-full bg-muted">
 							<span
 								class="block h-full rounded-full {TONE_DOT[r.spec.tone]}"

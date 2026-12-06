@@ -35,7 +35,6 @@
 		readPref,
 		rowPadding,
 		selectAllState,
-		TARGET_COLUMN,
 		withTarget,
 		writePref,
 		fitColumns,
@@ -51,6 +50,7 @@
 		SOFTWARE_COLUMNS,
 		SOFTWARE_LEAD_COLUMNS,
 		SOFTWARE_SORTS,
+		SOFTWARE_TARGET_COLUMN,
 		DEFAULT_VISIBLE_SOFTWARE_COLUMNS
 	} from './software/columns';
 
@@ -173,7 +173,7 @@
 		fitColumns(
 			chosenColumns.filter((c) => c.key !== 'target'),
 			tableWidth,
-			projectWide ? [TARGET_COLUMN, ...SOFTWARE_LEAD_COLUMNS] : SOFTWARE_LEAD_COLUMNS,
+			projectWide ? [SOFTWARE_TARGET_COLUMN, ...SOFTWARE_LEAD_COLUMNS] : SOFTWARE_LEAD_COLUMNS,
 			true
 		)
 	);
@@ -631,7 +631,9 @@
 		<ScrollArea orientation="horizontal" class="min-h-0">
 			<div class="min-w-max">
 				<TableSkeleton
-					lead={projectWide ? [TARGET_COLUMN, ...SOFTWARE_LEAD_COLUMNS] : SOFTWARE_LEAD_COLUMNS}
+					lead={projectWide
+						? [SOFTWARE_TARGET_COLUMN, ...SOFTWARE_LEAD_COLUMNS]
+						: SOFTWARE_LEAD_COLUMNS}
 					columns={shownColumns.filter((c) => c.key !== 'target')}
 					{density}
 					selectable
@@ -667,7 +669,9 @@
 				sticky
 				top={barH}
 				follow={scrollRef}
-				lead={projectWide ? [TARGET_COLUMN, ...SOFTWARE_LEAD_COLUMNS] : SOFTWARE_LEAD_COLUMNS}
+				lead={projectWide
+					? [SOFTWARE_TARGET_COLUMN, ...SOFTWARE_LEAD_COLUMNS]
+					: SOFTWARE_LEAD_COLUMNS}
 				columns={shownColumns.filter((c) => c.key !== 'target')}
 				sortKey={sort.key}
 				sortDir={sort.dir}

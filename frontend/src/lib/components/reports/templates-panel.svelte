@@ -74,7 +74,7 @@
 
 {#snippet header()}
 	<div
-		class="hidden gap-4 border-b bg-muted/20 px-4 py-2 text-2xs font-medium tracking-wide text-muted-foreground uppercase lg:grid {TEMPLATE_COLUMNS}"
+		class="hidden gap-4 border-b bg-muted/20 px-4 py-2 text-2xs font-medium tracking-wide text-muted-foreground uppercase @min-[66rem]/templates:grid {TEMPLATE_COLUMNS}"
 	>
 		<span></span>
 		<span>Template</span>
@@ -94,38 +94,40 @@
 	</LibraryToolbar>
 
 	{#if visible.length}
-		{@render header()}
-		{#each visible as template (template.id)}
-			<TemplateRow {template} {onDuplicate} {onDelete} {onGenerate} />
-		{/each}
+		<div class="@container/templates">
+			{@render header()}
+			{#each visible as template (template.id)}
+				<TemplateRow {template} {onDuplicate} {onDelete} {onGenerate} />
+			{/each}
+		</div>
 	{:else if loading && !templates.length}
-		<div aria-busy="true">
+		<div class="@container/templates" aria-busy="true">
 			{@render header()}
 			{#each { length: SKELETON_ROWS } as _, i (i)}
 				<div
 					class="grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b px-4 py-3 last:border-b-0 {TEMPLATE_COLUMNS}"
 				>
 					<Skeleton
-						class="row-span-2 aspect-[1/1.414] w-full self-start rounded-sm lg:row-span-1"
+						class="row-span-2 aspect-[1/1.414] w-full self-start rounded-sm @min-[66rem]/templates:row-span-1"
 					/>
 					<div class="flex min-w-0 flex-col gap-1.5">
 						<Skeleton class="h-4 max-w-full {NAME[i % NAME.length]}" />
 						<Skeleton class="h-3 w-56 max-w-full" />
 					</div>
-					<div class="hidden items-center gap-1 lg:flex">
+					<div class="hidden items-center gap-1 @min-[66rem]/templates:flex">
 						<Skeleton class="h-5 w-20 rounded-md" />
 						<Skeleton class="h-5 w-16 rounded-md" />
 					</div>
 					<div
-						class="col-span-2 col-start-2 flex flex-wrap items-center gap-x-4 gap-y-1 lg:contents"
+						class="col-span-2 col-start-2 flex flex-wrap items-center gap-x-4 gap-y-1 @min-[66rem]/templates:contents"
 					>
 						<Skeleton class="h-4 w-16" />
 						<Skeleton class="h-4 w-12" />
 						<Skeleton class="h-5 w-24 rounded-md" />
-						<Skeleton class="h-4 w-6 lg:justify-self-end" />
+						<Skeleton class="h-4 w-6 @min-[66rem]/templates:justify-self-end" />
 					</div>
 					<div
-						class="col-start-3 row-start-1 flex items-center justify-end gap-1 lg:col-start-auto lg:row-start-auto"
+						class="col-start-3 row-start-1 flex items-center justify-end gap-1 @min-[66rem]/templates:col-start-auto @min-[66rem]/templates:row-start-auto"
 					>
 						<Skeleton class="h-8 w-24 rounded-md" />
 						<Skeleton class="size-7 rounded-md" />

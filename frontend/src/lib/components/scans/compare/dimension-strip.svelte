@@ -35,9 +35,9 @@
 		value={key}
 		class="h-auto min-w-0 flex-col items-stretch justify-start gap-1.5 rounded-none border-t border-l px-3 py-3 text-left font-normal whitespace-normal hover:bg-accent/30 data-[state=on]:bg-accent/50 @7xl:px-4"
 	>
-		<span class="flex items-center gap-1.5 text-xs text-muted-foreground">
-			<Icon class="size-3.5" />
-			<span class="truncate">{label}</span>
+		<span class="flex items-start gap-1.5 text-xs text-muted-foreground">
+			<span class="flex h-4 shrink-0 items-center"><Icon class="size-3.5" /></span>
+			<span class="min-w-0 wrap-anywhere">{label}</span>
 		</span>
 		<span class="flex flex-wrap items-baseline gap-x-1.5">
 			{#if count === null}
@@ -57,7 +57,7 @@
 		{:else}
 			<span class="h-1"></span>
 		{/if}
-		<span class="truncate text-2xs text-muted-foreground tabular-nums">{foot}</span>
+		<span class="text-2xs wrap-anywhere text-muted-foreground tabular-nums">{foot}</span>
 	</ToggleGroup.Item>
 {/snippet}
 

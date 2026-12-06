@@ -457,7 +457,9 @@
 										aria-label="Interval amount"
 									/>
 									<Select.Root type="single" bind:value={intervalUnit}>
-										<Select.Trigger class="w-36">{unitLabel}</Select.Trigger>
+										<Select.Trigger class="w-36" aria-label="Interval unit"
+											>{unitLabel}</Select.Trigger
+										>
 										<Select.Content>
 											{#each INTERVAL_UNITS as unit (unit)}
 												<Select.Item value={unit} label={INTERVAL_UNIT_LABELS[unit]}>

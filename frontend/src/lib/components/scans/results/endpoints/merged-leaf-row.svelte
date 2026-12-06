@@ -107,7 +107,7 @@
 					<span class="text-2xs text-muted-foreground italic">index</span>
 				{/if}
 				{#if leaf.param_count > 0}
-					<span class="font-mono text-xs text-primary">?{leaf.params.join('&')}</span>
+					<span class="font-mono text-xs wrap-anywhere text-primary">?{leaf.params.join('&')}</span>
 				{/if}
 				{#if leaf.hosts > 1}
 					<Popover.Root>

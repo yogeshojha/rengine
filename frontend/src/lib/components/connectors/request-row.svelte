@@ -148,7 +148,7 @@
 			{#if column.key === 'host'}
 				<button
 					type="button"
-					class="block w-full truncate rounded-sm text-left text-xs hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+					class="hit-24 block w-full rounded-sm text-left text-xs wrap-anywhere hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 					onclick={(e) => {
 						e.stopPropagation();
 						onHost(row.host);

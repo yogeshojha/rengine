@@ -54,12 +54,12 @@
 		<span class="text-2xs tracking-wide text-muted-foreground uppercase">{label}</span>
 		<a
 			href={ROUTES.scanTab(side.scan_id, tabTarget(row?.dimension ?? ''))}
-			class="inline-flex items-center gap-1 truncate text-xs font-medium hover:text-primary"
+			class="hit-24 inline-flex items-center gap-1 text-xs font-medium wrap-anywhere hover:text-primary"
 		>
 			{side.engine_name}
 			<ArrowUpRight class="size-3 shrink-0" />
 		</a>
-		<span class="truncate text-2xs text-muted-foreground tabular-nums">
+		<span class="text-2xs wrap-anywhere text-muted-foreground tabular-nums">
 			{[
 				side.started_at ? formatDateTime(side.started_at) : '',
 				side.duration_seconds != null ? formatSeconds(side.duration_seconds) : ''

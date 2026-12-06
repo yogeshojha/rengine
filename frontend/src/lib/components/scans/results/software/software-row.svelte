@@ -30,7 +30,6 @@
 	import {
 		ACTIONS_BODY,
 		ACTIONS_PIN,
-		TARGET_COLUMN,
 		columnCell,
 		pinTone,
 		rowTone,
@@ -125,7 +124,7 @@
 	{/if}
 
 	{#if projectWide}
-		<div role="cell" class="flex shrink-0 items-center {TARGET_COLUMN.width} {pad}">
+		<div role="cell" class="hidden shrink-0 items-center sm:flex sm:w-40 {pad}">
 			<TargetCell value={row.target_value} onFilter={onToken} />
 		</div>
 	{/if}
@@ -157,6 +156,10 @@
 			<span class="min-w-0 font-mono wrap-anywhere"
 				>{bracketed(location)}{#if row.port}:{row.port}{/if}</span
 			>
+			{#if projectWide && row.target_value}
+				<span>·</span>
+				<span class="min-w-0 wrap-anywhere">{row.target_value}</span>
+			{/if}
 		</span>
 		{#if row.caveats.length || row.fixed_in}
 			<span class="flex flex-wrap items-center gap-1">

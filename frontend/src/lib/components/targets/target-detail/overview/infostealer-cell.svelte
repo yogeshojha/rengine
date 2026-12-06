@@ -93,7 +93,7 @@
 	{/if}
 	{#snippet footer()}
 		{#if inScanHref}
-			<a href={safeHref(inScanHref)} class="hover:text-foreground">
+			<a href={safeHref(inScanHref)} class="hit-24 hover:text-foreground">
 				{report.in_scan} of {report.host_count} hostnames in scan
 			</a>
 		{:else}

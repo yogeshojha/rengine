@@ -190,13 +190,17 @@
 								<Command.Item
 									value={org.id}
 									onSelect={() => toggleOrg(org)}
-									class="flex items-center gap-2"
+									class="flex items-start gap-2"
 									disabled={isUpdating}
 								>
-									<Building2 class="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-									<span class="flex-1 truncate">{org.name}</span>
+									<span class="flex h-5 shrink-0 items-center">
+										<Building2 class="size-3.5 text-muted-foreground" />
+									</span>
+									<span class="min-w-0 flex-1 leading-5 wrap-anywhere">{org.name}</span>
 									{#if isApplied}
-										<Check class="h-4 w-4 text-primary shrink-0" />
+										<span class="flex h-5 shrink-0 items-center">
+											<Check class="size-4 text-primary" />
+										</span>
 									{/if}
 								</Command.Item>
 							{/each}

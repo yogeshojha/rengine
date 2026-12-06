@@ -86,7 +86,8 @@
 	>
 		<button
 			type="button"
-			class="{cls} items-center gap-1 tracking-wide uppercase hover:text-foreground {sortKey === key
+			class="{cls} relative items-center gap-1 tracking-wide uppercase after:absolute after:inset-x-0 after:-inset-y-2 hover:text-foreground {sortKey ===
+			key
 				? 'text-foreground'
 				: ''}"
 			onclick={() => sortBy(key)}

@@ -103,10 +103,16 @@
 						{#each organizations as org (org.id)}
 							<Command.Item
 								onSelect={() => onOrganizationToggle(org.id)}
-								class="flex items-center gap-2"
+								class="flex items-start gap-2"
 							>
-								<Checkbox checked={selectedOrganizations.includes(org.id)} />
-								<span class="truncate">{org.name}</span>
+								<span class="flex h-5 shrink-0 items-center">
+									<Checkbox
+										checked={selectedOrganizations.includes(org.id)}
+										aria-label={org.name}
+										tabindex={-1}
+									/>
+								</span>
+								<span class="min-w-0 leading-5 wrap-anywhere">{org.name}</span>
 							</Command.Item>
 						{/each}
 					</Command.Group>
@@ -154,13 +160,16 @@
 					<Command.Empty>No tags</Command.Empty>
 					<Command.Group>
 						{#each tags as tag (tag.id)}
-							<Command.Item onSelect={() => onTagToggle(tag.id)} class="flex items-center gap-2">
-								<Checkbox checked={selectedTags.includes(tag.id)} />
-								<span
-									class="h-2.5 w-2.5 rounded-full shrink-0"
-									style="background-color: {tag.color}"
-								></span>
-								<span class="truncate">{tag.name}</span>
+							<Command.Item onSelect={() => onTagToggle(tag.id)} class="flex items-start gap-2">
+								<span class="flex h-5 shrink-0 items-center gap-2">
+									<Checkbox
+										checked={selectedTags.includes(tag.id)}
+										aria-label={tag.name}
+										tabindex={-1}
+									/>
+									<span class="size-2.5 rounded-full" style="background-color: {tag.color}"></span>
+								</span>
+								<span class="min-w-0 leading-5 wrap-anywhere">{tag.name}</span>
 							</Command.Item>
 						{/each}
 					</Command.Group>

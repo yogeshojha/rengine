@@ -249,11 +249,12 @@
 								<span>Target</span>
 								<a
 									href={ROUTES.target(n.target_id)}
-									class="font-mono text-foreground hover:text-primary">{n.target_value}</a
+									class="hit-24 font-mono wrap-anywhere text-foreground hover:text-primary"
+									>{n.target_value}</a
 								>
 								{#if n.scan_id}
 									{@render dot()}
-									<a href={ROUTES.scan(n.scan_id)} class="text-foreground hover:text-primary"
+									<a href={ROUTES.scan(n.scan_id)} class="hit-24 text-foreground hover:text-primary"
 										>{scanLabel(n.scan_at)}</a
 									>
 								{/if}

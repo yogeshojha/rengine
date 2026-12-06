@@ -16,6 +16,7 @@
 		onFileRemove: () => void;
 		onTextChange?: (text: string) => void;
 		placeholder?: string;
+		label?: string;
 		mode?: 'file' | 'text';
 		showTextInput?: boolean;
 	}
@@ -28,6 +29,7 @@
 		onFileRemove,
 		onTextChange,
 		placeholder = 'Enter data',
+		label = 'Targets',
 		mode = $bindable('text'),
 		showTextInput = true
 	}: Props = $props();
@@ -156,6 +158,7 @@
 		<Tabs.Content value="text" class="mt-3">
 			<Textarea
 				{placeholder}
+				aria-label={label}
 				value={textValue}
 				oninput={(e) => onTextChange?.((e.target as HTMLTextAreaElement).value)}
 				class="font-mono text-sm min-h-[300px]"

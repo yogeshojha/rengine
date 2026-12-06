@@ -185,10 +185,11 @@
 						>
 							{#snippet sub()}
 								{#if t.dot}
-									<span class="size-2 shrink-0 rounded-full border-2 {t.dot}" aria-hidden="true"
-									></span>
+									<span class="flex h-4 shrink-0 items-center">
+										<span class="size-2 rounded-full border-2 {t.dot}" aria-hidden="true"></span>
+									</span>
 								{/if}
-								<span class="truncate tabular-nums {TONE[t.tone]}">{t.sub ?? ''}</span>
+								<span class="wrap-anywhere tabular-nums {TONE[t.tone]}">{t.sub ?? ''}</span>
 							{/snippet}
 							{#if t.bars.length}
 								<svg
@@ -206,9 +207,9 @@
 								</svg>
 							{:else if t.meta}
 								<span
-									class="mt-1 flex h-5 w-full min-w-0 items-center text-xs text-muted-foreground"
+									class="mt-1 min-h-5 w-full min-w-0 text-xs wrap-anywhere text-muted-foreground"
 								>
-									<span class="truncate">{t.meta}</span>
+									{t.meta}
 								</span>
 							{:else}
 								<span class="mt-1 h-5"></span>

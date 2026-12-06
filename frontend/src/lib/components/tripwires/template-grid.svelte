@@ -43,12 +43,7 @@
 										</span>
 									{:else}
 										<span class="text-2xs text-muted-foreground">{spec.label}</span>
-										<QueryChip
-											dimension={template.dimension}
-											query={template.query}
-											hint={false}
-											class="max-w-full"
-										/>
+										<QueryChip dimension={template.dimension} query={template.query} />
 									{/if}
 								</button>
 							{/snippet}

@@ -112,7 +112,7 @@
 			{#if total > SHOWN}
 				<span class="text-xs text-muted-foreground">+{total - SHOWN}</span>
 			{/if}
-			<Button size="sm" onclick={() => (open = true)}>Review</Button>
+			<Button size="sm" variant="outline" onclick={() => (open = true)}>Review</Button>
 		</span>
 	</div>
 	<EstateSheet

@@ -269,7 +269,9 @@
 									</Hint>
 								{/if}
 							</span>
-							<span class="truncate font-mono text-2xs text-muted-foreground">{rule.query}</span>
+							<span class="font-mono text-2xs wrap-anywhere text-muted-foreground"
+								>{rule.query}</span
+							>
 						</div>
 						<span
 							class="w-16 shrink-0 text-right text-xs tabular-nums {rule.matches

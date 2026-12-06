@@ -186,7 +186,7 @@
 							{/if}
 							<button
 								type="button"
-								class="rounded-sm p-0.5 text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+								class="hit-24 rounded-sm p-0.5 text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
 								aria-label="Remove {chip.value}"
 								{disabled}
 								onclick={(e) => {
@@ -202,6 +202,7 @@
 						bind:this={inputEl}
 						bind:value={query}
 						class="h-6 min-w-40 flex-1 bg-transparent outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+						aria-label={chips.length ? 'Add another target' : 'Targets'}
 						placeholder={chips.length
 							? 'Add another target'
 							: 'Domain, IP address, CIDR range, URL or ASN'}

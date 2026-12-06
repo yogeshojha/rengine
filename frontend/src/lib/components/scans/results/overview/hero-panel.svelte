@@ -394,7 +394,7 @@
 								: ''}"
 						>
 							{#snippet sub()}
-								<span class="flex h-4 items-center gap-2 tabular-nums">
+								<span class="flex min-h-4 min-w-0 flex-wrap items-center gap-x-2 tabular-nums">
 									{#if (k.added ?? 0) > 0 || (k.gone ?? 0) > 0}
 										{#if (k.added ?? 0) > 0}
 											<span class="inline-flex items-center text-series">
@@ -407,7 +407,7 @@
 											</span>
 										{/if}
 									{:else if k.hint}
-										<span class="truncate">{k.hint}</span>
+										<span class="min-w-0 wrap-anywhere">{k.hint}</span>
 									{/if}
 								</span>
 							{/snippet}

@@ -81,8 +81,8 @@
 						</span>
 					{/if}
 				</SheetTop>
-				<div class="flex min-w-0 items-center gap-1">
-					<Sheet.Title class="min-w-0 truncate font-mono text-base font-medium"
+				<div class="flex min-w-0 items-start gap-1">
+					<Sheet.Title class="min-w-0 font-mono text-base font-medium wrap-anywhere"
 						>{row.host}</Sheet.Title
 					>
 					<CopyButton value={row.host} />
@@ -90,12 +90,14 @@
 				{#if row.tech.length || row.asn_org}
 					<Sheet.Description class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
 						{#if row.tech.length}
-							<span class="flex min-w-0 items-center gap-1">
-								<TechIcon name={row.tech[0]} class="size-3 shrink-0" />
-								<span class="truncate">{row.tech.join(', ')}</span>
+							<span class="flex min-w-0 items-start gap-1">
+								<span class="flex h-5 shrink-0 items-center">
+									<TechIcon name={row.tech[0]} class="size-3" />
+								</span>
+								<span class="wrap-anywhere">{row.tech.join(', ')}</span>
 							</span>
 						{/if}
-						{#if row.asn_org}<span class="truncate">{row.asn_org}</span>{/if}
+						{#if row.asn_org}<span class="wrap-anywhere">{row.asn_org}</span>{/if}
 					</Sheet.Description>
 				{/if}
 				{#if row.is_cdn || row.is_new}

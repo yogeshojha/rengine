@@ -88,7 +88,7 @@
 					<Button
 						variant="ghost"
 						size="icon-xs"
-						class="size-4 shrink-0 rounded-full hover:bg-foreground/10"
+						class="hit-24 size-4 shrink-0 rounded-full hover:bg-foreground/10"
 						aria-label="Remove {item.label}"
 						onclick={() => onRemove(item)}
 					>
@@ -107,6 +107,7 @@
 					{id}
 					variant="outline"
 					role="combobox"
+					aria-label={placeholder}
 					class="w-full justify-start text-muted-foreground font-normal h-9"
 				>
 					<Search class="h-4 w-4 shrink-0" />

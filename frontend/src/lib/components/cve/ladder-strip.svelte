@@ -54,12 +54,12 @@
 			</span>
 			<span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
 				{#if step.software > 0}
-					<a href={softwareHref(step)} class="hover:text-primary">
+					<a href={softwareHref(step)} class="hit-24 hover:text-primary">
 						{formatCount(step.software)} in {software.label}
 					</a>
 				{/if}
 				{#if step.findings > 0}
-					<a href={findingsHref(step)} class="hover:text-primary">
+					<a href={findingsHref(step)} class="hit-24 hover:text-primary">
 						{formatCount(step.findings)} in {findings.label}
 					</a>
 				{/if}

@@ -192,7 +192,7 @@
 		<div class="flex flex-col gap-4 p-4">
 			<div class="flex flex-col gap-1.5">
 				<span class="text-sm font-medium">Tripwire on this query</span>
-				<QueryChip {dimension} query={text} wrap />
+				<QueryChip {dimension} query={text} />
 			</div>
 			<FormField label="Name">
 				{#snippet children({ id })}

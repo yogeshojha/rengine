@@ -78,7 +78,7 @@
 					</a>
 				{/snippet}
 				{#snippet sub()}
-					<a href={actHref} class="hit-line truncate hover:text-primary"
+					<a href={actHref} class="hit-24 wrap-anywhere hover:text-primary"
 						>{formatCount(data.act)} act now</a
 					>
 				{/snippet}

@@ -105,11 +105,11 @@
 		{#if number}{@render number()}{:else}{shown}{/if}
 	</span>
 	{#if sub}
-		<span class="flex max-w-full min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+		<span class="flex max-w-full min-w-0 items-start gap-1.5 text-xs text-muted-foreground">
 			{@render sub()}
 		</span>
 	{:else if caption}
-		<span class="max-w-full truncate text-xs text-muted-foreground">{caption}</span>
+		<span class="max-w-full text-xs wrap-anywhere text-muted-foreground">{caption}</span>
 	{/if}
 	{#if children}{@render children()}{/if}
 </svelte:element>

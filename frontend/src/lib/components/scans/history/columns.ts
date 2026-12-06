@@ -5,9 +5,9 @@ export const COL = {
 	status: 'ml-auto w-[124px] shrink-0',
 	findings: 'w-[150px] shrink-0',
 	assets: 'hidden w-[240px] shrink-0 @5xl/scans:flex',
-	change: 'hidden w-[96px] shrink-0 @min-[70rem]/scans:flex',
+	change: 'hidden w-[96px] shrink-0 @min-[74rem]/scans:flex',
 	engine: 'hidden w-[150px] shrink-0 @min-[84rem]/scans:block',
-	duration: 'hidden w-[64px] shrink-0 justify-end @min-[74rem]/scans:flex',
+	duration: 'hidden w-[64px] shrink-0 justify-end @min-[70rem]/scans:flex',
 	started: 'flex w-[72px] shrink-0 justify-end',
 	actions: 'sticky right-0 z-10 -mr-4 flex w-[80px] shrink-0 justify-end self-stretch pr-4 pl-1'
 } as const;

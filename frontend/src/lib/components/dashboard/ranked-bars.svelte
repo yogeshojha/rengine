@@ -12,7 +12,6 @@
 
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import Hint from '$lib/components/hint.svelte';
 	import { safeHref } from '$lib/utilities/links';
 
 	interface Props {
@@ -33,18 +32,14 @@
 	{/if}
 	<span class="flex min-w-0 flex-1 flex-col gap-1">
 		<span class="flex items-baseline justify-between gap-3">
-			<Hint text={r.sub ? `${r.label} · ${r.sub}` : r.label}>
-				{#snippet child(props)}
-					<span
-						{...props}
-						class="truncate text-sm leading-5 {r.href ? 'group-hover:text-foreground' : ''}"
-					>
-						{r.label}
-						{#if r.sub}<span class="ml-1.5 font-sans text-2xs text-muted-foreground">{r.sub}</span
-							>{/if}
-					</span>
-				{/snippet}
-			</Hint>
+			<span
+				class="min-w-0 text-sm leading-5 wrap-anywhere {r.href
+					? 'group-hover:text-foreground'
+					: ''}"
+			>
+				{r.label}
+				{#if r.sub}<span class="ml-1.5 font-sans text-2xs text-muted-foreground">{r.sub}</span>{/if}
+			</span>
 			<span class="shrink-0 text-xs font-medium tabular-nums">{formatCount(r.count)}</span>
 		</span>
 		<span class="h-1 w-full overflow-hidden rounded-full bg-muted">

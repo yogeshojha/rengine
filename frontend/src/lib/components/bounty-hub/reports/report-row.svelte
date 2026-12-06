@@ -123,13 +123,13 @@
 					href={programHref}
 					target={report.program_in_hub ? undefined : '_blank'}
 					rel={report.program_in_hub ? undefined : 'noopener noreferrer'}
-					class="block text-sm wrap-anywhere hover:text-primary"
+					class="hit-24 block text-sm wrap-anywhere hover:text-primary"
 				>
 					{programName}
 				</a>
 				<button
 					type="button"
-					class="flex max-w-full items-center gap-1 text-left font-mono text-2xs wrap-anywhere text-muted-foreground hover:text-foreground"
+					class="hit-24 flex max-w-full items-center gap-1 text-left font-mono text-2xs wrap-anywhere text-muted-foreground hover:text-foreground"
 					aria-label="Filter to {programName}"
 					onclick={() => onProgram(report.program_handle!)}
 				>

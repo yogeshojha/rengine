@@ -127,7 +127,7 @@
 		<span>·</span>
 		<button
 			type="button"
-			class="rounded-sm text-foreground hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+			class="hit-24 rounded-sm text-foreground hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 			onclick={onShowGone}
 		>
 			{gone === null ? 'Gone' : `${n(gone)} gone`}

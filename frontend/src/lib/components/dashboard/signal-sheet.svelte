@@ -87,8 +87,8 @@
 
 {#snippet body(r: SheetRow)}
 	<span class="flex min-w-0 flex-1 flex-col gap-0.5">
-		<span class="flex min-w-0 items-center gap-1.5">
-			<span class="truncate font-mono text-xs leading-5">{r.primary}</span>
+		<span class="flex min-w-0 flex-wrap items-center gap-x-1.5">
+			<span class="font-mono text-xs leading-5 wrap-anywhere">{r.primary}</span>
 			{#if r.badge}
 				<Badge variant={r.badge.variant} class="shrink-0 px-1.5 py-0 text-2xs">
 					{r.badge.label}
@@ -96,7 +96,7 @@
 			{/if}
 		</span>
 		{#if r.secondary}
-			<span class="line-clamp-2 text-xs leading-4 text-muted-foreground wrap-anywhere">
+			<span class="text-xs leading-4 wrap-anywhere text-muted-foreground">
 				{r.secondary}
 			</span>
 		{/if}
@@ -116,7 +116,7 @@
 {/snippet}
 
 <Sheet.Root {open} {onOpenChange}>
-	<Sheet.Content size="sm" side="right" class="flex flex-col gap-0 p-0">
+	<Sheet.Content size="md" side="right" class="flex flex-col gap-0 p-0">
 		<Sheet.Header class="border-b px-5 py-4 pr-12">
 			<Sheet.Title class="text-base">{title}</Sheet.Title>
 			{#if description}

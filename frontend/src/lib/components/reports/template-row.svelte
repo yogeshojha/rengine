@@ -53,27 +53,33 @@
 {/snippet}
 
 {#snippet cell(label: string)}
-	<span class="text-2xs text-muted-foreground lg:hidden">{label}</span>
+	<span class="text-2xs text-muted-foreground @min-[66rem]/templates:hidden">{label}</span>
 {/snippet}
 
 <div
 	class="grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b px-4 py-3 last:border-b-0 {TEMPLATE_COLUMNS}"
 >
-	<a {href} class="row-span-2 self-start lg:row-span-1" aria-label={template.name}>
+	<a
+		{href}
+		class="row-span-2 self-start @min-[66rem]/templates:row-span-1"
+		aria-label={template.name}
+	>
 		{#if theme}
 			<ThemePreview {theme} variant="cover" class="rounded-sm" />
 		{/if}
 	</a>
 
 	<div class="min-w-0">
-		<div class="flex items-center gap-2">
-			<a {href} class="hit-line truncate text-sm font-medium hover:text-primary">{template.name}</a>
+		<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+			<a {href} class="hit-line text-sm font-medium wrap-anywhere hover:text-primary">
+				{template.name}
+			</a>
 			<OriginBadge builtin={template.is_builtin} />
 		</div>
-		<p class="line-clamp-1 text-xs text-muted-foreground">{template.description}</p>
+		<p class="text-xs wrap-anywhere text-muted-foreground">{template.description}</p>
 	</div>
 
-	<div class="hidden min-w-0 flex-wrap items-center gap-1 lg:flex">
+	<div class="hidden min-w-0 flex-wrap items-center gap-1 @min-[66rem]/templates:flex">
 		{#each content.slice(0, OUTLINE) as title, i (i)}
 			{@render chip(title)}
 		{/each}
@@ -99,7 +105,9 @@
 		{/if}
 	</div>
 
-	<div class="col-span-2 col-start-2 flex flex-wrap gap-x-4 gap-y-1 text-xs lg:contents lg:text-sm">
+	<div
+		class="col-span-2 col-start-2 flex flex-wrap gap-x-4 gap-y-1 text-xs @min-[66rem]/templates:contents @min-[66rem]/templates:text-sm"
+	>
 		<div class="flex flex-col">
 			{@render cell('Audience')}
 			<span>{audienceLabel}</span>
@@ -116,7 +124,7 @@
 				{/each}
 			</div>
 		</div>
-		<div class="flex flex-col lg:items-end">
+		<div class="flex flex-col @min-[66rem]/templates:items-end">
 			{@render cell('Used')}
 			<span class="text-xs tabular-nums {template.used_count ? '' : 'text-muted-foreground'}">
 				{template.used_count || '—'}
@@ -125,7 +133,7 @@
 	</div>
 
 	<div
-		class="col-start-3 row-start-1 flex items-center justify-end gap-1 lg:col-start-auto lg:row-start-auto"
+		class="col-start-3 row-start-1 flex items-center justify-end gap-1 @min-[66rem]/templates:col-start-auto @min-[66rem]/templates:row-start-auto"
 	>
 		<Button variant="outline" size="sm" onclick={() => onGenerate(template)}>
 			<PlayIcon class="size-3.5" />

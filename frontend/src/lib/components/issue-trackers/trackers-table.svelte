@@ -74,7 +74,7 @@
 				{#if canAdmin}
 					<button
 						type="button"
-						class="text-left text-sm leading-5 font-medium wrap-anywhere hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+						class="hit-24 text-left text-sm leading-5 font-medium wrap-anywhere hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 						onclick={() => onEdit(tracker)}
 					>
 						{tracker.name}

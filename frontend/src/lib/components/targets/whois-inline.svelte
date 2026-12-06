@@ -120,10 +120,10 @@
 				<button
 					{...props}
 					type="button"
-					class="hit-24 flex max-w-full cursor-pointer items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+					class="hit-24 flex max-w-full cursor-pointer items-center gap-1 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
 					onclick={handleClick}
 				>
-					<span class="truncate">{inlineSummary}</span>
+					<span class="min-w-0 wrap-anywhere">{inlineSummary}</span>
 					{#if urgency !== 'none' && whois.lookup_type === 'DOMAIN'}
 						<span class="inline-block h-1.5 w-1.5 rounded-full shrink-0 {urgencyDotClasses}"></span>
 					{/if}
@@ -137,7 +137,7 @@
 						<LookupIcon class="h-4 w-4 text-muted-foreground" />
 					</div>
 					<div class="min-w-0 flex-1">
-						<p class="text-sm font-medium truncate">{whois.name || whois.query_value}</p>
+						<p class="text-sm font-medium wrap-anywhere">{whois.name || whois.query_value}</p>
 						<p class="text-xs text-muted-foreground">
 							{whoisLookupLabel(whois.lookup_type)} record
 						</p>
@@ -155,7 +155,7 @@
 							<p class="text-2xs text-muted-foreground uppercase tracking-wide leading-4 mb-0.5">
 								Registrant
 							</p>
-							<p class="text-sm truncate">{whois.registrant_name}</p>
+							<p class="text-sm wrap-anywhere">{whois.registrant_name}</p>
 						</div>
 					</div>
 				{/if}
@@ -169,7 +169,7 @@
 							<p class="text-2xs text-muted-foreground uppercase tracking-wide leading-4 mb-0.5">
 								Registrar
 							</p>
-							<p class="text-sm truncate">{whois.registrar_name}</p>
+							<p class="text-sm wrap-anywhere">{whois.registrar_name}</p>
 						</div>
 					</div>
 				{/if}

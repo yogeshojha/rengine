@@ -90,20 +90,20 @@
 					</span>
 					{#if node.key === 'when'}
 						<span class="text-sm">{triggerLabel(trigger)}</span>
-						<span class="truncate text-xs text-muted-foreground">{scopeText}</span>
+						<span class="text-xs wrap-anywhere text-muted-foreground">{scopeText}</span>
 					{:else if node.key === 'if' && daily}
 						<span class="text-sm">{daily.label} rise</span>
-						<span class="truncate text-xs text-muted-foreground">{daily.detail}</span>
+						<span class="text-xs wrap-anywhere text-muted-foreground">{daily.detail}</span>
 					{:else if node.key === 'if'}
 						<span class="text-sm"
 							>A {spec.noun}
 							{FIRE_ON_CLAUSE[fireOn as FireOn] ?? fireOnLabel(fireOn).toLowerCase()}</span
 						>
-						<QueryChip {dimension} {query} class="max-w-full" />
+						<QueryChip {dimension} {query} />
 					{:else}
 						{#each actions as action (action.label)}
-							<span class="truncate text-sm">{action.label}</span>
-							<span class="truncate text-xs text-muted-foreground">{action.detail}</span>
+							<span class="text-sm wrap-anywhere">{action.label}</span>
+							<span class="text-xs wrap-anywhere text-muted-foreground">{action.detail}</span>
 						{/each}
 						{#if actions.length === 0}
 							<span class="text-sm text-muted-foreground">No action</span>

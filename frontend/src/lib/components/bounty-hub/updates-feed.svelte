@@ -124,7 +124,7 @@
 						<button
 							type="button"
 							onclick={() => onOpenProgram(event.handle, event.platform)}
-							class="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+							class="hit-24 inline-flex items-center gap-1 text-left text-sm wrap-anywhere text-muted-foreground hover:text-foreground"
 						>
 							{event.program_name}
 							<ArrowUpRightIcon class="size-3" />

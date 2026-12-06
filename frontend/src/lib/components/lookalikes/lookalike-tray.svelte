@@ -58,7 +58,7 @@
 			{#if active.length > SHOWN}
 				<span class="text-xs text-muted-foreground">+{active.length - SHOWN}</span>
 			{/if}
-			<Button size="sm" onclick={() => (open = true)}>Review</Button>
+			<Button size="sm" variant="outline" onclick={() => (open = true)}>Review</Button>
 		</span>
 	</div>
 	<LookalikeSheet {open} onOpenChange={(o) => (open = o)} {summary} {projectId} {onChanged} />

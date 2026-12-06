@@ -110,7 +110,7 @@
 									>
 									<a
 										href="mailto:{entity.email}"
-										class="text-sm text-primary hover:text-primary/80"
+										class="hit-24 text-sm wrap-anywhere text-primary hover:text-primary/80"
 									>
 										{entity.email}
 									</a>

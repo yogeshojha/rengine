@@ -123,7 +123,7 @@
 								<button
 									{...props}
 									type="button"
-									class="text-sm font-medium text-left hover:text-primary transition-colors cursor-pointer inline-flex items-center gap-1 group"
+									class="hit-24 text-sm font-medium text-left hover:text-primary transition-colors cursor-pointer inline-flex items-center gap-1 group"
 									onclick={() => handleCorrelationClick('registrant_name', record.registrant_name)}
 								>
 									{record.registrant_name}
@@ -152,7 +152,7 @@
 								<button
 									{...props}
 									type="button"
-									class="text-sm font-medium text-left hover:text-primary transition-colors cursor-pointer inline-flex items-center gap-1 group"
+									class="hit-24 text-sm font-medium text-left hover:text-primary transition-colors cursor-pointer inline-flex items-center gap-1 group"
 									onclick={() => handleCorrelationClick('registrar_name', record.registrar_name)}
 								>
 									{record.registrar_name}
@@ -167,7 +167,7 @@
 								<Mail class="h-3 w-3 text-muted-foreground" />
 								<a
 									href="mailto:{record.abuse_email}"
-									class="text-xs text-muted-foreground hover:text-foreground transition-colors"
+									class="hit-24 text-xs text-muted-foreground hover:text-foreground transition-colors"
 								>
 									{record.abuse_email}
 								</a>
@@ -189,7 +189,7 @@
 								<button
 									{...props}
 									type="button"
-									class="text-sm font-medium font-mono text-left hover:text-primary transition-colors cursor-pointer inline-flex items-center gap-1 group"
+									class="hit-24 text-sm font-medium font-mono text-left hover:text-primary transition-colors cursor-pointer inline-flex items-center gap-1 group"
 									onclick={() => handleCorrelationClick('network_cidr', record.network_cidr)}
 								>
 									{record.network_cidr}

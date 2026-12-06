@@ -822,7 +822,7 @@
 																<button
 																	{...props}
 																	type="button"
-																	class="text-left text-sm leading-5 hover:text-primary"
+																	class="hit-24 text-left text-sm leading-5 hover:text-primary"
 																	onclick={() => onFilter?.(hygieneQuery(key))}
 																>
 																	{checkLabel(key)}

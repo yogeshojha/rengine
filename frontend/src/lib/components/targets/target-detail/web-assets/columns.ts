@@ -5,7 +5,7 @@ export const ASSET_LEAD_COLUMNS: TableColumn[] = [
 		key: 'name',
 		label: 'Web asset',
 		sort: 'name',
-		width: 'min-w-0 flex-1 contain-inline-size sm:min-w-56'
+		width: 'min-w-0 flex-[2] contain-inline-size sm:min-w-56'
 	},
 	{ key: 'status', label: 'Status', sort: 'status', width: 'w-12 shrink-0 sm:w-16' }
 ];

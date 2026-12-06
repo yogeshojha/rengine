@@ -97,7 +97,7 @@
 			{#if row.is_new}
 				<NewBadge />
 			{/if}
-			<span class="truncate @3xl/secrets:hidden">{row.kind_label}</span>
+			<span class="min-w-0 wrap-anywhere @3xl/secrets:hidden">{row.kind_label}</span>
 			<span class="hidden min-w-0 wrap-anywhere @3xl/secrets:inline"
 				><HighlightText text={row.url} {term} /></span
 			>
@@ -188,7 +188,7 @@
 					</Button>
 				{/snippet}
 			</DropdownMenu.Trigger>
-			<DropdownMenu.Content align="end" class="w-44">
+			<DropdownMenu.Content align="end" class="w-64">
 				<DropdownMenu.Item onclick={() => onOpen(row)} class="gap-2">
 					<ExternalLink class="h-4 w-4" /> Open
 				</DropdownMenu.Item>
@@ -199,7 +199,7 @@
 						class="gap-2"
 					>
 						<EyeOff class="h-4 w-4" />
-						<span class="truncate">Hide all sightings of this value</span>
+						Hide all sightings of this value
 					</DropdownMenu.Item>
 					<DropdownMenu.Item
 						onclick={() => onFilter?.(excludeToken('secret', row.kind))}

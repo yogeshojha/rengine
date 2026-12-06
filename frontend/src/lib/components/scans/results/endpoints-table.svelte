@@ -1010,8 +1010,8 @@
 			if (!res.accepted) {
 				toast.error(
 					res.unverified
-						? 'The worker did not accept the job.'
-						: `Nothing under ${where} is unchecked.`
+						? 'The worker did not accept the job'
+						: `Nothing under ${where} is unchecked`
 				);
 				return;
 			}
@@ -1545,7 +1545,7 @@
 			{/if}
 			<button
 				type="button"
-				class="ml-auto rounded-sm text-foreground hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+				class="hit-24 ml-auto rounded-sm text-foreground hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 				onclick={() => (goneLens = false)}
 			>
 				Back to this scan

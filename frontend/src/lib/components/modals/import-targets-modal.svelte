@@ -635,6 +635,7 @@
 									onFileSelect={(file) => (manualFile = file)}
 									onFileRemove={() => (manualFile = null)}
 									onTextChange={(text) => (manualText = text)}
+									label="Targets, one per line"
 									placeholder="example.com
 192.168.1.0/24
 AS64512
@@ -655,6 +656,7 @@ https://app.example.com"
 									onFileSelect={(file) => (jsonFile = file)}
 									onFileRemove={() => (jsonFile = null)}
 									onTextChange={(text) => (jsonText = text)}
+									label="Targets as JSON"
 									placeholder={`[\n  {\n    "target_value": "example.com",\n    "tags": ["production"],\n    "organizations": ["Acme Corp"]\n  }\n]`}
 								/>
 								<ImportHelpText type="json" />

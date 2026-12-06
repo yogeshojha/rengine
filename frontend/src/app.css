@@ -95,7 +95,7 @@
 	--code-punct: oklch(0.54 0.016 265);
 	--code-gutter: oklch(0.65 0.014 265);
 	--code-mark: oklch(0.88 0.09 95);
-	--info: oklch(0.52 0.12 215);
+	--info: oklch(0.49 0.12 215);
 	--info-foreground: oklch(0.985 0 0);
 	--border: oklch(0.922 0.01 265);
 	--input: oklch(0.922 0.01 265);
@@ -151,7 +151,7 @@
 	--secondary-foreground: oklch(0.985 0.003 265);
 	--muted: oklch(0.269 0.012 265);
 	--muted-foreground: oklch(0.708 0.018 265);
-	--accent: oklch(0.371 0.016 265);
+	--accent: oklch(0.335 0.016 265);
 	--accent-foreground: oklch(0.985 0.003 265);
 	--destructive: oklch(0.7 0.19 25);
 	--destructive-foreground: oklch(0.985 0 0);

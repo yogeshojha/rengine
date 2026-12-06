@@ -56,11 +56,7 @@
 		</RunPicker>
 
 		<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-			<Hint text={run.engine_name}>
-				{#snippet child(props)}
-					<span {...props} class="min-w-0 truncate">{run.engine_name}</span>
-				{/snippet}
-			</Hint>
+			<span class="min-w-0 wrap-anywhere">{run.engine_name}</span>
 			{#if run.duration_seconds != null}
 				<span class="opacity-40">·</span>
 				<span class="tabular-nums">{formatSeconds(run.duration_seconds)}</span>

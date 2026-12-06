@@ -67,9 +67,9 @@
 		inline
 	/>
 	{#if networks.length}
-		<div class="flex flex-col gap-1.5 border-t pt-3">
+		<div class="@container/hosting flex flex-col gap-1.5 border-t pt-3">
 			<h3 class="text-2xs font-semibold tracking-wide text-muted-foreground uppercase">Network</h3>
-			<div class="grid grid-cols-1 gap-x-8 {columns ? 'lg:grid-cols-2' : ''}">
+			<div class="grid grid-cols-1 gap-x-8 {columns ? '@xl/hosting:grid-cols-2' : ''}">
 				<RankedList
 					rows={columns ? networks.slice(0, columns) : networks}
 					base={hosting.resolving}

@@ -16,7 +16,7 @@
 				href="https://rengine.wiki/import/targets"
 				target="_blank"
 				rel="noopener noreferrer"
-				class="inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground"
+				class="hit-24 inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground"
 			>
 				Supported target types
 				<ExternalLink class="h-3 w-3" />
@@ -28,7 +28,7 @@
 				href="https://rengine.wiki/import/json"
 				target="_blank"
 				rel="noopener noreferrer"
-				class="inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground"
+				class="hit-24 inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground"
 			>
 				Supported JSON import formats
 				<ExternalLink class="h-3 w-3" />
@@ -41,7 +41,7 @@
 				href="https://rengine.wiki/import/csv"
 				target="_blank"
 				rel="noopener noreferrer"
-				class="inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground"
+				class="hit-24 inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground"
 			>
 				Supported CSV import formats
 				<ExternalLink class="h-3 w-3" />

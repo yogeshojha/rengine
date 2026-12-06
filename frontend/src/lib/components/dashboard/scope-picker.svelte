@@ -119,21 +119,25 @@
 							<Command.Item
 								value={item.id}
 								onSelect={() => pick(item.id)}
-								class="flex items-center gap-2"
+								class="flex items-start gap-2"
 							>
-								<span
-									class="flex size-4 shrink-0 items-center justify-center rounded-sm border {chosen.includes(
-										item.id
-									)
-										? 'border-primary bg-primary text-primary-foreground'
-										: ''}"
-								>
-									{#if chosen.includes(item.id)}<Check class="size-3" />{/if}
+								<span class="flex h-5 shrink-0 items-center">
+									<span
+										class="flex size-4 items-center justify-center rounded-sm border {chosen.includes(
+											item.id
+										)
+											? 'border-primary bg-primary text-primary-foreground'
+											: ''}"
+									>
+										{#if chosen.includes(item.id)}<Check class="size-3" />{/if}
+									</span>
 								</span>
 								{#if item.color}
-									<span class="size-2 shrink-0 rounded-full" style="background:{item.color}"></span>
+									<span class="flex h-5 shrink-0 items-center">
+										<span class="size-2 rounded-full" style="background:{item.color}"></span>
+									</span>
 								{/if}
-								<span class="flex-1 truncate">{item.label}</span>
+								<span class="min-w-0 flex-1 leading-5 wrap-anywhere">{item.label}</span>
 							</Command.Item>
 						{/each}
 					</Command.Group>

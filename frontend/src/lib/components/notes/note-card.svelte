@@ -171,7 +171,7 @@
 					{/if}
 					{#if targetShown}
 						{@render dot()}
-						<a href={ROUTES.target(note.target_id)} class="hover:text-foreground">
+						<a href={ROUTES.target(note.target_id)} class="hit-24 hover:text-foreground">
 							{note.target_value}
 						</a>
 					{/if}

@@ -395,7 +395,7 @@
 											{#each endpoint.tech as name (name)}
 												<button
 													type="button"
-													class="flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs hover:bg-muted/50"
+													class="flex min-h-6 items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs hover:bg-muted/50"
 													onclick={() => onFilter?.(filterToken('tech', name))}
 												>
 													<TechIcon {name} class="size-3.5" />

@@ -6,6 +6,7 @@
 	import Radar from '@lucide/svelte/icons/radar';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import * as Popover from '$lib/components/ui/popover';
+	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -96,11 +97,12 @@
 								>
 									{row.target_value}
 								</a>
-								<span
-									class="shrink-0 text-2xs leading-5 {row.stale
-										? 'text-warning'
-										: 'text-muted-foreground'}"
-								>
+								{#if row.stale}
+									<span class="flex h-5 shrink-0 items-center">
+										<Badge variant="warning" class="h-4 px-1 text-2xs">Stale</Badge>
+									</span>
+								{/if}
+								<span class="shrink-0 text-2xs leading-5 text-muted-foreground">
 									{relativeTime(row.observed_at)}
 								</span>
 								{#if row.scan_id}
@@ -117,7 +119,7 @@
 
 					{#if uncovered.length}
 						<div class="border-t bg-muted/20 px-3 py-2">
-							<p class="text-2xs font-medium text-warning">
+							<p class="text-2xs font-medium text-muted-foreground">
 								{uncovered.length} not scanned for {coverage.noun_plural}
 							</p>
 						</div>

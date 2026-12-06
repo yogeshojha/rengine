@@ -59,7 +59,7 @@
 		{#if ai}
 			<span>
 				{#if ai.models_listed}
-					<a href={link(`${AI_MODEL_FIELD}:${AI_YES}`)} class="hover:text-foreground">
+					<a href={link(`${AI_MODEL_FIELD}:${AI_YES}`)} class="hit-24 hover:text-foreground">
 						{formatCount(ai.models_listed)} listing models</a
 					> ·
 				{/if}

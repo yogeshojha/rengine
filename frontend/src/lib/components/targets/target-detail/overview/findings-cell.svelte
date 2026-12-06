@@ -127,12 +127,8 @@
 								></span>
 							</span>
 							<span class="flex min-w-0 flex-col">
-								<span class="flex min-w-0 items-center gap-2">
-									<Hint text={f.name}>
-										{#snippet child(props)}
-											<span {...props} class="truncate font-medium">{f.name}</span>
-										{/snippet}
-									</Hint>
+								<span class="flex min-w-0 flex-wrap items-center gap-x-2">
+									<span class="font-medium wrap-anywhere">{f.name}</span>
 									{#if f.is_kev}
 										<KevBadge />
 									{:else if f.is_new}
@@ -144,7 +140,7 @@
 								>
 									<span class="font-mono">{id(f)}</span>
 									<span>{severityLabel(f.severity)}</span>
-									{#if f.host}<span class="truncate font-mono">{f.host}</span>{/if}
+									{#if f.host}<span class="font-mono wrap-anywhere">{f.host}</span>{/if}
 									{#if f.host_count > 1}<span class="tabular-nums">{f.host_count} web assets</span
 										>{/if}
 								</span>
