@@ -78,7 +78,7 @@
 			onclose();
 		} catch (e) {
 			if (updated !== user) onsaved(updated);
-			toast.error('Access not saved.', {
+			toast.error('Access not saved', {
 				description: e instanceof Error ? e.message : undefined
 			});
 		} finally {

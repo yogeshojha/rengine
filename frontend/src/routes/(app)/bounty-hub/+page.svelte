@@ -133,10 +133,15 @@
 	let pageIndex = $state(arrival.pageIndex);
 	let pageSize = $state(arrival.pageSize);
 	let tableWidth = $state(0);
-	const dated = $derived(programs.some((p) => p.started_accepting_at));
+	const blank = $derived(
+		new Set([
+			...(programs.some((p) => p.started_accepting_at) ? [] : ['since']),
+			...(programs.some((p) => p.safe_harbor) ? [] : ['harbor'])
+		])
+	);
 	const columns = $derived(
 		fitColumns(
-			dated ? PROGRAM_COLUMNS : PROGRAM_COLUMNS.filter((c) => c.key !== 'since'),
+			PROGRAM_COLUMNS.filter((c) => !blank.has(c.key)),
 			tableWidth,
 			PROGRAM_LEAD_COLUMNS,
 			false

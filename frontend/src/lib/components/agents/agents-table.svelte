@@ -71,7 +71,7 @@
 				<div class="min-w-0">
 					<button
 						type="button"
-						class="text-left text-sm leading-5 font-medium wrap-anywhere hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+						class="hit-24 text-left text-sm leading-5 font-medium wrap-anywhere hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 						onclick={() => onHistory(token)}
 					>
 						{token.name}
@@ -89,18 +89,16 @@
 				</div>
 			</div>
 			<div class={AGENT_COL.access} role="cell">
-				{#if usable}
-					<div class="flex flex-col gap-1">
-						<RungMeter granted={token.capabilities} class="w-20" />
-						<span
-							class="text-2xs {TOUCHES_TARGETS.includes(top)
-								? 'text-warning'
-								: 'text-muted-foreground'}"
-						>
-							{MCP_CAPABILITY_LABELS[top]}
-						</span>
-					</div>
-				{/if}
+				<div class="flex flex-col gap-1">
+					<RungMeter granted={token.capabilities} class="w-20 {usable ? '' : 'opacity-40'}" />
+					<span
+						class="text-2xs {usable && TOUCHES_TARGETS.includes(top)
+							? 'text-warning'
+							: 'text-muted-foreground'}"
+					>
+						{MCP_CAPABILITY_LABELS[top]}
+					</span>
+				</div>
 			</div>
 			<div class={AGENT_COL.scope} role="cell">
 				<div class="text-sm leading-5 wrap-anywhere">{token.project_name ?? 'Every project'}</div>

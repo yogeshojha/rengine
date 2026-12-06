@@ -17,6 +17,7 @@
 	let { days, from, to, onRange }: Props = $props();
 
 	let max = $derived(Math.max(1, ...days.map((d) => d.runs)));
+	let quiet = $derived(days.length > 0 && days.every((d) => d.runs === 0));
 	let hover = $state<number | null>(null);
 	let drag = $state<{ a: number; b: number } | null>(null);
 	let el = $state<HTMLDivElement | null>(null);
@@ -83,84 +84,90 @@
 	let tip = $derived(hover != null ? days[hover] : null);
 </script>
 
-<div class="flex min-w-0 flex-col gap-1">
-	<!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-	<div
-		bind:this={el}
-		tabindex="0"
-		class="relative flex h-14 cursor-crosshair touch-none items-end gap-[2px] rounded-sm outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/70"
-		onpointerdown={(e) => {
-			const i = indexAt(e.clientX);
-			drag = { a: i, b: i };
-			(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-		}}
-		onpointermove={(e) => {
-			const i = indexAt(e.clientX);
-			hover = i;
-			if (drag) drag = { ...drag, b: i };
-		}}
-		onpointerup={() => {
-			if (drag) commit(drag.a, drag.b);
-			drag = null;
-		}}
-		onpointerleave={() => (hover = null)}
-		ondblclick={() => onRange(null, null)}
-		onkeydown={onKeydown}
-		onblur={() => {
-			hover = null;
-			drag = null;
-		}}
-		role="group"
-		aria-label="Runs per day. Drag or use the arrow keys to filter by date."
-		aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Enter"
-	>
-		{#each days as d, i (d.day)}
-			{@const w = worst(d)}
-			{@const dim =
-				(selected && !inRange(d)) ||
-				(drag && (i < Math.min(drag.a, drag.b) || i > Math.max(drag.a, drag.b)))}
-			<div class="relative flex h-full min-w-0 flex-1 flex-col justify-end">
-				<div
-					class="w-full rounded-t-[3px] transition-colors {d.runs ? '' : 'h-px'} {hover === i
-						? 'bg-foreground'
-						: 'bg-series'} {dim ? 'opacity-25' : ''}"
-					style={d.runs ? `height: ${Math.max((d.runs / max) * 100, 6)}%` : ''}
-				></div>
-				<span
-					class="mt-[3px] h-[3px] w-full rounded-full {w
-						? SEVERITY_CHIP[w].edge
-						: 'bg-transparent'} {dim ? 'opacity-25' : ''}"
-				></span>
-			</div>
-		{/each}
-		{#if tip}
-			<div
-				class="pointer-events-none absolute top-full z-30 mt-5 rounded-md border bg-popover px-2 py-1 text-2xs whitespace-nowrap text-popover-foreground shadow-md {hover! >
-				days.length * 0.66
-					? '-translate-x-full'
-					: hover! < days.length * 0.33
-						? ''
-						: '-translate-x-1/2'}"
-				style="left: {((hover! + 0.5) / days.length) * 100}%"
-			>
-				<div class="font-medium">{formatShortDate(tip.day, true)}</div>
-				<div class="text-muted-foreground tabular-nums">
-					{plural(tip.runs, 'scan')}{tip.failed ? ` · ${tip.failed} failed` : ''}
-					{#each historyPrefs.severities as s (s)}
-						{#if tip[s as 'critical']}<span class={SEVERITY_CHIP[s].ink}>
-								· {tip[s as 'critical']} with {s} findings</span
-							>{/if}
-					{/each}
+{#if quiet}
+	<div class="flex h-14 min-w-0 items-center text-sm text-muted-foreground">
+		No scans in {plural(days.length, 'day')}
+	</div>
+{:else}
+	<div class="flex min-w-0 flex-col gap-1">
+		<!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+		<div
+			bind:this={el}
+			tabindex="0"
+			class="relative flex h-14 cursor-crosshair touch-none items-end gap-[2px] rounded-sm outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/70"
+			onpointerdown={(e) => {
+				const i = indexAt(e.clientX);
+				drag = { a: i, b: i };
+				(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+			}}
+			onpointermove={(e) => {
+				const i = indexAt(e.clientX);
+				hover = i;
+				if (drag) drag = { ...drag, b: i };
+			}}
+			onpointerup={() => {
+				if (drag) commit(drag.a, drag.b);
+				drag = null;
+			}}
+			onpointerleave={() => (hover = null)}
+			ondblclick={() => onRange(null, null)}
+			onkeydown={onKeydown}
+			onblur={() => {
+				hover = null;
+				drag = null;
+			}}
+			role="group"
+			aria-label="Runs per day. Drag or use the arrow keys to filter by date."
+			aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Enter"
+		>
+			{#each days as d, i (d.day)}
+				{@const w = worst(d)}
+				{@const dim =
+					(selected && !inRange(d)) ||
+					(drag && (i < Math.min(drag.a, drag.b) || i > Math.max(drag.a, drag.b)))}
+				<div class="relative flex h-full min-w-0 flex-1 flex-col justify-end">
+					<div
+						class="w-full rounded-t-[3px] transition-colors {d.runs ? '' : 'h-px'} {hover === i
+							? 'bg-foreground'
+							: 'bg-series'} {dim ? 'opacity-25' : ''}"
+						style={d.runs ? `height: ${Math.max((d.runs / max) * 100, 6)}%` : ''}
+					></div>
+					<span
+						class="mt-[3px] h-[3px] w-full rounded-full {w
+							? SEVERITY_CHIP[w].edge
+							: 'bg-transparent'} {dim ? 'opacity-25' : ''}"
+					></span>
 				</div>
-			</div>
-		{/if}
+			{/each}
+			{#if tip}
+				<div
+					class="pointer-events-none absolute top-full z-30 mt-5 rounded-md border bg-popover px-2 py-1 text-2xs whitespace-nowrap text-popover-foreground shadow-md {hover! >
+					days.length * 0.66
+						? '-translate-x-full'
+						: hover! < days.length * 0.33
+							? ''
+							: '-translate-x-1/2'}"
+					style="left: {((hover! + 0.5) / days.length) * 100}%"
+				>
+					<div class="font-medium">{formatShortDate(tip.day, true)}</div>
+					<div class="text-muted-foreground tabular-nums">
+						{plural(tip.runs, 'scan')}{tip.failed ? ` · ${tip.failed} failed` : ''}
+						{#each historyPrefs.severities as s (s)}
+							{#if tip[s as 'critical']}<span class={SEVERITY_CHIP[s].ink}>
+									· {tip[s as 'critical']} with {s} findings</span
+								>{/if}
+						{/each}
+					</div>
+				</div>
+			{/if}
+		</div>
+		<span class="sr-only" aria-live="polite">
+			{tip ? `${formatShortDate(tip.day, true)}, ${plural(tip.runs, 'scan')}` : ''}
+		</span>
+		<div class="flex justify-between text-2xs text-muted-foreground">
+			<span>{days.length ? formatShortDate(days[0].day, true) : ''}</span>
+			<span>max {plural(max, 'scan')} a day</span>
+			<span>Today</span>
+		</div>
 	</div>
-	<span class="sr-only" aria-live="polite">
-		{tip ? `${formatShortDate(tip.day, true)}, ${plural(tip.runs, 'scan')}` : ''}
-	</span>
-	<div class="flex justify-between text-2xs text-muted-foreground">
-		<span>{days.length ? formatShortDate(days[0].day, true) : ''}</span>
-		<span>max {plural(max, 'scan')} a day</span>
-		<span>Today</span>
-	</div>
-</div>
+{/if}

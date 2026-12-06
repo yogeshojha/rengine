@@ -380,7 +380,12 @@
 		<Tabs.Root value="sections">
 			<SectionTabs tabs={TABS} />
 
-			<div class="mt-6" inert={template.is_builtin}>
+			<fieldset
+				class="mt-6 min-w-0"
+				disabled={template.is_builtin}
+				inert={template.is_builtin}
+				aria-label="Template settings"
+			>
 				<Tabs.Content value="sections"><SectionList bind:sections /></Tabs.Content>
 				<Tabs.Content value="look"><LookPanel bind:style /></Tabs.Content>
 				<Tabs.Content value="branding"><BrandingPanel bind:branding /></Tabs.Content>
@@ -435,7 +440,7 @@
 						</div>
 					</div>
 				</Tabs.Content>
-			</div>
+			</fieldset>
 		</Tabs.Root>
 	</div>
 

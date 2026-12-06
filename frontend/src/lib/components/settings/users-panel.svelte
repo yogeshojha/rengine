@@ -3,7 +3,6 @@
 	import { toast } from 'svelte-sonner';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import * as Card from '$lib/components/ui/card/index.js';
@@ -195,10 +194,7 @@
 	</Card.Root>
 {:else if loadError}
 	<EmptyState compact icon={TriangleAlertIcon} title="Users not loaded" description={loadError}>
-		<Button variant="outline" size="sm" onclick={load}>
-			<RotateCwIcon class="size-3.5" />
-			Retry
-		</Button>
+		<Button variant="outline" size="sm" onclick={load}>Retry</Button>
 	</EmptyState>
 {:else}
 	<Card.Root class="gap-0 overflow-hidden py-0">

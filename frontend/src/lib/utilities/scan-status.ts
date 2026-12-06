@@ -180,6 +180,7 @@ export function activitySummary(figures: StageFigure[] | undefined): string {
 	return (figures ?? []).map((f) => `${formatCount(f.value)} ${f.label}`).join(' · ');
 }
 
+export const CANCEL_SCAN_BODY = 'The scan stops and is marked cancelled.';
 export const SCAN_POLL_MS = 4000;
 export const RESULTS_PAGE_SIZE = 50;
 export const SEARCH_DEBOUNCE_MS = 220;

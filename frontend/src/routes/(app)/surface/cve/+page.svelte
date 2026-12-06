@@ -6,7 +6,6 @@
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { onDestroy, untrack } from 'svelte';
 	import Bug from '@lucide/svelte/icons/bug';
-	import Target from '@lucide/svelte/icons/target';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import SearchX from '@lucide/svelte/icons/search-x';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -21,6 +20,7 @@
 	import TableSkeleton from '$lib/components/skeleton/table-skeleton.svelte';
 	import SearchBar from '$lib/components/search-bar.svelte';
 	import FindingsTabs from '$lib/components/surface/findings-tabs.svelte';
+	import NotScanned from '$lib/components/surface/not-scanned.svelte';
 	import CveRow from '$lib/components/cve/cve-row.svelte';
 	import {
 		CVE_COLUMNS,
@@ -81,6 +81,7 @@
 	let loading = $state(true);
 	let refreshing = $state(false);
 	let errored = $state(false);
+	let failure = $state<string | null>(null);
 	let searchRef = $state<HTMLInputElement | null>(null);
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	onDestroy(() => {
@@ -107,9 +108,10 @@
 			if (mine !== reqId) return;
 			index = data;
 			errored = false;
-		} catch {
+		} catch (e) {
 			if (mine !== reqId) return;
 			errored = true;
+			failure = e instanceof Error ? e.message : null;
 		} finally {
 			if (mine === reqId) {
 				loading = false;
@@ -236,12 +238,7 @@
 	<FindingsTabs value="cve" />
 
 	{#if unscanned}
-		<EmptyState icon={Bug} title="Not scanned">
-			<Button size="sm" href={ROUTES.targets}>
-				<Target class="size-3.5" />
-				Go to targets
-			</Button>
-		</EmptyState>
+		<NotScanned icon={Bug} onLaunched={rerun} />
 	{:else}
 		{#if index && !index.corpus_ready}
 			<Alert.Alert>
@@ -329,11 +326,17 @@
 				{#if loading}
 					<TableSkeleton lead={CVE_LEAD_COLUMNS} columns={CVE_COLUMNS} rows={6} />
 				{:else if errored}
-					<EmptyState icon={TriangleAlert} title="CVEs not loaded">
+					<EmptyState
+						bare
+						icon={TriangleAlert}
+						title="CVEs not loaded"
+						description={failure ?? undefined}
+					>
 						<Button variant="outline" size="sm" onclick={rerun}>Retry</Button>
 					</EmptyState>
 				{:else if items.length === 0}
 					<EmptyState
+						bare
 						icon={filtered ? SearchX : Bug}
 						title={filtered ? 'No CVE matches' : 'No CVEs'}
 					>

@@ -11,6 +11,7 @@ import type {
 } from '$lib/types/mcp';
 import { toast } from 'svelte-sonner';
 import { TRAIL_CAP } from '$lib/utilities/mcp';
+import { NO_RESPONSE } from '$lib/api/client';
 
 function message(e: unknown, fallback: string): string {
 	return e instanceof Error ? e.message : fallback;
@@ -25,6 +26,8 @@ function createMcpStore() {
 	let isSaving = $state(false);
 	let hasFetched = $state(false);
 	let tokensLoaded = $state(false);
+	let statusError = $state<string | null>(null);
+	let tokensError = $state<string | null>(null);
 
 	async function refreshStatus(silent = false) {
 		try {
@@ -53,6 +56,9 @@ function createMcpStore() {
 		get tokensLoaded() {
 			return tokensLoaded;
 		},
+		get loadError() {
+			return statusError ?? tokensError;
+		},
 
 		async fetch(force = false) {
 			if (isLoading || (hasFetched && !force)) return;
@@ -62,8 +68,9 @@ function createMcpStore() {
 				status = s;
 				tools = t;
 				hasFetched = true;
+				statusError = null;
 			} catch (e) {
-				toast.error(message(e, 'Agents not loaded'));
+				statusError = message(e, NO_RESPONSE);
 			} finally {
 				isLoading = false;
 			}
@@ -75,9 +82,17 @@ function createMcpStore() {
 			try {
 				tokens = await mcpApi.tokens();
 				tokensLoaded = true;
+				tokensError = null;
 			} catch (e) {
-				if (!silent) toast.error(message(e, 'Agents not loaded'));
+				if (!tokensLoaded) tokensError = message(e, NO_RESPONSE);
+				else if (!silent) toast.error(message(e, 'Agents not loaded'));
 			}
+		},
+
+		async retry(admin: boolean) {
+			statusError = null;
+			tokensError = null;
+			await Promise.all([this.fetch(true), admin ? this.loadTokens() : null]);
 		},
 
 		async loadCalls(silent = false) {
@@ -174,6 +189,8 @@ function createMcpStore() {
 			isSaving = false;
 			hasFetched = false;
 			tokensLoaded = false;
+			statusError = null;
+			tokensError = null;
 		}
 	};
 }

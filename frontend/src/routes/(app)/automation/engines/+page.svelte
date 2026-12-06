@@ -137,7 +137,7 @@
 	async function handleCreate(name: string, preset: EnginePreset) {
 		const project = projectsStore.activeProject;
 		if (!project) {
-			toast.error('No active project');
+			toast.error('No project selected');
 			return;
 		}
 		isCreating = true;
@@ -163,7 +163,7 @@
 	async function handleImport(yaml: string) {
 		const project = projectsStore.activeProject;
 		if (!project) {
-			toast.error('No active project');
+			toast.error('No project selected');
 			return;
 		}
 		isImporting = true;

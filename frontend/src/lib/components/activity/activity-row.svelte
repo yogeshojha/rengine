@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
-	import RotateCw from '@lucide/svelte/icons/rotate-cw';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import {
 		ACTIVITY_EVENT,
 		ACTIVITY_KINDS,
@@ -109,7 +109,7 @@
 				onclick={() => onRescan?.(targetId)}
 				class="hit-24 z-1 mt-1 inline-flex items-center gap-1 rounded-sm text-xs font-medium text-primary hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 			>
-				<RotateCw class="size-3" />
+				<RefreshCw class="size-3" />
 				Rescan
 			</button>
 		{/if}

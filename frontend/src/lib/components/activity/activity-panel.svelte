@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { CANCEL_SCAN_BODY } from '$lib/utilities/scan-status';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { sseStore } from '$lib/stores/sse.svelte';
@@ -302,7 +303,7 @@
 <ConfirmDialog
 	open={!!cancelTarget}
 	title="Cancel scan"
-	description="The scan stops and is marked cancelled."
+	description={CANCEL_SCAN_BODY}
 	confirmLabel="Cancel scan"
 	cancelLabel="Keep running"
 	destructive

@@ -19,7 +19,7 @@
 
 	const uid = $props.id();
 	const id = $derived(`${uid}-${field.name}`);
-	const list = $derived(Array.isArray(value) ? (value as string[]) : []);
+	const list = $derived(Array.isArray(value) ? [...(value as string[])] : []);
 	const optionLabel = $derived(
 		field.options.find((o) => o.value === String(value ?? ''))?.label ?? String(value ?? '')
 	);

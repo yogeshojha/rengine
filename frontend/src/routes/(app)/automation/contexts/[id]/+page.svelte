@@ -8,6 +8,8 @@
 	import { goto, beforeNavigate } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
+	import SearchX from '@lucide/svelte/icons/search-x';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import BackLink from '$lib/components/back-link.svelte';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -15,7 +17,7 @@
 	import Check from '@lucide/svelte/icons/check';
 	import Play from '@lucide/svelte/icons/play';
 	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
-	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+	import Settings from '@lucide/svelte/icons/settings';
 	import GitCompare from '@lucide/svelte/icons/git-compare';
 
 	import { Button } from '$lib/components/ui/button';
@@ -31,6 +33,7 @@
 	import LoadingButton from '$lib/components/loading-button.svelte';
 	import Hint from '$lib/components/hint.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
+	import { ApiError } from '$lib/api/client';
 	import UnsavedChangesDialog from '$lib/components/unsaved-changes-dialog.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import LaunchDialog from '$lib/components/scans/launch/launch-dialog.svelte';
@@ -83,6 +86,7 @@
 	let draft = $state<Draft | null>(null);
 	let isLoading = $state(false);
 	let loadError = $state<string | null>(null);
+	let missing = $state(false);
 	let isSaving = $state(false);
 	let isDuplicating = $state(false);
 	let showDeleteDialog = $state(false);
@@ -282,6 +286,7 @@
 	async function loadContext(id: string, projectId: string) {
 		isLoading = true;
 		loadError = null;
+		missing = false;
 		touchedSecrets.clear();
 		try {
 			const cached = scanContextsStore.contexts.find((c) => c.id === id);
@@ -301,7 +306,8 @@
 				openSectionsOnce(id, draft!);
 			}
 		} catch (e) {
-			loadError = e instanceof Error ? e.message : 'Context not loaded';
+			if (e instanceof ApiError && e.status === 404) missing = true;
+			else loadError = e instanceof Error ? e.message : 'Context not loaded';
 		} finally {
 			isLoading = false;
 		}
@@ -333,7 +339,7 @@
 		}
 		const project = projectsStore.activeProject;
 		if (!project) {
-			toast.error('No active project');
+			toast.error('No project selected');
 			return;
 		}
 
@@ -480,6 +486,13 @@
 				</div>
 			</div>
 		</div>
+	{:else if missing}
+		<EmptyState icon={SearchX} title="Context not found" class="m-6 flex-none">
+			<Button variant="outline" size="sm" href={ROUTES.contexts}>
+				<ArrowLeft class="size-3.5" />
+				{routeLabels.contexts}
+			</Button>
+		</EmptyState>
 	{:else if loadError}
 		<EmptyState
 			icon={AlertTriangle}
@@ -489,8 +502,9 @@
 		>
 			<div class="flex flex-wrap items-center justify-center gap-2">
 				<Button variant="outline" size="sm" onclick={retryLoad}>Retry</Button>
-				<Button variant="outline" size="sm" onclick={() => goto(ROUTES.contexts)}>
-					Back to contexts
+				<Button variant="outline" size="sm" href={ROUTES.contexts}>
+					<ArrowLeft class="size-3.5" />
+					{routeLabels.contexts}
 				</Button>
 			</div>
 		</EmptyState>
@@ -606,7 +620,7 @@
 					aria-label="Editor view"
 				>
 					<ToggleGroup.Item value="form" class="gap-1.5 px-3 text-xs">
-						<SlidersHorizontal size={13} />
+						<Settings size={13} />
 						Settings
 					</ToggleGroup.Item>
 					<ToggleGroup.Item value="effect" class="gap-1.5 px-3 text-xs">

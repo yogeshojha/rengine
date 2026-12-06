@@ -47,6 +47,7 @@
 	});
 
 	async function nameTargets(ids: string[], slug: string) {
+		if (!slug) return;
 		if (ids.length > 1) {
 			const page = await targetsApi
 				.list({ project_slug: slug, size: NAME_PAGE_SIZE })
@@ -62,6 +63,7 @@
 	}
 
 	async function loadLabels(slug: string) {
+		if (!slug) return;
 		const [orgs, tagRows] = await Promise.all([
 			organizationsApi.list({ project_slug: slug }).catch(() => []),
 			tagsApi.list({ project_slug: slug }).catch(() => [])
@@ -76,6 +78,7 @@
 	}
 
 	async function runSearch(q: string) {
+		if (!projectSlug) return;
 		const mySeq = ++seq;
 		targetsLoading = true;
 		try {

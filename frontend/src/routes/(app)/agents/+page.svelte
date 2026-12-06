@@ -6,6 +6,7 @@
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import WrenchIcon from '@lucide/svelte/icons/wrench';
 	import BotIcon from '@lucide/svelte/icons/bot';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import * as Card from '$lib/components/ui/card';
 	import { Button } from '$lib/components/ui/button';
 	import TableSkeleton from '$lib/components/skeleton/table-skeleton.svelte';
@@ -148,6 +149,10 @@
 
 	{#if !canAdmin}
 		<EmptyState icon={BotIcon} title="Agents are managed by administrators" />
+	{:else if mcp.loadError && (!status || !mcp.tokensLoaded)}
+		<EmptyState icon={TriangleAlertIcon} title="Agents not loaded" description={mcp.loadError}>
+			<Button variant="outline" size="sm" onclick={() => mcp.retry(canAdmin)}>Retry</Button>
+		</EmptyState>
 	{:else if !status || !mcp.tokensLoaded}
 		<Card.Root class="gap-0 overflow-hidden py-0">
 			<div class="@container/agents w-full">

@@ -216,7 +216,7 @@
 	async function addTargets(domains: string[]) {
 		const project = projectsStore.activeProject;
 		if (!project) {
-			toast.error('Select a project first');
+			toast.error('No project selected');
 			return;
 		}
 		if (domains.length === 0) return;

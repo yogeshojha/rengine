@@ -2,7 +2,6 @@
 	import { compactCount, formatCount } from '$lib/utilities/numbers';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -261,10 +260,7 @@
 								title="Calls not loaded"
 								description={callsError}
 							>
-								<Button variant="outline" size="sm" onclick={() => loadCalls()}>
-									<RotateCwIcon class="size-3.5" />
-									Retry
-								</Button>
+								<Button variant="outline" size="sm" onclick={() => loadCalls()}>Retry</Button>
 							</EmptyState>
 						</div>
 					{:else if calls === null}

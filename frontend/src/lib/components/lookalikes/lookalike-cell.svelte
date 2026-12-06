@@ -90,8 +90,12 @@
 	{/if}
 	{#snippet footer()}
 		<span>
-			{#if summary.permutations != null}{formatCount(summary.permutations)} permutations ·
-			{/if}{formatCount(summary.registered)} registered
+			{[
+				summary.permutations != null ? `${formatCount(summary.permutations)} permutations` : '',
+				`${formatCount(summary.registered)} registered`
+			]
+				.filter(Boolean)
+				.join(' · ')}
 		</span>
 		<span class="font-mono">{summary.apex}</span>
 	{/snippet}

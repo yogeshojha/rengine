@@ -3,12 +3,13 @@
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import BackLink from '$lib/components/back-link.svelte';
 	import Download from '@lucide/svelte/icons/download';
 	import Bug from '@lucide/svelte/icons/bug';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Flame from '@lucide/svelte/icons/flame';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import SearchX from '@lucide/svelte/icons/search-x';
 	import * as Card from '$lib/components/ui/card';
 	import * as Alert from '$lib/components/ui/alert';
 	import { Badge } from '$lib/components/ui/badge';
@@ -16,6 +17,7 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import CopyButton from '$lib/components/copy-button.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
+	import { ApiError } from '$lib/api/client';
 	import PanelHead from '$lib/components/panel-head.svelte';
 	import SectionHead from '$lib/components/section-head.svelte';
 	import Hint from '$lib/components/hint.svelte';
@@ -44,6 +46,7 @@
 	let reported = $state<CveIndexRow | null>(null);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
+	let missing = $state(false);
 	let showDescription = $state(false);
 	let reqId = 0;
 
@@ -65,9 +68,11 @@
 			if (mine !== reqId) return;
 			report = data;
 			loadError = null;
+			missing = false;
 		} catch (e) {
 			if (mine !== reqId) return;
-			loadError = e instanceof Error ? e.message : 'CVE not loaded';
+			missing = e instanceof ApiError && e.status === 404;
+			loadError = missing ? null : e instanceof Error ? e.message : 'CVE not loaded';
 		} finally {
 			if (mine === reqId) loading = false;
 		}
@@ -114,13 +119,7 @@
 <svelte:head><title>{pageTitle(cve || routeLabels.cves)}</title></svelte:head>
 
 <div class="flex flex-col gap-6">
-	<a
-		href={ROUTES.cves}
-		class="inline-flex items-center gap-1.5 self-start text-sm text-muted-foreground hover:text-foreground"
-	>
-		<ArrowLeft class="size-3.5" />
-		{routeLabels.cves}
-	</a>
+	<BackLink href={ROUTES.cves} label={routeLabels.cves} />
 
 	{#if loading && !report}
 		<div class="flex flex-col gap-4">
@@ -128,6 +127,8 @@
 			<Skeleton class="h-28" />
 			<Skeleton class="h-64" />
 		</div>
+	{:else if missing}
+		<EmptyState icon={SearchX} title="CVE not found" />
 	{:else if loadError || !report}
 		<EmptyState icon={TriangleAlert} title="CVE not loaded" description={loadError ?? undefined}>
 			<Button variant="outline" size="sm" onclick={() => void load(projectId, cve)}>Retry</Button>

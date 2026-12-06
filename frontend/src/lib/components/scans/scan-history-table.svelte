@@ -51,7 +51,8 @@
 		SCAN_STATUS_TABS,
 		SCAN_POLL_MS,
 		isOpenStatus,
-		scanStatusTab
+		scanStatusTab,
+		CANCEL_SCAN_BODY
 	} from '$lib/utilities/scan-status';
 	import { quote, withToken, withoutToken, hasToken } from '$lib/utilities/scan-query';
 	import { eligibility } from '$lib/utilities/compare';
@@ -1052,9 +1053,9 @@
 <ConfirmDialog
 	open={!!cancelTarget}
 	title="Cancel scan"
-	description="The scan stops and is marked cancelled."
+	description={CANCEL_SCAN_BODY}
 	confirmLabel="Cancel scan"
-	cancelLabel="Keep"
+	cancelLabel="Keep running"
 	destructive
 	loading={cancelling}
 	loadingLabel="Cancelling"
@@ -1112,7 +1113,7 @@
 	title="Cancel all unfinished scans"
 	description="Running, queued and paused scans stop and are marked cancelled."
 	confirmLabel="Cancel scans"
-	cancelLabel="Keep"
+	cancelLabel="Keep running"
 	destructive
 	loading={cancellingAll}
 	loadingLabel="Cancelling"
@@ -1125,7 +1126,7 @@
 	title="Cancel {selectedLive} unfinished {pluralWord(selectedLive, 'scan')}"
 	description="The selected scans stop and are marked cancelled."
 	confirmLabel="Cancel scans"
-	cancelLabel="Keep"
+	cancelLabel="Keep running"
 	destructive
 	loading={bulkCancelling}
 	loadingLabel="Cancelling"

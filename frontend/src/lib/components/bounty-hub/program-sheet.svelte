@@ -197,7 +197,7 @@
 			toast.success(
 				created > 0
 					? `Added ${plural(created, 'target')}${grouped}`
-					: 'Targets exist for every selected asset.'
+					: 'Targets exist for every selected asset'
 			);
 			importOpen = false;
 			await load(program.handle, program.platform);
@@ -269,7 +269,7 @@
 						href={externalHref(program.url ?? bountyVocabulary.url(program.platform))}
 						target="_blank"
 						rel="noreferrer noopener"
-						class="inline-flex items-center gap-1 font-mono text-xs hover:text-primary"
+						class="hit-24 inline-flex items-center gap-1 font-mono text-xs hover:text-primary"
 					>
 						@{program.handle}
 						<ExternalLinkIcon class="size-3" />
@@ -278,7 +278,7 @@
 						{#if bountyVocabulary.platform(program.platform)?.tracks_reports}
 							<a
 								href={ROUTES.bountyReports(program.platform, program.handle)}
-								class="text-xs text-foreground hover:text-primary"
+								class="hit-24 text-xs text-foreground hover:text-primary"
 							>
 								{plural(program.reports_for_user, 'report')}{program.earnings_for_user
 									? ` · ${formatMoney(program.earnings_for_user, program.currency?.toUpperCase() ?? '')} earned`

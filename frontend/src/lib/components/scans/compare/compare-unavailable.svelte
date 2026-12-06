@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatCount } from '$lib/utilities/numbers';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -7,7 +8,8 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import PanelHead from '$lib/components/panel-head.svelte';
-	import { ROUTES } from '$lib/config/routes';
+	import EmptyState from '$lib/components/empty-state.svelte';
+	import { ROUTES, routeLabels } from '$lib/config/routes';
 	import { formatSeconds } from '$lib/utilities/format';
 	import { formatDateTime } from '$lib/utilities/dates';
 	import { runRows, type ComparableRun } from '$lib/types/compare';
@@ -25,20 +27,25 @@
 	let blocked = $derived(runs.filter((r) => !r.comparable));
 </script>
 
-<div class="flex flex-col gap-4">
-	<div class="flex gap-3 rounded-lg border border-warning/40 bg-warning/5 p-4">
-		<TriangleAlert class="mt-0.5 size-4 shrink-0 text-warning" />
-		<div class="flex min-w-0 flex-col gap-1">
-			{#if currentId}
+{#if !currentId}
+	<EmptyState icon={GitCompareArrows} title="No runs selected">
+		<Button variant="outline" size="sm" href={ROUTES.scans}>
+			<ArrowLeft class="size-3.5" />
+			{routeLabels.scans}
+		</Button>
+	</EmptyState>
+{:else}
+	<div class="flex flex-col gap-4">
+		<div class="flex gap-3 rounded-lg border border-warning/40 bg-warning/5 p-4">
+			<span class="flex h-5 shrink-0 items-center">
+				<TriangleAlert class="size-4 text-warning" />
+			</span>
+			<div class="flex min-w-0 flex-col gap-1">
 				<p class="text-sm font-semibold">These two runs cannot be compared</p>
 				<p class="text-sm text-muted-foreground">{reason}</p>
-			{:else}
-				<p class="text-sm font-semibold">No runs selected</p>
-			{/if}
+			</div>
 		</div>
-	</div>
 
-	{#if currentId}
 		<div class="overflow-hidden rounded-lg border">
 			<PanelHead title="Runs of this target" />
 			<ScrollArea class="[&_[data-slot=scroll-area-viewport]]:max-h-[26rem]">
@@ -88,14 +95,12 @@
 				</div>
 			</ScrollArea>
 		</div>
-	{/if}
 
-	<div class="flex flex-wrap gap-2">
-		{#if currentId}
+		<div class="flex flex-wrap gap-2">
 			<Button variant="outline" size="sm" href={ROUTES.scan(currentId)}>
 				Open run <ArrowUpRight class="size-3.5" />
 			</Button>
-		{/if}
-		<Button variant="ghost" size="sm" href={ROUTES.scans}>All scans</Button>
+			<Button variant="ghost" size="sm" href={ROUTES.scans}>All scans</Button>
+		</div>
 	</div>
-</div>
+{/if}

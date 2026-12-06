@@ -3,7 +3,6 @@
 	import { toast } from 'svelte-sonner';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import RouteIcon from '@lucide/svelte/icons/route';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import XIcon from '@lucide/svelte/icons/x';
@@ -245,11 +244,13 @@
 		</div>
 	</Card.Root>
 {:else if loadFailed}
-	<EmptyState compact icon={TriangleAlertIcon} title="Proxies not loaded">
-		<Button variant="outline" size="sm" onclick={load}>
-			<RotateCwIcon class="size-3.5" />
-			Retry
-		</Button>
+	<EmptyState
+		compact
+		icon={TriangleAlertIcon}
+		title="Proxies not loaded"
+		description={proxiesStore.loadError ?? undefined}
+	>
+		<Button variant="outline" size="sm" onclick={load}>Retry</Button>
 	</EmptyState>
 {:else if proxies.length === 0}
 	<EmptyState icon={RouteIcon} title="No proxies">

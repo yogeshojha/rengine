@@ -7,7 +7,6 @@
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
@@ -377,11 +376,13 @@
 		</div>
 	</Card.Root>
 {:else if loadFailed}
-	<EmptyState compact icon={TriangleAlertIcon} title="Notification channels not loaded">
-		<Button variant="outline" size="sm" onclick={load}>
-			<RotateCwIcon class="size-3.5" />
-			Retry
-		</Button>
+	<EmptyState
+		compact
+		icon={TriangleAlertIcon}
+		title="Notification channels not loaded"
+		description={notificationChannelsStore.loadError ?? undefined}
+	>
+		<Button variant="outline" size="sm" onclick={load}>Retry</Button>
 	</EmptyState>
 {:else if channels.length === 0}
 	<EmptyState
@@ -524,7 +525,7 @@
 									href={externalHref(formMeta.help.url)}
 									target="_blank"
 									rel="noopener noreferrer"
-									class="inline-flex items-center gap-1 text-xs text-primary transition-colors hover:text-foreground"
+									class="hit-24 inline-flex items-center gap-1 text-xs text-primary transition-colors hover:text-foreground"
 								>
 									{formMeta.help.label}<ExternalLinkIcon class="size-3" />
 								</a>

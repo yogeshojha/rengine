@@ -14,6 +14,9 @@
 	import DismissedPanel from '$lib/components/interest/dismissed-panel.svelte';
 	import ExposuresTable from '$lib/components/scans/results/interesting/interesting-table.svelte';
 	import ScopeBar from '$lib/components/dashboard/scope-bar.svelte';
+	import NotScanned from '$lib/components/surface/not-scanned.svelte';
+	import { surfaceStore } from '$lib/stores/surface.svelte';
+	import { SurfaceDimension } from '$lib/config/surface';
 	import { projectsStore } from '$lib/stores/projects.svelte';
 	import { EXPOSURE_TABS, routeLabels, type ExposureTab } from '$lib/config/routes';
 	import { EXPOSURE_PARAMS } from '$lib/config/interest';
@@ -45,6 +48,15 @@
 	let initialBand = $derived(page.url.searchParams.get(EXPOSURE_PARAMS.band));
 	let initialKinds = $derived(page.url.searchParams.getAll(EXPOSURE_PARAMS.kind).filter(Boolean));
 	let filterKey = $derived(JSON.stringify([projectId, scope, initialBand, initialKinds]));
+
+	let coverage = $derived(surfaceStore.coverage(SurfaceDimension.WEB_ASSETS));
+	let unscanned = $derived(coverage !== null && coverage.targets_covered === 0);
+
+	$effect(() => {
+		const id = projectId;
+		if (!id) return;
+		untrack(() => void surfaceStore.load(id, true));
+	});
 
 	function setScope(next: TargetScope) {
 		const params = scopeToParams(page.url.searchParams, next);
@@ -94,24 +106,32 @@
 		<SectionTabs tabs={TABS} />
 
 		<Tabs.Content value="exposures" class="space-y-4">
-			{#if projectsStore.activeProject}
-				<ScopeBar
-					projectSlug={projectsStore.activeProject.slug}
-					{scope}
-					known={[]}
-					onChange={setScope}
+			{#if unscanned}
+				<NotScanned
+					icon={ScanEyeIcon}
+					targetIds={coverage?.uncovered.map((t) => t.target_id) ?? []}
+					onLaunched={() => surfaceStore.load(projectId, true)}
 				/>
+			{:else}
+				{#if projectsStore.activeProject}
+					<ScopeBar
+						projectSlug={projectsStore.activeProject.slug}
+						{scope}
+						known={[]}
+						onChange={setScope}
+					/>
+				{/if}
+				{#key filterKey}
+					<ExposuresTable
+						{projectId}
+						projectWide
+						active={activeTab === 'exposures'}
+						{initialBand}
+						{initialKinds}
+						{scope}
+					/>
+				{/key}
 			{/if}
-			{#key filterKey}
-				<ExposuresTable
-					{projectId}
-					projectWide
-					active={activeTab === 'exposures'}
-					{initialBand}
-					{initialKinds}
-					{scope}
-				/>
-			{/key}
 		</Tabs.Content>
 		<Tabs.Content value="rules">
 			<RulesPanel />

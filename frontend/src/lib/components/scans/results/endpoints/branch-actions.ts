@@ -56,8 +56,8 @@ export async function copyBranch(scope: BranchScope, node: TreeNode) {
 		await writeClipboard(urls.join('\n'));
 		toast.success(
 			capped
-				? `Copied the first ${formatCount(urls.length)} URLs`
-				: `Copied ${formatCount(urls.length)} ${urls.length === 1 ? 'URL' : 'URLs'}`
+				? `First ${formatCount(urls.length)} URLs copied`
+				: `${formatCount(urls.length)} ${urls.length === 1 ? 'URL' : 'URLs'} copied`
 		);
 	} catch {
 		toast.error('URLs not copied');
@@ -80,7 +80,7 @@ export async function copyWordlist(scope: BranchScope, node: TreeNode) {
 		}
 		await writeClipboard([...words].sort().join('\n'));
 		toast.success(
-			`Copied ${formatCount(words.size)} ${words.size === 1 ? 'path' : 'paths'}${capped ? ` from the first ${formatCount(COPY_CAP)} URLs` : ''}`
+			`${formatCount(words.size)} ${words.size === 1 ? 'path' : 'paths'} copied${capped ? ` from the first ${formatCount(COPY_CAP)} URLs` : ''}`
 		);
 	} catch {
 		toast.error('Paths not copied');

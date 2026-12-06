@@ -2,7 +2,6 @@
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import KeyRoundIcon from '@lucide/svelte/icons/key-round';
-	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import * as Card from '$lib/components/ui/card';
 	import { Button } from '$lib/components/ui/button';
@@ -79,10 +78,7 @@
 		title="Access keys not loaded"
 		description={loadError}
 	>
-		<Button variant="outline" size="sm" onclick={load}>
-			<RotateCwIcon class="size-3.5" />
-			Retry
-		</Button>
+		<Button variant="outline" size="sm" onclick={load}>Retry</Button>
 	</EmptyState>
 {:else if keys.length === 0}
 	<EmptyState compact icon={KeyRoundIcon} title="No access keys" />

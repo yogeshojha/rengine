@@ -119,7 +119,7 @@
 	function handleNewContext(template?: string) {
 		const project = projectsStore.activeProject;
 		if (!project) {
-			toast.error('No active project');
+			toast.error('No project selected');
 			return;
 		}
 		goto(ROUTES.newContext(template));

@@ -127,7 +127,7 @@
 
 	function newScan() {
 		if (!projectsStore.activeProject) {
-			toast.error('No active project');
+			toast.error('No project selected');
 			return;
 		}
 		launchTargetId = undefined;

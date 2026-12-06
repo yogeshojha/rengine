@@ -41,7 +41,7 @@
 	} from '$lib/utilities/palette';
 	import { writeClipboard } from '$lib/utilities/clipboard';
 	import { plural } from '$lib/utilities/strings';
-	import { SEARCH_DEBOUNCE_MS } from '$lib/utilities/scan-status';
+	import { SEARCH_DEBOUNCE_MS, CANCEL_SCAN_BODY } from '$lib/utilities/scan-status';
 	import { estateApi } from '$lib/api/ask';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
@@ -594,7 +594,7 @@
 <ConfirmDialog
 	open={!!cancelTarget}
 	title="Cancel scan"
-	description="The scan stops and is marked cancelled."
+	description={CANCEL_SCAN_BODY}
 	confirmLabel="Cancel scan"
 	cancelLabel="Keep running"
 	destructive
@@ -609,7 +609,7 @@
 	title="Cancel all unfinished scans"
 	description="Running, queued and paused scans stop and are marked cancelled."
 	confirmLabel="Cancel scans"
-	cancelLabel="Keep"
+	cancelLabel="Keep running"
 	destructive
 	loading={cancelling}
 	loadingLabel="Cancelling"

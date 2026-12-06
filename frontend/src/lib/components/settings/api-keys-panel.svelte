@@ -8,7 +8,6 @@
 	import EyeIcon from '@lucide/svelte/icons/eye';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import KeyRoundIcon from '@lucide/svelte/icons/key-round';
-	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
@@ -260,10 +259,7 @@
 	</Card.Root>
 {:else if loadError}
 	<EmptyState compact icon={TriangleAlertIcon} title="API keys not loaded" description={loadError}>
-		<Button variant="outline" size="sm" onclick={load}>
-			<RotateCwIcon class="size-3.5" />
-			Retry
-		</Button>
+		<Button variant="outline" size="sm" onclick={load}>Retry</Button>
 	</EmptyState>
 {:else}
 	<Card.Root class="gap-0 overflow-hidden py-0">
@@ -380,12 +376,10 @@
 									busyLabel="Testing"
 									muted={check !== 'ok' && check !== 'failed'}
 								/>
-							{:else}
-								<CheckStatus check="off" label="Not set" muted />
 							{/if}
 						</div>
 						<div class="{KEY_COL.tested} text-xs text-muted-foreground tabular-nums" role="cell">
-							{key?.last_test_at ? relativeTime(key.last_test_at) : 'Never'}
+							{key?.last_test_at ? relativeTime(key.last_test_at) : ''}
 						</div>
 						<div class={KEY_COL.actions} role="cell">
 							{#if key}

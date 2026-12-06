@@ -1,7 +1,7 @@
 <script lang="ts">
 	import PauseIcon from '@lucide/svelte/icons/pause';
 	import PlayIcon from '@lucide/svelte/icons/play';
-	import SettingsIcon from '@lucide/svelte/icons/settings-2';
+	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import CircleStopIcon from '@lucide/svelte/icons/circle-stop';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { untrack } from 'svelte';

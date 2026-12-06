@@ -399,7 +399,6 @@
 				onclick={() => dashboardStore.refresh()}
 				disabled={dashboardStore.loading}
 			>
-				<RefreshCw class="size-4 {dashboardStore.loading ? 'animate-spin' : ''}" />
 				Retry
 			</Button>
 		</EmptyState>

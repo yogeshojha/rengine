@@ -1,6 +1,7 @@
 import { toast } from 'svelte-sonner';
 import { remoteControlApi } from '$lib/api/remote-control';
 import type { ChannelKind } from '$lib/config/channels';
+import { NO_RESPONSE } from '$lib/api/client';
 import type {
 	ChannelCall,
 	ChannelChat,
@@ -25,6 +26,7 @@ function createRemoteControlStore() {
 	let calls = $state<ChannelCall[]>([]);
 	let isLoading = $state(false);
 	let isSaving = $state(false);
+	let loadError = $state<string | null>(null);
 
 	function apply(next: ChannelStatus) {
 		status = next;
@@ -49,11 +51,15 @@ function createRemoteControlStore() {
 		get isSaving() {
 			return isSaving;
 		},
+		get loadError() {
+			return loadError;
+		},
 
 		async fetch(kind: ChannelKind, force = false) {
 			if (isLoading || (channel === kind && status && !force)) return;
 			isLoading = true;
 			channel = kind;
+			loadError = null;
 			try {
 				const [s, c] = await Promise.all([
 					remoteControlApi.status(kind),
@@ -62,7 +68,8 @@ function createRemoteControlStore() {
 				status = s;
 				commands = c;
 			} catch (e) {
-				toast.error(message(e, 'Remote control status not loaded'));
+				if (status) toast.error(message(e, 'Remote control status not loaded'));
+				else loadError = message(e, NO_RESPONSE);
 			} finally {
 				isLoading = false;
 			}
@@ -232,6 +239,7 @@ function createRemoteControlStore() {
 			calls = [];
 			isLoading = false;
 			isSaving = false;
+			loadError = null;
 		}
 	};
 }

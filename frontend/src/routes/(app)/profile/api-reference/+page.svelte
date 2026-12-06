@@ -3,7 +3,6 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
-	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import * as Card from '$lib/components/ui/card';
 	import { Badge } from '$lib/components/ui/badge';
@@ -100,10 +99,7 @@
 			title="API reference not loaded"
 			description={loadError}
 		>
-			<Button variant="outline" size="sm" onclick={load}>
-				<RotateCwIcon class="size-3.5" />
-				Retry
-			</Button>
+			<Button variant="outline" size="sm" onclick={load}>Retry</Button>
 		</EmptyState>
 	{:else if !shown}
 		<EmptyState compact icon={BookOpenIcon} title="No endpoints listed" />

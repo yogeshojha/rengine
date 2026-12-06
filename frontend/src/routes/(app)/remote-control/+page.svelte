@@ -6,6 +6,9 @@
 	import { untrack } from 'svelte';
 	import * as Card from '$lib/components/ui/card';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import { Button } from '$lib/components/ui/button';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import EmptyState from '$lib/components/empty-state.svelte';
 	import CountTabs from '$lib/components/count-tabs.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
@@ -129,7 +132,17 @@
 		description="Run reNgine from a {status?.label ?? 'Telegram'} chat"
 	/>
 
-	{#if !status}
+	{#if !status && remoteControl.loadError}
+		<EmptyState
+			icon={TriangleAlertIcon}
+			title="Remote control not loaded"
+			description={remoteControl.loadError}
+		>
+			<Button variant="outline" size="sm" onclick={() => remoteControl.fetch(channel, true)}>
+				Retry
+			</Button>
+		</EmptyState>
+	{:else if !status}
 		<Card.Root class="gap-0 overflow-hidden py-0">
 			<div class="flex items-center gap-4 border-b px-4 py-4">
 				<Skeleton class="size-10 rounded-lg" />

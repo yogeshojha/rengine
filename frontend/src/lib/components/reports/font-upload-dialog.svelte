@@ -92,7 +92,7 @@
 				break;
 			}
 			if (Math.ceil(file.size / 3) * 4 > MAX_FACE_BASE64) {
-				toast.error(`${file.name} is over ${formatBytes(MAX_FACE_BYTES)}.`);
+				toast.error(`${file.name} is over ${formatBytes(MAX_FACE_BYTES)}`);
 				continue;
 			}
 			const buffer = await file.arrayBuffer();

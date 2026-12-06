@@ -1353,7 +1353,7 @@
 	async function run(sel: SeedSelection, templates: string[]) {
 		if (rescanBusy) return;
 		if (templates.length > MAX_RUN_TEMPLATES) {
-			toast.error(`A rescan takes at most ${MAX_RUN_TEMPLATES} checks.`);
+			toast.error(`A rescan takes at most ${MAX_RUN_TEMPLATES} checks`);
 			return;
 		}
 		rescanBusy = true;

@@ -16,6 +16,7 @@
 	import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
 	import Search from '@lucide/svelte/icons/search';
 	import SearchX from '@lucide/svelte/icons/search-x';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Download from '@lucide/svelte/icons/download';
 	import IndentIncrease from '@lucide/svelte/icons/indent-increase';
@@ -33,6 +34,7 @@
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import Hint from '$lib/components/hint.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
+	import { ApiError } from '$lib/api/client';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import UnsavedChangesDialog from '$lib/components/unsaved-changes-dialog.svelte';
 
@@ -101,6 +103,7 @@
 	let yamlSource = $state('');
 	let isLoading = $state(false);
 	let loadError = $state<string | null>(null);
+	let missing = $state(false);
 	let isSaving = $state(false);
 	let saveError = $state<string | null>(null);
 
@@ -361,6 +364,7 @@
 	async function loadEngine(id: string, projectId: string) {
 		isLoading = true;
 		loadError = null;
+		missing = false;
 		try {
 			const fresh = await scanEnginesApi.get(id, projectId);
 			if (engine && engine.id !== fresh.id) {
@@ -374,7 +378,8 @@
 				yamlSource = fresh.yaml_source ?? engineToYaml(fresh, engineCatalogStore.catalog);
 			}
 		} catch (e) {
-			loadError = e instanceof Error ? e.message : 'Engine not loaded';
+			if (e instanceof ApiError && e.status === 404) missing = true;
+			else loadError = e instanceof Error ? e.message : 'Engine not loaded';
 		} finally {
 			isLoading = false;
 		}
@@ -389,7 +394,7 @@
 		if (!draft || isSaving || refusal(Feature.SCAN_SETUP)) return;
 		const project = projectsStore.activeProject;
 		if (!project) {
-			toast.error('No active project');
+			toast.error('No project selected');
 			return;
 		}
 		if (errorCount) {
@@ -826,6 +831,13 @@
 				</div>
 			</div>
 		</div>
+	{:else if missing}
+		<EmptyState icon={SearchX} title="Engine not found" class="m-6 flex-none">
+			<Button variant="outline" size="sm" href={ROUTES.engines}>
+				<ArrowLeft class="size-3.5" />
+				{routeLabels.engines}
+			</Button>
+		</EmptyState>
 	{:else if loadError}
 		<EmptyState
 			icon={AlertTriangle}
@@ -835,8 +847,9 @@
 		>
 			<div class="flex flex-wrap items-center justify-center gap-2">
 				<Button variant="outline" size="sm" onclick={retryLoad}>Retry</Button>
-				<Button variant="outline" size="sm" onclick={() => goto(ROUTES.engines)}>
-					Back to engines
+				<Button variant="outline" size="sm" href={ROUTES.engines}>
+					<ArrowLeft class="size-3.5" />
+					{routeLabels.engines}
 				</Button>
 			</div>
 		</EmptyState>

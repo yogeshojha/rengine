@@ -4,7 +4,6 @@
 	import { toast } from 'svelte-sonner';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
-	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -84,11 +83,13 @@
 		<Skeleton class="h-9 w-full" />
 	</Card.Root>
 {:else if !status}
-	<EmptyState compact icon={TriangleAlertIcon} title="AI settings not loaded">
-		<Button variant="outline" size="sm" onclick={() => load()}>
-			<RotateCwIcon class="size-3.5" />
-			Retry
-		</Button>
+	<EmptyState
+		compact
+		icon={TriangleAlertIcon}
+		title="AI settings not loaded"
+		description={ai.loadError ?? undefined}
+	>
+		<Button variant="outline" size="sm" onclick={() => load()}>Retry</Button>
 	</EmptyState>
 {:else}
 	<Card.Root class="gap-0 overflow-hidden py-0">

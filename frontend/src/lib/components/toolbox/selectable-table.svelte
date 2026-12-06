@@ -112,7 +112,7 @@
 
 	async function add() {
 		if (!project) {
-			toast.error('No project selected. Select a project, then add targets.');
+			toast.error('No project selected');
 			return;
 		}
 		const values = [...picked];

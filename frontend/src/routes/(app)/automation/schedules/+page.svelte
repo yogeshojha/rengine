@@ -85,7 +85,7 @@
 
 	function handleNew() {
 		if (!projectsStore.activeProject) {
-			toast.error('No active project');
+			toast.error('No project selected');
 			return;
 		}
 		editing = null;

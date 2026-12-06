@@ -243,6 +243,12 @@
 
 	let creatingTemplate = $state(false);
 	let catalogRetrying = $state(false);
+	const catalogMissing = $derived(Boolean(reportCatalog.loadError) && !reportCatalog.catalog);
+	const catalogNotice = $derived.by(() => {
+		if (!reportCatalog.loadError) return false;
+		if (activeTab === 'templates') return !reportsStore.templatesError;
+		return (activeTab === 'themes' || activeTab === 'typefaces') && !catalogMissing;
+	});
 
 	async function retryCatalog() {
 		catalogRetrying = true;
@@ -339,6 +345,14 @@
 	{/if}
 {/snippet}
 
+{#snippet catalogFailure(title: string)}
+	<EmptyState icon={TriangleAlertIcon} {title} description={reportCatalog.loadError ?? undefined}>
+		<Button variant="outline" size="sm" disabled={catalogRetrying} onclick={retryCatalog}>
+			Retry
+		</Button>
+	</EmptyState>
+{/snippet}
+
 <div class="flex flex-col gap-6">
 	<PageHeader
 		title={routeLabels.reports}
@@ -379,7 +393,7 @@
 	>
 		<SectionTabs {tabs} actions={tabHasAction ? tabActions : null} />
 
-		{#if reportCatalog.loadError && (activeTab === 'templates' || activeTab === 'themes' || activeTab === 'typefaces')}
+		{#if catalogNotice}
 			<LoadNotice sections={['Report catalog']} busy={catalogRetrying} onRetry={retryCatalog} />
 		{/if}
 
@@ -505,17 +519,25 @@
 		</Tabs.Content>
 
 		<Tabs.Content value="themes">
-			<ThemesPanel
-				themes={reportCatalog.themes}
-				onDelete={(t) => (pendingDelete = { kind: 'theme', id: t.slug, name: t.name })}
-			/>
+			{#if catalogMissing}
+				{@render catalogFailure('Themes not loaded')}
+			{:else}
+				<ThemesPanel
+					themes={reportCatalog.themes}
+					onDelete={(t) => (pendingDelete = { kind: 'theme', id: t.slug, name: t.name })}
+				/>
+			{/if}
 		</Tabs.Content>
 
 		<Tabs.Content value="typefaces">
-			<TypefacesPanel
-				fonts={reportCatalog.catalog?.fonts ?? []}
-				onDelete={(f) => (pendingDelete = { kind: 'typeface', id: f.slug, name: f.name })}
-			/>
+			{#if catalogMissing}
+				{@render catalogFailure('Typefaces not loaded')}
+			{:else}
+				<TypefacesPanel
+					fonts={reportCatalog.catalog?.fonts ?? []}
+					onDelete={(f) => (pendingDelete = { kind: 'typeface', id: f.slug, name: f.name })}
+				/>
+			{/if}
 		</Tabs.Content>
 
 		<Tabs.Content value="branding">

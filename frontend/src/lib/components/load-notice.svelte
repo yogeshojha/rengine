@@ -1,5 +1,4 @@
 <script lang="ts">
-	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { Button } from '$lib/components/ui/button';
 	import { cn } from '$lib/utils';
@@ -17,14 +16,13 @@
 <div
 	role="status"
 	class={cn(
-		'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-dashed px-4 py-2.5 text-sm text-muted-foreground',
+		'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-4 py-2.5 text-sm text-muted-foreground',
 		className
 	)}
 >
 	<TriangleAlert class="size-4 shrink-0 text-warning" strokeWidth={1.5} />
-	<span class="min-w-0">{sections.join(', ')} not loaded.</span>
+	<span class="min-w-0 wrap-anywhere">{sections.join(', ')} not loaded</span>
 	<Button variant="outline" size="sm" class="ml-auto" disabled={busy} onclick={onRetry}>
-		<RefreshCw class="size-4 {busy ? 'animate-spin' : ''}" />
 		Retry
 	</Button>
 </div>

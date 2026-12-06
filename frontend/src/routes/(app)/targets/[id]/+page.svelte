@@ -9,6 +9,8 @@
 	import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import SearchX from '@lucide/svelte/icons/search-x';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import Router from '@lucide/svelte/icons/router';
@@ -55,6 +57,7 @@
 	import type { ScanVulnerabilities } from '$lib/utilities/vulns';
 	import { Button } from '$lib/components/ui/button';
 	import EmptyState from '$lib/components/empty-state.svelte';
+	import { ApiError } from '$lib/api/client';
 	import BackLink from '$lib/components/back-link.svelte';
 	import LoadNotice from '$lib/components/load-notice.svelte';
 	import * as Tabs from '$lib/components/ui/tabs';
@@ -118,7 +121,7 @@
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import type { IconComponent } from '$lib/config/icons';
 	import { NOW_TICK_MS } from '$lib/constants';
-	import { isLiveStatus } from '$lib/utilities/scan-status';
+	import { isLiveStatus, CANCEL_SCAN_BODY } from '$lib/utilities/scan-status';
 	import { downloadBlob } from '$lib/utilities/download';
 	import { csvCell } from '$lib/utilities/csv';
 
@@ -157,6 +160,7 @@
 	let target = $state<Target | null>(null);
 	let isLoading = $state(true);
 	let error = $state<string | null>(null);
+	let missing = $state(false);
 	let showDeleteDialog = $state(false);
 	let reportOpen = $state(false);
 	let isDeleting = $state(false);
@@ -425,6 +429,7 @@
 		const id = targetId;
 		isLoading = true;
 		error = null;
+		missing = false;
 		try {
 			const fresh = await targetsApi.get(id);
 			if (id !== targetId) return;
@@ -432,7 +437,8 @@
 			breadcrumbStore.set(id, fresh.target_value);
 		} catch (e) {
 			if (id === targetId && !target) {
-				error = e instanceof Error ? e.message : 'Target not loaded';
+				if (e instanceof ApiError && e.status === 404) missing = true;
+				else error = e instanceof Error ? e.message : 'Target not loaded';
 				breadcrumbStore.set(id, id.slice(0, 8));
 			}
 		} finally {
@@ -1056,6 +1062,13 @@
 		<EmptyState icon={TriangleAlert} title="Target not loaded" description={error}>
 			<Button size="sm" variant="outline" onclick={() => fetchTarget()}>Retry</Button>
 		</EmptyState>
+	{:else if missing}
+		<EmptyState icon={SearchX} title="Target not found">
+			<Button size="sm" variant="outline" href={ROUTES.targets}>
+				<ArrowLeft class="size-3.5" />
+				{routeLabels.targets}
+			</Button>
+		</EmptyState>
 	{:else if target}
 		<div bind:this={headerEl}>
 			<TargetHeader
@@ -1373,7 +1386,7 @@
 	<ConfirmDialog
 		bind:open={cancelOpen}
 		title="Cancel scan"
-		description="The scan is marked cancelled. Finished stages keep their results."
+		description={CANCEL_SCAN_BODY}
 		confirmLabel="Cancel scan"
 		cancelLabel="Keep running"
 		loadingLabel="Cancelling"

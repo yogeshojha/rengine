@@ -14,7 +14,7 @@
 	import Pause from '@lucide/svelte/icons/pause';
 	import Copy from '@lucide/svelte/icons/copy';
 	import FileText from '@lucide/svelte/icons/file-text';
-	import FileDown from '@lucide/svelte/icons/file-down';
+	import Download from '@lucide/svelte/icons/download';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows';
@@ -78,7 +78,8 @@
 		SCAN_STATUS_TEXT,
 		SCAN_POLL_MS,
 		elapsedSeconds,
-		elapsedText
+		elapsedText,
+		CANCEL_SCAN_BODY
 	} from '$lib/utilities/scan-status';
 	import { emptyQuery, type WebAssetQuery } from '$lib/utilities/scan-insights';
 	import { emptyIpQuery, type IpQuery } from '$lib/utilities/ip-groups';
@@ -1067,7 +1068,7 @@
 						</DropdownMenu.Item>
 						{#if may(Feature.REPORTING)}
 							<DropdownMenu.Item disabled={bundling} onclick={exportEverything}>
-								<FileDown class="size-4" />
+								<Download class="size-4" />
 								Export all dimensions
 							</DropdownMenu.Item>
 							<DropdownMenu.Item>
@@ -1457,7 +1458,7 @@
 	<ConfirmDialog
 		bind:open={cancelOpen}
 		title="Cancel scan"
-		description="The scan is marked cancelled. Finished stages keep their results."
+		description={CANCEL_SCAN_BODY}
 		confirmLabel="Cancel scan"
 		cancelLabel="Keep running"
 		destructive

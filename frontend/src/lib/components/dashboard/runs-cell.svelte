@@ -81,10 +81,13 @@
 	</div>
 	{#snippet footer()}
 		<span>
-			{plural(overview.runs_in_window, 'run')} in {days} days ·
-			<a href={failedHref} class="hover:text-primary">
-				{formatCount(failed)} failed
-			</a>
+			{plural(overview.runs_in_window, 'run')} in {days} days
+			{#if failed}
+				·
+				<a href={failedHref} class="hit-24 hover:text-primary">
+					{formatCount(failed)} failed
+				</a>
+			{/if}
 		</span>
 	{/snippet}
 </Cell>
