@@ -8,6 +8,7 @@ from app.services.ip_address import IpAddressService
 from app.services.subdomain import SubdomainService
 from shared.models.scan_correlation import IpGroupFilter
 from shared.models.subdomain import SubdomainFilter
+from shared.services.asset_query import QueryScope
 
 pytestmark = pytest.mark.grammar
 
@@ -69,3 +70,26 @@ async def test_an_address_page_past_the_end_still_counts_every_match(estate, now
     assert first.total == beyond.total == 2
     assert len(first.items) == 1
     assert beyond.items == []
+
+
+async def test_an_address_two_targets_serve_counts_each_port_once(estate, now):
+    await estate.scan("example.com", "a", at=now)
+    await estate.scan("example.org", "b", at=now)
+    for scan in ("a", "b"):
+        await estate.ports(
+            scan, [("192.0.2.9", 22, "ssh"), ("192.0.2.9", 443, "https")], at=now
+        )
+    await estate.ports("b", [("192.0.2.9", 8080, "http")], at=now)
+    scope = QueryScope(
+        (estate.scans["a"], estate.scans["b"]), project_id=estate.project_id
+    )
+    service = IpAddressService(estate.session)
+
+    page = await service.search(scope, IpGroupFilter(q="ip=192.0.2.9", limit=5))
+    assert [
+        (row.port_count, sorted({p.number for p in row.ports})) for row in page.items
+    ] == [(3, [22, 443, 8080])]
+    assert (await service.search(scope, IpGroupFilter(q="ports:3", limit=1))).total == 1
+    assert (
+        await service.search(scope, IpGroupFilter(q="ports:>3", limit=1))
+    ).total == 0

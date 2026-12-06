@@ -60,7 +60,7 @@ WITH facts AS (
            array_agg(DISTINCT target_id) AS target_ids,
            min(seen) AS first_seen,
            count(DISTINCT (target_id, host)) FILTER (WHERE kind = 1) AS host_count,
-           count(*) FILTER (WHERE kind = 2) AS port_count,
+           count(DISTINCT number) FILTER (WHERE kind = 2) AS port_count,
            bool_or(number = ANY(:sensitive_ports)) AS sensitive,
            count(*) FILTER (WHERE kind = 3) AS asset_count,
            max(asn) AS asn, max(asn_org) AS asn_org, bool_or(is_cdn) AS is_cdn,
