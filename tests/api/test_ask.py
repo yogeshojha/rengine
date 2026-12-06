@@ -6,7 +6,13 @@ import pytest
 
 from app.services.ask import citations, context, tools
 from app.services.ask.verdict import assess, lines_with
-from shared.definitions.ask import CitationKind, FactTone, TraceStatus, Verdict
+from shared.definitions.ask import (
+    MAX_CITED_RANGE,
+    CitationKind,
+    FactTone,
+    TraceStatus,
+    Verdict,
+)
 from shared.definitions.evidence import Evidence
 from shared.definitions.vulnerabilities import VulnState
 from shared.models.ask import AskMessage, Fact, TraceStep
@@ -124,6 +130,27 @@ def test_resolve_renumbers_and_drops_unknown_references():
     assert cites[1].label == "Coverage · 3 rows"
     assert cites[1].pivot == "https://ui/x"
     assert cites[2].lines == [3]
+
+
+def test_a_run_of_response_lines_is_one_citation():
+    text = (
+        "A [R3-R5] B [R3\u20135] C [R6-R90] D [R5-R3] E [R40-R44] F [F1-F2] G [R3-R5]."
+    )
+    clean, cites = citations.resolve(text, [], [], response_lines=8)
+    assert clean == "A [[1]] B [[1]] C [[2]] D [[3]] E F [F1-F2] G [[1]]."
+    assert [c.lines for c in cites] == [[3, 4, 5], [6, 7, 8], [5]]
+    assert [c.label for c in cites] == [
+        "Response lines 3 to 5",
+        "Response lines 6 to 8",
+        "Response line 5",
+    ]
+    assert {c.kind for c in cites} == {CitationKind.LINE.value}
+
+
+def test_a_long_run_of_lines_is_cut_at_the_range_cap():
+    _, cites = citations.resolve("A [R2-R900].", [], [], response_lines=950)
+    assert cites[0].lines == list(range(2, 2 + MAX_CITED_RANGE))
+    assert cites[0].label == f"Response lines 2 to {1 + MAX_CITED_RANGE}"
 
 
 def test_history_starts_on_a_question_and_keeps_order():

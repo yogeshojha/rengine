@@ -758,6 +758,7 @@
 
 <SoftwareDetailSheet
 	row={selected}
+	{projectId}
 	open={drawerOpen}
 	index={selectedIndex}
 	pageOffset={pageIndex * pageSize}

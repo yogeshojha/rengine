@@ -98,6 +98,14 @@ function fetchBrief(subject: AskSubject): Promise<AskBrief> {
 		});
 		return api.get<AskBrief>(`/ask/brief/web-asset?${query}`);
 	}
+	if (subject.dimension === SurfaceDimension.SOFTWARE) {
+		const query = new URLSearchParams({
+			scan_id: subject.scanId,
+			fingerprint: subject.key,
+			project_id: subject.projectId
+		});
+		return api.get<AskBrief>(`/ask/brief/software?${query}`);
+	}
 	const scope = scopeQuery({ projectId: subject.projectId, scanId: subject.scanId });
 	return api.get<AskBrief>(`/ask/brief/${encodeURIComponent(subject.briefId ?? '')}?${scope}`);
 }

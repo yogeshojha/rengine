@@ -18,9 +18,29 @@ MAX_ANSWER_CHARS = 12_000
 HISTORY_TURNS = 12
 HISTORY_CHARS = 16_000
 EVIDENCE_CHARS = 6_000
+CHECK_CHARS = 3_000
+PAGE_TEXT_CHARS = 1_200
+PAGE_PARSE_CHARS = 400_000
+MAX_PAGE_FORMS = 6
+MAX_PAGE_INPUTS = 12
+MAX_PAGE_SCRIPTS = 20
+MAX_PAGE_LINKS = 30
+MAX_PAGE_VALUE = 200
+MAX_ASSET_ENDPOINTS = 30
+MAX_ASSET_FINDINGS = 8
+MAX_ASSET_SOFTWARE = 8
+MAX_SOFTWARE_CHECKS = 4
+MAX_SOFTWARE_HEADERS = 6
+MAX_SOFTWARE_RANGES = 4
+MAX_PRECEDENT_REASONS = 3
+MAX_SUBJECT_NOTES = 3
+MAX_NOTE_CHARS = 300
+MAX_MATCHER_WORDS = 8
+MIN_MATCHER_WORD = 3
 TOOL_TEXT_CHARS = 12_000
 MAX_TOOL_ROUNDS = 6
 MAX_CITED_LINES = 6
+MAX_CITED_RANGE = 40
 MAX_FACT_DETAIL = 200
 RATE_PER_MINUTE = 10
 QUESTIONS_PER_DAY = 200
@@ -34,6 +54,7 @@ class Verdict(StrEnum):
     UNCERTAIN = "uncertain"
     INSUFFICIENT = "insufficient"
     FALSE_POSITIVE = "false_positive"
+    INFERRED = "inferred"
 
 
 VERDICT_LABELS: dict[str, str] = {
@@ -43,6 +64,7 @@ VERDICT_LABELS: dict[str, str] = {
     Verdict.UNCERTAIN.value: "Uncertain",
     Verdict.INSUFFICIENT.value: "Not enough evidence",
     Verdict.FALSE_POSITIVE.value: "Marked false positive",
+    Verdict.INFERRED.value: "Inferred from version",
 }
 
 
@@ -128,9 +150,27 @@ SECRET_TAGS: frozenset[str] = frozenset(
 ASK_DIMENSIONS: tuple[str, ...] = (
     SurfaceDimension.VULNERABILITIES.value,
     SurfaceDimension.WEB_ASSETS.value,
+    SurfaceDimension.SOFTWARE.value,
 )
 
-CITATION = re.compile(r"( ?)\[(F|T|R)(\d{1,3})\]")
+
+# what a context can be built without
+class AskPart(StrEnum):
+    CHECK = "check"
+    PRECEDENT = "precedent"
+
+
+ASK_PARTS: tuple[str, ...] = tuple(p.value for p in AskPart)
+
+EVAL_QUESTION = "Is this finding real?"
+EVAL_DEFAULT_FINDINGS = 20
+# triage states an evaluation scores a decision against
+EVAL_STATES: tuple[str, ...] = (
+    Decision.CONFIRMED.value,
+    Decision.FALSE_POSITIVE.value,
+)
+
+CITATION = re.compile(r"( ?)\[(F|T|R)(\d{1,3})(?:\s?[-\u2013]\s?R?(\d{1,3}))?\]")
 CITATION_MARK = re.compile(r" ?\[\[(\d{1,2})\]\]")
 # a row a person points at travels as dimension:value
 ABOUT_SEPARATOR = ":"

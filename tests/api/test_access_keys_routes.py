@@ -40,6 +40,7 @@ DELETE /api-keys/{key_id}
 PATCH /api-keys/{key_id}
 GET /api-keys/{key_id}/reveal
 POST /api-keys/{key_id}/test
+GET /ask/brief/software
 GET /ask/brief/web-asset
 GET /ask/brief/{vulnerability_id}
 GET /ask/estate/scans

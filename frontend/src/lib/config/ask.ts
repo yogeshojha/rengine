@@ -9,7 +9,8 @@ export const Verdict = {
 	LIKELY: 'likely',
 	UNCERTAIN: 'uncertain',
 	INSUFFICIENT: 'insufficient',
-	FALSE_POSITIVE: 'false_positive'
+	FALSE_POSITIVE: 'false_positive',
+	INFERRED: 'inferred'
 } as const;
 export type VerdictValue = (typeof Verdict)[keyof typeof Verdict];
 

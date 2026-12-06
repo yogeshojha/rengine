@@ -18,8 +18,11 @@ from app.core.database import async_db_session
 from app.services.ask import (
     asset_context,
     budget,
+    check,
     citations,
     context,
+    precedent,
+    software_context,
     starters,
     suggest,
     tools,
@@ -42,6 +45,7 @@ from shared.definitions.ask import (
     RATE_PER_MINUTE,
     VERDICT_LABELS,
     AskOffCode,
+    AskPart,
     AskSubject,
     MessageRole,
     StreamEvent,
@@ -49,6 +53,7 @@ from shared.definitions.ask import (
 )
 from shared.definitions.features import Feature
 from shared.definitions.surface import SurfaceDimension
+from shared.definitions.vulnerabilities import VulnState
 from shared.logging import get_logger
 from shared.models.ask import (
     AskBrief,
@@ -150,6 +155,53 @@ async def software_hit(
         .limit(1)
     )
     return (await session.execute(stmt)).scalars().first()
+
+
+@dataclass(frozen=True)
+class Variant:
+    """What one reply is built without."""
+
+    without: frozenset[str] = frozenset()
+    blind: bool = False
+    tools: bool = True
+
+
+@dataclass
+class _Reviewed:
+    software: SoftwareCve | None
+    check: check.CheckDigest | None
+    precedent: precedent.Precedent
+    notes: list[str]
+
+
+async def _reviewed(
+    session: AsyncSession,
+    v: VulnerabilityRead,
+    project_id: uuid.UUID,
+    variant: Variant | None = None,
+) -> _Reviewed:
+    without = variant.without if variant else frozenset()
+    wants_check = AskPart.CHECK.value not in without
+    wants_precedent = AskPart.PRECEDENT.value not in without
+    anchors = [(SurfaceDimension.VULNERABILITIES.value, v.fingerprint)]
+    if v.host:
+        anchors.append((SurfaceDimension.WEB_ASSETS.value, v.host))
+    return _Reviewed(
+        software=await software_hit(session, v),
+        check=await check.load(session, v.template_id) if wants_check else None,
+        precedent=await precedent.for_finding(
+            session,
+            project_id=project_id,
+            target_id=v.target_id,
+            template_id=v.template_id,
+            fingerprint=v.fingerprint,
+        )
+        if wants_precedent
+        else precedent.Precedent(),
+        notes=await precedent.notes(session, v.target_id, anchors)
+        if wants_precedent
+        else [],
+    )
 
 
 class AskService:
@@ -284,10 +336,26 @@ class AskService:
         v = await VulnerabilityService(self.session).get(scope, vuln_id)
         if v is None:
             return None
-        software = await software_hit(self.session, v)
-        verdict, facts = assess(v, software=software)
-        asks = starters.for_finding(v, verdict=verdict, software=software)
+        project_id = await self.session.scalar(
+            select(Vulnerability.project_id).where(Vulnerability.id == vuln_id)
+        )
+        held = await _reviewed(self.session, v, project_id)
+        verdict, facts = assess(
+            v, software=held.software, check=held.check, precedent=held.precedent
+        )
+        asks = starters.for_finding(v, verdict=verdict, software=held.software)
         return await self._brief(verdict, facts, asks)
+
+    async def brief_software(
+        self, scan_id: uuid.UUID, fingerprint: str, project_id: uuid.UUID | None = None
+    ) -> AskBrief | None:
+        bundle = await software_context.load(self.session, scan_id, None, fingerprint)
+        if bundle is None:
+            return None
+        if project_id is not None and bundle.row.project_id != project_id:
+            return None
+        verdict, facts = software_context.assess(bundle)
+        return await self._brief(verdict, facts, starters.for_software(bundle))
 
     async def brief_asset(
         self, scan_id: uuid.UUID, name: str, project_id: uuid.UUID | None = None
@@ -326,6 +394,7 @@ class AskService:
 NOT_FOUND: dict[str, str] = {
     SurfaceDimension.VULNERABILITIES.value: "Finding not found.",
     SurfaceDimension.WEB_ASSETS.value: "Web asset not found.",
+    SurfaceDimension.SOFTWARE.value: "Software CVE not found.",
 }
 
 
@@ -336,6 +405,12 @@ async def _exists(
         stmt = (
             select(Subdomain.id)
             .where(Subdomain.target_id == target_id, Subdomain.name == key)
+            .limit(1)
+        )
+    elif dimension == SurfaceDimension.SOFTWARE.value:
+        stmt = (
+            select(SoftwareCve.id)
+            .where(SoftwareCve.target_id == target_id, SoftwareCve.fingerprint == key)
             .limit(1)
         )
     else:
@@ -388,35 +463,89 @@ class _Turn:
     text: str
     asked: AskMessage
     mode: str | None = None
+    variant: Variant | None = None
     steps: list[TraceStep] = field(default_factory=list)
     parts: list[str] = field(default_factory=list)
     usage: AgentEvent = field(default_factory=lambda: AgentEvent(DONE))
 
 
-async def _subject(
+async def _asset_subject(
     session: AsyncSession, thread: AskThread, scan_id: uuid.UUID
 ) -> tuple[context.Context, list[Fact]] | str:
+    bundle = await asset_context.load(
+        session, scan_id, thread.target_id, thread.asset_key
+    )
+    if bundle is None:
+        return "Web asset not found in that scan."
+    _, facts = asset_context.assess(bundle)
+    target = await _target_value(session, thread.target_id)
+    notes = await precedent.notes(
+        session,
+        thread.target_id,
+        [(SurfaceDimension.WEB_ASSETS.value, thread.asset_key)],
+    )
+    return asset_context.build(bundle, facts=facts, target=target, notes=notes), facts
+
+
+async def _software_subject(
+    session: AsyncSession, thread: AskThread, scan_id: uuid.UUID
+) -> tuple[context.Context, list[Fact]] | str:
+    bundle = await software_context.load(
+        session, scan_id, thread.target_id, thread.asset_key
+    )
+    if bundle is None:
+        return "Software CVE not found in that scan."
+    verdict, facts = software_context.assess(bundle)
+    anchors = [(SurfaceDimension.SOFTWARE.value, thread.asset_key)]
+    if bundle.row.host:
+        anchors.append((SurfaceDimension.WEB_ASSETS.value, bundle.row.host))
+    ctx = software_context.build(
+        bundle,
+        facts=facts,
+        verdict=verdict,
+        target=await _target_value(session, thread.target_id),
+        notes=await precedent.notes(session, thread.target_id, anchors),
+    )
+    return ctx, facts
+
+
+async def _subject(
+    session: AsyncSession,
+    thread: AskThread,
+    scan_id: uuid.UUID,
+    variant: Variant | None = None,
+) -> tuple[context.Context, list[Fact]] | str:
     if thread.dimension == SurfaceDimension.WEB_ASSETS.value:
-        bundle = await asset_context.load(
-            session, scan_id, thread.target_id, thread.asset_key
-        )
-        if bundle is None:
-            return "Web asset not found in that scan."
-        _, facts = asset_context.assess(bundle)
-        target = await _target_value(session, thread.target_id)
-        return asset_context.build(bundle, facts=facts, target=target), facts
+        return await _asset_subject(session, thread, scan_id)
+    if thread.dimension == SurfaceDimension.SOFTWARE.value:
+        return await _software_subject(session, thread, scan_id)
     v = await _finding(session, thread, scan_id)
     if v is None:
         return "Finding not found in that scan."
-    verdict, facts = assess(v, software=await software_hit(session, v))
+    if variant and variant.blind:
+        v = v.model_copy(update={"state": VulnState.OPEN.value, "reason": None})
+    held = await _reviewed(session, v, thread.project_id, variant)
+    verdict, facts = assess(
+        v, software=held.software, check=held.check, precedent=held.precedent
+    )
     ctx = context.build(
-        v, facts=facts, verdict=VERDICT_LABELS[verdict], target=_target(v)
+        v,
+        facts=facts,
+        verdict=VERDICT_LABELS[verdict],
+        target=_target(v),
+        check=held.check,
+        precedent=held.precedent,
+        notes=held.notes,
     )
     return ctx, facts
 
 
 async def _open(  # noqa: PLR0911
-    session: AsyncSession, user: User, thread_id: uuid.UUID, question: AskQuestion
+    session: AsyncSession,
+    user: User,
+    thread_id: uuid.UUID,
+    question: AskQuestion,
+    variant: Variant | None = None,
 ) -> _Turn | str:
     service = AskService(session)
     access = await member_projects(session, user)
@@ -434,7 +563,7 @@ async def _open(  # noqa: PLR0911
         return "Too many questions. Wait a minute."
     if await budget.over_daily(user.id):
         return f"{QUESTIONS_PER_DAY} questions a day reached. Ask again tomorrow."
-    built = await _subject(session, thread, question.scan_id)
+    built = await _subject(session, thread, question.scan_id, variant)
     if isinstance(built, str):
         return built
     ctx, facts = built
@@ -453,6 +582,7 @@ async def _open(  # noqa: PLR0911
         text,
         asked,
         mode=mode,
+        variant=variant,
     )
 
 
@@ -509,6 +639,10 @@ async def _settle(session: AsyncSession, turn: _Turn) -> dict:
     }
 
 
+def _tooled(turn: _Turn) -> bool:
+    return turn.variant is None or turn.variant.tools
+
+
 async def _run(session: AsyncSession, user: User, turn: _Turn) -> AsyncIterator[str]:
     tctx = ToolContext(
         session=session,
@@ -536,7 +670,7 @@ async def _run(session: AsyncSession, user: User, turn: _Turn) -> AsyncIterator[
             *turn.earlier,
             {"role": MessageRole.USER.value, "content": turn.text},
         ],
-        tools=tools.agent_tools(tctx.token.features),
+        tools=tools.agent_tools(tctx.token.features) if _tooled(turn) else [],
         call_tool=call_tool,
         task=AITask.ASK.value,
         max_rounds=MAX_TOOL_ROUNDS,
@@ -565,10 +699,15 @@ async def _run(session: AsyncSession, user: User, turn: _Turn) -> AsyncIterator[
 
 
 async def reply(
-    session: AsyncSession, *, thread_id: uuid.UUID, user: User, question: AskQuestion
+    session: AsyncSession,
+    *,
+    thread_id: uuid.UUID,
+    user: User,
+    question: AskQuestion,
+    variant: Variant | None = None,
 ) -> AsyncIterator[str]:
     try:
-        turn = await _open(session, user, thread_id, question)
+        turn = await _open(session, user, thread_id, question, variant)
         if isinstance(turn, str):
             yield _frame(StreamEvent.ERROR, {"message": turn})
             return

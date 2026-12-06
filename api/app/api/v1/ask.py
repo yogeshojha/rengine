@@ -77,6 +77,20 @@ async def brief_asset(
     return found
 
 
+@router.get("/brief/software", response_model=AskBrief)
+async def brief_software(
+    _user: CurrentUser,
+    service: Service,
+    scan_id: Annotated[UUID, Query(description="Scan ID")],
+    fingerprint: Annotated[str, Query(min_length=1, max_length=MAX_ASSET_KEY)],
+    project_id: ProjectId,
+):
+    found = await service.brief_software(scan_id, fingerprint, project_id)
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Software CVE not found.")
+    return found
+
+
 @router.get("/brief/{vulnerability_id}", response_model=AskBrief)
 async def brief(
     _user: CurrentUser,

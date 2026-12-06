@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
 from shared.definitions.ask import (
     MAX_CITED_LINES,
@@ -20,6 +21,10 @@ from shared.models.vulnerability import VulnerabilityRead
 from shared.services.issue_tracking.body import mask_secrets
 from shared.services.tool_output import hides_values
 from shared.utils.text import clip_line, counted
+
+if TYPE_CHECKING:
+    from app.services.ask.check import CheckDigest
+    from app.services.ask.precedent import Precedent
 
 BLOCKED_STATUSES = frozenset({401, 403, 429})
 EVIDENCE_TONES = frozenset({FactTone.FOR.value})
@@ -47,12 +52,12 @@ def _clip(text: str | None) -> str | None:
     return clip_line(text, MAX_FACT_DETAIL) if text else None
 
 
-def assess(
-    v: VulnerabilityRead, *, software: SoftwareCve | None = None
-) -> tuple[str, list[Fact]]:
-    facts: list[Fact] = []
+class _Facts:
+    def __init__(self) -> None:
+        self.rows: list[Fact] = []
 
     def add(
+        self,
         tone: FactTone,
         label: str,
         *,
@@ -60,9 +65,9 @@ def assess(
         field: str | None = None,
         lines: Iterable[int] = (),
     ) -> None:
-        facts.append(
+        self.rows.append(
             Fact(
-                n=len(facts) + 1,
+                n=len(self.rows) + 1,
                 tone=tone.value,
                 label=label,
                 detail=_clip(detail),
@@ -71,12 +76,44 @@ def assess(
             )
         )
 
+
+def _matcher(facts: _Facts, v: VulnerabilityRead, check: CheckDigest | None) -> None:
+    located = lines_with(v.response, check.words(v.matcher_name)) if check else []
+    if not (v.matcher_name or located):
+        return
+    facts.add(
+        FactTone.FOR,
+        f"Matcher {v.matcher_name} matched"
+        if v.matcher_name
+        else "Matcher words in the response",
+        detail=check.summary(v.matcher_name) if check else None,
+        field=EvidenceField.RESPONSE.value if located else None,
+        lines=located,
+    )
+
+
+def _reviewed(
+    facts: _Facts, tone: FactTone, precedent: Precedent | None, state: VulnState
+) -> None:
+    count = precedent.count(state) if precedent else 0
+    if not precedent or not count:
+        return
+    verb = "confirmed" if state is VulnState.CONFIRMED else "marked false positive"
+    facts.add(tone, f"Same check {verb} on {counted(count, 'other location')}")
+
+
+def _supporting(
+    facts: _Facts,
+    v: VulnerabilityRead,
+    software: SoftwareCve | None,
+    check: CheckDigest | None,
+    precedent: Precedent | None,
+) -> None:
     if v.evidence == Evidence.PROVEN.value:
-        add(FactTone.FOR, "Callback received")
-    if v.matcher_name:
-        add(FactTone.FOR, f"Matcher {v.matcher_name} matched")
+        facts.add(FactTone.FOR, "Callback received")
+    _matcher(facts, v, check)
     if v.extracted_results:
-        add(
+        facts.add(
             FactTone.FOR,
             f"{counted(len(v.extracted_results), 'value')} extracted",
             detail=None
@@ -86,40 +123,67 @@ def assess(
             lines=lines_with(v.response, v.extracted_results),
         )
     if v.corroborated_by:
-        add(
+        facts.add(
             FactTone.FOR,
             f"Cross-checked by {counted(len(v.corroborated_by), 'check')}",
             detail=", ".join(c.template_name for c in v.corroborated_by[:3]),
         )
     if v.replays:
-        add(FactTone.FOR, f"Reproduced on {counted(v.replays, 'equivalent web asset')}")
+        facts.add(
+            FactTone.FOR, f"Reproduced on {counted(v.replays, 'equivalent web asset')}"
+        )
     if software is not None:
-        add(
+        facts.add(
             FactTone.FOR,
             f"{software.product} {software.version} in the affected range",
             detail=f"Fixed in {software.fixed_in}" if software.fixed_in else None,
         )
     if v.state == VulnState.CONFIRMED.value:
-        add(FactTone.FOR, "Confirmed in triage", detail=mask_secrets(v.reason or ""))
+        facts.add(
+            FactTone.FOR, "Confirmed in triage", detail=mask_secrets(v.reason or "")
+        )
+    _reviewed(facts, FactTone.FOR, precedent, VulnState.CONFIRMED)
 
+
+def _opposing(
+    facts: _Facts,
+    v: VulnerabilityRead,
+    check: CheckDigest | None,
+    precedent: Precedent | None,
+) -> None:
     asset = v.asset
     if asset and asset.waf:
-        add(FactTone.AGAINST, f"{asset.waf} in front")
+        facts.add(FactTone.AGAINST, f"{asset.waf} in front")
     if asset and asset.status_code in BLOCKED_STATUSES:
-        add(FactTone.AGAINST, f"Web asset answers {asset.status_code}")
+        facts.add(FactTone.AGAINST, f"Web asset answers {asset.status_code}")
     if v.state == VulnState.FALSE_POSITIVE.value:
-        add(
+        facts.add(
             FactTone.AGAINST,
             "Marked false positive in triage",
             detail=mask_secrets(v.reason or ""),
         )
+    _reviewed(facts, FactTone.AGAINST, precedent, VulnState.FALSE_POSITIVE)
+    if check and check.status_only:
+        facts.add(
+            FactTone.AGAINST, "Check matches on status alone", detail=check.summary()
+        )
 
+
+def assess(
+    v: VulnerabilityRead,
+    *,
+    software: SoftwareCve | None = None,
+    check: CheckDigest | None = None,
+    precedent: Precedent | None = None,
+) -> tuple[str, list[Fact]]:
+    facts = _Facts()
+    _supporting(facts, v, software, check, precedent)
+    _opposing(facts, v, check, precedent)
     if not v.response:
-        add(FactTone.UNKNOWN, "Response not stored")
+        facts.add(FactTone.UNKNOWN, "Response not stored")
     if not v.interaction and v.evidence != Evidence.PROVEN.value and OAST_TAG in v.tags:
-        add(FactTone.UNKNOWN, "No callback recorded")
-
-    return _verdict(v, facts), facts
+        facts.add(FactTone.UNKNOWN, "No callback recorded")
+    return _verdict(v, facts.rows), facts.rows
 
 
 def _verdict(v: VulnerabilityRead, facts: list[Fact]) -> str:

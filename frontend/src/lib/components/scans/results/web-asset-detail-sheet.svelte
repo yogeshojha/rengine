@@ -289,6 +289,9 @@
 			catalog: proxyCatalog
 		});
 	}
+	let rawResponse = $derived(
+		detail ? [detail.raw_response_header, detail.response_body].filter(Boolean).join('\n\n') : ''
+	);
 	let askSubject = $derived<AskSubject | null>(
 		sub && may(Feature.AI)
 			? {
@@ -297,7 +300,8 @@
 					targetId: sub.target_id,
 					scanId: sub.scan_id,
 					projectId,
-					label: sub.name
+					label: sub.name,
+					response: rawResponse || undefined
 				}
 			: null
 	);
@@ -318,9 +322,6 @@
 		if (b <= a) return 0;
 		return Math.max(0, Math.min(100, ((b - Date.now()) / (b - a)) * 100));
 	});
-	let rawResponse = $derived(
-		detail ? [detail.raw_response_header, detail.response_body].filter(Boolean).join('\n\n') : ''
-	);
 	let headerEntries = $derived(detail ? Object.entries(detail.response_headers ?? {}) : []);
 	let hygieneIssues = $derived(sortChecks(sub?.hygiene_issues ?? []));
 	let hygieneChecked = $derived(sub?.hygiene_checked ?? []);
@@ -1053,7 +1054,15 @@
 
 					<Tabs.Content value="ask" class="m-0 flex flex-col p-0">
 						{#if tab === 'ask' && askSubject}
-							<AskTab subject={askSubject} {queued} onQueued={() => (queued = '')} />
+							<AskTab
+								subject={askSubject}
+								{queued}
+								onQueued={() => (queued = '')}
+								onOpenEvidence={() => {
+									httpView = 'response';
+									tab = 'http';
+								}}
+							/>
 						{/if}
 					</Tabs.Content>
 

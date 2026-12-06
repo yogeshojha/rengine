@@ -69,6 +69,18 @@ def version_key(version: str | None) -> str | None:
     return ".".join(parts) or None
 
 
+def key_version(key: str | None) -> str | None:
+    """A version key written back as the release it orders."""
+    if not key:
+        return None
+    return ".".join(
+        part[len(_ALPHA_PREFIX) :]
+        if part.startswith(_ALPHA_PREFIX)
+        else part.lstrip("0") or "0"
+        for part in key.split(".")
+    )
+
+
 def version_kind(key: str | None) -> str | None:
     """The scheme of a version key, numeric or alphabetic."""
     if not key:

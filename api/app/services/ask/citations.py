@@ -1,10 +1,16 @@
-"""Turn [F1], [T2] and [R12] references into numbered [[n]] citations."""
+"""Turn [F1], [T2], [R12] and [R12-R18] references into numbered [[n]] citations."""
 
 from __future__ import annotations
 
 import re
 
-from shared.definitions.ask import CITATION, CitationKind, EvidenceField, TraceStatus
+from shared.definitions.ask import (
+    CITATION,
+    MAX_CITED_RANGE,
+    CitationKind,
+    EvidenceField,
+    TraceStatus,
+)
 from shared.models.ask import Citation, Fact, TraceStep
 
 
@@ -46,11 +52,26 @@ def resolve(
             )
         return None
 
+    def span(first: int, last: int) -> Citation | None:
+        last = min(last, response_lines, first + MAX_CITED_RANGE - 1)
+        if not 0 < first < last:
+            return source("R", first)
+        return Citation(
+            n=0,
+            kind=CitationKind.LINE.value,
+            label=f"Response lines {first} to {last}",
+            field=EvidenceField.RESPONSE.value,
+            lines=list(range(first, last + 1)),
+        )
+
     def replace(match: re.Match) -> str:
         space, kind, index = match.group(1), match.group(2), int(match.group(3))
-        key = f"{kind}{index}"
+        last = int(match.group(4)) if match.group(4) else None
+        if last is not None and kind != "R":
+            return match.group(0)
+        key = f"{kind}{index}" if last is None else f"{kind}{index}-{last}"
         if key not in numbered:
-            cite = source(kind, index)
+            cite = source(kind, index) if last is None else span(index, last)
             if cite is None:
                 return ""
             cite.n = len(citations) + 1

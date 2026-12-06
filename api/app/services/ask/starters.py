@@ -1,9 +1,11 @@
-"""The questions a finding or a web asset offers before anyone types."""
+"""The questions a finding, a web asset or a software CVE offers before anyone types."""
 
 from __future__ import annotations
 
 from app.services.ask.asset_context import AssetBundle, admin_named, login_page
+from app.services.ask.software_context import SoftwareBundle
 from shared.definitions.ask import MAX_STARTERS, Verdict
+from shared.definitions.software import Caveat
 from shared.definitions.vulnerabilities import TEMPLATE_SETS, VulnState
 from shared.models.software import SoftwareCve
 from shared.models.vulnerability import VulnerabilityRead
@@ -57,3 +59,18 @@ def for_asset(bundle: AssetBundle) -> list[str]:
     if bundle.findings:
         asks.append("Which finding matters most?")
     return _first([*asks, *ASSET_GENERAL])
+
+
+def for_software(bundle: SoftwareBundle) -> list[str]:
+    row = bundle.row
+    asks = [f"Does {row.cve} apply to {row.name} {row.version}?"]
+    if Caveat.BACKPORT.value in (row.caveats or []):
+        asks.append("Could this build carry the fix without a version change?")
+    if bundle.checks_total and not bundle.findings:
+        asks.append("Which check would confirm it?")
+    else:
+        asks.append("How do I confirm it?")
+    asks.append(
+        "Which release fixes it?" if row.fixed_in else "What does it need to work?"
+    )
+    return _first(asks)
