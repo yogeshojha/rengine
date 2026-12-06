@@ -32,6 +32,7 @@
 
 	const SPIN_SECONDS = 20;
 	const MAX_FRAME_MS = 100;
+	const DRAW_MS = 1000 / 30;
 	const MIN_R = 2.25;
 	const MAX_R = 5.5;
 	const HIT_R = 14;
@@ -79,20 +80,34 @@
 			: DEFAULT_VIEW[1]
 	);
 
+	const graticule = geoGraticule10();
+
 	let clock = $state(0);
 	let seconds = 0;
 	let held = false;
+	let host = $state<SVGSVGElement | null>(null);
+	let onScreen = $state(false);
 
 	$effect(() => {
+		if (!host) return;
+		const watcher = new IntersectionObserver(([entry]) => (onScreen = entry.isIntersecting));
+		watcher.observe(host);
+		return () => watcher.disconnect();
+	});
+
+	$effect(() => {
+		if (!onScreen) return;
 		if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
 		let frame = 0;
 		let last = performance.now();
+		let drawn = 0;
 		const step = (now: number) => {
-			if (!held) {
-				seconds += Math.min(now - last, MAX_FRAME_MS) / 1000;
+			if (!held) seconds += Math.min(now - last, MAX_FRAME_MS) / 1000;
+			last = now;
+			if (now - drawn >= DRAW_MS) {
+				drawn = now;
 				clock = seconds;
 			}
-			last = now;
 			frame = requestAnimationFrame(step);
 		};
 		frame = requestAnimationFrame(step);
@@ -115,7 +130,7 @@
 	);
 	let draw = $derived(geoPath(projection));
 	let sphere = $derived(draw({ type: 'Sphere' }) ?? '');
-	let grid = $derived(draw(geoGraticule10()) ?? '');
+	let grid = $derived(draw(graticule) ?? '');
 	let landPath = $derived(draw(land) ?? '');
 	let radius = $derived(projection.scale());
 	let center = $derived<[number, number]>([-rotate[0], -rotate[1]]);
@@ -150,6 +165,7 @@
 </script>
 
 <svg
+	bind:this={host}
 	viewBox="0 0 {size} {size}"
 	role="img"
 	aria-label="Addresses by country"

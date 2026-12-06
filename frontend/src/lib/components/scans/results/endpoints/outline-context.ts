@@ -6,6 +6,7 @@ import type { Connector, ConnectorSpec } from '$lib/types/connector';
 export const GUIDE = 'flex h-5 w-4 shrink-0 justify-center me-2.75 before:w-px before:bg-border/70';
 export const OUTLINE_ROW_ATTR = 'data-outline-row';
 export const LEAF_PAGE = 25;
+export const CHILD_PAGE = 50;
 export const AUTO_OPEN_ROWS = 40;
 
 export interface Crumb {
@@ -53,5 +54,5 @@ export interface OutlineContext {
 }
 
 export function nodeCost(node: TreeNode): number {
-	return node.children.length + Math.min(node.direct_count, LEAF_PAGE);
+	return Math.min(node.children.length, CHILD_PAGE) + Math.min(node.direct_count, LEAF_PAGE);
 }

@@ -9,6 +9,7 @@
 	import {
 		GUIDE,
 		LEAF_PAGE,
+		CHILD_PAGE,
 		AUTO_OPEN_ROWS,
 		nodeCost,
 		type OutlineContext
@@ -118,7 +119,22 @@
 		untrack(() => void load(1));
 	});
 
-	let remaining = $derived(Math.max(0, total - leaves.length));
+	let folderLimit = $state(CHILD_PAGE);
+	let rowLimit = $state(CHILD_PAGE);
+
+	let shownFolders = $derived.by(() => {
+		const all = ordered.folders;
+		if (all.length <= folderLimit) return all;
+		let end = folderLimit;
+		for (let i = all.length - 1; i >= end; i--) {
+			if (ctx.expanded.has(all[i].key)) {
+				end = i + 1;
+				break;
+			}
+		}
+		return all.slice(0, end);
+	});
+	let hiddenFolders = $derived(ordered.folders.length - shownFolders.length);
 
 	function leafLabel(e: EndpointRead): string | undefined {
 		return e.filename === null && e.path !== node.path ? e.path : undefined;
@@ -168,6 +184,26 @@
 		return [...fetched, ...nodes];
 	});
 
+	let indexNodes = $derived(ordered.leafNodes.filter((c) => c.leaf));
+	let shownIndexNodes = $derived(indexNodes.slice(0, rowLimit));
+	let shownMerged = $derived(merged.slice(0, Math.max(0, rowLimit - indexNodes.length)));
+	let shownRows = $derived(rows.slice(0, rowLimit));
+	let unfetched = $derived(ctx.merged ? 0 : Math.max(0, total - leaves.length));
+	let hiddenRows = $derived(
+		ctx.merged
+			? indexNodes.length + merged.length - shownIndexNodes.length - shownMerged.length
+			: rows.length - shownRows.length
+	);
+	let remaining = $derived(hiddenRows + unfetched);
+	let pendingLeaves = $derived(
+		node.direct_count > 0 && loading && leaves.length === 0 && merged.length === 0
+	);
+
+	function moreRows() {
+		rowLimit += LEAF_PAGE;
+		if (unfetched > 0 && rows.length < rowLimit) void load(page + 1);
+	}
+
 	let hint = $derived.by(() => {
 		if (node.kind === 'group') return `each has ${node.top_folders.join(', ')}`;
 		if (!ctx.searching || open) return '';
@@ -208,33 +244,61 @@
 	/>
 {/if}
 
+{#snippet more(label: string, left: number, busy: boolean, onclick: () => void)}
+	<div role="row" class="border-b px-4 py-2 text-xs">
+		<div role="cell" class="flex items-center gap-x-1.5">
+			{#each Array(childDepth) as _g, j (j)}
+				<span class={GUIDE}></span>
+			{/each}
+			<span class="size-4 shrink-0"></span>
+			<button
+				type="button"
+				class="hit-24 font-medium text-primary hover:text-primary/80 disabled:opacity-60"
+				disabled={busy}
+				{onclick}
+			>
+				{busy ? 'Loading' : label}
+			</button>
+			<span class="text-muted-foreground">· {formatCount(left)} remaining</span>
+		</div>
+	</div>
+{/snippet}
+
 {#if open}
-	{#each ordered.folders as child (child.key)}
+	{#each shownFolders as child (child.key)}
 		<Self node={child} depth={childDepth} {ctx} parentKey={childParent} />
 	{/each}
+	{#if hiddenFolders > 0}
+		{@render more(
+			`Show ${formatCount(Math.min(hiddenFolders, CHILD_PAGE))} more folders${
+				headless || node.kind === 'host' ? '' : ` in ${node.name}`
+			}`,
+			hiddenFolders,
+			false,
+			() => (folderLimit += CHILD_PAGE)
+		)}
+	{/if}
 
 	{#if ctx.merged}
-		{#each ordered.leafNodes as child (child.key)}
-			{#if child.leaf}
-				<EndpointRow
-					endpoint={leafToEndpoint(child.leaf, ctx.scanId)}
-					columns={ctx.columns.map((c) => c.key)}
-					terms={ctx.terms}
-					outline
-					depth={childDepth}
-					label={child.name}
-					rowKey={child.key}
-					parentKey={childParent}
-					pad={ctx.pad}
-					active={ctx.selectedId === child.leaf.id}
-					focused={ctx.focusedKey === child.key}
-					onOpen={() => ctx.openById(child.leaf!.id)}
-					onFilter={ctx.onFilter}
-				/>
-			{/if}
+		{#each shownIndexNodes as child (child.key)}
+			<EndpointRow
+				endpoint={leafToEndpoint(child.leaf!, ctx.scanId)}
+				columns={ctx.columns.map((c) => c.key)}
+				terms={ctx.terms}
+				outline
+				depth={childDepth}
+				label={child.name}
+				rowKey={child.key}
+				parentKey={childParent}
+				pad={ctx.pad}
+				active={ctx.selectedId === child.leaf!.id}
+				focused={ctx.focusedKey === child.key}
+				onOpen={() => ctx.openById(child.leaf!.id)}
+				onFilter={ctx.onFilter}
+			/>
 		{/each}
 	{:else}
-		{#each rows as row (row.key)}
+		{#each shownRows as row (row.key)}
 			<EndpointRow
 				endpoint={row.endpoint}
 				columns={ctx.columns.map((c) => c.key)}
@@ -255,55 +319,41 @@
 		{/each}
 	{/if}
 
-	{#if node.direct_count > 0}
-		{#if loading && leaves.length === 0 && merged.length === 0}
-			{#each Array(Math.min(node.direct_count, 3)) as _, i (i)}
-				<div class="flex items-center gap-3 border-b px-4 py-3">
-					{#each Array(childDepth) as _g, j (j)}
-						<span class={GUIDE}></span>
-					{/each}
-					<Skeleton class="h-5 flex-1" />
-					<Skeleton class="hidden h-5 w-16 sm:block" />
-				</div>
-			{/each}
-		{:else if ctx.merged}
-			{#each merged as leaf (leaf.key)}
-				<MergedLeafRow
-					{leaf}
-					depth={childDepth}
-					columns={ctx.columns}
-					terms={ctx.terms}
-					pad={ctx.pad}
-					parentKey={childParent}
-					active={ctx.selectedId === leaf.sample_id}
-					focused={ctx.focusedKey === leaf.key}
-					onOpen={ctx.openMerged}
-					onFilter={ctx.onFilter}
-					onHost={ctx.onHost}
-				/>
-			{/each}
-		{:else if remaining > 0}
-			<div role="row" class="border-b px-4 py-2 text-xs">
-				<div role="cell" class="flex items-center gap-x-1.5">
-					{#each Array(childDepth) as _g, j (j)}
-						<span class={GUIDE}></span>
-					{/each}
-					<span class="size-4 shrink-0"></span>
-					<button
-						type="button"
-						class="font-medium text-primary hover:text-primary/80 disabled:opacity-60"
-						disabled={loading}
-						onclick={() => load(page + 1)}
-					>
-						{loading
-							? 'Loading'
-							: `Show ${formatCount(Math.min(remaining, LEAF_PAGE))} more${
-									node.kind === 'host' ? '' : ` in ${node.name}`
-								}`}
-					</button>
-					<span class="text-muted-foreground">· {formatCount(remaining)} remaining</span>
-				</div>
+	{#if pendingLeaves}
+		{#each Array(Math.min(node.direct_count, 3)) as _, i (i)}
+			<div class="flex items-center gap-3 border-b px-4 py-3">
+				{#each Array(childDepth) as _g, j (j)}
+					<span class={GUIDE}></span>
+				{/each}
+				<Skeleton class="h-5 flex-1" />
+				<Skeleton class="hidden h-5 w-16 sm:block" />
 			</div>
-		{/if}
+		{/each}
+	{:else if ctx.merged}
+		{#each shownMerged as leaf (leaf.key)}
+			<MergedLeafRow
+				{leaf}
+				depth={childDepth}
+				columns={ctx.columns}
+				terms={ctx.terms}
+				pad={ctx.pad}
+				parentKey={childParent}
+				active={ctx.selectedId === leaf.sample_id}
+				focused={ctx.focusedKey === leaf.key}
+				onOpen={ctx.openMerged}
+				onFilter={ctx.onFilter}
+				onHost={ctx.onHost}
+			/>
+		{/each}
+	{/if}
+	{#if remaining > 0 && !pendingLeaves}
+		{@render more(
+			`Show ${formatCount(Math.min(remaining, LEAF_PAGE))} more${
+				headless || node.kind === 'host' ? '' : ` in ${node.name}`
+			}`,
+			remaining,
+			loading,
+			moreRows
+		)}
 	{/if}
 {/if}
