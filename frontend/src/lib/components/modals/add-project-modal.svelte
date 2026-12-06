@@ -8,14 +8,14 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content size="sm">
-		<Dialog.Header>
+	<Dialog.Content size="sm" class="gap-0 p-0">
+		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Create project</Dialog.Title>
 		</Dialog.Header>
 
 		<ProjectNameForm oncreated={() => (open = false)}>
 			{#snippet actions({ submitting, valid })}
-				<Dialog.Footer>
+				<Dialog.Footer class="border-t px-6 py-4">
 					<Button
 						type="button"
 						variant="outline"

@@ -175,7 +175,10 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content size="xl" class="max-h-[90vh] gap-0 overflow-hidden p-0">
+	<Dialog.Content
+		size="xl"
+		class="grid max-h-[90vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0"
+	>
 		<Dialog.Header class="border-b p-4">
 			<Dialog.Title>Toolbox</Dialog.Title>
 			<Dialog.Description class="sr-only">

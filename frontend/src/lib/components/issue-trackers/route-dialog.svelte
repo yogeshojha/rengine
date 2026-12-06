@@ -116,11 +116,11 @@
 </script>
 
 <Dialog.Root bind:open={() => open, (next) => (next ? (open = true) : !saving && guard.close())}>
-	<Dialog.Content size="sm">
-		<Dialog.Header>
+	<Dialog.Content size="sm" class="gap-0 p-0">
+		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>{editing ? 'Edit route' : 'Add route'}</Dialog.Title>
 		</Dialog.Header>
-		<div class="flex flex-col gap-4">
+		<div class="flex flex-col gap-4 px-6 py-5">
 			<FormField
 				label="Applies to"
 				description={editing ? 'Read-only on an existing route.' : undefined}
@@ -170,7 +170,7 @@
 													pickerOpen = false;
 												}}
 											>
-												<span class="min-w-0 truncate font-mono">{target.value}</span>
+												<span class="min-w-0 font-mono wrap-anywhere">{target.value}</span>
 											</Command.Item>
 										{/each}
 									</Command.Group>
@@ -225,7 +225,7 @@
 				{/if}
 			{/if}
 		</div>
-		<Dialog.Footer>
+		<Dialog.Footer class="border-t px-6 py-4">
 			<Button variant="outline" disabled={saving} onclick={() => guard.close()}>Cancel</Button>
 			<LoadingButton
 				loading={saving}

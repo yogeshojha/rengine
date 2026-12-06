@@ -118,15 +118,15 @@
 </script>
 
 <Dialog.Root {open} {onOpenChange}>
-	<Dialog.Content size="md">
-		<Dialog.Header>
+	<Dialog.Content size="md" class="gap-0 p-0">
+		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>{PLURAL[kind]}</Dialog.Title>
 		</Dialog.Header>
 		{#if rows.length === 0}
-			<EmptyState compact title="No {PLURAL[kind].toLowerCase()}" />
+			<EmptyState bare compact title="No {PLURAL[kind].toLowerCase()}" />
 		{:else}
 			<ScrollArea class="[&_[data-slot=scroll-area-viewport]]:max-h-[60vh]">
-				<ul class="divide-y">
+				<ul class="divide-y px-6 py-2">
 					{#each rows as row (row.id)}
 						<li class="py-2">
 							{#if editing === row.id}
@@ -186,7 +186,7 @@
 									</ToggleGroup.Root>
 								{/if}
 							{:else}
-								<div class="flex items-center gap-2">
+								<div class="flex items-start gap-2">
 									{#if row.color}
 										<span class="flex h-5 items-center">
 											<span
@@ -195,8 +195,8 @@
 											></span>
 										</span>
 									{/if}
-									<span class="min-w-0 flex-1 truncate text-sm">{row.name}</span>
-									<span class="shrink-0 text-xs text-muted-foreground tabular-nums">
+									<span class="min-w-0 flex-1 text-sm leading-5 wrap-anywhere">{row.name}</span>
+									<span class="shrink-0 text-xs leading-5 text-muted-foreground tabular-nums">
 										{targetsLabel(row.count)}
 									</span>
 									{#if may(Feature.TARGETS)}

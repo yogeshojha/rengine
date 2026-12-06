@@ -181,12 +181,12 @@
 </Cell>
 
 <Dialog.Root bind:open={() => open, (next) => (next ? (open = true) : !adding && guard.close())}>
-	<Dialog.Content size="md">
-		<Dialog.Header>
+	<Dialog.Content size="md" class="gap-0 p-0">
+		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Add seed assets</Dialog.Title>
-			<Dialog.Description>One host name, address or URL per line.</Dialog.Description>
+			<Dialog.Description>One host name, address or URL per line</Dialog.Description>
 		</Dialog.Header>
-		<div class="flex flex-col gap-3">
+		<div class="flex flex-col gap-3 px-6 py-5">
 			<Textarea
 				rows={6}
 				placeholder="www.example.com"
@@ -205,7 +205,7 @@
 				</div>
 			{/if}
 		</div>
-		<Dialog.Footer>
+		<Dialog.Footer class="border-t px-6 py-4">
 			<Button variant="outline" disabled={adding} onclick={() => guard.close()}>Cancel</Button>
 			<LoadingButton loading={adding} loadingLabel="Adding" disabled={!lines.length} onclick={add}>
 				<Plus />

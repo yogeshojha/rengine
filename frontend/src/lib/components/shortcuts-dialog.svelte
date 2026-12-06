@@ -35,9 +35,11 @@
 {/snippet}
 
 <Dialog.Root bind:open>
-	<Dialog.Content size="sm">
-		<Dialog.Header><Dialog.Title>Keyboard shortcuts</Dialog.Title></Dialog.Header>
-		<div class="flex flex-col gap-5">
+	<Dialog.Content size="sm" class="gap-0 p-0">
+		<Dialog.Header class="border-b px-6 py-4">
+			<Dialog.Title>Keyboard shortcuts</Dialog.Title>
+		</Dialog.Header>
+		<div class="flex flex-col gap-5 px-6 py-5">
 			{@render list(title, [...shortcuts, ['?', 'Show these shortcuts']])}
 			{@render list('Everywhere', GLOBAL)}
 		</div>

@@ -479,7 +479,7 @@
 	>
 		<button
 			type="button"
-			class="{cls} items-center gap-1 text-left tracking-wide uppercase hover:text-foreground {filters.sort ===
+			class="{cls} relative items-center gap-1 text-left tracking-wide uppercase after:absolute after:inset-x-0 after:-inset-y-2 hover:text-foreground {filters.sort ===
 			key
 				? 'text-foreground'
 				: ''}"
@@ -546,7 +546,7 @@
 							href={externalHref(`${platformUrl}/${summary.username}`)}
 							target="_blank"
 							rel="noopener noreferrer"
-							class="flex items-center gap-0.5 font-mono text-foreground hover:text-primary"
+							class="hit-24 flex items-center gap-0.5 font-mono text-foreground hover:text-primary"
 						>
 							@{summary.username}<ArrowUpRight class="size-3" />
 						</a>
@@ -850,9 +850,11 @@
 </div>
 
 <Dialog.Root bind:open={shortcutsOpen}>
-	<Dialog.Content size="sm">
-		<Dialog.Header><Dialog.Title>Keyboard shortcuts</Dialog.Title></Dialog.Header>
-		<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+	<Dialog.Content size="sm" class="gap-0 p-0">
+		<Dialog.Header class="border-b px-6 py-4">
+			<Dialog.Title>Keyboard shortcuts</Dialog.Title>
+		</Dialog.Header>
+		<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 px-6 py-5 text-sm">
 			{#each SHORTCUTS as [key, action] (key)}
 				<dt><Kbd>{key}</Kbd></dt>
 				<dd class="text-muted-foreground">{action}</dd>

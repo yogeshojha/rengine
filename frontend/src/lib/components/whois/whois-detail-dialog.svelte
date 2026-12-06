@@ -89,8 +89,6 @@
 	);
 	let showDiscoveriesTab = $derived(discoveries !== null);
 
-	const SCROLL = 'min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]]:max-h-[calc(85vh-12rem)]';
-
 	$effect(() => {
 		if (open) {
 			activeTab = initialTab;
@@ -166,7 +164,10 @@
 </script>
 
 <Dialog.Root bind:open {onOpenChange}>
-	<Dialog.Content size="xl" class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0">
+	<Dialog.Content
+		size="xl"
+		class="grid max-h-[85vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)] gap-0 overflow-hidden p-0"
+	>
 		<Dialog.Header class="border-b px-6 py-4 pr-12">
 			<div class="flex items-center gap-3">
 				<div
@@ -253,7 +254,10 @@
 				</div>
 			</div>
 
-			<Tabs.Root bind:value={activeTab} class="flex min-h-0 flex-1 flex-col">
+			<Tabs.Root
+				bind:value={activeTab}
+				class="grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]"
+			>
 				<div class="shrink-0 border-b px-6 pt-3">
 					<ScrollArea orientation="horizontal" class="w-full">
 						<Tabs.List variant="line" class="w-max justify-start">
@@ -276,8 +280,11 @@
 					</ScrollArea>
 				</div>
 
-				<Tabs.Content value="overview" class="flex min-h-0 flex-1 flex-col">
-					<ScrollArea class={SCROLL}>
+				<Tabs.Content
+					value="overview"
+					class="grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]"
+				>
+					<ScrollArea class="min-h-0">
 						<div class="px-6 py-5">
 							<WhoisOverviewTab
 								record={displayRecord}
@@ -288,8 +295,11 @@
 				</Tabs.Content>
 
 				{#if hasEntities}
-					<Tabs.Content value="entities" class="flex min-h-0 flex-1 flex-col">
-						<ScrollArea class={SCROLL}>
+					<Tabs.Content
+						value="entities"
+						class="grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]"
+					>
+						<ScrollArea class="min-h-0">
 							<div class="px-6 py-5">
 								<WhoisEntitiesTab record={displayRecord} />
 							</div>
@@ -297,8 +307,11 @@
 					</Tabs.Content>
 				{/if}
 
-				<Tabs.Content value="related" class="flex min-h-0 flex-1 flex-col">
-					<ScrollArea class={SCROLL}>
+				<Tabs.Content
+					value="related"
+					class="grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]"
+				>
+					<ScrollArea class="min-h-0">
 						<div class="px-6 py-5">
 							<WhoisRelatedTab
 								{correlations}
@@ -313,8 +326,11 @@
 				</Tabs.Content>
 
 				{#if discoveries}
-					<Tabs.Content value="discoveries" class="flex min-h-0 flex-1 flex-col">
-						<ScrollArea class={SCROLL}>
+					<Tabs.Content
+						value="discoveries"
+						class="grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]"
+					>
+						<ScrollArea class="min-h-0">
 							<div class="px-6 py-5">
 								<DiscoveriesSummary
 									targetValue={discoveries.value}

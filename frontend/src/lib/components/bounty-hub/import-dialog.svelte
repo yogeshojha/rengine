@@ -88,8 +88,8 @@
 		}
 	}
 >
-	<Dialog.Content size="md">
-		<Dialog.Header>
+	<Dialog.Content size="md" class="gap-0 p-0">
+		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Add {plural(count, 'target')}</Dialog.Title>
 			<Dialog.Description>
 				From {program.name} on {program.platform_label}.
@@ -99,7 +99,7 @@
 			</Dialog.Description>
 		</Dialog.Header>
 
-		<div class="flex flex-col gap-4 py-2">
+		<div class="flex flex-col gap-4 px-6 py-5">
 			<div class="flex flex-col gap-3">
 				<div class="flex items-center justify-between gap-4">
 					<div class="flex items-center gap-2">
@@ -128,12 +128,12 @@
 				</div>
 				<div class="flex flex-wrap items-center gap-1.5">
 					{#each tags as tag (tag)}
-						<Badge variant="secondary" class="gap-1 pr-1">
+						<Badge variant="secondary" class="gap-1 overflow-visible pr-1">
 							{tag}
 							<button
 								type="button"
 								onclick={() => removeTag(tag)}
-								class="rounded-sm text-muted-foreground hover:text-foreground"
+								class="hit-24 rounded-sm text-muted-foreground hover:text-foreground"
 								aria-label={`Remove ${tag}`}
 							>
 								<XIcon class="size-3" />
@@ -152,7 +152,7 @@
 			</div>
 		</div>
 
-		<Dialog.Footer>
+		<Dialog.Footer class="border-t px-6 py-4">
 			<Button variant="outline" disabled={importing} onclick={() => guard.close()}>Cancel</Button>
 			<LoadingButton
 				loading={importing}

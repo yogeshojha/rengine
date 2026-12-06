@@ -61,8 +61,8 @@
 		}
 	}
 >
-	<Dialog.Content size="sm">
-		<Dialog.Header>
+	<Dialog.Content size="sm" class="gap-0 p-0">
+		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Edit chat</Dialog.Title>
 			{#if chat}
 				<Dialog.Description>
@@ -71,7 +71,7 @@
 			{/if}
 		</Dialog.Header>
 
-		<div class="flex flex-col gap-4">
+		<div class="flex flex-col gap-4 px-6 py-5">
 			<FormField label="Project">
 				{#snippet children({ id })}
 					<Select.Root type="single" bind:value={projectId}>
@@ -92,7 +92,7 @@
 			</div>
 		</div>
 
-		<Dialog.Footer>
+		<Dialog.Footer class="border-t px-6 py-4">
 			<Button variant="outline" disabled={saving} onclick={() => guard.close()}>Cancel</Button>
 			<LoadingButton loading={saving} loadingLabel="Saving" onclick={save}>Save</LoadingButton>
 		</Dialog.Footer>

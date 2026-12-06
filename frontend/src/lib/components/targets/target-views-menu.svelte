@@ -147,17 +147,19 @@
 />
 
 <Dialog.Root bind:open={saveOpen}>
-	<Dialog.Content size="sm">
-		<Dialog.Header>
+	<Dialog.Content size="sm" class="gap-0 p-0">
+		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Save view</Dialog.Title>
 		</Dialog.Header>
-		<form onsubmit={confirmSave} class="flex flex-col gap-4">
-			<FormField label="View name">
-				{#snippet children({ id })}
-					<Input {id} bind:value={newName} placeholder="Responding web assets" autofocus />
-				{/snippet}
-			</FormField>
-			<Dialog.Footer>
+		<form onsubmit={confirmSave}>
+			<div class="px-6 py-5">
+				<FormField label="View name">
+					{#snippet children({ id })}
+						<Input {id} bind:value={newName} placeholder="Responding web assets" autofocus />
+					{/snippet}
+				</FormField>
+			</div>
+			<Dialog.Footer class="border-t px-6 py-4">
 				<Button type="button" variant="outline" onclick={() => (saveOpen = false)}>Cancel</Button>
 				<Button type="submit" disabled={!canSave}>Save</Button>
 			</Dialog.Footer>

@@ -6,10 +6,6 @@ import { sourceFiles } from './test-utils/source-files';
 const SRC = join(import.meta.dirname, '..');
 const OPENING = /<(Sheet|Dialog)\.Content\b/g;
 const WIDTH = /(?<![\w-])(?:(?:sm|md|lg|xl|2xl):)?(?:max-w-|w-\[)/;
-const FLEX_BODIES = new Set([
-	'lib/components/whois/whois-detail-dialog.svelte',
-	'lib/components/issue-trackers/file-issues-dialog.svelte'
-]);
 
 const rel = (file: string) => file.slice(SRC.length + 1);
 
@@ -57,7 +53,7 @@ describe('overlay size', () => {
 
 	it('bounds a height-capped dialog with grid rows', () => {
 		const offenders = overlays()
-			.filter((overlay) => overlay.kind === 'Dialog' && !FLEX_BODIES.has(overlay.file))
+			.filter((overlay) => overlay.kind === 'Dialog')
 			.filter((overlay) => {
 				const classes = overlay.tag.match(/class="([^"]*)"/)?.[1] ?? '';
 				return /\bmax-h-/.test(classes) && /\bflex-col\b/.test(classes);

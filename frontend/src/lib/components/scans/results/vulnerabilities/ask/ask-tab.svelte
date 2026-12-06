@@ -585,28 +585,30 @@
 		}
 	}
 >
-	<Dialog.Content size="md">
-		<Dialog.Header>
+	<Dialog.Content size="md" class="gap-0 p-0">
+		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Save to notes</Dialog.Title>
 		</Dialog.Header>
 		{#if noteBody !== null}
-			<NoteComposer
-				bind:this={noteComposer}
-				anchor={{
-					targetId: subject.targetId,
-					scanId: subject.scanId,
-					dimension: subject.dimension,
-					assetKey: subject.key,
-					assetLabel: subject.label
-				}}
-				initialBody={noteBody}
-				autofocus
-				onSaved={() => {
-					noteBody = null;
-					toast.success('Note saved');
-				}}
-				onCancel={() => (noteBody = null)}
-			/>
+			<div class="px-6 py-5">
+				<NoteComposer
+					bind:this={noteComposer}
+					anchor={{
+						targetId: subject.targetId,
+						scanId: subject.scanId,
+						dimension: subject.dimension,
+						assetKey: subject.key,
+						assetLabel: subject.label
+					}}
+					initialBody={noteBody}
+					autofocus
+					onSaved={() => {
+						noteBody = null;
+						toast.success('Note saved');
+					}}
+					onCancel={() => (noteBody = null)}
+				/>
+			</div>
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>
