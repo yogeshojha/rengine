@@ -13,7 +13,7 @@
 		{
 			value: InstanceMode.BugBounty,
 			label: MODE_LABELS[InstanceMode.BugBounty],
-			help: 'Adds Bounty Hub, bug bounty platforms, program watches and recon presets'
+			help: 'Adds Bounty Hub, bug bounty platforms and program watches'
 		},
 		{
 			value: InstanceMode.Corporate,

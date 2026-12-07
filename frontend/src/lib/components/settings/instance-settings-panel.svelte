@@ -130,7 +130,7 @@
 			</SettingRow>
 			<SettingRow
 				label="Mode"
-				help="Bug bounty adds Bounty Hub, program watches and recon presets"
+				help="Bug bounty adds Bounty Hub, bug bounty platforms and program watches"
 				for="instance-mode"
 			>
 				<Select.Root
