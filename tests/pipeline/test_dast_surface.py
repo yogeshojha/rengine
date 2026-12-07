@@ -7,10 +7,13 @@ from types import SimpleNamespace
 
 import pytest
 
+from shared.definitions.default_engine import VULNERABILITY_STAGE
 from shared.definitions.intensity import Transport
 from shared.definitions.oast import OAST_COVERAGE_GROUP, OastConfig, OastMode
 from shared.definitions.scan_surface import BUDGET_STOP_NOTE, Tier
 from shared.definitions.vulnerabilities import CoverageStatus
+from shared.enums.scan import Intensity
+from shared.services.scan_resolve import merge_engine_context
 from shared.services.scan_surface import SurfaceItem, SurfacePlan, by_origin
 from shared.services.scan_surface.requests import _better, _rewrite
 from stages.dast_scan import stage as dast_stage
@@ -296,6 +299,68 @@ def test_callback_checks_wait_once_per_lane_in_their_own_tier(monkeypatch):
     )
     assert scanner._options(job, Path("t.txt"), None).oast_wait_seconds == 300
     assert scanner._options(plain[0], Path("t.txt"), None).oast_wait_seconds == 0
+
+
+def _vulnerability_scan(**stage) -> SimpleNamespace:
+    return SimpleNamespace(
+        stage=lambda name: stage if name == VULNERABILITY_STAGE else {},
+        follow_redirects=None,
+        tool_args=lambda _t: [],
+    )
+
+
+def test_fuzzing_follows_the_out_of_band_switch_of_the_scan(monkeypatch):
+    scanner = _heard(_scanner())
+    scanner.ctx.resolved = _vulnerability_scan(interactsh=False)
+    result, jobs = _fuzz_run(
+        monkeypatch, scanner, [_check("sqli"), _check("ssrf", callback=True)]
+    )
+
+    assert [job.templates for job in jobs] == [["/t/sqli.yaml"]]
+    assert not any(job.oast for job in jobs)
+    (unheard,) = [row for row in result.coverage if row.group == OAST_COVERAGE_GROUP]
+    assert (unheard.status, unheard.templates_selected) == ("skipped", 1)
+    assert unheard.error.endswith("Out-of-band testing is off for this scan.")
+    scanner.ctx.net = SimpleNamespace(proxy_url=None, headers={})
+    assert scanner._options(jobs[0], Path("t.txt"), None).interactsh is False
+
+
+def test_fuzzing_sends_callback_checks_with_the_switch_on(monkeypatch):
+    scanner = _heard(_scanner())
+    scanner.ctx.resolved = _vulnerability_scan(interactsh=True)
+    _result, jobs = _fuzz_run(
+        monkeypatch, scanner, [_check("sqli"), _check("ssrf", callback=True)]
+    )
+
+    assert [job.templates for job in jobs if job.oast] == [["/t/ssrf.yaml"]]
+
+
+def _resolved(stored: dict | None = None, overrides: dict | None = None):
+    engine = SimpleNamespace(
+        intensity=Intensity.NORMAL.value,
+        global_headers=[],
+        tool_options={},
+        stages={
+            VULNERABILITY_STAGE: {"enabled": False, **(stored or {})},
+            "dast_scan": {"enabled": True},
+        },
+    )
+    return merge_engine_context(
+        engine, None, "example.com", "domain", overrides=overrides
+    )
+
+
+def test_fuzzing_reads_the_switch_of_a_vulnerability_scan_that_is_off():
+    scanner = _heard(_scanner())
+
+    scanner.ctx.resolved = _resolved()
+    assert scanner._heard is True
+    scanner.ctx.resolved = _resolved({"interactsh": False})
+    assert scanner._heard is False
+    scanner.ctx.resolved = _resolved(
+        overrides={VULNERABILITY_STAGE: {"interactsh": False}}
+    )
+    assert scanner._heard is False
 
 
 def test_a_fuzzing_callback_finding_is_replayed_with_the_wait(monkeypatch):

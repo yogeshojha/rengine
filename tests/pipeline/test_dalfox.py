@@ -6,16 +6,18 @@ from types import SimpleNamespace
 
 import pytest
 
+from shared.definitions.default_engine import VULNERABILITY_STAGE
 from shared.definitions.intensity import Transport
+from shared.definitions.oast import OastConfig, OastMode
 from shared.definitions.scan_surface import BUDGET_NOTE
 from shared.definitions.tools import TOOL_NAMES
 from shared.definitions.vulnerabilities import Scanner, Severity
 from shared.services.scan_surface import SurfaceItem, SurfacePlan
 from stages.dast_scan.config import DastScanConfig
 from stages.dast_scan.scanners.dalfox import DalfoxScanner, _mark_url, _marker
-from stages.vulnerability_scan.scanners.base import ScannerContext
+from stages.vulnerability_scan.scanners.base import Coverage, ScannerContext
 from tools.dalfox import DalfoxClient, DalfoxOptions, parse_finding
-from tools.dalfox.client import DALFOX_ALIASES
+from tools.dalfox.client import DALFOX_ALIASES, DalfoxRun
 from tools.runner.executor import merge_extra_args
 
 pytestmark = pytest.mark.pipeline
@@ -136,3 +138,42 @@ def test_dalfox_starts_nothing_once_the_stage_budget_is_spent(monkeypatch):
     monkeypatch.setattr(DalfoxScanner, "_reflecting", probe)
     (row,) = scanner.run().coverage
     assert (row.status, row.error) == ("skipped", BUDGET_NOTE)
+
+
+def _fuzzed(monkeypatch, *, interactsh: bool) -> Coverage:
+    scanner = DalfoxScanner(
+        ScannerContext(
+            session=None,
+            scan_id=uuid.uuid4(),
+            target_id=uuid.uuid4(),
+            project_id=uuid.uuid4(),
+            cfg=DastScanConfig(),
+            transport=Transport(
+                tool="nuclei", rate=150, threads=25, timeout=10, retries=1
+            ),
+            resolved=SimpleNamespace(
+                stage=lambda name: (
+                    {"interactsh": interactsh} if name == VULNERABILITY_STAGE else {}
+                ),
+                follow_redirects=None,
+                tool_args=lambda _tool: [],
+            ),
+            net=SimpleNamespace(proxy_url=None, headers={}),
+            surface=SurfacePlan(),
+            selection=None,
+        )
+    )
+    scanner._oast = OastConfig(
+        mode=OastMode.SELF_HOSTED.value, server="oast.example.com"
+    )
+    monkeypatch.setattr(DalfoxClient, "__init__", lambda _self, **_kw: None)
+    monkeypatch.setattr(DalfoxClient, "scan", lambda _self, *_a, **_kw: DalfoxRun())
+    return scanner._fuzz(["https://a.example/p?id=1"], Coverage(group=scanner.label))
+
+
+def test_dalfox_notes_out_of_band_testing_only_on_a_scan_that_runs_it(monkeypatch):
+    on = _fuzzed(monkeypatch, interactsh=True)
+    off = _fuzzed(monkeypatch, interactsh=False)
+
+    assert on.error == "dalfox does not do out-of-band testing."
+    assert off.error is None

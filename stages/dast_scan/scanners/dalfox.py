@@ -199,7 +199,7 @@ class DalfoxScanner(VulnScanner):
         total = 0
         errors = []
         notes = []
-        if self._oast.enabled:
+        if ctx.out_of_band() and self._oast.enabled:
             notes.append("dalfox does not do out-of-band testing.")
         for start in range(0, len(urls), _PER_INVOCATION):
             if ctx.aborted():
