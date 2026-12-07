@@ -35,10 +35,12 @@ from shared.definitions.bounty_programs import (
     ScopeState,
     SubmissionState,
 )
+from shared.definitions.mode_features import CAP_BOUNTY_PROGRAMS, has_capability
 from shared.logging import get_logger
 from shared.models.bounty_program import BountyEventRow, BountyProgram, BountyScope
 from shared.models.watch import ProgramWatch
 from shared.services.bounty_providers import AccessDeniedError, BountyProvider
+from shared.services.features import instance_mode_sync
 from shared.utils.datetime import utc_now
 
 logger = get_logger(__name__)
@@ -367,9 +369,13 @@ def interval_due(interval: str, last: datetime | None) -> bool:
     return last is None or (utc_now() - last) >= timedelta(hours=hours)
 
 
+def programs_enabled(session: Session) -> bool:
+    return has_capability(instance_mode_sync(session), CAP_BOUNTY_PROGRAMS)
+
+
 def sync_due(session: Session) -> bool:
-    """Whether the schedule says to sync now."""
-    return interval_due(*sync_settings(session))
+    """Whether the mode and the schedule say to sync now."""
+    return programs_enabled(session) and interval_due(*sync_settings(session))
 
 
 def mark_synced(session: Session) -> None:

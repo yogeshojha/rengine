@@ -36,6 +36,7 @@ from shared.models.bounty_program import BountyProgram, BountyScope
 from shared.services.bounty_programs import (
     event_row,
     interval_due,
+    programs_enabled,
     scope_changes,
     scope_snapshot,
     terms_changes,
@@ -260,7 +261,7 @@ def feed_settings(session: Session) -> tuple[str, object]:
 
 
 def feed_due(session: Session) -> bool:
-    return interval_due(*feed_settings(session))
+    return programs_enabled(session) and interval_due(*feed_settings(session))
 
 
 def mark_feed_synced(session: Session) -> None:
