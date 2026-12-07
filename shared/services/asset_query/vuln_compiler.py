@@ -41,7 +41,14 @@ from .terms import (
     trigram_match,
 )
 from .values import asn_number
-from .walk import as_compare, compare_with, flags, free_text_fields, walker
+from .walk import (
+    as_compare,
+    compare_with,
+    flags,
+    free_text_fields,
+    related,
+    walker,
+)
 
 
 @dataclass(frozen=True)
@@ -156,17 +163,27 @@ _VULN_BUILDERS = {
         Vulnerability.ip, preds.inet_of(Vulnerability.ip), c
     ),
     "port": lambda c, _ctx: number_match(Vulnerability.port, c, int_coerce(c)),
-    "status": lambda c, ctx: _asset(
-        and_(
-            ctx.scope.match(HttpAsset.scan_id),
-            number_match(HttpAsset.status_code, c, int_coerce(c)),
+    "status": related(
+        lambda c, ctx: _asset(
+            and_(
+                ctx.scope.match(HttpAsset.scan_id),
+                number_match(HttpAsset.status_code, c, int_coerce(c)),
+            )
         )
     ),
-    "tech": lambda c, ctx: _asset_by_host(ctx, json_array_match(HttpAsset.tech, c)),
-    "asn": lambda c, ctx: _address_meta(
-        ctx, number_match(IpAddress.asn, c, lambda raw: asn_number(raw, c.start, c.end))
+    "tech": related(
+        lambda c, ctx: _asset_by_host(ctx, json_array_match(HttpAsset.tech, c)),
+        Op.MATCH,
     ),
-    "country": lambda c, ctx: _address_meta(ctx, string_match(IpAddress.country, c)),
+    "asn": related(
+        lambda c, ctx: _address_meta(
+            ctx,
+            number_match(IpAddress.asn, c, lambda raw: asn_number(raw, c.start, c.end)),
+        )
+    ),
+    "country": related(
+        lambda c, ctx: _address_meta(ctx, string_match(IpAddress.country, c))
+    ),
     "state": _state_match,
     "ticket": _ticket_match,
     "verification": _verification_match,

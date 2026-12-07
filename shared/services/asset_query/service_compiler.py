@@ -18,6 +18,7 @@ from . import predicates as preds
 from .ast import Compare
 from .scope import QueryScope
 from .terms import (
+    NEGATIVE,
     address_match,
     cdn_match,
     date_match,
@@ -32,7 +33,7 @@ from .terms import (
     tri_state,
 )
 from .values import PRIVATE_NETWORKS, asn_number
-from .walk import flags, walker
+from .walk import flags, related, walker
 
 _IPV4 = 4
 _IPV6 = 6
@@ -78,7 +79,7 @@ def _ai_model(cmp: Compare, ctx: ServiceQueryContext):
         return json_array_match(models, cmp)
     present = func.jsonb_array_length(models) > 0
     matched = present if state else ~present
-    return negate(matched) if cmp.op is Op.NE else matched
+    return negate(matched) if cmp.op in NEGATIVE else matched
 
 
 _FLAG_BUILDERS = {
@@ -122,25 +123,32 @@ _SERVICE_BUILDERS = {
     "org": lambda c, ctx: string_match(ctx.source.c.asn_org, c),
     "country": lambda c, ctx: string_match(ctx.source.c.country, c),
     "cdn": lambda c, ctx: cdn_match(ctx.source.c.cdn_name, ctx.source.c.is_cdn, c),
-    "host": lambda c, ctx: preds.resolved_by(
-        ctx.scope,
-        ctx.source.c.ip,
-        folded_match(Subdomain.name, c),
-        ctx.held,
-        (c.op, c.values),
+    "host": related(
+        lambda c, ctx: preds.resolved_by(
+            ctx.scope,
+            ctx.source.c.ip,
+            folded_match(Subdomain.name, c),
+            ctx.held,
+            (c.op, c.values),
+        )
     ),
     "status": lambda c, ctx: number_match(ctx.source.c.status_code, c, int_coerce(c)),
-    "vuln": lambda c, ctx: preds.service_vuln(
-        ctx.scope,
-        ctx.source.c.ip,
-        ctx.source.c.port,
-        string_match(Vulnerability.severity, c),
+    "vuln": related(
+        lambda c, ctx: preds.service_vuln(
+            ctx.scope,
+            ctx.source.c.ip,
+            ctx.source.c.port,
+            string_match(Vulnerability.severity, c),
+        )
     ),
-    "cve": lambda c, ctx: preds.service_vuln(
-        ctx.scope,
-        ctx.source.c.ip,
-        ctx.source.c.port,
-        json_array_match(Vulnerability.cve_ids, c),
+    "cve": related(
+        lambda c, ctx: preds.service_vuln(
+            ctx.scope,
+            ctx.source.c.ip,
+            ctx.source.c.port,
+            json_array_match(Vulnerability.cve_ids, c),
+        ),
+        Op.MATCH,
     ),
     "ai": _ai,
     "ai.model": _ai_model,

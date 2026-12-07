@@ -23,8 +23,8 @@ from .withheld import CACHE_MARK, values_withheld
 
 logger = get_logger(__name__)
 
-# bumped when the shape of a cached entry changes
-VERSION = "5"
+# bumped when the shape or the meaning of a cached entry changes
+VERSION = "6"
 
 TTL_SECONDS = 6 * 3600
 SEARCH_TTL_SECONDS = 600

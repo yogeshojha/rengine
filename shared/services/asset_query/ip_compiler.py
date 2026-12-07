@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import cast, exists, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import INET
 
-from shared.definitions.asset_query import IP_FLAGS, IP_QUERY
+from shared.definitions.asset_query import IP_FLAGS, IP_QUERY, Op
 from shared.models.port import Port
 from shared.models.subdomain import Subdomain
 from shared.models.vulnerability import Vulnerability
@@ -27,7 +27,7 @@ from .terms import (
     target_overlap,
 )
 from .values import PRIVATE_NETWORKS, asn_number
-from .walk import flags, walker
+from .walk import flags, related, walker
 
 _IPV4 = 4
 _IPV6 = 6
@@ -76,7 +76,7 @@ _FLAG_BUILDERS = {
 }
 
 _IP_BUILDERS = {
-    "target": lambda c, ctx: target_overlap(ctx.source.c.target_ids, c),
+    "target": related(lambda c, ctx: target_overlap(ctx.source.c.target_ids, c)),
     "ip": lambda c, ctx: address_match(ctx.source.c.ip, _inet(ctx), c),
     "ptr": lambda c, ctx: json_array_match(ctx.source.c.ptr_hostnames, c),
     "seen": lambda c, ctx: date_match(
@@ -89,25 +89,34 @@ _IP_BUILDERS = {
     "country": lambda c, ctx: string_match(ctx.source.c.country, c),
     "prefix": lambda c, ctx: string_match(ctx.source.c.prefix, c),
     "cdn": lambda c, ctx: cdn_match(ctx.source.c.cdn_name, ctx.source.c.is_cdn, c),
-    "port": lambda c, ctx: _port_exists(
-        ctx, number_match(Port.number, c, int_coerce(c))
+    "port": related(
+        lambda c, ctx: _port_exists(ctx, number_match(Port.number, c, int_coerce(c)))
     ),
-    "service": lambda c, ctx: _port_exists(ctx, string_match(Port.service_name, c)),
+    "service": related(
+        lambda c, ctx: _port_exists(ctx, string_match(Port.service_name, c))
+    ),
     "ports": lambda c, ctx: number_match(ctx.source.c.port_count, c, int_coerce(c)),
-    "host": lambda c, ctx: preds.resolved_by(
-        ctx.scope,
-        ctx.source.c.ip,
-        folded_match(Subdomain.name, c),
-        ctx.held,
-        (c.op, c.values),
+    "host": related(
+        lambda c, ctx: preds.resolved_by(
+            ctx.scope,
+            ctx.source.c.ip,
+            folded_match(Subdomain.name, c),
+            ctx.held,
+            (c.op, c.values),
+        )
     ),
     "hosts": lambda c, ctx: number_match(ctx.source.c.host_count, c, int_coerce(c)),
     "assets": lambda c, ctx: number_match(ctx.source.c.asset_count, c, int_coerce(c)),
-    "vuln": lambda c, ctx: preds.address_vuln(
-        ctx.scope, ctx.source.c.ip, string_match(Vulnerability.severity, c)
+    "vuln": related(
+        lambda c, ctx: preds.address_vuln(
+            ctx.scope, ctx.source.c.ip, string_match(Vulnerability.severity, c)
+        )
     ),
-    "cve": lambda c, ctx: preds.address_vuln(
-        ctx.scope, ctx.source.c.ip, json_array_match(Vulnerability.cve_ids, c)
+    "cve": related(
+        lambda c, ctx: preds.address_vuln(
+            ctx.scope, ctx.source.c.ip, json_array_match(Vulnerability.cve_ids, c)
+        ),
+        Op.MATCH,
     ),
     "is": flags(_FLAG_BUILDERS, IP_FLAGS),
 }

@@ -41,10 +41,18 @@ _TRUTHY = {"yes", "true", "1", "any", "present"}
 _FALSY = {"no", "false", "0", "none", "absent"}
 _EMPTY_ARRAY = "[]"
 TRIGRAM_MIN = 3
+NEGATIVE = (Op.NE, Op.NRE)
 
 
 def negate(expr):
     return not_(func.coalesce(expr, false()))
+
+
+def affirmed(cmp: Compare, equal: Op = Op.EQ) -> Compare:
+    """The positive form of a comparison, `!=` read as `equal` and `!~` as `~`."""
+    if cmp.op is Op.NE:
+        return replace(cmp, op=equal)
+    return replace(cmp, op=Op.RE) if cmp.op is Op.NRE else cmp
 
 
 def threshold(col, op: Op, value):
@@ -259,7 +267,8 @@ def cdn_match(name, flag, cmp: Compare):
     state = tri_state(cmp)
     if state is None:
         return trigram_match(name, cmp)
-    return flag.is_(state)
+    matched = flag.is_(state)
+    return negate(matched) if cmp.op in NEGATIVE else matched
 
 
 def int_coerce(cmp: Compare):

@@ -41,6 +41,7 @@ from . import predicates as preds
 from .ast import Compare, Or, QuerySyntaxError, Term
 from .scope import QueryScope
 from .terms import (
+    NEGATIVE,
     TRIGRAM_MIN,
     cdn_match,
     date_match,
@@ -66,7 +67,7 @@ from .values import (
     status_range,
     tsquery,
 )
-from .walk import as_compare, flags, free_text_fields, walker
+from .walk import as_compare, flags, free_text_fields, related, walker
 
 _HEADER_WEIGHT = "A"
 _BODY_WEIGHT = "B"
@@ -229,7 +230,15 @@ def _waf(cmp: Compare):
     state = tri_state(cmp)
     if state is None:
         return trigram_match(Subdomain.waf, cmp)
-    return Subdomain.waf.isnot(None) if state else Subdomain.waf.is_(None)
+    matched = Subdomain.waf.isnot(None) if state else Subdomain.waf.is_(None)
+    return negate(matched) if cmp.op in NEGATIVE else matched
+
+
+def _screenshot(cmp: Compare):
+    matched = preds.renders_like(
+        Subdomain.screenshot_phash, render_hash(cmp.values[0], cmp.start, cmp.end)
+    )
+    return negate(matched) if cmp.op in NEGATIVE else matched
 
 
 def _issuer(cmp: Compare):
@@ -397,9 +406,7 @@ _SUBDOMAIN_BUILDERS = {
     ),
     "paths": lambda c, ctx: _endpoint_count(c, ctx.scope),
     "favicon": lambda c, _ctx: string_match(Subdomain.favicon_hash, c),
-    "screenshot": lambda c, _ctx: preds.renders_like(
-        Subdomain.screenshot_phash, render_hash(c.values[0], c.start, c.end)
-    ),
+    "screenshot": lambda c, _ctx: _screenshot(c),
     "ip": lambda c, _ctx: _ip(c),
     "asn": lambda c, _ctx: number_match(
         Subdomain.asn, c, lambda raw: asn_number(raw, c.start, c.end)
@@ -407,18 +414,24 @@ _SUBDOMAIN_BUILDERS = {
     "org": lambda c, _ctx: trigram_match(Subdomain.asn_org, c),
     "cdn": lambda c, _ctx: cdn_match(Subdomain.cdn_name, Subdomain.is_cdn, c),
     "waf": lambda c, _ctx: _waf(c),
-    "port": lambda c, ctx: preds.port_match(
-        number_match(Port.number, c, int_coerce(c)), ctx.scope, ctx.held
+    "port": related(
+        lambda c, ctx: preds.port_match(
+            number_match(Port.number, c, int_coerce(c)), ctx.scope, ctx.held
+        )
     ),
-    "service": lambda c, ctx: preds.port_match(
-        string_match(Port.service_name, c), ctx.scope, ctx.held
+    "service": related(
+        lambda c, ctx: preds.port_match(
+            string_match(Port.service_name, c), ctx.scope, ctx.held
+        )
     ),
     "cert": _cert,
     "cert.expires": lambda c, ctx: date_match(
         Subdomain.tls_not_after, c, ctx.now, future=True
     ),
-    "vuln": lambda c, ctx: preds.host_vuln(
-        ctx.scope, string_match(Vulnerability.severity, c)
+    "vuln": related(
+        lambda c, ctx: preds.host_vuln(
+            ctx.scope, string_match(Vulnerability.severity, c)
+        )
     ),
     "exposure": lambda c, _ctx: _interest_kind(c),
     "flagged": lambda c, _ctx: _interest_source(c),
@@ -428,8 +441,11 @@ _SUBDOMAIN_BUILDERS = {
     "ai": _ai,
     STEALER_FIELD: lambda c, _ctx: _infostealer(c),
     STEALER_CREDENTIALS: lambda c, _ctx: _stealer_credentials(c),
-    "cve": lambda c, ctx: preds.host_vuln(
-        ctx.scope, json_array_match(Vulnerability.cve_ids, c)
+    "cve": related(
+        lambda c, ctx: preds.host_vuln(
+            ctx.scope, json_array_match(Vulnerability.cve_ids, c)
+        ),
+        Op.MATCH,
     ),
     "is": flags(_FLAG_BUILDERS, FLAGS),
 }
@@ -453,6 +469,8 @@ _ASSET_BUILDERS = {
     "header_hash": lambda c, _ctx: string_match(HttpAsset.header_hash, c),
 }
 
+_ARRAY_ASSETS = frozenset({"ai.model", "cert.san", "tracking"})
+
 _FREE_TEXT_BUILDERS = {
     "cdn": lambda c, _ctx: string_match(Subdomain.cdn_name, c),
     "waf": lambda c, _ctx: string_match(Subdomain.waf, c),
@@ -461,12 +479,21 @@ _FREE_TEXT_BUILDERS = {
 }
 
 
+def _no_asset(builder, cmp: Compare, ctx: QueryContext):
+    """A negative operator on a response field, read over every response of the host."""
+    equal = Op.MATCH if cmp.name in _ARRAY_ASSETS else Op.EQ
+    build = related(lambda c, x: preds.asset_match(x.scope, builder(c, x)), equal)
+    return build(cmp, ctx)
+
+
 def compile_compare(cmp: Compare, ctx: QueryContext) -> Compiled:
     builder = _SUBDOMAIN_BUILDERS.get(cmp.name)
     if builder is not None:
         return Compiled(where=builder(cmp, ctx))
     builder = _ASSET_BUILDERS.get(cmp.name)
     if builder is not None:
+        if cmp.op in NEGATIVE:
+            return Compiled(where=_no_asset(builder, cmp, ctx))
         return Compiled(asset=builder(cmp, ctx))
     msg = f"Field {cmp.name!r} cannot be searched."
     raise QuerySyntaxError(msg, cmp.start, cmp.end)

@@ -8,7 +8,7 @@ from sqlalchemy import and_, false, or_, true
 from shared.definitions.asset_query import Op, QueryRegistry
 
 from .ast import And, Compare, Node, Not, Or, QuerySyntaxError, Term
-from .terms import negate
+from .terms import NEGATIVE, affirmed, negate
 from .withheld import refuse_withheld, searchable
 
 Builder = Callable[[Compare, Any], Any]
@@ -40,6 +40,16 @@ def flags(builders: dict[str, Callable[[Any], Any]], names: Iterable[str]) -> Bu
         return or_(*branches)
 
     return build
+
+
+def related(build: Builder, equal: Op = Op.EQ) -> Builder:
+    """A field read from related rows, whose negative operators leave out a row with any match."""
+
+    def builder(cmp: Compare, ctx: Any):
+        matched = build(affirmed(cmp, equal), ctx)
+        return negate(matched) if cmp.op in NEGATIVE else matched
+
+    return builder
 
 
 def as_compare(term: Term, field: str) -> Compare:

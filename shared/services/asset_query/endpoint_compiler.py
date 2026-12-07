@@ -20,6 +20,7 @@ from . import predicates as preds
 from .ast import Compare, Term
 from .scope import QueryScope
 from .terms import (
+    NEGATIVE,
     date_match,
     int_coerce,
     json_array_match,
@@ -31,7 +32,14 @@ from .terms import (
     target_match,
     trigram_match,
 )
-from .walk import as_compare, compare_with, flags, free_text_fields, walker
+from .walk import (
+    as_compare,
+    compare_with,
+    flags,
+    free_text_fields,
+    related,
+    walker,
+)
 
 _SENSITIVE_INTEREST = (
     PathInterest.VCS.value,
@@ -95,7 +103,7 @@ def _dir_match(cmp: Compare, _ctx: EndpointQueryContext):
         escaped = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         branches.append(Endpoint.dir_path.like(f"{escaped}%", escape="\\"))
     matched = or_(*branches)
-    return negate(matched) if cmp.op is Op.NE else matched
+    return negate(matched) if cmp.op in NEGATIVE else matched
 
 
 def _status_match(cmp: Compare, _ctx: EndpointQueryContext):
@@ -113,29 +121,6 @@ def _status_match(cmp: Compare, _ctx: EndpointQueryContext):
     if cmp.op in (Op.MATCH, Op.EQ) or named:
         return matched
     return number_match(Endpoint.status_code, cmp, int_coerce(cmp))
-
-
-_NEGATIVE = (Op.NE, Op.NRE)
-
-
-def _affirmed(cmp: Compare, equal: Op) -> Compare:
-    if cmp.op is Op.NE:
-        return replace(cmp, op=equal)
-    return replace(cmp, op=Op.RE) if cmp.op is Op.NRE else cmp
-
-
-def _vuln_severity(cmp: Compare, ctx: EndpointQueryContext):
-    matched = preds.endpoint_vuln(
-        ctx.scope, string_match(Vulnerability.severity, _affirmed(cmp, Op.EQ))
-    )
-    return negate(matched) if cmp.op in _NEGATIVE else matched
-
-
-def _vuln_cve(cmp: Compare, ctx: EndpointQueryContext):
-    matched = preds.endpoint_vuln(
-        ctx.scope, json_array_match(Vulnerability.cve_ids, _affirmed(cmp, Op.MATCH))
-    )
-    return negate(matched) if cmp.op in _NEGATIVE else matched
 
 
 _ENDPOINT_BUILDERS = {
@@ -165,8 +150,17 @@ _ENDPOINT_BUILDERS = {
     "source": lambda c, _ctx: json_array_match(Endpoint.sources, c),
     "from": lambda c, _ctx: string_match(Endpoint.found_on, c),
     "seen": lambda c, ctx: date_match(Endpoint.discovered_at, c, ctx.now, future=False),
-    "vuln": _vuln_severity,
-    "cve": _vuln_cve,
+    "vuln": related(
+        lambda c, ctx: preds.endpoint_vuln(
+            ctx.scope, string_match(Vulnerability.severity, c)
+        )
+    ),
+    "cve": related(
+        lambda c, ctx: preds.endpoint_vuln(
+            ctx.scope, json_array_match(Vulnerability.cve_ids, c)
+        ),
+        Op.MATCH,
+    ),
     "is": flags(_FLAG_BUILDERS, ENDPOINT_FLAGS),
 }
 
