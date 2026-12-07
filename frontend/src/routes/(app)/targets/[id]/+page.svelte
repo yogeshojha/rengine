@@ -180,6 +180,7 @@
 	let estate = $state<TargetEstate | null>(null);
 	let lookalikes = $state<LookalikeSummary | null>(null);
 	let cloud = $state<CloudBucketSummary | null>(null);
+	let cloudSettled = $state(false);
 	let programsLoaded = false;
 	let ipFacets = $state<IpFacetSet | null>(null);
 	let hosting = $state<HostingComposition | null>(null);
@@ -276,7 +277,9 @@
 						(detailLoading || detailFailed || stealerTotal > 0 || inFlight(stealerStatus))
 					);
 				case CLOUD_STORAGE_TAB:
-					return (cloud?.total ?? 0) > 0;
+					return (
+						(cloud?.total ?? 0) > 0 || (showDns && !cloudSettled && activeTab === CLOUD_STORAGE_TAB)
+					);
 				default:
 					return true;
 			}
@@ -387,7 +390,8 @@
 	});
 
 	$effect(() => {
-		if (target && detail && summary && !tabs.includes(activeTab)) setTab('overview');
+		if (shownId === targetId && target && detail && summary && !tabs.includes(activeTab))
+			setTab('overview');
 	});
 
 	function setTab(value: string) {
@@ -574,14 +578,17 @@
 
 	async function fetchCloud() {
 		const project = projectsStore.activeProject;
-		if (!project || !showDns) return;
-		await settle(
-			'Cloud storage',
-			queued(() => cloudStorageApi.target(project.id, targetId)),
-			(c) => {
-				cloud = c;
-			}
-		);
+		const id = targetId;
+		if (project && showDns) {
+			await settle(
+				'Cloud storage',
+				queued(() => cloudStorageApi.target(project.id, targetId)),
+				(c) => {
+					cloud = c;
+				}
+			);
+		}
+		if (id === targetId) cloudSettled = true;
 	}
 
 	let webFor: string | null = null;
@@ -761,7 +768,7 @@
 		}
 	}
 
-	let shownId: string | null = null;
+	let shownId = $state<string | null>(null);
 	function resetTarget(id: string) {
 		if (shownId && shownId !== id) breadcrumbStore.remove(shownId);
 		shownId = id;
@@ -771,6 +778,7 @@
 		programs = [];
 		programsLoaded = false;
 		estate = lookalikes = cloud = ipFacets = hosting = tech = hygiene = ai = null;
+		cloudSettled = false;
 		posture = postureHosts = certBuckets = reach = exposures = exposure = null;
 		vulns = software = summary = detail = stealer = null;
 		stealerFor = null;
@@ -856,7 +864,7 @@
 	});
 	$effect(() => {
 		const scanId = webScanId;
-		if (!summaryLoading) untrack(() => fetchEstate(scanId));
+		if (!summaryLoading && target) untrack(() => fetchEstate(scanId));
 	});
 	$effect(() => {
 		void [webScanId, detail?.infostealer?.checked_at, stealerTotal];
@@ -1106,7 +1114,7 @@
 							{/if}
 						</div>
 					{/if}
-					<SectionTabs fill shortcuts active={activeTab} tabs={sectionTabs} />
+					<SectionTabs fill shortcuts tabs={sectionTabs} />
 				</div>
 			</div>
 
@@ -1340,7 +1348,7 @@
 				</Tabs.Content>
 			{/if}
 
-			{#if (cloud?.total ?? 0) > 0}
+			{#if tabs.includes(CLOUD_STORAGE_TAB)}
 				<Tabs.Content value={CLOUD_STORAGE_TAB} class="mt-4">
 					<CloudStorageTab
 						projectId={projectsStore.activeProject?.id ?? ''}
