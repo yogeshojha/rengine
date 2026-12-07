@@ -6,7 +6,8 @@
 		variants: {
 			variant: {
 				default: 'bg-transparent',
-				outline: 'border-input hover:bg-muted border bg-transparent shadow-xs'
+				outline:
+					'border-input hover:bg-muted border bg-transparent shadow-xs data-[state=on]:border-foreground'
 			},
 			size: {
 				default:

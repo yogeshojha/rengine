@@ -22,6 +22,7 @@
 <script lang="ts">
 	import { ToggleGroup as ToggleGroupPrimitive } from 'bits-ui';
 	import { cn } from '$lib/utils.js';
+	import { keepsSelection } from './selection.js';
 
 	let {
 		ref = $bindable(null),
@@ -55,7 +56,12 @@
 </script>
 
 <ToggleGroupPrimitive.Root
-	bind:value={value as never}
+	bind:value={
+		() => value as never,
+		(next) => {
+			if (!keepsSelection(value, next)) value = next;
+		}
+	}
 	bind:ref
 	{orientation}
 	data-slot="toggle-group"
