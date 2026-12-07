@@ -20,6 +20,7 @@ import PencilLine from '@lucide/svelte/icons/pencil-line';
 import CircleMinus from '@lucide/svelte/icons/circle-minus';
 import DoorClosed from '@lucide/svelte/icons/door-closed';
 import type { IconComponent } from './icons';
+import { SurfaceDimension } from './surface';
 import {
 	CHANGE_VERB,
 	COMPARABILITY,
@@ -148,8 +149,22 @@ export const SIGNAL_TONE_CLASS: Record<SignalSpec['tone'], string> = {
 	quiet: 'text-muted-foreground'
 };
 
-export function signalSpec(key: string): SignalSpec {
-	return SIGNAL[key] ?? SIGNAL[ChangeSignal.ATTRIBUTES_CHANGED];
+const DIMENSION_SIGNAL_LABEL: Record<string, Record<string, string>> = {
+	[SurfaceDimension.SOFTWARE]: {
+		[ChangeSignal.KEV_APPEARED]: 'Known exploited software CVE',
+		[ChangeSignal.CRITICAL_APPEARED]: 'Critical or high software CVE',
+		[ChangeSignal.FINDING_APPEARED]: 'New software CVE',
+		[ChangeSignal.FINDING_GONE]: 'Software CVE gone'
+	},
+	[SurfaceDimension.SECRETS]: {
+		[ChangeSignal.FINDING_APPEARED]: 'New secret'
+	}
+};
+
+export function signalSpec(key: string, dimension?: string): SignalSpec {
+	const spec = SIGNAL[key] ?? SIGNAL[ChangeSignal.ATTRIBUTES_CHANGED];
+	const label = dimension ? DIMENSION_SIGNAL_LABEL[dimension]?.[key] : undefined;
+	return label ? { ...spec, label } : spec;
 }
 
 /** Mirrors shared/definitions/compare.py:REFUSAL_REASON. */

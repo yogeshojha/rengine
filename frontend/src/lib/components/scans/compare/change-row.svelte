@@ -33,7 +33,7 @@
 
 	let { row, showDimension = false, selected = false, onOpen }: Props = $props();
 
-	let signal = $derived(signalSpec(row.signal));
+	let signal = $derived(signalSpec(row.signal, row.dimension));
 	let spec = $derived(surfaceSpec(row.dimension));
 	let fields = $derived(row.fields.slice(0, 4));
 	let rest = $derived(row.fields.length - fields.length);

@@ -36,7 +36,7 @@
 
 	let { row, baseline, current, open, index, total, onOpenChange, onStep }: Props = $props();
 
-	let signal = $derived(row ? signalSpec(row.signal) : null);
+	let signal = $derived(row ? signalSpec(row.signal, row.dimension) : null);
 	let verb = $derived(row ? VERB[row.verb] : null);
 	let spec = $derived(row ? surfaceSpec(row.dimension) : undefined);
 	let unconfirmed = $derived(row?.verb === CHANGE_VERB.UNCONFIRMED);
