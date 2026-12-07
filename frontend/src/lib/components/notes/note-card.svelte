@@ -19,6 +19,8 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { projectsStore } from '$lib/stores/projects.svelte';
 	import { formatDateTime, relativeTime } from '$lib/utilities/dates';
+	import { may } from '$lib/utilities/features';
+	import { Feature } from '$lib/config/features';
 	import { SURFACE_ORDER } from '$lib/config/surface';
 	import { ROUTES } from '$lib/config/routes';
 	import { cn } from '$lib/utils';
@@ -205,49 +207,51 @@
 						{/if}
 					</div>
 				{/if}
-				<DropdownMenu.Root>
-					<DropdownMenu.Trigger>
-						{#snippet child({ props })}
-							<Button
-								{...props}
-								variant="ghost"
-								size="icon"
-								class="size-7 shrink-0 text-muted-foreground"
-								disabled={busy}
-							>
-								<Ellipsis class="size-4" />
-								<span class="sr-only">Note actions</span>
-							</Button>
-						{/snippet}
-					</DropdownMenu.Trigger>
-					<DropdownMenu.Content
-						align="end"
-						class="w-40"
-						onkeydown={holdSheetKeys}
-						onCloseAutoFocus={(e) => {
-							if (editing || confirmDelete) e.preventDefault();
-						}}
-					>
-						{#if changeable}
-							<DropdownMenu.Item onSelect={() => (editing = true)}>
-								<Pencil /> Edit
-							</DropdownMenu.Item>
-						{/if}
-						<DropdownMenu.Item onSelect={toggleStatus}>
-							{#if resolved}
-								<RotateCcw /> Reopen
-							{:else}
-								<CircleCheck /> Resolve
+				{#if may(Feature.TRIAGE)}
+					<DropdownMenu.Root>
+						<DropdownMenu.Trigger>
+							{#snippet child({ props })}
+								<Button
+									{...props}
+									variant="ghost"
+									size="icon"
+									class="size-7 shrink-0 text-muted-foreground"
+									disabled={busy}
+								>
+									<Ellipsis class="size-4" />
+									<span class="sr-only">Note actions</span>
+								</Button>
+							{/snippet}
+						</DropdownMenu.Trigger>
+						<DropdownMenu.Content
+							align="end"
+							class="w-40"
+							onkeydown={holdSheetKeys}
+							onCloseAutoFocus={(e) => {
+								if (editing || confirmDelete) e.preventDefault();
+							}}
+						>
+							{#if changeable}
+								<DropdownMenu.Item onSelect={() => (editing = true)}>
+									<Pencil /> Edit
+								</DropdownMenu.Item>
 							{/if}
-						</DropdownMenu.Item>
-						{#if changeable}
-							<DropdownMenu.Separator />
-							<DropdownMenu.Item variant="destructive" onSelect={() => (confirmDelete = true)}>
-								<Trash2 /> Delete
+							<DropdownMenu.Item onSelect={toggleStatus}>
+								{#if resolved}
+									<RotateCcw /> Reopen
+								{:else}
+									<CircleCheck /> Resolve
+								{/if}
 							</DropdownMenu.Item>
-						{/if}
-					</DropdownMenu.Content>
-				</DropdownMenu.Root>
+							{#if changeable}
+								<DropdownMenu.Separator />
+								<DropdownMenu.Item variant="destructive" onSelect={() => (confirmDelete = true)}>
+									<Trash2 /> Delete
+								</DropdownMenu.Item>
+							{/if}
+						</DropdownMenu.Content>
+					</DropdownMenu.Root>
+				{/if}
 			</div>
 			<div class="flex flex-col gap-0.5">
 				{#if note.title}

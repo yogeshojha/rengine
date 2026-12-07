@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Feature } from '$lib/config/features';
 import { canChangeNote } from './subject';
@@ -26,5 +28,13 @@ describe('canChangeNote', () => {
 		expect(canChangeNote(note, { id: 'author', is_superuser: false, effective_features: [] })).toBe(
 			false
 		);
+	});
+});
+
+describe('note menu', () => {
+	it.each(['note-card.svelte', 'note-sheet.svelte'])('needs Triage in %s', (name) => {
+		const source = readFileSync(join(import.meta.dirname, name), 'utf8');
+		expect(source).toMatch(/\{#if may\(Feature\.TRIAGE\)\}\s*<DropdownMenu\.Root>/);
+		expect(source.match(/<DropdownMenu\.Root>/g)).toHaveLength(1);
 	});
 });

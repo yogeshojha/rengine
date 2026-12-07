@@ -21,8 +21,10 @@
 	import { notes } from '$lib/stores/notes.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { projectsStore } from '$lib/stores/projects.svelte';
+	import { Feature } from '$lib/config/features';
 	import { ROUTES } from '$lib/config/routes';
 	import { formatDateTime, relativeTime } from '$lib/utilities/dates';
+	import { may } from '$lib/utilities/features';
 	import { NOTE_STATUS_LABELS, type Note } from '$lib/types/note';
 
 	interface Props {
@@ -138,48 +140,50 @@
 							<TriageBadge state={n.triage_state} class="ml-1" />
 						{/if}
 					</Sheet.Description>
-					<DropdownMenu.Root>
-						<DropdownMenu.Trigger>
-							{#snippet child({ props })}
-								<Button
-									{...props}
-									variant="ghost"
-									size="icon"
-									class="size-7 shrink-0 text-muted-foreground"
-									disabled={busy || editing}
-								>
-									<Ellipsis class="size-4" />
-									<span class="sr-only">Note actions</span>
-								</Button>
-							{/snippet}
-						</DropdownMenu.Trigger>
-						<DropdownMenu.Content
-							align="end"
-							class="w-40"
-							onCloseAutoFocus={(e) => {
-								if (editing || confirmDelete) e.preventDefault();
-							}}
-						>
-							{#if changeable}
-								<DropdownMenu.Item onSelect={() => (editing = true)}>
-									<Pencil /> Edit
-								</DropdownMenu.Item>
-							{/if}
-							<DropdownMenu.Item onSelect={toggleStatus}>
-								{#if resolved}
-									<RotateCcw /> Reopen
-								{:else}
-									<CircleCheck /> Resolve
+					{#if may(Feature.TRIAGE)}
+						<DropdownMenu.Root>
+							<DropdownMenu.Trigger>
+								{#snippet child({ props })}
+									<Button
+										{...props}
+										variant="ghost"
+										size="icon"
+										class="size-7 shrink-0 text-muted-foreground"
+										disabled={busy || editing}
+									>
+										<Ellipsis class="size-4" />
+										<span class="sr-only">Note actions</span>
+									</Button>
+								{/snippet}
+							</DropdownMenu.Trigger>
+							<DropdownMenu.Content
+								align="end"
+								class="w-40"
+								onCloseAutoFocus={(e) => {
+									if (editing || confirmDelete) e.preventDefault();
+								}}
+							>
+								{#if changeable}
+									<DropdownMenu.Item onSelect={() => (editing = true)}>
+										<Pencil /> Edit
+									</DropdownMenu.Item>
 								{/if}
-							</DropdownMenu.Item>
-							{#if changeable}
-								<DropdownMenu.Separator />
-								<DropdownMenu.Item variant="destructive" onSelect={() => (confirmDelete = true)}>
-									<Trash2 /> Delete
+								<DropdownMenu.Item onSelect={toggleStatus}>
+									{#if resolved}
+										<RotateCcw /> Reopen
+									{:else}
+										<CircleCheck /> Resolve
+									{/if}
 								</DropdownMenu.Item>
-							{/if}
-						</DropdownMenu.Content>
-					</DropdownMenu.Root>
+								{#if changeable}
+									<DropdownMenu.Separator />
+									<DropdownMenu.Item variant="destructive" onSelect={() => (confirmDelete = true)}>
+										<Trash2 /> Delete
+									</DropdownMenu.Item>
+								{/if}
+							</DropdownMenu.Content>
+						</DropdownMenu.Root>
+					{/if}
 				</div>
 			</Sheet.Header>
 
