@@ -74,20 +74,23 @@
 			<Stat label="Events · {period}" value={feed.events} />
 			{#if kinds.includes(NewKind.FINDING)}
 				{#if FINDINGS.some((f) => (facts[f.signal] ?? 0) > 0 || active === f.signal)}
-					<div class="flex flex-wrap items-center gap-1.5">
-						{#each FINDINGS as f (f.signal)}
-							{@const on = active === f.signal}
-							{@const n = facts[f.signal] ?? 0}
-							{#if n > 0 || on}
-								<SevCountChip
-									severity={f.sev}
-									count={n}
-									pressed={on}
-									aria-label="New {SEVERITY_LABELS[f.sev].toLowerCase()} findings: {n}"
-									onclick={() => onSignal(on ? null : f.signal)}
-								/>
-							{/if}
-						{/each}
+					<div class="flex flex-col gap-1">
+						<span class="text-2xs tracking-wide text-muted-foreground uppercase">New findings</span>
+						<div class="flex flex-wrap items-center gap-1.5">
+							{#each FINDINGS as f (f.signal)}
+								{@const on = active === f.signal}
+								{@const n = facts[f.signal] ?? 0}
+								{#if n > 0 || on}
+									<SevCountChip
+										severity={f.sev}
+										count={n}
+										pressed={on}
+										aria-label="New {SEVERITY_LABELS[f.sev].toLowerCase()} findings: {n}"
+										onclick={() => onSignal(on ? null : f.signal)}
+									/>
+								{/if}
+							{/each}
+						</div>
 					</div>
 				{/if}
 				{#if kev}
