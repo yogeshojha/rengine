@@ -4,7 +4,7 @@
 	import { Checkbox } from '$lib/components/ui/checkbox';
 	import Hint from '$lib/components/hint.svelte';
 	import { assetIcon } from '$lib/config/bounty-programs';
-	import { ScopeState, type BountyScope } from '$lib/types/bounty-program';
+	import { NO_SEVERITY, ScopeState, type BountyScope } from '$lib/types/bounty-program';
 
 	interface Props {
 		scope: BountyScope;
@@ -22,10 +22,7 @@
 	);
 </script>
 
-<div
-	class="flex items-start gap-3 border-b px-5 py-2.5 last:border-b-0"
-	class:opacity-60={outOfScope}
->
+<div class="flex items-start gap-3 border-b px-5 py-2.5 last:border-b-0">
 	<span class="flex h-5 w-4 shrink-0 items-center justify-center">
 		{#if selectable}
 			<Checkbox
@@ -50,7 +47,9 @@
 
 	<span class="flex min-w-0 flex-1 flex-col gap-0.5">
 		<span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-			<span class="font-mono text-xs leading-5 break-all">{scope.asset_identifier}</span>
+			<span class="font-mono text-xs leading-5 break-all" class:text-muted-foreground={outOfScope}>
+				{scope.asset_identifier}
+			</span>
 			{#if outOfScope}
 				<Badge variant="outline" class="text-muted-foreground">Out of scope</Badge>
 			{/if}
@@ -62,7 +61,7 @@
 
 		<span class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-2xs text-muted-foreground">
 			<span>{scope.asset_type_label}</span>
-			{#if scope.max_severity}
+			{#if scope.max_severity && scope.max_severity !== NO_SEVERITY}
 				<span>Pays up to {scope.max_severity}</span>
 			{/if}
 			{#if scope.tier}
