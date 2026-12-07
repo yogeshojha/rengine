@@ -66,7 +66,7 @@ Detailed documentation is available at [rengine.wiki](https://rengine.wiki).
 
 **Prioritisation.** Findings carry CVSS, EPSS and CISA KEV data, refreshed nightly from the feeds without a rescan. Software CVEs are inferred from fingerprinted versions against a local NVD corpus and shown as their own dimension. Every finding sits on one evidence ladder, from inferred to proven, and triage decisions carry across scans.
 
-**Continuous monitoring.** Scans run once, on an interval, daily at a fixed time or on a cron expression. What's new lists everything found since the last visit, grouped by run, and Compare runs shows the difference between any two scans of a target, including what changed in the configuration between them. Notifications go to Slack, Discord, Telegram, Microsoft Teams, email and webhooks.
+**Continuous monitoring.** Scans run once, on an interval, daily at a fixed time or on a cron expression. What's new lists everything found since the last visit, grouped by run, and Compare runs shows the difference between any two scans of a target, including what changed in the configuration between them. Notifications go to Slack, Discord, Telegram, Microsoft Teams, email, webhooks and Apprise URLs.
 
 **Bug bounty mode.** Bounty Hub syncs programs and scopes from HackerOne and Intigriti and imports the public program feed. A program watch turns a program's scope into targets, a scan context and a schedule, then follows certificate transparency logs and probes each new in-scope name as its certificate appears.
 
@@ -120,11 +120,11 @@ Detailed documentation is available at [rengine.wiki](https://rengine.wiki).
   * Remote control over Telegram
   * Burp Suite connector
   * OpenAI, Anthropic, Google and OpenAI-compatible AI providers
-  * Notifications on Slack, Discord, Telegram, Microsoft Teams, email and webhooks
+  * Notifications on Slack, Discord, Telegram, Microsoft Teams, email, webhooks and Apprise URLs
 * Reporting
   * PDF reports from configurable sections and themes
   * CSV, JSON and text exports
-* Toolbox for one-off lookups: WHOIS, DNS, subdomains, HTTP probe, IP intelligence and CVE
+* Toolbox for one-off lookups: WHOIS, DNS, subdomains, HTTP probe, IP intelligence, CVE and domains by organization
 * Arsenal for nuclei templates, wordlists and threat intelligence feeds
 * Two-factor authentication and encrypted API keys
 

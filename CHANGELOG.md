@@ -10,6 +10,7 @@ Sirius. A rewrite as an attack surface management platform. A 2.x database is no
 - Query language across every result table, with autocomplete, suggestions and one filter toolbar
 - Correlation graph and cross-target links on shared addresses, certificates, titles, favicons, body hashes, JARM and technology
 - Target relations by certificate, registrant, network and nameserver
+- Exposures: web assets flagged by keywords, saved rules, correlation and an AI judgement, with a score and reasons
 - Candidate targets from redirects, certificates, relations and infostealer logins
 - What's new since the last visit, grouped by run
 - Compare runs, with the configuration difference between the two
@@ -25,7 +26,9 @@ Sirius. A rewrite as an attack surface management platform. A 2.x database is no
 - Pause, resume and cancel
 - One-off, interval, daily and cron schedules
 - Concurrent scan limit with a launch-order queue
+- Tags on runs
 - Session check before a scan with authentication
+- Source IP of each run, checked at the start and end of the scan through the scan's proxy
 - Separate workers for scan stages, scan control and background jobs
 
 ### Discovery
@@ -59,9 +62,9 @@ Sirius. A rewrite as an attack surface management platform. A 2.x database is no
 
 ### Monitoring
 - Tripwires: saved queries that notify or start a scan on a match
-- Notifications on Slack, Discord, Telegram, Microsoft Teams, email and webhooks
+- Notifications on Slack, Discord, Telegram, Microsoft Teams, email, webhooks and Apprise URLs
 - Activity panel of runs and failures
-- Data retention windows for screenshots and stored responses
+- Data retention windows for scan history, screenshots and stored responses
 
 ### Bug bounty
 - Bounty Hub with HackerOne and Intigriti sync and the public program feed
@@ -71,6 +74,7 @@ Sirius. A rewrite as an attack surface management platform. A 2.x database is no
 ### Integrations
 - MCP server for AI agents, with per-agent keys and a call log
 - Ask: read-only AI conversation on a finding, a web asset or the estate
+- Investigate: an AI agent that verifies a finding, proposes a replay that a person approves and records a verdict
 - AI providers: OpenAI, Anthropic, Google and OpenAI-compatible, with one usage ledger
 - Remote control from a paired Telegram chat
 - Burp Suite connector: proxy traffic into the endpoint inventory and stored requests sent to Burp
@@ -83,7 +87,11 @@ Sirius. A rewrite as an attack surface management platform. A 2.x database is no
 - Project dashboard and target page scoped by target, organization and tag
 - Toolbox for WHOIS, DNS, subdomains, HTTP probe, IP intelligence, CVE and domains by organization
 - Arsenal for checks, wordlists and threat intelligence feeds
+- Bug bounty and corporate instance modes
 - Two-factor authentication, encrypted API keys and per-user sessions
+- Per-user project access and features
+- Access keys for the API
+- About dialog with the version, instance details and bundled tool versions
 - One-script installer with Caddy, the `rengine` command, backup, restore and update
 - Images for amd64 and arm64 on Docker Hub and GitHub Container Registry
 
