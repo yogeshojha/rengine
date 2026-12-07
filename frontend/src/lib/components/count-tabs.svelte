@@ -5,9 +5,12 @@
 		label: string;
 		href?: string;
 	}
+
+	let opened: string | null = null;
 </script>
 
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import * as Tabs from '$lib/components/ui/tabs';
 	import * as ScrollArea from '$lib/components/ui/scroll-area';
 	import NewBadge from '$lib/components/new-badge.svelte';
@@ -33,8 +36,26 @@
 		onChange
 	}: Props = $props();
 
+	let linked = $derived(tabs.some((tab) => tab.href));
+
 	function tone(key: string, n: number): string {
 		return countClass?.(key, n) ?? 'text-muted-foreground';
+	}
+
+	function change(key: string) {
+		const href = safeHref(tabs.find((tab) => tab.key === key)?.href);
+		if (!href) {
+			onChange?.(key);
+			return;
+		}
+		opened = href;
+		void goto(href, { keepFocus: true }).finally(() => {
+			if (opened === href) opened = null;
+		});
+	}
+
+	function refocus(node: HTMLAnchorElement) {
+		if (opened && node.getAttribute('href') === opened) node.focus();
 	}
 </script>
 
@@ -53,14 +74,21 @@
 	{/if}
 {/snippet}
 
-<Tabs.Root {value} onValueChange={(v) => v && onChange?.(v)} class="min-w-0 max-w-full self-end">
+<Tabs.Root
+	{value}
+	activationMode={linked ? 'manual' : 'automatic'}
+	onValueChange={(v) => v && change(v)}
+	class="min-w-0 max-w-full self-end"
+>
 	<ScrollArea.Root orientation="horizontal" class="w-full">
 		<Tabs.List variant="line" class="h-10 w-full justify-start">
 			{#each tabs as tab (tab.key)}
 				{#if tab.href}
 					<Tabs.Trigger value={tab.key} class="flex-none px-3">
 						{#snippet child({ props }: { props: Record<string, unknown> })}
-							<a {...props} href={safeHref(tab.href)}>{@render body(tab)}</a>
+							<a {...props} onclick={undefined} href={safeHref(tab.href)} {@attach refocus}>
+								{@render body(tab)}
+							</a>
 						{/snippet}
 					</Tabs.Trigger>
 				{:else}
