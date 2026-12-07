@@ -117,7 +117,8 @@
 	const saveDisabled = $derived(
 		!!setupRefused || (!isNew && !hasUnsavedChanges) || !hasName || (!isValid && attemptedSave)
 	);
-	const showIssue = $derived(Boolean(validationIssue) && (attemptedSave || !isNew || !hasName));
+	const showIssue = $derived(Boolean(validationIssue) && (attemptedSave || !isNew));
+	const nameHint = $derived(isNew && !attemptedSave && !hasName);
 
 	let open = $state<Record<ContextFormSection, boolean>>({
 		identity: false,
@@ -607,6 +608,8 @@
 			<ContextFacets context={draft} {proxyName} variant="inline" class="min-w-0 flex-1" />
 			{#if showIssue && validationIssue}
 				<span class="issue"><AlertTriangle size={12} /> {validationIssue.message}</span>
+			{:else if nameHint}
+				<span class="whitespace-nowrap text-muted-foreground">Name is required.</span>
 			{/if}
 		</div>
 
