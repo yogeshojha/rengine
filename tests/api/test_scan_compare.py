@@ -1,23 +1,34 @@
 from __future__ import annotations
 
-from datetime import timedelta
+import uuid
+from datetime import datetime, timedelta
 
 import pytest
 from fastapi import HTTPException
 
 from app.services.scan import ScanService
-from app.services.scan_compare import ScanCompareService
+from app.services.scan_compare import (
+    SPECS,
+    ScanCompareService,
+    _columns,
+    _rules,
+    _side,
+)
 from shared.definitions.compare import (
+    DEFAULT_RANK,
     REFUSAL_REASON,
+    ChangeSignal,
     ChangeVerb,
     Comparability,
     Refusal,
 )
+from shared.definitions.secrets import SecretGroup, SecretState
 from shared.definitions.surface import SurfaceDimension
 from shared.definitions.vulnerabilities import Scanner
 from shared.enums.target import TargetType
 from shared.models.ip_address import IpAddress
 from shared.models.scan import Scan
+from shared.models.secret import Secret
 
 pytestmark = pytest.mark.api
 
@@ -25,10 +36,12 @@ WEB = SurfaceDimension.WEB_ASSETS.value
 VULNS = SurfaceDimension.VULNERABILITIES.value
 SERVICES = SurfaceDimension.SERVICES.value
 IPS = SurfaceDimension.IPS.value
+SECRETS = SurfaceDimension.SECRETS.value
 
 RAN_WEB = {"subdomain_discovery": "success", "http_probe": "success"}
 RAN_VULNS = {"vulnerability_scan": "success"}
 RAN_PORTS = {"port_scan": "success"}
+RAN_SECRETS = {"secret_mining": "success"}
 
 
 def _dim(report, key: str):
@@ -404,6 +417,81 @@ async def test_a_sensitive_port_opening_is_named(estate, now):
     assert rows.items[0].signal == "sensitive_service_opened"
     assert rows.items[0].sensitive is True
     assert rows.items[0].title == "10.0.0.1:3306"
+
+
+async def _secret(
+    estate, scan: str, value: str, *, at: datetime, is_secret: bool = True
+) -> None:
+    sid = estate.scans[scan]
+    state = SecretState.EXPOSED if is_secret else SecretState.PUBLIC
+    estate.session.add(
+        Secret(
+            project_id=estate.project_id,
+            scan_id=sid,
+            target_id=await estate._target_of(sid),
+            fingerprint=value,
+            kind="generic",
+            group=SecretGroup.AUTH.value,
+            state=state.value,
+            is_secret=is_secret,
+            value=value,
+            host="www.example.com",
+            url="https://www.example.com/app.js",
+            discovered_at=at,
+        )
+    )
+    await estate.session.flush()
+
+
+async def test_a_public_identifier_that_appears_is_named(estate, now):
+    a, b, old = await _pair(estate, now)
+    await _secret(estate, "first", "gone", at=old)
+    await _secret(estate, "second", "private", at=now)
+    await _secret(estate, "second", "public", at=now, is_secret=False)
+    await estate.activity("first", RAN_SECRETS)
+    await estate.activity("second", RAN_SECRETS)
+
+    rows = await ScanCompareService(estate.session).rows(
+        baseline_id=a,
+        current_id=b,
+        project_id=estate.project_id,
+        dimension=SECRETS,
+        verbs=[],
+        page=1,
+        size=50,
+    )
+
+    assert [(r.title, r.verb, r.signal) for r in rows.items] == [
+        ("private", ChangeVerb.APPEARED.value, ChangeSignal.FINDING_APPEARED.value),
+        ("public", ChangeVerb.APPEARED.value, ChangeSignal.IDENTIFIER_APPEARED.value),
+        ("gone", ChangeVerb.DISAPPEARED.value, ChangeSignal.ASSET_GONE.value),
+    ]
+
+
+def test_no_dimension_leaves_a_row_unranked():
+    service = ScanCompareService(None)
+    for spec in SPECS.values():
+        columns = _columns(spec)
+        a = _side(spec, uuid.uuid4(), columns)
+        b = _side(spec, uuid.uuid4(), columns)
+        _, appeared, gone, both = service._join(spec, a, b)
+        ranked = [pred for _, pred in _rules(spec, a, b, appeared, gone, both)]
+        for state in (appeared, gone, both):
+            assert any(pred is state for pred in ranked), spec.dimension
+
+
+def test_an_unranked_row_reads_as_a_details_change():
+    spec = SPECS[SECRETS]
+    columns = _columns(spec)
+    row = {"rank": DEFAULT_RANK, "is_appeared": True, "is_gone": False}
+    row.update({f"{side}_{name}": None for side in "ab" for name in columns})
+
+    read = ScanCompareService(None)._row(
+        spec, row, columns, True, uuid.uuid4(), uuid.uuid4()
+    )
+
+    assert read.verb == ChangeVerb.APPEARED.value
+    assert read.signal == ChangeSignal.ATTRIBUTES_CHANGED.value
 
 
 async def test_a_focused_run_is_refused_against_a_full_one(estate, now):

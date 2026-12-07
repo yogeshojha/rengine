@@ -16,6 +16,7 @@ import FileDiff from '@lucide/svelte/icons/file-diff';
 import Globe from '@lucide/svelte/icons/globe';
 import Network from '@lucide/svelte/icons/network';
 import Waypoints from '@lucide/svelte/icons/waypoints';
+import KeyRound from '@lucide/svelte/icons/key-round';
 import PencilLine from '@lucide/svelte/icons/pencil-line';
 import CircleMinus from '@lucide/svelte/icons/circle-minus';
 import DoorClosed from '@lucide/svelte/icons/door-closed';
@@ -89,6 +90,7 @@ export enum ChangeSignal {
 	HOST_APPEARED = 'host_appeared',
 	ADDRESS_APPEARED = 'address_appeared',
 	ENDPOINT_APPEARED = 'endpoint_appeared',
+	IDENTIFIER_APPEARED = 'identifier_appeared',
 	ATTRIBUTES_CHANGED = 'attributes_changed',
 	FINDING_GONE = 'finding_gone',
 	SERVICE_CLOSED = 'service_closed',
@@ -135,6 +137,11 @@ export const SIGNAL: Record<string, SignalSpec> = {
 	[ChangeSignal.HOST_APPEARED]: { label: 'New web asset', icon: Globe, tone: 'notice' },
 	[ChangeSignal.ADDRESS_APPEARED]: { label: 'New address', icon: Network, tone: 'notice' },
 	[ChangeSignal.ENDPOINT_APPEARED]: { label: 'New endpoint', icon: Waypoints, tone: 'notice' },
+	[ChangeSignal.IDENTIFIER_APPEARED]: {
+		label: 'New public identifier',
+		icon: KeyRound,
+		tone: 'notice'
+	},
 	[ChangeSignal.ATTRIBUTES_CHANGED]: { label: 'Details changed', icon: PencilLine, tone: 'quiet' },
 	[ChangeSignal.FINDING_GONE]: { label: 'Finding gone', icon: CircleMinus, tone: 'quiet' },
 	[ChangeSignal.SERVICE_CLOSED]: { label: 'Service closed', icon: DoorClosed, tone: 'quiet' },

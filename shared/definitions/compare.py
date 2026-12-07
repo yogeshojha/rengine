@@ -195,6 +195,7 @@ class ChangeSignal(StrEnum):
     HOST_APPEARED = "host_appeared"
     ADDRESS_APPEARED = "address_appeared"
     ENDPOINT_APPEARED = "endpoint_appeared"
+    IDENTIFIER_APPEARED = "identifier_appeared"
     ATTRIBUTES_CHANGED = "attributes_changed"
     FINDING_GONE = "finding_gone"
     SERVICE_CLOSED = "service_closed"
@@ -222,6 +223,7 @@ _SIGNAL_ORDER: tuple[str, ...] = (
     ChangeSignal.HOST_APPEARED.value,
     ChangeSignal.ADDRESS_APPEARED.value,
     ChangeSignal.ENDPOINT_APPEARED.value,
+    ChangeSignal.IDENTIFIER_APPEARED.value,
     ChangeSignal.ATTRIBUTES_CHANGED.value,
     ChangeSignal.FINDING_GONE.value,
     ChangeSignal.SERVICE_CLOSED.value,

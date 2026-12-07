@@ -394,6 +394,7 @@ def _rules(spec: DimSpec, a, b, appeared, gone, both):
     if d == SurfaceDimension.SECRETS.value:
         return (
             (ChangeSignal.FINDING_APPEARED, and_(appeared, b.c.is_secret.is_(True))),
+            (ChangeSignal.IDENTIFIER_APPEARED, appeared),
             (ChangeSignal.ATTRIBUTES_CHANGED, both),
             (ChangeSignal.ASSET_GONE, gone),
         )
@@ -1460,7 +1461,9 @@ class ScanCompareService:
             key=self._key(spec, live),
             dimension=spec.dimension,
             verb=verb,
-            signal=SIGNAL_BY_RANK.get(int(row["rank"]), ChangeSignal.ASSET_GONE.value),
+            signal=SIGNAL_BY_RANK.get(
+                int(row["rank"]), ChangeSignal.ATTRIBUTES_CHANGED.value
+            ),
             rank=int(row["rank"]),
             title=self._title(spec, live),
             subtitle=self._subtitle(spec, live),
