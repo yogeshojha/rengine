@@ -3,7 +3,7 @@ export type ScheduleType = (typeof SCHEDULE_TYPES)[number];
 
 export const SCHEDULE_TYPE_BADGE: Record<ScheduleType, string> = {
 	one_off: 'Once',
-	interval: 'Recurring',
+	interval: 'Interval',
 	daily_at: 'Daily',
 	cron: 'Cron'
 };

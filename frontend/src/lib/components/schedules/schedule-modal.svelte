@@ -38,6 +38,7 @@
 	import {
 		INTERVAL_UNITS,
 		INTERVAL_UNIT_LABELS,
+		SCHEDULE_TYPE_BADGE,
 		type IntervalUnit,
 		type ScanScheduleCreate,
 		type ScanScheduleRead,
@@ -431,10 +432,10 @@
 					<Label>Schedule</Label>
 					<Tabs.Root bind:value={scheduleType}>
 						<Tabs.List class="grid w-full grid-cols-4">
-							<Tabs.Trigger value="daily_at">Daily</Tabs.Trigger>
-							<Tabs.Trigger value="interval">Interval</Tabs.Trigger>
-							<Tabs.Trigger value="one_off">Once</Tabs.Trigger>
-							<Tabs.Trigger value="cron">Cron</Tabs.Trigger>
+							<Tabs.Trigger value="daily_at">{SCHEDULE_TYPE_BADGE.daily_at}</Tabs.Trigger>
+							<Tabs.Trigger value="interval">{SCHEDULE_TYPE_BADGE.interval}</Tabs.Trigger>
+							<Tabs.Trigger value="one_off">{SCHEDULE_TYPE_BADGE.one_off}</Tabs.Trigger>
+							<Tabs.Trigger value="cron">{SCHEDULE_TYPE_BADGE.cron}</Tabs.Trigger>
 						</Tabs.List>
 
 						<Tabs.Content value="daily_at" class="pt-3">

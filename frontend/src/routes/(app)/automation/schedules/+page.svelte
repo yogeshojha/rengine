@@ -194,7 +194,7 @@
 		<EmptyState
 			icon={CalendarClock}
 			title="No schedules"
-			description="One-off, hourly, daily or cron."
+			description="Daily, interval, once or cron."
 		>
 			<GrantedControl feature={Feature.SCAN_SETUP}>
 				{#snippet children({ denied, props })}
