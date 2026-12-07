@@ -139,7 +139,9 @@ export function clientVersion(value: string | null | undefined): string | null {
 }
 
 export function isOutdated(client: string | null, shipped: string | null | undefined): boolean {
-	const running = clientVersion(client);
-	const current = clientVersion(shipped);
-	return running !== null && current !== null && running !== current;
+	const running = clientVersion(client)?.split('.').map(Number);
+	const current = clientVersion(shipped)?.split('.').map(Number);
+	if (!running || !current) return false;
+	const at = current.findIndex((part, i) => part !== running[i]);
+	return at !== -1 && current[at] > running[at];
 }
