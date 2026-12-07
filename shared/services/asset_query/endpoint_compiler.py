@@ -115,16 +115,27 @@ def _status_match(cmp: Compare, _ctx: EndpointQueryContext):
     return number_match(Endpoint.status_code, cmp, int_coerce(cmp))
 
 
+_NEGATIVE = (Op.NE, Op.NRE)
+
+
+def _affirmed(cmp: Compare, equal: Op) -> Compare:
+    if cmp.op is Op.NE:
+        return replace(cmp, op=equal)
+    return replace(cmp, op=Op.RE) if cmp.op is Op.NRE else cmp
+
+
 def _vuln_severity(cmp: Compare, ctx: EndpointQueryContext):
-    matched = preds.endpoint_vuln(ctx.scope, string_match(Vulnerability.severity, cmp))
-    return negate(matched) if cmp.op is Op.NE else matched
+    matched = preds.endpoint_vuln(
+        ctx.scope, string_match(Vulnerability.severity, _affirmed(cmp, Op.EQ))
+    )
+    return negate(matched) if cmp.op in _NEGATIVE else matched
 
 
 def _vuln_cve(cmp: Compare, ctx: EndpointQueryContext):
     matched = preds.endpoint_vuln(
-        ctx.scope, json_array_match(Vulnerability.cve_ids, cmp)
+        ctx.scope, json_array_match(Vulnerability.cve_ids, _affirmed(cmp, Op.MATCH))
     )
-    return negate(matched) if cmp.op is Op.NE else matched
+    return negate(matched) if cmp.op in _NEGATIVE else matched
 
 
 _ENDPOINT_BUILDERS = {
