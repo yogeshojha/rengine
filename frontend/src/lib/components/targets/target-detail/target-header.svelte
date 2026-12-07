@@ -233,7 +233,7 @@
 							toolbox.open({ value: target.target_value, tool: ORG_DOMAINS_TOOL, run: true })}
 					>
 						<OrgIcon class="size-4" />
-						Domains by owner
+						Domains by organization
 					</DropdownMenu.Item>
 					<DropdownMenu.Separator />
 				{/if}
