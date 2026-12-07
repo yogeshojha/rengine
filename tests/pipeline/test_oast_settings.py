@@ -197,6 +197,15 @@ def test_the_checks_that_could_not_run_get_one_row_that_says_so():
     assert "No self-hosted server is set." in row.error
 
 
+def test_one_check_that_could_not_run_is_named_in_the_singular():
+    off = _scanner(OastConfig(reason="No self-hosted server is set."))
+    row = off._unheard_row(1)
+    assert row.templates_selected == 1
+    assert row.error == (
+        "1 check needs a callback and did not run. No self-hosted server is set."
+    )
+
+
 def test_the_note_lands_on_the_tier_rows_and_never_a_row_of_its_own():
     scanner = _scanner(
         OastConfig(mode=OastMode.SELF_HOSTED.value, server="oast.acme.net")
