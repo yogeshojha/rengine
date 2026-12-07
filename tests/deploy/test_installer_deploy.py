@@ -519,6 +519,26 @@ def test_a_generated_password_is_changed_on_profile(tmp_path):
     assert f"Stored in {tmp_path}/api.env. Change it on Profile." in done.stdout
 
 
+@pytest.mark.parametrize(
+    ("kept", "reconfigured", "printed"),
+    [(0, 0, True), (1, 0, False), (0, 1, False)],
+)
+def test_only_a_new_install_points_to_setup_in_the_browser(
+    tmp_path, kept, reconfigured, printed
+):
+    done = _sandbox(
+        tmp_path,
+        f"KEEP_SETTINGS={kept} RECONFIGURE={reconfigured} GENERATED_PASSWORD=0 "
+        "MODE=local PUBLIC_ORIGIN=http://localhost:8080 API_PORT= CLI=rengine "
+        "ADMIN_USERNAME=rengine\nsummary",
+        "initial_password",
+        "summary",
+    )
+    assert done.returncode == 0, done.stderr
+    assert f"Files     {tmp_path}" in done.stdout
+    assert ("Setup continues in the browser" in done.stdout) is printed
+
+
 def test_admin_flags_on_an_existing_install_name_profile(tmp_path):
     (tmp_path / ".env").write_text("COMPOSE_FILE=docker-compose.prod.yml:ports.yml\n")
     done = _sandbox(

@@ -1354,8 +1354,10 @@ summary() {
   say ""
   say "  Manage    $CLI status, $CLI logs, $CLI update, $CLI backup"
   say "  Files     $RENGINE_HOME"
-  say ""
-  say "Setup continues in the browser after the first sign-in."
+  if [ "$KEEP_SETTINGS" -eq 0 ] && [ "$RECONFIGURE" -eq 0 ]; then
+    say ""
+    say "Setup continues in the browser after the first sign-in."
+  fi
 }
 
 # ---------- main ----------
