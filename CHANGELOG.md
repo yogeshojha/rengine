@@ -28,7 +28,7 @@ Sirius. A rewrite as an attack surface management platform. A 2.x database is no
 - Concurrent scan limit with a launch-order queue
 - Tags on runs
 - Session check before a scan with authentication
-- Source IP of each run, checked at the start and end of the scan through the scan's proxy
+- Source IP of each run, checked at its start and end through its proxy
 - Separate workers for scan stages, scan control and background jobs
 
 ### Discovery
@@ -74,7 +74,7 @@ Sirius. A rewrite as an attack surface management platform. A 2.x database is no
 ### Integrations
 - MCP server for AI agents, with per-agent keys and a call log
 - Ask: read-only AI conversation on a finding, a web asset or the estate
-- Investigate: an AI agent that verifies a finding, proposes a replay that a person approves and records a verdict
+- Investigate: an AI agent that verifies a finding, records a verdict and proposes a replay that a person approves
 - AI providers: OpenAI, Anthropic, Google and OpenAI-compatible, with one usage ledger
 - Remote control from a paired Telegram chat
 - Burp Suite connector: proxy traffic into the endpoint inventory and stored requests sent to Burp

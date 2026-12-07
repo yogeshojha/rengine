@@ -99,7 +99,7 @@ Detailed documentation is available at [rengine.wiki](https://rengine.wiki).
   * Seven result dimensions across targets and per scan
   * Query language with autocomplete and saved rules
   * Correlation graph and cross-target links
-  * Exposures from rules and correlation signals
+  * Exposures from keywords, saved rules, correlation and an AI judgement
   * What's new since the last visit
   * Compare any two runs of a target
   * Recon notes anchored to assets
