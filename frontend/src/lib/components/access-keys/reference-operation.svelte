@@ -16,7 +16,8 @@
 
 	let { operation, origin }: Props = $props();
 
-	const ROW = 'grid grid-cols-[0.875rem_3.5rem_minmax(0,1fr)_auto] gap-x-3 px-4';
+	const ROW =
+		'grid grid-cols-[0.875rem_3.5rem_minmax(0,1fr)] gap-x-3 px-4 @md:grid-cols-[0.875rem_3.5rem_minmax(0,1fr)_auto]';
 
 	let open = $state(false);
 
@@ -28,7 +29,7 @@
 	);
 </script>
 
-<Collapsible.Root bind:open class="border-b border-border/60 last:border-b-0">
+<Collapsible.Root bind:open class="@container border-b border-border/60 last:border-b-0">
 	<Collapsible.Trigger
 		class="{ROW} w-full items-start py-2.5 text-left transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none"
 	>
@@ -45,16 +46,21 @@
 			</Badge>
 		</span>
 		<span class="flex min-w-0 flex-col gap-0.5">
-			<span class="font-mono text-sm leading-5 wrap-anywhere">{operation.path}</span>
+			<span class="font-mono text-sm leading-5 wrap-anywhere"
+				>{#each operation.path.split('/') as part, i (i)}{#if i}/<wbr />{/if}{part}{/each}</span
+			>
 			<span class="text-xs text-muted-foreground">{operation.summary}</span>
 		</span>
-		<Badge variant={LEVEL_BADGE[operation.access]}>
+		<Badge
+			variant={LEVEL_BADGE[operation.access]}
+			class="col-start-3 mt-1 @md:col-start-auto @md:mt-0"
+		>
 			{LEVEL_LABELS[operation.access]}
 		</Badge>
 	</Collapsible.Trigger>
 	<Collapsible.Content>
 		<div class="{ROW} pt-1 pb-4">
-			<div class="col-span-full flex min-w-0 flex-col gap-4 sm:col-[3/-1]">
+			<div class="col-span-full flex min-w-0 flex-col gap-4 @md:col-[3/-1]">
 				{#if operation.parameters.length}
 					<div class="overflow-hidden rounded-md border" role="table" aria-label="Parameters">
 						<div
@@ -64,13 +70,13 @@
 							<span class={PARAMETER_COL.name} role="columnheader">Parameter</span>
 							<span class={PARAMETER_COL.location} role="columnheader">In</span>
 							<span class={PARAMETER_COL.type} role="columnheader">Type</span>
-							<span class="hidden {PARAMETER_COL.description} sm:block" role="columnheader"
+							<span class="hidden {PARAMETER_COL.description} @2xl:block" role="columnheader"
 								>Description</span
 							>
 						</div>
 						{#each operation.parameters as param (`${param.location}:${param.name}`)}
 							<div
-								class="flex flex-wrap gap-x-3 border-b border-border/60 px-3 py-1.5 last:border-b-0 sm:flex-nowrap"
+								class="flex flex-wrap gap-x-3 border-b border-border/60 px-3 py-1.5 last:border-b-0 @2xl:flex-nowrap"
 								role="row"
 							>
 								<span
@@ -92,7 +98,7 @@
 									>{param.type}</span
 								>
 								<span
-									class="{PARAMETER_COL.description} basis-full text-xs leading-5 text-muted-foreground wrap-anywhere sm:basis-0 sm:text-foreground"
+									class="{PARAMETER_COL.description} basis-full text-xs leading-5 text-muted-foreground wrap-anywhere @2xl:basis-0 @2xl:text-foreground"
 									role="cell"
 								>
 									{param.description ?? ''}
