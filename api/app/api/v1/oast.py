@@ -9,7 +9,7 @@ from app.core.database import get_session
 from app.services.oast import OastService
 from shared.models.oast import OastRead, OastTest, OastUpdate
 
-router = APIRouter(prefix="/oast", tags=["out-of-band testing"])
+router = APIRouter(prefix="/oast", tags=["out-of-band-testing"])
 
 
 def get_service(

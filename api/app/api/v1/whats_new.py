@@ -79,7 +79,7 @@ async def _bounty(request: Request, session: AsyncSession, user) -> bool:
     return Feature.BOUNTY_HUB in await held_features(request, session, user)
 
 
-@router.get("", response_model=NewFeed)
+@router.get("", summary="What's new in a project", response_model=NewFeed)
 async def whats_new(
     request: Request,
     current_user: CurrentUser,
@@ -126,7 +126,7 @@ async def whats_new(
     )
 
 
-@router.get("/visual", response_model=VisualFeed)
+@router.get("/visual", summary="Visual changes in a project", response_model=VisualFeed)
 async def whats_new_visual(
     current_user: CurrentUser,
     service: ServiceDep,
@@ -154,7 +154,9 @@ async def whats_new_visual(
     )
 
 
-@router.get("/unseen", response_model=NewUnseen)
+@router.get(
+    "/unseen", summary="Count of unseen events in a project", response_model=NewUnseen
+)
 async def whats_new_unseen(
     request: Request,
     current_user: CurrentUser,
@@ -169,7 +171,7 @@ async def whats_new_unseen(
     return NewUnseen(count=count, since=await service.mark(current_user.id, project_id))
 
 
-@router.post("/seen", response_model=NewMark)
+@router.post("/seen", summary="Mark what's new as seen", response_model=NewMark)
 async def whats_new_seen(
     current_user: CurrentUser,
     service: ServiceDep,

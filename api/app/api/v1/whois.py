@@ -36,7 +36,7 @@ from tools.whois.service import (
 
 router = APIRouter(
     prefix="/tools/whois",
-    tags=["tools/whois"],
+    tags=["whois"],
 )
 
 

@@ -7,7 +7,7 @@ from app.api.deps import CurrentUser
 from app.core.database import get_session
 from app.services.about import AboutRead, about
 
-router = APIRouter(prefix="/about", tags=["About"])
+router = APIRouter(prefix="/about", tags=["about"])
 
 
 @router.get("", response_model=AboutRead)

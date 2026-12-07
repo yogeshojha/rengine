@@ -26,7 +26,7 @@ from shared.services.asset_query import QueryScope
 from shared.services.celery_dispatch import dispatch_threat_intel_refresh
 from shared.services.project_access import EVERY_PROJECT, ProjectSet
 
-router = APIRouter(prefix="/threat-intel", tags=["threat intelligence"])
+router = APIRouter(prefix="/threat-intel", tags=["threat-intelligence"])
 
 
 def get_service(

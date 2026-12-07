@@ -59,7 +59,7 @@ from shared.services.celery_dispatch import (
 )
 from shared.utils.datetime import normalize_datetime
 
-router = APIRouter(prefix="/bounty-programs", tags=["bounty programs"])
+router = APIRouter(prefix="/bounty-programs", tags=["bounty-programs"])
 
 Importing = Annotated[None, Depends(FeatureGate(Feature.TARGETS))]
 Watching = Annotated[None, Depends(FeatureGate(Feature.SCANS, Feature.TARGETS))]

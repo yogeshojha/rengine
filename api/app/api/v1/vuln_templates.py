@@ -26,7 +26,7 @@ from shared.models.vuln_template import (
 )
 from shared.services.vuln_templates import TemplateError
 
-router = APIRouter(prefix="/vuln-templates", tags=["vulnerability templates"])
+router = APIRouter(prefix="/vuln-templates", tags=["vulnerability-templates"])
 
 
 def get_service(

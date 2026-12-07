@@ -8,7 +8,7 @@ from app.core.database import get_session
 from app.services.datasets import DatasetService
 from shared.models.dataset import DatasetRead, DatasetSyncResult
 
-router = APIRouter(prefix="/datasets", tags=["Datasets"])
+router = APIRouter(prefix="/datasets", tags=["datasets"])
 
 
 def get_service(

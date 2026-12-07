@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi_pagination import add_pagination
 from sqlalchemy.exc import DBAPIError
 
+from app.api import openapi
 from app.api.deps import access_key_gate
 from app.api.router import router as api_router
 from app.config import API_V1_PREFIX, settings
@@ -81,6 +82,7 @@ app.add_middleware(
 
 app.include_router(api_router, prefix=API_V1_PREFIX)
 add_pagination(app)
+openapi.install(app)
 
 
 @app.get("/")

@@ -11,7 +11,7 @@ from shared.services.celery_dispatch import get_celery_client
 
 logger = get_logger(__name__)
 
-router = APIRouter(prefix="/health", tags=["Health"])
+router = APIRouter(prefix="/health", tags=["health"])
 
 
 @router.get("/health")

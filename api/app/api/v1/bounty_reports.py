@@ -23,7 +23,7 @@ from shared.services.celery_dispatch import dispatch_bounty_report_sync
 
 router = APIRouter(
     prefix="/bounty-reports",
-    tags=["bounty reports"],
+    tags=["bounty-reports"],
     dependencies=[Depends(ModeFeatureGate(Feature.BOUNTY_HUB))],
 )
 
