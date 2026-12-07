@@ -206,13 +206,15 @@
 
 	async function loadRows() {
 		const mine = ++rowsSeq;
-		if (!comparison || !currentId || !projectId || mode === 'diff') return;
-		if (!activeVerbs.length) {
+		if (!comparison || !currentId || !projectId) return;
+		if (!activeVerbs.length || !covered) {
 			rows = [];
 			rowTotal = 0;
 			rowsError = null;
+			rowsLoading = false;
 			return;
 		}
+		if (mode === 'diff') return;
 		rowsLoading = true;
 		rowsError = null;
 		const baseline = comparison.baseline.scan_id;

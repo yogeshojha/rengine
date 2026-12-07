@@ -820,14 +820,23 @@ async def test_rows_prove_coverage_when_the_rollup_columns_are_wrong(estate, now
     await estate.activity("first", {"subdomain_discovery": "failed"})
     await estate.activity("second", RAN_WEB)
 
-    report = await ScanCompareService(estate.session).comparison(
-        a, b, estate.project_id
+    service = ScanCompareService(estate.session)
+    report = await service.comparison(a, b, estate.project_id)
+    rows = await service.rows(
+        baseline_id=a,
+        current_id=b,
+        project_id=estate.project_id,
+        dimension=WEB,
+        verbs=[],
+        page=1,
+        size=50,
     )
 
     web = _dim(report, WEB)
     assert web.verdict.covered_baseline is True
     assert web.total_baseline == 2
     assert web.disappeared == 1
+    assert [row.title for row in rows.items] == ["gone.example.com"]
 
 
 async def test_service_pages_are_stable_across_a_shared_address(estate, now):
@@ -873,6 +882,55 @@ async def test_no_verbs_selected_returns_nothing(estate, now):
     )
 
     assert rows.total == 0, "the only asked-for verb cannot occur here"
+    assert rows.items == []
+
+
+@pytest.mark.parametrize("unscanned", ["first", "second"])
+async def test_a_dimension_one_run_did_not_scan_lists_no_rows(estate, now, unscanned):
+    a, b, _ = await _pair(estate, now)
+    scanned = "second" if unscanned == "first" else "first"
+    await _secret(estate, scanned, "held", at=now)
+    await estate.activity(scanned, RAN_WEB | RAN_SECRETS)
+    await estate.activity(unscanned, RAN_WEB)
+
+    service = ScanCompareService(estate.session)
+    report = await service.comparison(a, b, estate.project_id)
+    rows = await service.rows(
+        baseline_id=a,
+        current_id=b,
+        project_id=estate.project_id,
+        dimension=SECRETS,
+        verbs=[],
+        page=1,
+        size=50,
+    )
+
+    secrets = _dim(report, SECRETS)
+    assert secrets.verdict.comparability == Comparability.NOT_COVERED.value
+    assert rows.total == 0
+    assert rows.items == []
+
+
+async def test_a_rengine_check_alone_lists_no_vulnerability_rows(estate, now):
+    a, b, old = await _pair(estate, now)
+    await estate.vulns(
+        "first", [("takeover-a", "high")], at=old, scanner=Scanner.RENGINE.value
+    )
+    await estate.vulns("second", [("cve-a", "critical")], at=now)
+    await estate.activity("first", RAN_WEB | {"takeover": "success"})
+    await estate.activity("second", RAN_WEB | RAN_VULNS)
+
+    rows = await ScanCompareService(estate.session).rows(
+        baseline_id=a,
+        current_id=b,
+        project_id=estate.project_id,
+        dimension=VULNS,
+        verbs=[],
+        page=1,
+        size=50,
+    )
+
+    assert rows.total == 0
     assert rows.items == []
 
 

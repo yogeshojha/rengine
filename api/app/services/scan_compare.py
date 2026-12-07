@@ -575,6 +575,11 @@ class ScanCompareService:
         a = _side(spec, baseline.id, columns)
         b = _side(spec, current.id, columns)
         joined, appeared, gone, both = self._join(spec, a, b)
+        held = self._held(spec, a, b, appeared, gone, both)
+        if not await self._both_covered(
+            dimension, baseline, current, activities, joined, held
+        ):
+            return ChangeRows(dimension=dimension, page=page, size=size)
         changed = and_(both, _differs(a, b, _watched_names(spec)))
         unchanged = and_(both, not_(_differs(a, b, _watched_names(spec))))
 
@@ -882,13 +887,10 @@ class ScanCompareService:
         differs = _differs(a, b, watched)
 
         intel = false()
-        held_a = or_(both, gone)
-        held_b = or_(both, appeared)
+        held_a, held_b = self._held(spec, a, b, appeared, gone, both)
         if dimension == VULNS:
             names = [f for f in INTEL_FIELDS if hasattr(spec.model, f)]
             intel = _differs(a, b, names)
-            held_a = and_(held_a, a.c.scanner != Scanner.RENGINE.value)
-            held_b = and_(held_b, b.c.scanner != Scanner.RENGINE.value)
 
         row = (
             await self.session.execute(
@@ -952,6 +954,15 @@ class ScanCompareService:
         both = and_(a.c[first].isnot(None), b.c[first].isnot(None))
         return joined, appeared, gone, both
 
+    def _held(self, spec: DimSpec, a, b, appeared, gone, both):
+        """The rows of each run that count as coverage."""
+        held_a = or_(both, gone)
+        held_b = or_(both, appeared)
+        if spec.dimension == VULNS:
+            held_a = and_(held_a, a.c.scanner != Scanner.RENGINE.value)
+            held_b = and_(held_b, b.c.scanner != Scanner.RENGINE.value)
+        return held_a, held_b
+
     # ---------- comparability ----------
 
     async def _activities(self, ids: list[UUID]) -> dict[UUID, dict[str, str]]:
@@ -973,6 +984,40 @@ class ScanCompareService:
         names = covering_stages()[dimension]
         ran = activities.get(scan.id, {})
         return any(ran.get(name) in RAN for name in names)
+
+    def _covered(
+        self,
+        dimension: str,
+        scan: Scan,
+        activities: dict[UUID, dict[str, str]],
+        held: int,
+    ) -> bool:
+        # measured rows, not the rollup columns
+        return self._ran(dimension, scan, activities) or held > 0
+
+    async def _both_covered(
+        self,
+        dimension: str,
+        baseline: Scan,
+        current: Scan,
+        activities: dict[UUID, dict[str, str]],
+        joined,
+        held,
+    ) -> bool:
+        runs = (baseline, current)
+        if all(self._covered(dimension, run, activities, 0) for run in runs):
+            return True
+        counts = (
+            await self.session.execute(
+                select(*[func.count().filter(side) for side in held]).select_from(
+                    joined
+                )
+            )
+        ).one()
+        return all(
+            self._covered(dimension, run, activities, int(count or 0))
+            for run, count in zip(runs, counts, strict=True)
+        )
 
     def _clean(
         self, dimension: str, scan: Scan, activities: dict[UUID, dict[str, str]]
@@ -1002,9 +1047,8 @@ class ScanCompareService:
         covering_baseline: int,
         covering_current: int,
     ) -> DimensionVerdict:
-        # measured rows, not the rollup columns
-        covered_a = self._ran(dimension, baseline, activities) or covering_baseline > 0
-        covered_b = self._ran(dimension, current, activities) or covering_current > 0
+        covered_a = self._covered(dimension, baseline, activities, covering_baseline)
+        covered_b = self._covered(dimension, current, activities, covering_current)
         verdict = DimensionVerdict(
             dimension=dimension,
             covered_baseline=bool(covered_a),
