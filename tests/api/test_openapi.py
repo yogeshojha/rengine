@@ -87,6 +87,14 @@ def test_out_of_band_and_two_factor_routes_carry_the_interface_names(
     assert operation["summary"] == expected
 
 
+@pytest.mark.parametrize(
+    ("route", "name"), [("/auth/login", "Log in"), ("/auth/logout", "Log out")]
+)
+def test_the_session_routes_carry_the_interface_names(route, name):
+    operation = app.openapi()["paths"][API_V1_PREFIX + route]["post"]
+    assert operation["summary"] == name
+
+
 @pytest.mark.parametrize("tag", ["out-of-band-testing", "two-factor"])
 def test_every_route_of_the_tag_has_a_written_summary(tag):
     tagged = [route for route, op in _operations() if tag in op.get("tags", ())]

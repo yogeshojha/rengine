@@ -180,7 +180,7 @@ def clear_auth_cookies(response: Response) -> None:
     )
 
 
-@router.post("/login", response_model=LoginResponse)
+@router.post("/login", summary="Log in", response_model=LoginResponse)
 async def login(
     login_data: LoginRequest,
     request: Request,
@@ -290,7 +290,7 @@ async def refresh_access_token(
     set_auth_cookies(response, new_access_token, new_refresh_token)
 
 
-@router.post("/logout")
+@router.post("/logout", summary="Log out")
 async def logout(
     request: Request,
     response: Response,
