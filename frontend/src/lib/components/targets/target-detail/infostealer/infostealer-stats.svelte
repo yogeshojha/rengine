@@ -25,13 +25,13 @@
 	let counts = $derived<Stat[]>([
 		{
 			key: 'employees',
-			label: AUDIENCE[Audience.EMPLOYEE].label,
+			label: 'Compromised employees',
 			icon: AUDIENCE[Audience.EMPLOYEE].icon,
 			value: formatCount(report.employees)
 		},
 		{
 			key: 'users',
-			label: AUDIENCE[Audience.USER].label,
+			label: 'Compromised users',
 			icon: AUDIENCE[Audience.USER].icon,
 			value: formatCount(report.users)
 		},
