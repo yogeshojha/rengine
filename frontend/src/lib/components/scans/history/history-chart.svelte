@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { ScanDay } from '$lib/types/scan';
 	import { SEVERITY_CHIP } from '$lib/config/vulnerabilities';
+	import { HISTORY_WINDOW } from '$lib/stores/scans.svelte';
 	import { formatShortDate } from '$lib/utilities/dates';
 	import { plural } from '$lib/utilities/strings';
 	import { historyPrefs } from './prefs.svelte';
@@ -86,7 +87,7 @@
 
 {#if quiet}
 	<div class="flex h-14 min-w-0 items-center text-sm text-muted-foreground">
-		No scans in {plural(days.length, 'day')}
+		No scans in {HISTORY_WINDOW.words}
 	</div>
 {:else}
 	<div class="flex min-w-0 flex-col gap-1">
