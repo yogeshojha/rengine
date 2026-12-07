@@ -189,6 +189,7 @@ export interface TargetImportItem {
 	tags?: string[];
 	organizations?: string[];
 	display_name?: string | null;
+	seeds?: string[];
 }
 
 export interface TargetImportRequest {
@@ -221,6 +222,7 @@ export interface TargetPreviewItem {
 	tags?: string[];
 	organizations?: string[];
 	display_name?: string | null;
+	seeds?: string[];
 	error?: string;
 	/** Why a valid row is left out of the import: it repeats an earlier row or a target. */
 	skipped?: string;

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatCount } from '$lib/utilities/numbers';
+	import { plural } from '$lib/utilities/strings';
 	import Hint from '$lib/components/hint.svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import EmptyState from '$lib/components/empty-state.svelte';
@@ -114,6 +115,12 @@
 								</span>
 							{/if}
 						</div>
+					{/if}
+
+					{#if item.seeds?.length}
+						<p class="pl-5 text-xs text-muted-foreground">
+							{plural(item.seeds.length, 'seed asset')}
+						</p>
 					{/if}
 
 					{#if item.error}
