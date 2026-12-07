@@ -25,12 +25,21 @@
 		{ signal: 'high', sev: Severity.HIGH },
 		{ signal: 'medium', sev: Severity.MEDIUM }
 	];
-	const ENRICHMENT: { signal: SignalFilter; tone: string }[] = [
-		{ signal: 'attention', tone: 'text-destructive' },
-		{ signal: 'expiring', tone: 'text-warning' },
-		{ signal: 'awaiting', tone: 'text-info' },
-		{ signal: 'monitored', tone: 'text-foreground' }
+	const GROUPS: { label: string; chips: { signal: SignalFilter; tone: string }[] }[] = [
+		{
+			label: 'Enrichment',
+			chips: [
+				{ signal: 'attention', tone: 'text-destructive' },
+				{ signal: 'expiring', tone: 'text-warning' },
+				{ signal: 'awaiting', tone: 'text-info' }
+			]
+		},
+		{ label: 'Monitoring', chips: [{ signal: 'monitored', tone: 'text-foreground' }] }
 	];
+
+	let groups = $derived(
+		GROUPS.filter((g) => g.chips.some((c) => summary[c.signal] > 0 || active === c.signal))
+	);
 </script>
 
 {#snippet stat(label: string, signal: SignalFilter | null, n: number, tone: string, sub = '')}
@@ -65,7 +74,7 @@
 		<div class="flex flex-col gap-1.5 lg:ml-auto">
 			<Skeleton class="h-3 w-20" />
 			<div class="flex gap-1.5">
-				{#each ['w-32', 'w-20', 'w-24', 'w-24'] as w, i (i)}
+				{#each ['w-32', 'w-20', 'w-24'] as w, i (i)}
 					<Skeleton class="h-8 {w} rounded-md" />
 				{/each}
 			</div>
@@ -103,11 +112,11 @@
 				</div>
 			</div>
 		{/if}
-		{#if ENRICHMENT.some((e) => summary[e.signal] > 0 || active === e.signal)}
-			<div class="flex flex-col gap-1 lg:ml-auto">
-				<span class="text-2xs tracking-wide text-muted-foreground uppercase">Enrichment</span>
+		{#each groups as group, i (group.label)}
+			<div class={['flex flex-col gap-1', i === 0 && 'lg:ml-auto']}>
+				<span class="text-2xs tracking-wide text-muted-foreground uppercase">{group.label}</span>
 				<div class="flex flex-wrap items-center gap-1.5">
-					{#each ENRICHMENT as e (e.signal)}
+					{#each group.chips as e (e.signal)}
 						{@const on = active === e.signal}
 						{@const n = summary[e.signal]}
 						{#if n > 0 || on}
@@ -126,6 +135,6 @@
 					{/each}
 				</div>
 			</div>
-		{/if}
+		{/each}
 	</div>
 {/if}
