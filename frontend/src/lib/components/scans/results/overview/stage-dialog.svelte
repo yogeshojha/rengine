@@ -258,10 +258,8 @@
 					{#if activity.error}
 						<p
 							class="rounded-lg border p-3 break-words {activity.status === 'failed'
-								? 'font-mono text-xs'
-								: 'text-sm'} {activity.status === 'partial'
-								? 'border-warning/40 bg-warning/5 text-warning'
-								: 'border-destructive/40 bg-destructive/5 text-destructive'}"
+								? 'border-destructive/40 bg-destructive/5 font-mono text-xs text-destructive'
+								: 'border-warning/40 bg-warning/5 text-sm text-warning'}"
 						>
 							{activity.error}
 						</p>
