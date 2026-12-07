@@ -5,7 +5,7 @@
 	import type { TimelineScan } from '$lib/types/timeline';
 	import { formatDateTime, runLabel } from '$lib/utilities/dates';
 	import { columnCell, type TableColumn } from '../table/columns';
-	import { cellLeft, labelPx, stripWidth } from './timeline-columns';
+	import { LABEL_GAP_PX, cellLeft, firstLabelLeft, labelPx, stripWidth } from './timeline-columns';
 
 	type Align = 'start' | 'center' | 'end';
 
@@ -43,7 +43,7 @@
 		if (!n) return [];
 		const every = n > 30 ? 8 : n > 8 ? 4 : 2;
 		const span = (i: number, align: Align): [number, number] => {
-			const x = cellLeft(i) + offset(align);
+			const x = left(i, align);
 			const w = labelPx(scans, i);
 			if (align === 'start') return [x, x + w];
 			if (align === 'end') return [x - w, x];
@@ -52,7 +52,10 @@
 		const placed: { index: number; align: Align; span: [number, number] }[] = [];
 		const place = (index: number, align: Align) => {
 			const next = span(index, align);
-			if (placed.some((p) => next[0] < p.span[1] + 6 && p.span[0] < next[1] + 6)) return;
+			if (
+				placed.some((p) => next[0] < p.span[1] + LABEL_GAP_PX && p.span[0] < next[1] + LABEL_GAP_PX)
+			)
+				return;
 			placed.push({ index, align, span: next });
 		};
 		place(n - 1, 'end');
@@ -67,6 +70,9 @@
 	}
 	function offset(align: Align): number {
 		return align === 'start' ? 0 : align === 'end' ? 10 : 5;
+	}
+	function left(i: number, align: Align): number {
+		return align === 'start' ? firstLabelLeft(scans) : cellLeft(i) + offset(align);
 	}
 	function sorted(col: TableColumn): 'none' | 'ascending' | 'descending' | undefined {
 		if (!col.sort) return undefined;
@@ -123,7 +129,7 @@
 									class="absolute bottom-0 rounded-sm whitespace-nowrap outline-none after:absolute after:-inset-1 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/70 {shift(
 										label.align
 									)} {label.index === last || highlight === label.index ? 'text-foreground' : ''}"
-									style="left: {cellLeft(label.index) + offset(label.align)}px"
+									style="left: {left(label.index, label.align)}px"
 									disabled={label.index === last}
 									onmouseenter={() => (highlight = label.index)}
 									onmouseleave={() => (highlight = -1)}

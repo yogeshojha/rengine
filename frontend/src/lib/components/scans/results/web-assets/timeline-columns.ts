@@ -57,6 +57,7 @@ export const CELL_PX = 10;
 export const CELL_GAP_PX = 2;
 export const LABEL_PX = 40;
 export const TIME_PX = 58;
+export const LABEL_GAP_PX = 6;
 const LABEL_END_PX = 10;
 
 type Run = { started_at: string | null };
@@ -66,11 +67,23 @@ export function labelPx(scans: Run[], index: number): number {
 	return sharesDay(scans[index]?.started_at, scans[index - 1]?.started_at) ? TIME_PX : LABEL_PX;
 }
 
-/** Left room a strip narrower than its last label takes. */
+/** Left edge of the first run's label: its own cell, or clear of the last run's label. */
+export function firstLabelLeft(scans: Run[], px: number = CELL_PX): number {
+	const last = scans.length - 1;
+	if (last < 1) return 0;
+	const lastLeft = cellLeft(last, px) + px - labelPx(scans, last);
+	return Math.min(0, lastLeft - LABEL_GAP_PX - labelPx(scans, 0));
+}
+
+/** Left room a strip narrower than its first and last labels takes. */
 export function stripLead(scans: Run[], px: number = CELL_PX): number {
 	const last = scans.length - 1;
 	if (last < 0) return 0;
-	return Math.max(0, labelPx(scans, last) - cellLeft(last, px) - LABEL_END_PX);
+	return Math.max(
+		0,
+		labelPx(scans, last) - cellLeft(last, px) - LABEL_END_PX,
+		-firstLabelLeft(scans, px)
+	);
 }
 
 export function stripWidth(cells: number, px: number = CELL_PX): number {

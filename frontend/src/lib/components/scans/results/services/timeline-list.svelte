@@ -24,7 +24,9 @@
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import {
 		CELL_PX,
+		LABEL_GAP_PX,
 		cellLeft,
+		firstLabelLeft,
 		labelPx,
 		stripLead,
 		stripWidth
@@ -95,7 +97,7 @@
 		if (!n) return [];
 		const every = px > CELL_PX ? (n > 30 ? 4 : 2) : n > 30 ? 8 : n > 8 ? 4 : 2;
 		const span = (i: number, align: 'start' | 'center' | 'end'): [number, number] => {
-			const x = cellLeft(i, px) + offset(align);
+			const x = left(i, align);
 			const w = labelPx(scans, i);
 			if (align === 'start') return [x, x + w];
 			if (align === 'end') return [x - w, x];
@@ -105,7 +107,10 @@
 			[];
 		const place = (index: number, align: 'start' | 'center' | 'end') => {
 			const next = span(index, align);
-			if (placed.some((p) => next[0] < p.span[1] + 6 && p.span[0] < next[1] + 6)) return;
+			if (
+				placed.some((p) => next[0] < p.span[1] + LABEL_GAP_PX && p.span[0] < next[1] + LABEL_GAP_PX)
+			)
+				return;
 			placed.push({ index, align, span: next });
 		};
 		place(n - 1, 'end');
@@ -120,6 +125,9 @@
 	}
 	function offset(align: 'start' | 'center' | 'end'): number {
 		return align === 'start' ? 0 : align === 'end' ? px : px / 2;
+	}
+	function left(i: number, align: 'start' | 'center' | 'end'): number {
+		return align === 'start' ? firstLabelLeft(scans, px) : cellLeft(i, px) + offset(align);
 	}
 	function scanHint(i: number): string {
 		const at = scans[i]?.started_at;
@@ -200,7 +208,7 @@
 											)} {label.index === last || highlight === label.index
 												? 'text-foreground'
 												: ''}"
-											style="left: {cellLeft(label.index, px) + offset(label.align)}px"
+											style="left: {left(label.index, label.align)}px"
 											disabled={label.index === last}
 											onmouseenter={() => (highlight = label.index)}
 											onmouseleave={() => (highlight = -1)}
