@@ -11,6 +11,7 @@ from fastapi import FastAPI, WebSocket
 
 from app.api.deps import served_routes
 from app.api.openapi import ACRONYMS, install, summarize, summary
+from app.config import API_V1_PREFIX
 from app.main import app
 
 pytestmark = pytest.mark.api
@@ -63,6 +64,34 @@ def test_an_operation_without_a_written_summary_takes_its_route_name():
             assert operation["summary"] == summary(route.name)
             unwritten += 1
     assert unwritten >= MIN_UNWRITTEN
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "expected"),
+    [
+        ("get", "/oast", "Out-of-band testing settings"),
+        ("patch", "/oast", "Update the out-of-band testing settings"),
+        ("post", "/oast/reset", "Reset the out-of-band testing settings"),
+        ("post", "/oast/test", "Test the callback server"),
+        ("get", "/auth/2fa/status", "Two-factor authentication status"),
+        ("post", "/auth/2fa/setup", "Start two-factor authentication setup"),
+        ("post", "/auth/2fa/verify", "Enable two-factor authentication"),
+        ("post", "/auth/2fa/disable", "Disable two-factor authentication"),
+        ("post", "/auth/2fa/login", "Log in with a two-factor code"),
+    ],
+)
+def test_out_of_band_and_two_factor_routes_carry_the_interface_names(
+    method, path, expected
+):
+    operation = app.openapi()["paths"][API_V1_PREFIX + path][method]
+    assert operation["summary"] == expected
+
+
+@pytest.mark.parametrize("tag", ["out-of-band-testing", "two-factor"])
+def test_every_route_of_the_tag_has_a_written_summary(tag):
+    tagged = [route for route, op in _operations() if tag in op.get("tags", ())]
+    assert tagged
+    assert [route.name for route in tagged if not route.summary] == []
 
 
 def test_no_summary_writes_an_acronym_in_lower_case():

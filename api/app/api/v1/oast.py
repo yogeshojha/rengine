@@ -18,7 +18,7 @@ def get_service(
     return OastService(session)
 
 
-@router.get("", response_model=OastRead)
+@router.get("", summary="Out-of-band testing settings", response_model=OastRead)
 async def read_oast(
     _current_user: CurrentUser,
     access: Access,
@@ -27,7 +27,11 @@ async def read_oast(
     return await service.read(access)
 
 
-@router.patch("", response_model=OastRead)
+@router.patch(
+    "",
+    summary="Update the out-of-band testing settings",
+    response_model=OastRead,
+)
 async def update_oast(
     _current_user: CurrentSuperuser,
     service: Annotated[OastService, Depends(get_service)],
@@ -36,7 +40,11 @@ async def update_oast(
     return await service.update(body)
 
 
-@router.post("/reset", response_model=OastRead)
+@router.post(
+    "/reset",
+    summary="Reset the out-of-band testing settings",
+    response_model=OastRead,
+)
 async def reset_oast(
     _current_user: CurrentSuperuser,
     service: Annotated[OastService, Depends(get_service)],
@@ -45,7 +53,7 @@ async def reset_oast(
     return await service.reset()
 
 
-@router.post("/test", response_model=OastTest)
+@router.post("/test", summary="Test the callback server", response_model=OastTest)
 async def test_oast(
     _current_user: CurrentSuperuser,
     service: Annotated[OastService, Depends(get_service)],

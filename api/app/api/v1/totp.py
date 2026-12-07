@@ -89,12 +89,12 @@ def get_service(
     return TOTPService(session)
 
 
-@router.get("/status")
+@router.get("/status", summary="Two-factor authentication status")
 async def status_2fa(current_user: CurrentUser):
     return {"enabled": current_user.totp_enabled}
 
 
-@router.post("/setup")
+@router.post("/setup", summary="Start two-factor authentication setup")
 async def setup_2fa(
     data: TwoFactorSetupRequest,
     current_user: CurrentUser,
@@ -107,7 +107,7 @@ async def setup_2fa(
     return await service.start_setup(current_user)
 
 
-@router.post("/verify")
+@router.post("/verify", summary="Enable two-factor authentication")
 async def verify_2fa(
     data: TwoFactorCodeRequest,
     response: Response,
@@ -133,7 +133,7 @@ async def verify_2fa(
     return {"enabled": True, "backup_codes": backup_codes}
 
 
-@router.post("/disable")
+@router.post("/disable", summary="Disable two-factor authentication")
 async def disable_2fa(
     data: TwoFactorCodeRequest,
     response: Response,
@@ -159,7 +159,9 @@ async def disable_2fa(
     return {"enabled": False}
 
 
-@router.post("/login", response_model=LoginResponse)
+@router.post(
+    "/login", summary="Log in with a two-factor code", response_model=LoginResponse
+)
 async def login_2fa(
     data: TwoFactorLoginRequest,
     response: Response,
