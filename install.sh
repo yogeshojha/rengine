@@ -509,7 +509,7 @@ load_existing() {
   grep -q '^COMPOSE_FILE=docker-compose.prod.yml' "$env_file" \
     || die "$RENGINE_HOME holds a .env this installer did not write. Pass an empty directory with --dir."
   [ -z "$ADMIN_USERNAME$ADMIN_EMAIL$ADMIN_PASSWORD" ] \
-    || die "admin credentials of an existing install are changed in Settings"
+    || die "admin credentials of an existing install are changed on Profile"
   say ""
   say "An install exists in $RENGINE_HOME."
   if [ -n "$TLS_CERT" ]; then
@@ -1294,6 +1294,7 @@ deploy() {
 initial_password() {
   [ -n "$(env_get ADMIN_PASSWORD "$RENGINE_HOME/api.env")" ] || return 0
   say "$1The initial password for $(env_get ADMIN_USERNAME "$RENGINE_HOME/api.env") is stored in $RENGINE_HOME/api.env."
+  say "$1It is not updated when the password changes."
 }
 
 recreate_caddy() {
@@ -1340,7 +1341,7 @@ summary() {
     say "  Username  $ADMIN_USERNAME"
     if [ "$GENERATED_PASSWORD" -eq 1 ]; then
       say "  Password  $ADMIN_PASSWORD"
-      say "            Stored in $RENGINE_HOME/api.env. Change it in Settings."
+      say "            Stored in $RENGINE_HOME/api.env. Change it on Profile."
     fi
   fi
   [ "$MODE" = "ip" ] && say "  The certificate is self-signed. The browser shows a warning for it."

@@ -483,7 +483,53 @@ def test_a_kept_install_names_where_the_initial_password_is(tmp_path):
         f"The initial password for rengine is stored in {tmp_path}/api.env."
         in done.stdout
     )
+    assert "It is not updated when the password changes." in done.stdout
     assert "0a1b2c3d4e5f6a7b8c" not in done.stdout
+
+
+def test_a_kept_install_names_the_initial_password_when_the_api_is_silent(tmp_path):
+    (tmp_path / "api.env").write_text(
+        "ADMIN_USERNAME=rengine\nADMIN_PASSWORD=0a1b2c3d4e5f6a7b8c\n"
+    )
+    done = _sandbox(
+        tmp_path,
+        "curl() { return 1; }\nsleep() { :; }\n"
+        "KEEP_SETTINGS=1 RECONFIGURE=0 GENERATED_PASSWORD=0 MODE=local "
+        "PUBLIC_ORIGIN=http://localhost:8080 CLI=rengine\nwait_healthy",
+        "initial_password",
+        "wait_healthy",
+    )
+    assert done.returncode == 1
+    assert (
+        f"The initial password for rengine is stored in {tmp_path}/api.env.\n"
+        "It is not updated when the password changes.\n" in done.stdout
+    )
+    assert "0a1b2c3d4e5f6a7b8c" not in done.stdout
+
+
+def test_a_generated_password_is_changed_on_profile(tmp_path):
+    done = _sandbox(
+        tmp_path,
+        "KEEP_SETTINGS=0 RECONFIGURE=0 GENERATED_PASSWORD=1 MODE=local "
+        "PUBLIC_ORIGIN=http://localhost:8080 API_PORT= CLI=rengine "
+        "ADMIN_USERNAME=rengine ADMIN_PASSWORD=0a1b2c3d4e5f6a7b8c\nsummary",
+        "summary",
+    )
+    assert done.returncode == 0, done.stderr
+    assert f"Stored in {tmp_path}/api.env. Change it on Profile." in done.stdout
+
+
+def test_admin_flags_on_an_existing_install_name_profile(tmp_path):
+    (tmp_path / ".env").write_text("COMPOSE_FILE=docker-compose.prod.yml:ports.yml\n")
+    done = _sandbox(
+        tmp_path,
+        "ADMIN_USERNAME= ADMIN_EMAIL= ADMIN_PASSWORD=0a1b2c3d4e5f\nload_existing",
+        "load_existing",
+    )
+    assert done.returncode == 1
+    assert (
+        "admin credentials of an existing install are changed on Profile" in done.stderr
+    )
 
 
 # ---------- rengine update ----------
