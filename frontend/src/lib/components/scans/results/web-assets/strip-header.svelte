@@ -68,8 +68,8 @@
 		if (align === 'start') return '';
 		return align === 'end' ? '-translate-x-full' : '-translate-x-1/2';
 	}
-	function offset(align: Align): number {
-		return align === 'start' ? 0 : align === 'end' ? 10 : 5;
+	function offset(align: Exclude<Align, 'start'>): number {
+		return align === 'end' ? 10 : 5;
 	}
 	function left(i: number, align: Align): number {
 		return align === 'start' ? firstLabelLeft(scans) : cellLeft(i) + offset(align);

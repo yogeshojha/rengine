@@ -123,8 +123,8 @@
 		if (align === 'start') return '';
 		return align === 'end' ? '-translate-x-full' : '-translate-x-1/2';
 	}
-	function offset(align: 'start' | 'center' | 'end'): number {
-		return align === 'start' ? 0 : align === 'end' ? px : px / 2;
+	function offset(align: 'center' | 'end'): number {
+		return align === 'end' ? px : px / 2;
 	}
 	function left(i: number, align: 'start' | 'center' | 'end'): number {
 		return align === 'start' ? firstLabelLeft(scans, px) : cellLeft(i, px) + offset(align);
