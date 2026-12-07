@@ -54,7 +54,7 @@
 	<Tabs.Root
 		value={active}
 		onValueChange={(v) => {
-			if (v && v !== active) goto(ROUTES.settings(v as SettingsSection));
+			if (v && v !== active) goto(ROUTES.settings(v as SettingsSection), { keepFocus: true });
 		}}
 	>
 		<SectionTabs {tabs} actions={settingsActions.snippet} />
