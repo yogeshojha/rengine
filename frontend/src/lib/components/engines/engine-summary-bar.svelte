@@ -8,7 +8,11 @@
 	import Wrench from '@lucide/svelte/icons/wrench';
 	import FootprintMeter from './footprint-meter.svelte';
 	import { footprintFor } from '$lib/utilities/engine-summary';
-	import { targetTypeLabel, type StageCatalogEntry } from '$lib/types/scan-engine';
+	import {
+		targetTypeLabel,
+		targetTypePhrase,
+		type StageCatalogEntry
+	} from '$lib/types/scan-engine';
 	import type { PreviewPhase } from '$lib/types/scan';
 
 	interface Props {
@@ -85,7 +89,10 @@
 			<span class="dim">of {counts?.total ?? tools.length} stages on</span>
 		</span>
 
-		<FootprintMeter {footprint} {requestsPerSecond} />
+		<span class="inline-flex items-center gap-1">
+			<FootprintMeter {footprint} {requestsPerSecond} />
+			<span class="dim">for {targetTypePhrase(targetType)} target</span>
+		</span>
 
 		{#if toolNames.length}
 			<span class="tools">
