@@ -1,10 +1,12 @@
 <script lang="ts">
 	import Zap from '@lucide/svelte/icons/zap';
 	import { Button } from '$lib/components/ui/button';
+	import GrantedControl from '$lib/components/granted-control.svelte';
 	import Hint from '$lib/components/hint.svelte';
 	import TripwireWizard, {
 		type TripwireDraft
 	} from '$lib/components/tripwires/tripwire-wizard.svelte';
+	import { Feature } from '$lib/config/features';
 	import { ROUTES } from '$lib/config/routes';
 	import {
 		ScopeKind,
@@ -52,14 +54,20 @@
 		{/snippet}
 	</Hint>
 {:else if project}
-	<Hint text="Notifies when a daily lookup adds logins">
-		{#snippet child(props)}
-			<Button {...props} variant="outline" size="sm" onclick={() => (wizardOpen = true)}>
+	<GrantedControl feature={Feature.TRIPWIRES} hint="Notifies when a daily lookup adds logins">
+		{#snippet children({ denied, props })}
+			<Button
+				{...props}
+				variant="outline"
+				size="sm"
+				disabled={denied}
+				onclick={() => (wizardOpen = true)}
+			>
 				<Zap class="size-3.5" />
 				Create tripwire
 			</Button>
 		{/snippet}
-	</Hint>
+	</GrantedControl>
 {/if}
 
 {#if project && wizardOpen}
