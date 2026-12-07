@@ -1172,7 +1172,7 @@
 							{/if}
 						</div>
 					{/if}
-					<SectionTabs fill shortcuts active={activeTab} tabs={sectionTabs} />
+					<SectionTabs fill shortcuts tabs={sectionTabs} />
 					{#if activeTab in NEW_PARAM}
 						<div class="flex h-5 items-stretch"><Separator orientation="vertical" /></div>
 						<Hint text="Not recorded by an earlier scan of this target">

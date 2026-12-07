@@ -12,6 +12,9 @@
 
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import { Button } from '$lib/components/ui/button';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { Kbd } from '$lib/components/ui/kbd/index.js';
@@ -21,47 +24,86 @@
 	interface Props {
 		tabs: SectionTab[];
 		actions?: Snippet | null;
-		active?: string;
 		fill?: boolean;
 		shortcuts?: boolean;
 	}
 
-	let { tabs, actions, active, fill = false, shortcuts = false }: Props = $props();
+	let { tabs, actions, fill = false, shortcuts = false }: Props = $props();
+
+	const FADE_REM = 2;
+	const FADE_BEFORE = 'mask-l-from-[calc(100%-2rem)] mask-l-to-[calc(100%-1.25rem)]';
+	const FADE_AFTER = 'mask-r-from-[calc(100%-2rem)] mask-r-to-[calc(100%-1.25rem)]';
 
 	let viewport = $state<HTMLElement | null>(null);
-	let scrolled = $state(false);
+	let before = $state(false);
+	let after = $state(false);
+
+	function measure(view: HTMLElement) {
+		const fade = FADE_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
+		const box = view.getBoundingClientRect();
+		const triggers = [...view.querySelectorAll<HTMLElement>('[role=tab]')];
+		return {
+			start: box.left + fade,
+			end: box.right - fade,
+			rects: triggers.map((t) => t.getBoundingClientRect()),
+			active: triggers.findIndex((t) => t.dataset.state === 'active')
+		};
+	}
+
+	function endAt(view: HTMLElement, last: number, m: ReturnType<typeof measure>) {
+		const { start, end, rects } = m;
+		let first = last;
+		while (first > 0 && rects[last].right - rects[first - 1].left <= end - start) first -= 1;
+		view.scrollLeft += rects[first].left - start;
+	}
 
 	function reveal(view: HTMLElement) {
-		const tab = view.querySelector<HTMLElement>('[role=tab][data-state=active]');
+		const m = measure(view);
+		const tab = m.rects[m.active];
 		if (!tab) return;
-		const fade = 1.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-		const t = tab.getBoundingClientRect();
-		const v = view.getBoundingClientRect();
-		if (t.right > v.right - fade) view.scrollLeft += t.right - (v.right - fade);
-		else if (t.left < v.left + fade) view.scrollLeft -= v.left + fade - t.left;
+		if (tab.right > m.end + 1) endAt(view, m.active, m);
+		else if (tab.left < m.start - 1) view.scrollLeft += tab.left - m.start;
+	}
+
+	function page(dir: 1 | -1) {
+		const view = viewport;
+		if (!view) return;
+		const m = measure(view);
+		const { start, end, rects } = m;
+		if (dir < 0) {
+			const cut = rects.findLastIndex((t) => t.left < start - 1);
+			if (cut >= 0) endAt(view, cut, m);
+			return;
+		}
+		const cut = rects.find((t) => t.right > end + 1);
+		if (cut) view.scrollLeft += cut.left - start > 1 ? cut.left - start : end - start;
 	}
 
 	$effect(() => {
 		const view = viewport;
 		const list = view?.querySelector('[role=tablist]');
-		if (!fill || !view || !list) return;
-		const sync = () => (scrolled = view.scrollLeft > 0);
-		sync();
+		if (!view || !list) return;
+		const sync = () => {
+			before = view.scrollLeft > 1;
+			after = view.scrollLeft + view.clientWidth < view.scrollWidth - 1;
+		};
+		const settle = () => {
+			reveal(view);
+			sync();
+		};
 		view.addEventListener('scroll', sync, { passive: true });
-		const resize = new ResizeObserver(() => reveal(view));
+		const resize = new ResizeObserver(settle);
+		resize.observe(view);
 		resize.observe(list);
+		const activated = new MutationObserver((records) => {
+			if (records.some((r) => (r.target as HTMLElement).dataset.state === 'active')) reveal(view);
+		});
+		activated.observe(list, { subtree: true, attributeFilter: ['data-state'] });
 		return () => {
 			view.removeEventListener('scroll', sync);
 			resize.disconnect();
+			activated.disconnect();
 		};
-	});
-
-	$effect(() => {
-		void active;
-		const view = viewport;
-		if (!fill || !view) return;
-		const frame = requestAnimationFrame(() => reveal(view));
-		return () => cancelAnimationFrame(frame);
 	});
 </script>
 
@@ -75,8 +117,8 @@
 	{/if}
 {/snippet}
 
-{#snippet list(klass: string)}
-	<Tabs.List variant="line" class="h-10 w-max justify-start {klass}">
+{#snippet list()}
+	<Tabs.List variant="line" class="h-10 w-max justify-start">
 		{#each tabs as tab, i (tab.value)}
 			{#if shortcuts && i < 9}
 				<Tooltip.Root>
@@ -99,22 +141,47 @@
 	</Tabs.List>
 {/snippet}
 
-{#if fill}
-	<ScrollArea
-		orientation="horizontal"
-		bind:viewportRef={viewport}
-		class="min-w-0 flex-1 mask-r-from-[calc(100%-1.5rem)] {scrolled
-			? 'mask-l-from-[calc(100%-1.5rem)]'
-			: ''}"
-		scrollbarXClasses="h-1"
+{#snippet pager(dir: 1 | -1)}
+	<Button
+		variant="ghost"
+		size="icon-xs"
+		tabindex={-1}
+		class="absolute top-1/2 -translate-y-1/2 text-muted-foreground {dir > 0 ? 'right-0' : 'left-0'}"
+		aria-label={dir > 0 ? 'Next tabs' : 'Previous tabs'}
+		onclick={() => page(dir)}
 	>
-		{@render list('pr-6')}
-	</ScrollArea>
+		{#if dir > 0}
+			<ChevronRight class="size-4" />
+		{:else}
+			<ChevronLeft class="size-4" />
+		{/if}
+	</Button>
+{/snippet}
+
+{#snippet strip(klass: string, bar: string)}
+	<div class="relative min-w-0 {klass}">
+		<ScrollArea
+			orientation="horizontal"
+			bind:viewportRef={viewport}
+			class="{before ? FADE_BEFORE : ''} {after ? FADE_AFTER : ''}"
+			scrollbarXClasses={bar}
+		>
+			{@render list()}
+		</ScrollArea>
+		{#if before}
+			{@render pager(-1)}
+		{/if}
+		{#if after}
+			{@render pager(1)}
+		{/if}
+	</div>
+{/snippet}
+
+{#if fill}
+	{@render strip('flex-1', 'h-1')}
 {:else}
 	<div class="flex flex-wrap items-center justify-between gap-3 border-b">
-		<ScrollArea orientation="horizontal" class="w-full max-w-full self-end sm:w-fit">
-			{@render list('')}
-		</ScrollArea>
+		{@render strip('w-full max-w-full self-end sm:w-fit', '')}
 		{#if actions}
 			<div class="flex items-center gap-2">{@render actions()}</div>
 		{/if}
