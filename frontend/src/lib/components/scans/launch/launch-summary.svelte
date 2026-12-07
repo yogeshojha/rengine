@@ -35,25 +35,27 @@
 	<div class="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
 		{#if launch.summary}
 			<span class="font-semibold tabular-nums">{count} {count === 1 ? 'stage' : 'stages'}</span>
-			<span class="text-muted-foreground">·</span>
-			<FootprintMeter
-				footprint={launch.summary.footprint}
-				requestsPerSecond={launch.summary.requestsPerSecond}
-				class="text-sm"
-			/>
-			{#if preview?.summary.seed_count}
+			{#if count > 0}
 				<span class="text-muted-foreground">·</span>
-				<span>
-					{preview.summary.seed_count}
-					{preview.summary.seed_count === 1 ? 'seed asset' : 'seed assets'}
-				</span>
-			{/if}
-			{#if preview?.summary.estimated_duration_seconds}
-				<span class="text-muted-foreground">·</span>
-				<span>Estimated {preview.summary.estimated_duration_human}</span>
-			{:else if previewLoading}
-				<span class="text-muted-foreground">·</span>
-				<Skeleton class="h-3.5 w-16" />
+				<FootprintMeter
+					footprint={launch.summary.footprint}
+					requestsPerSecond={launch.summary.requestsPerSecond}
+					class="text-sm"
+				/>
+				{#if preview?.summary.seed_count}
+					<span class="text-muted-foreground">·</span>
+					<span>
+						{preview.summary.seed_count}
+						{preview.summary.seed_count === 1 ? 'seed asset' : 'seed assets'}
+					</span>
+				{/if}
+				{#if preview?.summary.estimated_duration_seconds}
+					<span class="text-muted-foreground">·</span>
+					<span>Estimated {preview.summary.estimated_duration_human}</span>
+				{:else if previewLoading}
+					<span class="text-muted-foreground">·</span>
+					<Skeleton class="h-3.5 w-16" />
+				{/if}
 			{/if}
 		{:else}
 			<Skeleton class="h-4 w-48" />
