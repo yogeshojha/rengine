@@ -23,10 +23,12 @@
 	import {
 		REFRESH_POLLS,
 		REFRESH_POLL_MS,
+		SCOPE_GAP_LABELS,
 		SCOPE_TABS,
 		SOURCE_LABELS,
 		SOURCE_NOTES,
 		SUBMISSION_STATE_LABELS,
+		ScopeGap,
 		formatPayout
 	} from '$lib/config/bounty-programs';
 	import { bountyVocabulary } from '$lib/stores/bounty-vocabulary.svelte';
@@ -355,7 +357,7 @@
 				{:else if scopes.length === 0 && detail?.scopes_synced_at}
 					<EmptyState
 						bare
-						title="No structured scope"
+						title={SCOPE_GAP_LABELS[ScopeGap.Empty]}
 						description="The scope is in the program policy."
 					>
 						<Button
@@ -387,7 +389,7 @@
 				{:else if scopes.length === 0 && (detail?.scope_access ?? program.scope_access) === ScopeAccess.Denied}
 					<EmptyState
 						bare
-						title="Scope not shared"
+						title={SCOPE_GAP_LABELS[ScopeGap.NotShared]}
 						description={`${program.platform_label} did not return this program's scope.`}
 					/>
 				{:else if scopes.length === 0}
@@ -400,7 +402,11 @@
 							<RowSkeleton rows={4} avatar={null} trailing="h-5 w-16 rounded-full" padding="px-5" />
 						</div>
 					{:else}
-						<EmptyState bare title="Scope not fetched" description={fetchFailed ?? ''}>
+						<EmptyState
+							bare
+							title={SCOPE_GAP_LABELS[ScopeGap.NotFetched]}
+							description={fetchFailed ?? ''}
+						>
 							<Hint text={isAdmin ? null : 'Fetched by administrators'}>
 								{#snippet child(props)}
 									<span {...props} class="inline-flex">

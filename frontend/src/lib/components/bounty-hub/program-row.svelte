@@ -16,7 +16,13 @@
 	} from '$lib/components/scans/results/table/columns';
 	import ProgramAvatar from './program-avatar.svelte';
 	import { PROGRAM_LEAD_COLUMNS } from './columns';
-	import { SUBMISSION_STATE_LABELS, formatPayout } from '$lib/config/bounty-programs';
+	import {
+		SCOPE_GAP_CELL_LABELS,
+		SCOPE_GAP_LABELS,
+		SUBMISSION_STATE_LABELS,
+		ScopeGap,
+		formatPayout
+	} from '$lib/config/bounty-programs';
 	import { stopProp } from '$lib/utilities';
 	import { formatShortDate } from '$lib/utilities/dates';
 	import { externalHref } from '$lib/utilities/links';
@@ -50,11 +56,11 @@
 	const scopeTotal = $derived(program.in_scope_count + program.out_of_scope_count);
 	const scopeGap = $derived(
 		program.scope_access === ScopeAccess.Denied
-			? 'Not shared'
+			? ScopeGap.NotShared
 			: program.scopes_synced_at === null
-				? 'Not fetched'
+				? ScopeGap.NotFetched
 				: scopeTotal === 0
-					? 'None'
+					? ScopeGap.Empty
 					: null
 	);
 	const tagged = $derived(
@@ -135,7 +141,7 @@
 			{/if}
 			<div class="mt-1 text-xs wrap-anywhere text-muted-foreground sm:hidden">
 				{program.platform_label} · {scopeGap
-					? `Scope ${scopeGap.toLowerCase()}`
+					? SCOPE_GAP_LABELS[scopeGap]
 					: `${formatCount(program.in_scope_count)} in scope`} · {reward}
 			</div>
 		</div>
@@ -152,7 +158,9 @@
 				</div>
 			{:else if column.key === 'in'}
 				{#if scopeGap}
-					<span class="text-xs leading-5 whitespace-nowrap text-muted-foreground">{scopeGap}</span>
+					<span class="text-xs leading-5 whitespace-nowrap text-muted-foreground">
+						{SCOPE_GAP_CELL_LABELS[scopeGap]}
+					</span>
 				{:else}
 					{@render count(program.in_scope_count)}
 				{/if}

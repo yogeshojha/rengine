@@ -105,6 +105,25 @@ export const SCOPE_FILTER_LABELS: Record<ScopeFilter, string> = {
 	[ScopeFilter.None]: 'No scope recorded'
 };
 
+export enum ScopeGap {
+	NotShared = 'not_shared',
+	NotFetched = 'not_fetched',
+	Empty = 'empty'
+}
+
+export const SCOPE_GAP_LABELS: Record<ScopeGap, string> = {
+	[ScopeGap.NotShared]: 'Scope not shared',
+	[ScopeGap.NotFetched]: 'Scope not fetched',
+	[ScopeGap.Empty]: 'No structured scope'
+};
+
+// under the In scope column
+export const SCOPE_GAP_CELL_LABELS: Record<ScopeGap, string> = {
+	[ScopeGap.NotShared]: 'Not shared',
+	[ScopeGap.NotFetched]: 'Not fetched',
+	[ScopeGap.Empty]: 'None'
+};
+
 export const SOURCE_LABELS: Record<string, string> = {
 	api: 'Platform API',
 	feed: 'Bounty Targets feed'
