@@ -217,6 +217,7 @@ class BountyStatus(BaseModel):
     last_synced_at: datetime | None
     sync_interval: str
     unseen_events: int = 0
+    events_recorded: int = 0
     platforms: list[PlatformCount] = []
     source_counts: dict[str, int] = {}
 

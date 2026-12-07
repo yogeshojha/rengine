@@ -544,8 +544,9 @@
 					counts={{
 						watching: watchesStore.watches.length,
 						programs: total,
-						updates: status?.unseen_events ?? 0
+						updates: status?.events_recorded ?? 0
 					}}
+					unseen={{ updates: status?.unseen_events }}
 					value={tab}
 					onChange={(k) => {
 						tab = k as BountyHubTab;

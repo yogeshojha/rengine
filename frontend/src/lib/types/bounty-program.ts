@@ -62,6 +62,9 @@ export enum ScopeFilter {
 	None = 'none'
 }
 
+// mirrors shared/definitions/bounty_programs.py:NO_SEVERITY
+export const NO_SEVERITY = 'none';
+
 export enum AssetGroup {
 	Network = 'network',
 	Mobile = 'mobile',
@@ -249,6 +252,7 @@ export interface BountyStatus {
 	last_synced_at: string | null;
 	sync_interval: SyncInterval;
 	unseen_events: number;
+	events_recorded: number;
 	platforms: PlatformCount[];
 	source_counts: Record<string, number>;
 }

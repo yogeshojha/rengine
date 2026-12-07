@@ -296,11 +296,16 @@ class BountyProgramService:
         )
         synced_at = settings.bounty_synced_at if settings else None
         seen_at = settings.bounty_events_seen_at if settings else None
-        unseen = await self.session.execute(
-            select(func.count(BountyEventRow.id)).where(
-                *([BountyEventRow.created_at > seen_at] if seen_at else []),
-            )
+        recorded = func.count(BountyEventRow.id)
+        unseen = (
+            recorded.filter(BountyEventRow.created_at > seen_at)
+            if seen_at
+            else recorded
         )
+        events = await self.session.execute(
+            select(recorded.label("recorded"), unseen.label("unseen"))
+        )
+        events_recorded, unseen_events = events.one()
         platforms = await self.platform_counts()
         source_counts = await self.source_counts()
         totals = await self.session.execute(
@@ -318,7 +323,8 @@ class BountyProgramService:
             private_programs=private or 0,
             last_synced_at=synced_at or last,
             sync_interval=interval,
-            unseen_events=unseen.scalar_one() or 0,
+            unseen_events=unseen_events or 0,
+            events_recorded=events_recorded or 0,
             platforms=platforms,
             source_counts=source_counts,
         )

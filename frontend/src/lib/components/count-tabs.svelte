@@ -10,6 +10,7 @@
 <script lang="ts">
 	import * as Tabs from '$lib/components/ui/tabs';
 	import * as ScrollArea from '$lib/components/ui/scroll-area';
+	import NewBadge from '$lib/components/new-badge.svelte';
 	import { safeHref } from '$lib/utilities/links';
 
 	interface Props {
@@ -17,11 +18,20 @@
 		value: string;
 		counts?: Record<string, number | null | undefined> | null;
 		capped?: Record<string, boolean> | null;
+		unseen?: Record<string, number | null | undefined> | null;
 		countClass?: (key: string, n: number) => string;
 		onChange?: (key: string) => void;
 	}
 
-	let { tabs, value, counts = null, capped = null, countClass, onChange }: Props = $props();
+	let {
+		tabs,
+		value,
+		counts = null,
+		capped = null,
+		unseen = null,
+		countClass,
+		onChange
+	}: Props = $props();
 
 	function tone(key: string, n: number): string {
 		return countClass?.(key, n) ?? 'text-muted-foreground';
@@ -37,6 +47,9 @@
 				{formatCount(n)}{capped?.[tab.key] ? '+' : ''}
 			</span>
 		{/if}
+	{/if}
+	{#if unseen?.[tab.key]}
+		<NewBadge count={unseen[tab.key]} />
 	{/if}
 {/snippet}
 
