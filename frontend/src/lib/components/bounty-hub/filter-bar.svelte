@@ -170,12 +170,12 @@
 
 <FilterToolbar {facets} {signals} onClear={clearAll}>
 	{#snippet tools()}
-		<InputGroup.Root class="h-8 w-40 sm:w-72">
+		<InputGroup.Root class="h-8 w-32 sm:w-72">
 			<InputGroup.Addon><SearchIcon /></InputGroup.Addon>
 			<InputGroup.Input
 				value={draft}
 				oninput={(e) => onSearch(e.currentTarget.value)}
-				placeholder="Search programs"
+				placeholder="Search"
 				aria-label="Search programs"
 			/>
 		</InputGroup.Root>
