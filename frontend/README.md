@@ -1,6 +1,6 @@
 # Frontend
 
-SvelteKit 5 app served by the `frontend` compose service.
+SvelteKit 2 and Svelte 5 app served by the `frontend` compose service.
 
 ```sh
 npm run check
