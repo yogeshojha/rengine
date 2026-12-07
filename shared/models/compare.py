@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from shared.definitions.compare import Comparability, Tone
+from shared.definitions.compare import DEFAULT_RANK, Comparability, Tone
 
 
 class RunSide(BaseModel):
@@ -101,7 +101,7 @@ class ChangeRow(BaseModel):
     dimension: str
     verb: str
     signal: str
-    rank: int = 99
+    rank: int = DEFAULT_RANK
     title: str
     subtitle: str = ""
     scan_id: uuid.UUID
