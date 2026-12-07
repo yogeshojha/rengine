@@ -61,6 +61,7 @@
 		epssPercent,
 		locationLabel,
 		originLabel,
+		relatedLine,
 		type VulnerabilityRead
 	} from '$lib/utilities/vulns';
 
@@ -129,6 +130,7 @@
 	);
 	let hostTotal = $derived(onHost.reduce((a, c) => a + c.n, 0));
 	let others = $derived(Math.max(0, v.host_count - 1));
+	let related = $derived(relatedLine(hostTotal, others, v.replays, WEB.noun));
 	let likely = $derived((v.epss_score ?? 0) >= EPSS_HIGH);
 	let hostToken = $derived(v.host ? exactToken('host', v.host) : '');
 	let templateToken = $derived(exactToken('template', v.template_id));
@@ -288,9 +290,9 @@
 					<CopyButton value={v.matched_at} class="shrink-0 transition-opacity {REVEAL}" />
 				</span>
 			</div>
-			{#if hostTotal > 1}
+			{#if related}
 				<div class="flex items-center gap-1 text-2xs text-muted-foreground {NARROW.related}">
-					{hostTotal} on this {WEB.noun}{others ? ` · same check on ${others} more` : ''}
+					{related}
 				</div>
 			{/if}
 			{#if v.state !== VulnState.OPEN}
@@ -430,7 +432,8 @@
 							</button>
 						{/snippet}
 					</PeekCard>
-				{:else if v.replays}
+				{/if}
+				{#if v.replays}
 					<span class="text-2xs text-muted-foreground">
 						Reproduced on {v.replays} equivalent
 					</span>

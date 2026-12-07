@@ -549,6 +549,19 @@ export function rescanSeed(v: Pick<VulnerabilityRead, 'matched_at' | 'host' | 'i
 	return v.host || v.ip || '';
 }
 
+/** A finding row's related facts on one line. */
+export function relatedLine(onHost: number, others: number, replays: number, noun: string): string {
+	if (onHost < 2 && !replays) return '';
+	const line = [
+		onHost > 1 ? `${onHost} on this ${noun}` : '',
+		others ? `same check on ${others} more` : '',
+		replays ? `reproduced on ${replays} equivalent` : ''
+	]
+		.filter(Boolean)
+		.join(' · ');
+	return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
 export function epssPercent(value: number | null | undefined): string | null {
 	if (value === null || value === undefined) return null;
 	return epssLabel(value);
