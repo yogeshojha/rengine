@@ -1776,6 +1776,7 @@ class ScanService:
             http_assets_found=scan.http_assets_found,
             vulnerabilities_found=scan.vulnerabilities_found,
             endpoints_found=scan.endpoints_found,
+            secrets_found=scan.secrets_found,
             error=scan.error,
             created_by=scan.created_by,
             created_at=scan.created_at,

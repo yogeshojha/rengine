@@ -9,6 +9,7 @@ from app.services.scan import ScanService
 from app.services.vulnerability import VulnerabilityService
 from shared.models.scan import Scan
 from shared.models.vulnerability import VulnerabilityCoverage, VulnerabilityTriage
+from shared.services.orchestrator.aggregate import DERIVED_COUNTS
 
 pytestmark = pytest.mark.api
 
@@ -262,3 +263,15 @@ async def test_latest_for_targets_returns_one_run_per_target(estate, now):
     assert by_target[estate.targets["example.com"]].findings.critical == 1
     assert by_target[estate.targets["example.com"]].target_runs == 2
     assert by_target[estate.targets["other.com"]].id == estate.scans["only"]
+
+
+async def test_a_read_carries_every_count_of_the_run(estate, now):
+    sid = await estate.scan("example.com", "run", at=now)
+    scan = await estate.session.get(Scan, sid)
+    stored = {column: n for n, column in enumerate(DERIVED_COUNTS, start=1)}
+    for column, value in stored.items():
+        setattr(scan, column, value)
+
+    read = ScanService(estate.session).to_read(scan)
+
+    assert {column: getattr(read, column) for column in stored} == stored
