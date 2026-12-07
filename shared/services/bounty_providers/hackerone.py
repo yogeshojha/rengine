@@ -43,6 +43,7 @@ BASE_URL = "https://api.hackerone.com/v1/hackers"
 PAGE_SIZE = 100
 MAX_PAGES = 200
 PAYOUT_CURRENCY = "USD"
+SIGNED_EXPIRY = "x-amz-expires="
 
 
 class HackerOneProvider(BountyProvider):
@@ -113,6 +114,14 @@ def _basic(username: str, token: str) -> str:
     return "Basic " + base64.b64encode(f"{username}:{token}".encode()).decode()
 
 
+def _picture(raw: object) -> str | None:
+    """A picture URL, None for a signed one that expires."""
+    url = as_url(raw)
+    if url and SIGNED_EXPIRY in url.partition("?")[2].lower():
+        return None
+    return url
+
+
 def _program_row(entry: dict) -> dict:
     attrs = entry.get("attributes") or {}
     handle = strip_control(str(attrs.get("handle") or ""))[:200]
@@ -123,7 +132,7 @@ def _program_row(entry: dict) -> dict:
         "handle": handle,
         "name": strip_control(str(attrs.get("name") or handle))[:300],
         "url": f"https://hackerone.com/{handle}" if handle else None,
-        "profile_picture": as_url(attrs.get("profile_picture")),
+        "profile_picture": _picture(attrs.get("profile_picture")),
         "program_state": program_state(attrs.get("state")).value,
         "raw_state": (str(attrs["state"])[:32] if attrs.get("state") else None),
         "joined": bool(attrs.get("last_invitation_accepted_at_for_user")),

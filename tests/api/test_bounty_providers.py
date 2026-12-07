@@ -4,13 +4,16 @@ import pytest
 
 from shared.definitions.bounty_programs import (
     PLATFORMS_BY_KEY,
+    BountyPlatform,
     ProgramSource,
     ProgramState,
     ScopeState,
     SubmissionState,
 )
 from shared.enums.target import TargetType
-from shared.services.bounty_providers import PROVIDERS_BY_PLATFORM
+from shared.models.bounty_program import BountyProgram
+from shared.services.bounty_programs import sync_programs
+from shared.services.bounty_providers import PROVIDERS_BY_PLATFORM, hackerone
 from shared.services.bounty_providers.intigriti import (
     IntigritiProvider,
     _program_row,
@@ -281,3 +284,64 @@ def test_reading_a_private_program_scope_proves_membership(monkeypatch, state, j
         provider.client, "get", lambda *_a, **_k: {"domains": {"content": []}}
     )
     assert provider.scopes(program).program_updates == {"joined": joined}
+
+
+# ---------- HackerOne ----------
+
+PICTURE = "https://photos.example.com/variants/acme/logo"
+VERSIONED_PICTURE = f"{PICTURE}?v=2"
+SIGNED_PICTURE = (
+    "https://attachments.example.com/acme.png?response-content-type=image%2Fpng"
+    "&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261207T000000Z"
+    "&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Signature=0a1b2c"
+)
+
+
+def _hackerone_program(**attrs) -> dict:
+    return {
+        "id": "1337",
+        "type": "program",
+        "attributes": {
+            "handle": "acme",
+            "name": "Acme",
+            "state": "public_mode",
+            "submission_state": "open",
+            "offers_bounties": True,
+            **attrs,
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("picture", "stored"),
+    [
+        (PICTURE, PICTURE),
+        (VERSIONED_PICTURE, VERSIONED_PICTURE),
+        (SIGNED_PICTURE, None),
+        (None, None),
+    ],
+)
+def test_a_hackerone_picture_that_expires_is_not_stored(picture, stored):
+    row = hackerone._program_row(_hackerone_program(profile_picture=picture))
+    assert row["profile_picture"] == stored
+
+
+async def test_a_sync_clears_a_stored_picture_that_expires(session, monkeypatch):
+    program = BountyProgram(
+        platform=BountyPlatform.HACKERONE.value,
+        handle="acme",
+        name="Acme",
+        profile_picture=SIGNED_PICTURE,
+        program_state=ProgramState.PUBLIC.value,
+        submission_state=SubmissionState.OPEN.value,
+    )
+    session.add(program)
+    await session.flush()
+    provider = hackerone.HackerOneProvider("researcher", "token")
+    entry = _hackerone_program(profile_picture=SIGNED_PICTURE)
+    monkeypatch.setattr(provider.client, "get", lambda *_a, **_k: {"data": [entry]})
+
+    done = await session.run_sync(lambda s: sync_programs(s, provider))
+
+    assert done["updated"] == 1
+    assert program.profile_picture is None
