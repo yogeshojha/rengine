@@ -81,7 +81,7 @@ export const FEATURES: readonly FeatureSpec[] = [
 	{
 		key: Feature.TRIAGE,
 		label: 'Triage',
-		help: 'Triage findings, review lookalikes, cloud storage, estate candidates and exposures, and write notes.',
+		help: 'Triage findings, review lookalikes, cloud storage, candidate targets and exposures, and write notes.',
 		group: FeatureGroup.RESULTS,
 		capability: null,
 		default: true

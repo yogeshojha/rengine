@@ -85,7 +85,7 @@ FEATURES: tuple[FeatureSpec, ...] = (
     FeatureSpec(
         Feature.TRIAGE,
         "Triage",
-        "Triage findings, review lookalikes, cloud storage, estate candidates and exposures, and write notes.",
+        "Triage findings, review lookalikes, cloud storage, candidate targets and exposures, and write notes.",
         FeatureGroup.RESULTS,
     ),
     FeatureSpec(
