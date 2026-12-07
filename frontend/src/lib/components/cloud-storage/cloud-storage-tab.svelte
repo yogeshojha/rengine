@@ -104,7 +104,7 @@
 	);
 	let tabs = $derived([
 		{ key: 'all', label: 'All' },
-		...((summary?.open_count ?? 0) > 0 ? [{ key: 'open', label: 'Open' }] : []),
+		...((summary?.open_count ?? 0) > 0 ? [{ key: 'open', label: 'Open access' }] : []),
 		...ACCESS_ORDER.filter((a) => (summary?.access_counts[a] ?? 0) > 0).map((a) => ({
 			key: a as string,
 			label: ACCESS_BY_KEY[a].label
