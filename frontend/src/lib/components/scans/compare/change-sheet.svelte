@@ -36,6 +36,8 @@
 
 	let { row, baseline, current, open, index, total, onOpenChange, onStep }: Props = $props();
 
+	let contentEl = $state<HTMLElement | null>(null);
+
 	let signal = $derived(row ? signalSpec(row.signal, row.dimension) : null);
 	let verb = $derived(row ? VERB[row.verb] : null);
 	let spec = $derived(row ? surfaceSpec(row.dimension) : undefined);
@@ -76,9 +78,15 @@
 <Sheet.Root {open} onOpenChange={(v) => onOpenChange(v)}>
 	<Sheet.Content
 		size="lg"
+		bind:ref={contentEl}
 		side="right"
-		class="flex flex-col gap-0 p-0"
+		tabindex={-1}
+		class="flex flex-col gap-0 p-0 outline-none"
 		aria-describedby={undefined}
+		onOpenAutoFocus={(e) => {
+			e.preventDefault();
+			contentEl?.focus();
+		}}
 	>
 		{#if row && signal && verb}
 			<Sheet.Header class="gap-2 border-b px-5 py-4 pr-12">
