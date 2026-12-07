@@ -62,6 +62,7 @@
 		{ value: 'document', label: 'Document', icon: FileTextIcon }
 	];
 
+	const uid = $props.id();
 	const templateId = $derived(page.params.id ?? '');
 	const projectId = $derived(projectsStore.activeProject?.id ?? '');
 	const template = $derived<ReportTemplate | undefined>(
@@ -418,11 +419,12 @@
 							{/snippet}
 						</FormField>
 						<div class="space-y-3">
-							<Label>Formats</Label>
+							<Label id="{uid}-formats">Formats</Label>
 							<ToggleGroup.Root
 								type="multiple"
 								variant="outline"
 								size="sm"
+								aria-labelledby="{uid}-formats"
 								bind:value={
 									() => formats,
 									(v) => {

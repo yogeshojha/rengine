@@ -24,6 +24,8 @@
 
 	let { open = $bindable(), spec, connector, projectId }: Props = $props();
 
+	const uid = $props.id();
+
 	const switches = [
 		{ key: 'only_known_hosts', label: 'Target hosts only', help: '' },
 		{ key: 'include_static', label: 'Static content', help: 'Images, stylesheets, fonts' },
@@ -100,11 +102,12 @@
 
 		<div class="flex flex-col gap-5 px-6 py-5">
 			<div class="flex items-center justify-between gap-4">
-				<span class="text-sm font-medium">Tools</span>
+				<span id="{uid}-tools" class="text-sm font-medium">Tools</span>
 				<ToggleGroup.Root
 					type="multiple"
 					size="sm"
 					variant="outline"
+					aria-labelledby="{uid}-tools"
 					bind:value={
 						() => tools,
 						(v) => {

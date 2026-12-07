@@ -200,6 +200,7 @@
 							class="flex-wrap"
 							value={shownClient}
 							onValueChange={(v) => v && (shownClient = v)}
+							aria-label="Client"
 						>
 							{#each created.clients as c (c.key)}
 								<ToggleGroup.Item value={c.key} class="h-7 px-2.5 text-xs"

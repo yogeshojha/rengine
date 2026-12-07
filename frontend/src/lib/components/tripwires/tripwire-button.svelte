@@ -200,9 +200,10 @@
 				{/snippet}
 			</FormField>
 			<FormField label="Fires when {withArticle(spec.noun)}">
-				{#snippet children({ id })}
+				{#snippet children({ id, labelId })}
 					<ToggleGroup.Root
 						{id}
+						aria-labelledby={labelId}
 						type="single"
 						variant="outline"
 						size="sm"
@@ -217,9 +218,10 @@
 				{/snippet}
 			</FormField>
 			<FormField label="Scope">
-				{#snippet children({ id })}
+				{#snippet children({ id, labelId })}
 					<ToggleGroup.Root
 						{id}
+						aria-labelledby={labelId}
 						type="single"
 						variant="outline"
 						size="sm"

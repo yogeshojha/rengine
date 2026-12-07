@@ -378,12 +378,13 @@
 					{/if}
 					{#if !fixed}
 						<FormField label="Report on">
-							{#snippet children({ id })}
+							{#snippet children({ id, labelId })}
 								<div class="flex gap-2">
 									<ToggleGroup.Root
 										type="single"
 										variant="outline"
 										size="lg"
+										aria-labelledby={labelId}
 										bind:value={
 											() => subjectKind,
 											(v) => {
@@ -597,11 +598,12 @@
 					</div>
 
 					<div class="space-y-3">
-						<Label>Formats</Label>
+						<Label id="{uid}-formats">Formats</Label>
 						<ToggleGroup.Root
 							type="multiple"
 							variant="outline"
 							size="sm"
+							aria-labelledby="{uid}-formats"
 							bind:value={
 								() => formats,
 								(v) => {

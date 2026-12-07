@@ -39,7 +39,7 @@
 		</div>
 	{:else}
 		<div class="space-y-0.5">
-			<Label class="text-sm font-normal" for={id}>{field.label}</Label>
+			<Label id="{id}-label" class="text-sm font-normal" for={id}>{field.label}</Label>
 			{#if field.help}<p class="text-xs text-muted-foreground">{field.help}</p>{/if}
 		</div>
 		<div class="mt-2">
@@ -65,6 +65,7 @@
 					value={list}
 					onValueChange={(v) => onChange(v)}
 					class="w-full flex-wrap justify-start"
+					aria-labelledby="{id}-label"
 				>
 					{#each field.options as option (option.value)}
 						<ToggleGroup.Item value={option.value}>{option.label}</ToggleGroup.Item>

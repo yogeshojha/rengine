@@ -1077,7 +1077,13 @@
 						{:else if detail}
 							<div class="flex flex-col gap-3">
 								<div class="flex items-center justify-between">
-									<ToggleGroup.Root type="single" bind:value={httpView} variant="outline" size="sm">
+									<ToggleGroup.Root
+										type="single"
+										bind:value={httpView}
+										variant="outline"
+										size="sm"
+										aria-label="View"
+									>
 										<ToggleGroup.Item value="response" class="text-xs">Response</ToggleGroup.Item>
 										<ToggleGroup.Item value="headers" class="text-xs">
 											Headers <span class="text-muted-foreground">{headerEntries.length}</span>

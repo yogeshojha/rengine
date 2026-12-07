@@ -231,6 +231,7 @@
 							class="w-fit"
 							value={grouping}
 							onValueChange={(v) => v && (grouping = v as Grouping)}
+							aria-label="Grouping"
 						>
 							{#each [Grouping.AUTO, Grouping.SEPARATE] as option (option)}
 								<ToggleGroup.Item value={option} class="h-7 px-2.5 text-xs">

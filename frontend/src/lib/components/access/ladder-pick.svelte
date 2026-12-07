@@ -19,7 +19,7 @@
 	spacing={1}
 	value={String(level)}
 	onValueChange={(v) => v && onChange(Number(v))}
-	aria-label="Capabilities"
+	aria-label="Access"
 	class="h-8 gap-0 overflow-hidden rounded-md border bg-background"
 >
 	{#each MCP_CAPABILITIES as cap, i (cap)}
