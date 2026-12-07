@@ -112,7 +112,7 @@ class ListContexts(Tool):
                     "name": row.name,
                     "description": row.description,
                     "auth": row.auth_summary,
-                    "rate_limit_per_minute": row.global_rate_limit_override,
+                    "rate_limit_per_second": row.global_rate_limit_override,
                     "excluded": {
                         "hosts": row.excluded_subdomains,
                         "paths": row.excluded_paths,
