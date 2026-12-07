@@ -41,6 +41,7 @@ ROLLUP: dict[str, str] = {
     SurfaceDimension.SERVICES.value: "open_ports_found",
     SurfaceDimension.ENDPOINTS.value: "endpoints_found",
     SurfaceDimension.VULNERABILITIES.value: "vulnerabilities_found",
+    SurfaceDimension.SECRETS.value: "secrets_found",
 }
 
 DONE = (ScanActivityStatus.SUCCESS.value, ScanActivityStatus.PARTIAL.value)
