@@ -94,6 +94,13 @@
 			(isEdit || (preview !== null && preview.items.length > 0 && !preview.existing))
 	);
 	const existingTargets = $derived(preview?.targets.filter((t) => t.exists).length ?? 0);
+	const UNENFORCEABLE_SHOWN = 3;
+	const unenforceable = $derived.by(() => {
+		const entries = preview?.unenforceable ?? [];
+		const rest = entries.length - UNENFORCEABLE_SHOWN;
+		const tail = rest > 0 ? ` and ${rest} more` : '';
+		return `${entries.slice(0, UNENFORCEABLE_SHOWN).join(', ')}${tail}`;
+	});
 
 	function formState() {
 		return {
@@ -287,12 +294,9 @@
 								<dt class="text-muted-foreground">Targets</dt>
 								<dd class="tabular-nums">
 									{preview.targets.length}
-									<span class="text-muted-foreground">
-										· {plural(preview.wildcards, 'wildcard')}, {plural(preview.domains, 'domain')}
-										{#if existingTargets > 0}
-											· {existingTargets} existing
-										{/if}
-									</span>
+									{#if existingTargets > 0}
+										<span class="text-muted-foreground">· {existingTargets} existing</span>
+									{/if}
 								</dd>
 								<dt class="text-muted-foreground">Excluded</dt>
 								<dd class="tabular-nums">
@@ -301,16 +305,24 @@
 										>out-of-scope entries applied to every run</span
 									>
 									{#if preview.unenforceable.length > 0}
-										<span class="block text-xs text-warning">
+										<span class="block text-xs wrap-anywhere text-warning">
 											{plural(preview.unenforceable.length, 'entry', 'entries')} cannot be enforced:
-											{preview.unenforceable.slice(0, 3).join(', ')}
+											{unenforceable}
 										</span>
 									{/if}
 								</dd>
 								<dt class="text-muted-foreground">Certificates</dt>
 								<dd class="flex flex-wrap gap-1">
+									{#if preview.items_total > 0}
+										<span class="block w-full tabular-nums">
+											{plural(preview.wildcards, 'wildcard')}, {plural(preview.domains, 'domain')}
+										</span>
+									{/if}
 									{#each preview.items as item (item)}
-										<Badge variant="outline" class="font-mono text-2xs">
+										<Badge
+											variant="outline"
+											class="max-w-full font-mono text-2xs break-all whitespace-normal"
+										>
 											{item.startsWith('.') ? `*${item}` : item}
 										</Badge>
 									{/each}
