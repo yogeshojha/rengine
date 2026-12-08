@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from shared.definitions.wordlists import (
     BUILTIN_ROOT,
@@ -167,10 +168,10 @@ def ensure_builtin(session: Session) -> int:
     return indexed
 
 
-def _builtin_by_filename(value: str) -> str | None:
+def _builtin_slug(value: str) -> str | None:
     name = Path(value).name
     for spec in BUILTIN_WORDLISTS:
-        if spec.filename == name:
+        if value == spec.slug or name == spec.filename:
             return spec.slug
     return None
 
@@ -183,10 +184,13 @@ def lookup(session: Session, reference: str) -> Wordlist | None:
     row = session.scalar(select(Wordlist).where(Wordlist.slug == value))
     if row is not None:
         return row
-    slug = _builtin_by_filename(value)
+    slug = _builtin_slug(value)
     if slug is None:
         return None
-    ensure_builtin(session)
+    try:
+        ensure_builtin(session)
+    except IntegrityError:
+        session.rollback()
     return session.scalar(select(Wordlist).where(Wordlist.slug == slug))
 
 

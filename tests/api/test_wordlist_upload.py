@@ -98,3 +98,26 @@ async def test_an_unchanged_builtin_list_is_not_rewritten(
 
     assert len(commits) == 1
     assert row.updated_at == stamp
+
+
+async def test_a_default_list_named_by_slug_is_read_before_the_library_is_opened(
+    session, tmp_path, monkeypatch
+):
+    slug = f"builtin-{uuid.uuid4().hex[:8]}"
+    (tmp_path / "paths.txt").write_text("admin\nlogin\n", encoding="utf-8")
+    spec = BuiltinWordlist(
+        slug=slug,
+        filename="paths.txt",
+        name="Paths",
+        kind=WordlistKind.CONTENT.value,
+        description="",
+    )
+    monkeypatch.setattr(wordlists, "BUILTIN_ROOT", str(tmp_path))
+    monkeypatch.setattr(wordlists, "BUILTIN_WORDLISTS", (spec,))
+    sync = session.sync_session
+    monkeypatch.setattr(sync, "commit", sync.flush)
+
+    words, label = await session.run_sync(lambda s: wordlists.read_words(s, slug, 10))
+
+    assert words == ["admin", "login"]
+    assert label == "Paths"
