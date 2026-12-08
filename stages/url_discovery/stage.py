@@ -51,6 +51,11 @@ def _queued(result, context: ProviderContext):
     return result
 
 
+def _hostless(source: str) -> bool:
+    provider = URL_PROVIDERS.get(source)
+    return provider is not None and not provider.needs_hosts
+
+
 def _named_host(target_type: str, target_value: str) -> str:
     """The hostname a domain or URL target names."""
     if target_type not in (TargetType.DOMAIN.value, TargetType.URL.value):
@@ -95,7 +100,7 @@ class UrlDiscoveryStage(Stage):
         )
         address_excluded = self.hosts_on_excluded_addresses()
         hosts, over = self._hosts(address_excluded)
-        if not hosts:
+        if not hosts and not any(_hostless(s) for s in cfg.providers):
             self.emit_progress("no live web asset to collect urls from")
             return StageResult(counts={"endpoints": seeded.created})
 
@@ -145,7 +150,11 @@ class UrlDiscoveryStage(Stage):
 
         self._store(coverage)
         total = self._total()
-        self.emit_progress(f"{total} endpoints across {len(hosts)} web assets")
+        self.emit_progress(
+            f"{total} endpoints across {len(hosts)} web assets"
+            if hosts
+            else f"{total} endpoints"
+        )
         warnings = (
             [f"{counted(over, 'web asset')} over the web asset cap not crawled."]
             if over
@@ -195,6 +204,9 @@ class UrlDiscoveryStage(Stage):
                         "This source sends requests to the target. A passive scan does not run it.",
                     )
                 )
+                continue
+            if provider_cls.needs_hosts and not context.hosts:
+                coverage.append(_unavailable(source, "No live web asset to read."))
                 continue
             if provider_cls.reads_endpoints:
                 last.append(provider_cls)

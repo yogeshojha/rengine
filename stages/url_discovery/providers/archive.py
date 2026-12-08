@@ -14,6 +14,7 @@ class ArchiveProvider(UrlProvider):
     tool = "urlfinder"
     binary = "urlfinder"
     touches_target = False
+    needs_hosts = False
 
     def discover(self, result: ProviderResult) -> None:
         domains = self.ctx.apex_domains[:MAX_ARCHIVE_DOMAINS]

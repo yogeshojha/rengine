@@ -92,6 +92,7 @@ class UrlProvider(ABC):
     tool: ClassVar[str | None] = None
     binary: ClassVar[str | None] = None
     touches_target: ClassVar[bool] = True
+    needs_hosts: ClassVar[bool] = True
     uses_session: ClassVar[bool] = False
     reads_endpoints: ClassVar[bool] = False
 
