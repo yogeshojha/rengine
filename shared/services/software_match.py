@@ -250,7 +250,14 @@ SELECT DISTINCT ON (fingerprint) * FROM (
     LEFT JOIN epss_scores e ON e.cve = m.cve
     LEFT JOIN kev_entries k ON k.cve = m.cve
 ) rows
-ORDER BY fingerprint
+ORDER BY fingerprint,
+         version_source = :fingerprint_source,
+         http_asset_id IS NULL,
+         json_array_length(caveats),
+         name,
+         url,
+         http_asset_id,
+         port_id
 ) deduped
 ORDER BY is_kev DESC,
          array_position(cast(:severities AS varchar[]), severity),

@@ -94,6 +94,37 @@ async def test_a_rematch_leaves_an_unchanged_row_untouched(durable_estate, now):
     )
 
 
+@pytest.mark.parametrize("stated_first", [True, False])
+async def test_one_location_keeps_its_stated_version_whatever_the_order(
+    durable_estate, now, stated_first: bool
+):
+    estate = durable_estate
+    await _corpus(estate)
+    await estate.scan("t", "s1", at=now)
+    await estate.assets("s1", ["www.example.com"], at=now)
+    stated = {**NGINX[0], "distro": "ubuntu"}
+    read = {**NGINX[0], "source": VersionSource.FINGERPRINT.value}
+    await _software(
+        estate,
+        "s1",
+        "www.example.com",
+        [stated, read] if stated_first else [read, stated],
+    )
+    await _match(estate, "s1")
+    rows = (
+        await estate.session.execute(
+            sa.text(
+                "SELECT version_source, caveats::text AS caveats FROM software_cves "
+                "WHERE scan_id = :scan_id"
+            ),
+            {"scan_id": str(estate.scans["s1"])},
+        )
+    ).all()
+    assert [(r.version_source, r.caveats) for r in rows] == [
+        (VersionSource.BANNER.value, '["backport"]')
+    ]
+
+
 async def test_moved_intel_updates_the_row_in_place(durable_estate, now):
     estate = durable_estate
     await _corpus(estate)
