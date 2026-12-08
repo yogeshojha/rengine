@@ -118,7 +118,12 @@
 		{#each groups as g (g.group)}
 			<SettingSection title={g.items[0].group_label}>
 				{#each g.items as p (p.provider)}
-					<SettingRow label={p.name} docs={p.docs_url} help={p.description}>
+					<SettingRow
+						label={p.name}
+						for="setup-key-{p.provider}"
+						docs={p.docs_url}
+						help={p.description}
+					>
 						<div class="w-60">
 							<PasswordField
 								id="setup-key-{p.provider}"
