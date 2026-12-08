@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -13,7 +14,12 @@ from shared.definitions.lookalikes import (
 from shared.services import lookalikes
 from shared.services.lookalikes import Lookalike, Page, Records
 from stages.lookalike_domains.config import LookalikeDomainsConfig
-from stages.lookalike_domains.stage import _probes, _registered, _tld
+from stages.lookalike_domains.stage import (
+    LookalikeDomainsStage,
+    _probes,
+    _registered,
+    _tld,
+)
 from stages.registry import stage_by_name
 
 pytestmark = pytest.mark.pipeline
@@ -184,3 +190,17 @@ def test_titles_are_unescaped():
         lookalikes.title_of(b"<title>Uber7 &ndash; Store</title>")
         == "Uber7 \u2013 Store"
     )
+
+
+@pytest.mark.parametrize("target", ["203.0.113.7", "http://172.29.0.13:3000"])
+def test_an_address_target_has_no_lookalikes(target: str):
+    resolved = SimpleNamespace(intensity="normal", stages={})
+    stage = LookalikeDomainsStage(
+        None, SimpleNamespace(target_value=target, resolved=resolved, is_aborted=None)
+    )
+    result = stage.run()
+    host = target.removeprefix("http://").split(":")[0]
+    assert result.counts == {"permutations": 0, "lookalikes": 0}
+    assert result.warnings == [
+        f"Lookalike domains not generated. {host} has no registrable name of its own."
+    ]

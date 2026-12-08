@@ -140,6 +140,14 @@ def _fetch(
     return None
 
 
+def _is_address(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
+
+
 class LookalikeDomainsStage(Stage):
     name = LOOKALIKE_STAGE
     title = "Lookalike domains"
@@ -158,6 +166,13 @@ class LookalikeDomainsStage(Stage):
         self._check_abort()
         cfg: LookalikeDomainsConfig = self.cfg
         host = normalize_domain(self.ctx.target_value)
+        if _is_address(host):
+            return StageResult(
+                counts={"permutations": 0, "lookalikes": 0},
+                warnings=[
+                    f"Lookalike domains not generated. {host} has no registrable name of its own."
+                ],
+            )
         apex = registrable_domain(host) or host
         if not apex or "." not in apex:
             return StageResult(counts={"permutations": 0, "lookalikes": 0})
