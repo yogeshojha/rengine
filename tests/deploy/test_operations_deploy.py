@@ -1,3 +1,5 @@
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -210,6 +212,32 @@ def test_installer_refuses_a_build_the_machine_cannot_finish():
     check = _text("install.sh").split("\ncheck_resources() {", 1)[1].split("\n}", 1)[0]
     assert "/SwapTotal/" in check
     assert '[ "$BUILD" -eq 1 ] && [ $((MEM_GB + swap_gb)) -lt 8 ]' in check
+
+
+@pytest.mark.parametrize(
+    ("mem_kb", "tier"),
+    [
+        (3984588, "small"),
+        (6291456, "small"),
+        (7602176, "medium"),
+        (14680064, "medium"),
+        (15938355, "large"),
+    ],
+)
+def test_a_plan_sold_as_8_gb_is_sized_medium(tmp_path, mem_kb, tier):
+    check = _text("install.sh").split("\ncheck_resources() {", 1)[1].split("\n}", 1)[0]
+    rounding = next(line for line in check.splitlines() if "MEM_GB=$(" in line)
+    sizing = check[check.index('  if [ "$MEM_GB" -lt 7 ]') :]
+    meminfo = tmp_path / "meminfo"
+    meminfo.write_text(f"MemTotal:       {mem_kb} kB\n")
+    script = rounding.replace("/proc/meminfo", str(meminfo)) + "\n" + sizing
+    out = subprocess.run(  # noqa: S603
+        [shutil.which("bash") or "/bin/bash", "-c", script + '\necho "$TIER"'],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert out.stdout.strip() == tier
 
 
 # ---------- worker health ----------

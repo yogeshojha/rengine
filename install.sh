@@ -338,8 +338,8 @@ check_resources() {
       die "$((free_mb / 1024)) GB disk free on $dir. 10 GB is the minimum, 25 GB is recommended. --force overrides."
     fi
   done
-  if [ "$MEM_GB" -lt 8 ]; then TIER=small
-  elif [ "$MEM_GB" -lt 16 ]; then TIER=medium
+  if [ "$MEM_GB" -lt 7 ]; then TIER=small
+  elif [ "$MEM_GB" -lt 15 ]; then TIER=medium
   else TIER=large; fi
 }
 
