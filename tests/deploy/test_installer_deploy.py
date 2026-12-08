@@ -539,6 +539,16 @@ def test_only_a_new_install_points_to_setup_in_the_browser(
     assert ("Setup continues in the browser" in done.stdout) is printed
 
 
+def test_every_run_of_the_installer_links_the_rengine_command():
+    text = _text("install.sh")
+    main = _function(text, "main")
+    keep = main.split("    kept_reachability\n", 1)[1].split("\n    deploy\n", 1)[0]
+    reconfigure = main.split("    choose_kept_subnet\n", 1)[1].split("\n  else\n", 1)[0]
+    assert "    link_cli" in keep.splitlines()
+    assert "    link_cli" in reconfigure.splitlines()
+    assert "  link_cli" in _function(text, "write_files").splitlines()
+
+
 @pytest.mark.parametrize(
     ("src", "cli", "manage", "update"),
     [

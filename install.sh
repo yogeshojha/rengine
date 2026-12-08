@@ -1392,6 +1392,7 @@ main() {
     [ -n "$UI_PORT" ] && write_ports
     refresh_keep
     tls_dir
+    link_cli
     if [ "$NO_START" -eq 1 ]; then
       apply_release
       recreate_caddy
@@ -1428,6 +1429,7 @@ main() {
     write_caddyfile
     write_ports
     refresh_keep
+    link_cli
   else
     say ""
     say "Sized for $MEM_GB GB memory and $CPUS CPUs: $SCAN_SLOTS scan slots, $PG_SHARED_BUFFERS Postgres buffers."
