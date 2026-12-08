@@ -78,6 +78,9 @@ def test_a_first_scan_with_nothing_risky_says_it_completed():
 def test_a_repeat_scan_carries_every_change_risk_first():
     deltas = ScanDeltas(
         baseline=True,
+        host_baseline=True,
+        service_baseline=True,
+        vuln_baseline=True,
         new_hosts=11,
         new_services=4,
         new_vulnerabilities=5,
@@ -98,6 +101,35 @@ def test_a_repeat_scan_carries_every_change_risk_first():
     ]
 
 
+def test_a_repeat_scan_does_not_call_new_what_no_earlier_run_could_have_seen():
+    payload = scan_digest(
+        "s",
+        "vulnweb.com",
+        COUNTS,
+        ScanDeltas(
+            baseline=True,
+            host_baseline=True,
+            new_hosts=3,
+            new_vulnerabilities=9,
+            vulnerability_counts={"critical": 2, "high": 2, "medium": 3, "low": 2},
+            kev=2,
+        ),
+    )
+    assert payload is not None
+    assert payload["title"] == "2 critical findings on vulnweb.com"
+    assert payload["message"].split("\n") == [
+        "9 findings · 2 critical, 2 high, 3 medium, 2 low",
+        "2 known exploited",
+        "3 new web assets",
+    ]
+
+    services = scan_digest(
+        "s", "example.com", COUNTS, ScanDeltas(baseline=True, new_services=7)
+    )
+    assert services is not None
+    assert services["title"] == "7 services on example.com"
+
+
 def test_a_repeat_scan_with_nothing_new_sends_nothing():
     assert scan_digest("s", "example.com", COUNTS, ScanDeltas(baseline=True)) is None
 
@@ -107,7 +139,13 @@ def test_the_body_never_repeats_the_title():
         "s",
         "tigo.com.co",
         COUNTS,
-        ScanDeltas(baseline=True, new_hosts=33952, exposures=8, dropped_hosts=51),
+        ScanDeltas(
+            baseline=True,
+            host_baseline=True,
+            new_hosts=33952,
+            exposures=8,
+            dropped_hosts=51,
+        ),
     )
     assert hosts is not None
     assert hosts["title"] == "33,952 new web assets on tigo.com.co"
@@ -123,6 +161,7 @@ def test_the_body_never_repeats_the_title():
         COUNTS,
         ScanDeltas(
             baseline=True,
+            vuln_baseline=True,
             new_vulnerabilities=4,
             vulnerability_counts={"medium": 1, "low": 3},
         ),
@@ -132,7 +171,10 @@ def test_the_body_never_repeats_the_title():
     assert findings["message"] == "1 medium, 3 low"
 
     services = scan_digest(
-        "s", "go.id", COUNTS, ScanDeltas(baseline=True, new_services=7)
+        "s",
+        "go.id",
+        COUNTS,
+        ScanDeltas(baseline=True, service_baseline=True, new_services=7),
     )
     assert services is not None
     assert services["title"] == "7 new services on go.id"

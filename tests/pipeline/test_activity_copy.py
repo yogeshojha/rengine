@@ -20,7 +20,13 @@ pytestmark = pytest.mark.pipeline
 def test_a_repeat_run_leads_with_its_worst_new_fact_then_its_growth():
     title, description, level = run_completed(
         {"subdomains_found": 1641},
-        ScanDeltas(baseline=True, new_hosts=12, vulnerability_counts={"high": 3}),
+        ScanDeltas(
+            baseline=True,
+            host_baseline=True,
+            vuln_baseline=True,
+            new_hosts=12,
+            vulnerability_counts={"high": 3},
+        ),
         22140,
     )
     assert (title, description, level) == (
@@ -28,6 +34,17 @@ def test_a_repeat_run_leads_with_its_worst_new_fact_then_its_growth():
         "12 new web assets · 6h 9m",
         ActivityLevel.WARNING,
     )
+
+
+def test_a_repeat_run_with_the_first_findings_of_its_target_does_not_call_them_new():
+    title, description, level = run_completed(
+        {"subdomains_found": 88},
+        ScanDeltas(
+            baseline=True, host_baseline=True, vulnerability_counts={"critical": 2}
+        ),
+        1223,
+    )
+    assert (title, description, level) == ("2 critical", "20m 23s", ActivityLevel.ERROR)
 
 
 def test_a_first_run_counts_everything_and_says_so():

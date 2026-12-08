@@ -493,6 +493,9 @@ def _measure(session: Session, scan: Scan, exposures: int = 0) -> ScanDeltas:
     )
     return ScanDeltas(
         baseline=hosts or services or vulns or run,
+        host_baseline=hosts,
+        service_baseline=services,
+        vuln_baseline=vulns,
         new_hosts=_guard(session, lambda: _count_new_subdomains(session, scan), 0),
         new_services=new_services,
         sensitive_services=sensitive,

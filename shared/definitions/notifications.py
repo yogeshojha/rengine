@@ -53,6 +53,9 @@ SCAN_COUNT_COLUMNS: tuple[str, ...] = tuple(_SCAN_COUNT_LABELS)
 @dataclass(frozen=True)
 class ScanDeltas:
     baseline: bool = False
+    host_baseline: bool = False
+    service_baseline: bool = False
+    vuln_baseline: bool = False
     new_hosts: int = 0
     new_services: int = 0
     sensitive_services: int = 0
@@ -119,8 +122,16 @@ _INVENTORY: tuple[str, ...] = (
 )
 
 
+def _new(dimension: SurfaceDimension, baselined: bool) -> tuple[str, str]:
+    return _noun(dimension, before="new" if baselined else "")
+
+
 def _findings_total(d: ScanDeltas) -> int:
-    return d.new_vulnerabilities if d.baseline else sum(d.vulnerability_counts.values())
+    return (
+        d.new_vulnerabilities
+        if d.vuln_baseline
+        else sum(d.vulnerability_counts.values())
+    )
 
 
 def _lead(target: str, d: ScanDeltas) -> _Lead:
@@ -130,7 +141,7 @@ def _lead(target: str, d: ScanDeltas) -> _Lead:
         NotificationSeverity.WARNING,
         NotificationSeverity.INFO,
     )
-    finding = _noun(vuln, before="new") if d.baseline else _FINDING
+    finding = _new(vuln, d.vuln_baseline)
     ladder = (
         (
             "critical",
@@ -166,14 +177,14 @@ def _lead(target: str, d: ScanDeltas) -> _Lead:
         (
             "hosts",
             d.new_hosts if d.baseline else 0,
-            _noun(SurfaceDimension.WEB_ASSETS, before="new"),
+            _new(SurfaceDimension.WEB_ASSETS, d.host_baseline),
             info,
             ScanTab.WEB_ASSETS.value,
         ),
         (
             "services",
             d.new_services if d.baseline else 0,
-            _noun(SurfaceDimension.SERVICES, before="new"),
+            _new(SurfaceDimension.SERVICES, d.service_baseline),
             info,
             ScanTab.SERVICES.value,
         ),
@@ -202,7 +213,7 @@ def _lead(target: str, d: ScanDeltas) -> _Lead:
 
 
 def _findings_line(total: int, counts: dict, *, new: bool) -> str:
-    noun = _noun(SurfaceDimension.VULNERABILITIES, before="new") if new else _FINDING
+    noun = _new(SurfaceDimension.VULNERABILITIES, new)
     detail = _severity_phrase(counts)
     return _count(total, *noun) + (f" · {detail}" if detail else "")
 
@@ -223,7 +234,10 @@ def _digest_body(counts: dict, d: ScanDeltas, lead: str) -> str:
         lines.append(("severities", _severity_phrase(d.vulnerability_counts)))
     elif total:
         lines.append(
-            ("findings", _findings_line(total, d.vulnerability_counts, new=d.baseline))
+            (
+                "findings",
+                _findings_line(total, d.vulnerability_counts, new=d.vuln_baseline),
+            )
         )
     if d.kev:
         lines.append(("kev", f"{d.kev:,} known exploited"))
@@ -243,12 +257,12 @@ def _digest_body(counts: dict, d: ScanDeltas, lead: str) -> str:
                 (
                     "hosts",
                     d.new_hosts,
-                    _noun(SurfaceDimension.WEB_ASSETS, before="new"),
+                    _new(SurfaceDimension.WEB_ASSETS, d.host_baseline),
                 ),
                 (
                     "services",
                     d.new_services,
-                    _noun(SurfaceDimension.SERVICES, before="new"),
+                    _new(SurfaceDimension.SERVICES, d.service_baseline),
                 ),
             )
             if n and key != lead

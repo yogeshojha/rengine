@@ -44,11 +44,18 @@ def _join(parts: Sequence[str | None]) -> str | None:
     return " · ".join(p for p in parts if p) or None
 
 
+def _new(baselined: bool) -> str:
+    return "new" if baselined else ""
+
+
 def _risk(d: ScanDeltas) -> tuple[str, ActivityLevel] | None:
-    new = "new" if d.baseline else ""
-    lead = f"{new} " if new else ""
+    new = _new(d.baseline)
+    found = _new(d.vuln_baseline)
+    lead = f"{found} " if found else ""
     findings = (
-        d.new_vulnerabilities if d.baseline else sum(d.vulnerability_counts.values())
+        d.new_vulnerabilities
+        if d.vuln_baseline
+        else sum(d.vulnerability_counts.values())
     )
     if d.critical:
         return f"{d.critical:,} {lead}critical", ActivityLevel.ERROR
@@ -59,16 +66,18 @@ def _risk(d: ScanDeltas) -> tuple[str, ActivityLevel] | None:
     if d.new_secrets:
         return _count(d.new_secrets, noun(_SECRETS, before=new)), ActivityLevel.WARNING
     if findings:
-        return _count(findings, noun(_VULN, before=new)), ActivityLevel.INFO
+        return _count(findings, noun(_VULN, before=found)), ActivityLevel.INFO
     return None
 
 
 def _surface(counts: dict, d: ScanDeltas) -> str | None:
     if d.baseline:
         if d.new_hosts:
-            return _count(d.new_hosts, noun(_WEB, before="new"))
+            return _count(d.new_hosts, noun(_WEB, before=_new(d.host_baseline)))
         if d.new_services:
-            return _count(d.new_services, noun(_SERVICES, before="new"))
+            return _count(
+                d.new_services, noun(_SERVICES, before=_new(d.service_baseline))
+            )
         return None
     if n := counts.get("subdomains_found"):
         return _count(n, noun(_WEB))
