@@ -168,7 +168,7 @@ To regain access to an account, `sudo rengine reset-password <username>` asks fo
 
 ### From source
 
-A checkout installs the same way with images built locally instead of pulled:
+A checkout installs the same way with images built locally instead of pulled. Cloning needs `git`:
 
 ```bash
 git clone https://github.com/yogeshojha/rengine && cd rengine
