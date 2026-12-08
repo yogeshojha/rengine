@@ -1,4 +1,4 @@
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import text
 from sqlmodel import select
 
 from app.config import DEFAULT_ADMIN_PASSWORD, settings
@@ -8,6 +8,7 @@ from app.utils.validation import MIN_PASSWORD_LENGTH
 from shared.definitions.features import DEFAULT_FEATURES, stored
 from shared.logging import get_logger
 from shared.models.user import User
+from shared.services import locks
 
 logger = get_logger(__name__)
 
@@ -28,23 +29,21 @@ def check_admin_password() -> None:
 
 async def create_initial_admin() -> None:
     async with async_db_session() as session:
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(:k)"), {"k": locks.ADMIN_SEED}
+        )
         result = await session.execute(select(User).limit(1))
-        existing_user = result.scalar_one_or_none()
-
-        if existing_user is None:
-            check_admin_password()
-            admin = User(
+        if result.scalar_one_or_none() is not None:
+            return
+        check_admin_password()
+        session.add(
+            User(
                 email=settings.ADMIN_EMAIL,
                 username=settings.ADMIN_USERNAME,
                 hashed_password=hash_password(settings.ADMIN_PASSWORD),
                 is_superuser=True,
                 features=stored(DEFAULT_FEATURES),
             )
-            session.add(admin)
-            # another api process can win the same first boot
-            try:
-                await session.commit()
-            except IntegrityError:
-                await session.rollback()
-                return
-            logger.info(f"Initial admin created: {settings.ADMIN_USERNAME}")
+        )
+        await session.commit()
+        logger.info(f"Initial admin created: {settings.ADMIN_USERNAME}")
