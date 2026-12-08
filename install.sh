@@ -1352,7 +1352,14 @@ summary() {
   fi
   [ -n "$API_PORT" ] && say "  API       http://127.0.0.1:$API_PORT"
   say ""
-  say "  Manage    $CLI status, $CLI logs, $CLI update, $CLI backup"
+  local src
+  src="$(env_get RENGINE_SRC "$RENGINE_HOME/.env" || true)"
+  if [ -n "$src" ]; then
+    say "  Manage    $CLI status, $CLI logs, $CLI backup"
+    say "  Update    cd $src && git pull && ${CLI%rengine}bash install.sh --build"
+  else
+    say "  Manage    $CLI status, $CLI logs, $CLI update, $CLI backup"
+  fi
   say "  Files     $RENGINE_HOME"
   if [ "$KEEP_SETTINGS" -eq 0 ] && [ "$RECONFIGURE" -eq 0 ]; then
     say ""

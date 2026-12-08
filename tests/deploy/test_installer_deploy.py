@@ -539,6 +539,42 @@ def test_only_a_new_install_points_to_setup_in_the_browser(
     assert ("Setup continues in the browser" in done.stdout) is printed
 
 
+@pytest.mark.parametrize(
+    ("src", "cli", "manage", "update"),
+    [
+        ("", "rengine", "rengine update", None),
+        (
+            "/home/ops/rengine",
+            "sudo rengine",
+            "sudo rengine status, sudo rengine logs, sudo rengine backup",
+            "cd /home/ops/rengine && git pull && sudo bash install.sh --build",
+        ),
+        (
+            "/srv/rengine",
+            "rengine",
+            "rengine status, rengine logs, rengine backup",
+            "cd /srv/rengine && git pull && bash install.sh --build",
+        ),
+    ],
+)
+def test_a_source_install_is_told_how_to_update(tmp_path, src, cli, manage, update):
+    (tmp_path / ".env").write_text(f"RENGINE_SRC={src}\n")
+    done = _sandbox(
+        tmp_path,
+        "KEEP_SETTINGS=0 RECONFIGURE=0 GENERATED_PASSWORD=0 MODE=local "
+        f"PUBLIC_ORIGIN=http://localhost:8080 API_PORT= CLI='{cli}' "
+        "ADMIN_USERNAME=rengine\nsummary",
+        "initial_password",
+        "summary",
+    )
+    assert done.returncode == 0, done.stderr
+    assert manage in done.stdout
+    if update:
+        assert f"Update    {update}" in done.stdout
+    else:
+        assert "Update " not in done.stdout
+
+
 def test_admin_flags_on_an_existing_install_name_profile(tmp_path):
     (tmp_path / ".env").write_text("COMPOSE_FILE=docker-compose.prod.yml:ports.yml\n")
     done = _sandbox(
