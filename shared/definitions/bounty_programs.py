@@ -478,7 +478,9 @@ def normalize_identifier(asset_type: str | None, identifier: str) -> str | None:
         return None
 
     stripped = _SCHEME.sub("", value).strip()
-    host = stripped.split("/")[0]
+    host, _, path = stripped.partition("/")
+    if spec.key not in {"URL", "CIDR"} and path.strip("/*"):
+        return None
     if host.startswith("*."):
         value = host
     elif spec.key == "URL":

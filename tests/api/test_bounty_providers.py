@@ -9,6 +9,7 @@ from shared.definitions.bounty_programs import (
     ProgramState,
     ScopeState,
     SubmissionState,
+    target_for_scope,
 )
 from shared.enums.target import TargetType
 from shared.models.bounty_program import BountyProgram
@@ -345,3 +346,27 @@ async def test_a_sync_clears_a_stored_picture_that_expires(session, monkeypatch)
 
     assert done["updated"] == 1
     assert program.profile_picture is None
+
+
+@pytest.mark.parametrize(
+    ("asset_type", "identifier", "expected"),
+    [
+        ("OTHER", "https://github.com/example", None),
+        ("WILDCARD", "example.com/[locale]/app/*", None),
+        ("DOMAIN", "example.com/admin", None),
+        ("WILDCARD", "*.example.com/*", ("example.com", TargetType.DOMAIN)),
+        ("WILDCARD", "demo.example.com/*", ("demo.example.com", TargetType.DOMAIN)),
+        ("DOMAIN", "https://example.com/", ("example.com", TargetType.DOMAIN)),
+        ("OTHER", "status.example.com", ("status.example.com", TargetType.DOMAIN)),
+        ("CIDR", "192.0.2.0/24", ("192.0.2.0/24", TargetType.IP_RANGE)),
+        (
+            "URL",
+            "https://example.com/app",
+            ("https://example.com/app", TargetType.URL),
+        ),
+    ],
+)
+def test_a_scope_entry_that_names_a_path_is_not_added_as_its_host(
+    asset_type, identifier, expected
+):
+    assert target_for_scope(asset_type, identifier) == expected
