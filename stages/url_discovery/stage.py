@@ -82,7 +82,11 @@ class UrlDiscoveryStage(Stage):
     launch_fields = ("enabled", "providers", "crawl_depth", "max_crawl_minutes")
 
     def should_run(self) -> bool:
-        return self.cfg.enabled and bool(self.cfg.providers)
+        if not (self.cfg.enabled and self.cfg.providers):
+            return False
+        return self.ctx.resolved.intensity != Intensity.PASSIVE.value or any(
+            _hostless(s) for s in self.cfg.providers
+        )
 
     def run(self) -> StageResult:
         self._check_abort()

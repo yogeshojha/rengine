@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from shared.enums.scan import Intensity
 from shared.services.endpoint_inventory import EndpointObservation
 from stages.url_discovery.config import UrlDiscoveryConfig
 from stages.url_discovery.providers import URL_PROVIDERS, ProviderContext
@@ -66,3 +67,18 @@ def test_a_run_with_no_live_web_asset_still_reads_the_archive(monkeypatch):
     results, skipped = _collect(monkeypatch, passive=False)
     assert [r.source for r in results] == [_ARCHIVE]
     assert skipped == {s: _NO_ASSET for s in URL_PROVIDERS if s != _ARCHIVE}
+
+
+def _runs(intensity: str, providers: list[str]) -> bool:
+    stage = SimpleNamespace(
+        cfg=UrlDiscoveryConfig(providers=providers),
+        ctx=SimpleNamespace(resolved=SimpleNamespace(intensity=intensity)),
+    )
+    return UrlDiscoveryStage.should_run(stage)
+
+
+def test_a_passive_run_with_no_source_it_may_read_is_not_scanned():
+    defaults = UrlDiscoveryConfig().providers
+    assert not _runs(Intensity.PASSIVE.value, defaults)
+    assert _runs(Intensity.PASSIVE.value, [*defaults, _ARCHIVE])
+    assert _runs(Intensity.NORMAL.value, defaults)
