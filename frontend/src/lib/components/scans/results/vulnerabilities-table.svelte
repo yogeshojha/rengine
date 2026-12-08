@@ -791,6 +791,14 @@
 	});
 
 	$effect(() => {
+		void scanId;
+		void projectId;
+		void revision;
+		if (!onScanTotal || untrack(() => seen)) return;
+		untrack(() => void loadFacets());
+	});
+
+	$effect(() => {
 		void active;
 		untrack(syncLeads);
 	});
