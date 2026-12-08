@@ -38,6 +38,7 @@ import { ai } from '$lib/stores/ai.svelte';
 import { mcp } from '$lib/stores/mcp.svelte';
 import { remoteControl } from '$lib/stores/remote-control.svelte';
 import { tripwiresStore } from '$lib/stores/tripwires.svelte';
+import { updates } from '$lib/stores/updates.svelte';
 import { clearServiceLookup } from '$lib/utilities/service-lookup';
 import { clearFindings } from '$lib/components/scans/history/findings';
 import { forgetPeeks } from '$lib/components/scans/results/vulnerabilities/findings/peek';
@@ -165,6 +166,7 @@ function createAuthStore() {
 		connectors.reset();
 		issueTrackers.reset();
 		tripwiresStore.clear();
+		updates.reset();
 		toolbox.reset();
 		clearServiceLookup();
 		clearFindings();

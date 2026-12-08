@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from celery import shared_task
 
 from shared.definitions.datasets import DatasetKind
+from shared.definitions.updates import DAILY_JOB as UPDATES_JOB
 from shared.logging import get_logger
 
 logger = get_logger(__name__)
@@ -45,12 +46,21 @@ def _leaked_logins() -> dict:
     return sweep()
 
 
+def _updates() -> dict:
+    from app.database import get_sync_session  # noqa: PLC0415
+    from shared.services import update_check  # noqa: PLC0415
+
+    with get_sync_session() as session:
+        return update_check.run(session)
+
+
 # library first
 DAILY_JOBS: tuple[DailyJob, ...] = (
     DailyJob("library", _library),
     DailyJob("new_checks", _new_checks),
     DailyJob(DatasetKind.AI_PRICES.value, _ai_prices),
     DailyJob("leaked_logins", _leaked_logins),
+    DailyJob(UPDATES_JOB, _updates),
 )
 
 DAILY_JOB_NAMES: tuple[str, ...] = tuple(job.name for job in DAILY_JOBS)

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import NavMain from './nav-main.svelte';
 	import NavUser from './nav-user.svelte';
+	import UpdateRow from './update-row.svelte';
 	import ProjectSwitcher from './project-switcher.svelte';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
@@ -11,6 +12,7 @@
 	import { liveScans } from '$lib/stores/live-scans.svelte';
 	import { bountyVocabulary } from '$lib/stores/bounty-vocabulary.svelte';
 	import { sidebarLayout } from '$lib/stores/sidebar-layout.svelte';
+	import { updates } from '$lib/stores/updates.svelte';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
 	import { useSidebarNav } from './sidebar-nav.svelte';
@@ -47,6 +49,11 @@
 		untrack(() => sidebarLayout.load());
 	});
 
+	$effect(() => {
+		void pathname;
+		if (auth.user?.is_superuser) untrack(() => void updates.fetch());
+	});
+
 	const userData = $derived({
 		name: auth.user?.username ?? '',
 		email: auth.user?.email ?? '',
@@ -65,6 +72,7 @@
 	</Sidebar.Content>
 	<Sidebar.Footer class="border-t border-sidebar-border">
 		<NavMain groups={nav.footer} class="p-0" />
+		<UpdateRow />
 		<NavUser user={userData} />
 	</Sidebar.Footer>
 	<Sidebar.Rail />

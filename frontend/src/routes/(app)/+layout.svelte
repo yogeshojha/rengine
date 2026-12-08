@@ -25,6 +25,7 @@
 	import AddProjectModal from '$lib/components/modals/add-project-modal.svelte';
 	import CreateFirstProjectModal from '$lib/components/modals/create-first-project-modal.svelte';
 	import ProxySendConfirm from '$lib/components/scans/results/endpoints/proxy-send-confirm.svelte';
+	import UpdateDialog from '$lib/components/updates/update-dialog.svelte';
 	import {
 		crumbHref,
 		getRouteLabel,
@@ -250,6 +251,7 @@
 <CreateFirstProjectModal open={showRequiredProjectCreateModal} />
 <AddProjectModal bind:open={addingProject} />
 <ProxySendConfirm />
+<UpdateDialog />
 
 {#if auth.isLoading}
 	<div class="min-h-screen flex flex-col items-center justify-center gap-3">

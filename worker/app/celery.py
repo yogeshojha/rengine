@@ -353,6 +353,7 @@ def on_worker_ready(sender, **kwargs) -> None:  # noqa: ARG001
     _warm_threat_intel()
     _warm_ip_ranges()
     _warm_ai_prices()
+    _warm_update_check()
 
 
 def _consuming(consumer) -> bool:
@@ -414,6 +415,22 @@ def _warm_ai_prices() -> None:
         logger.info("model price list empty, load dispatched")
     except Exception:
         logger.warning("model price list warm-up could not be scheduled", exc_info=True)
+
+
+def _warm_update_check() -> None:
+    """Dispatch the first update check of an instance."""
+    try:
+        from app.database import get_sync_session  # noqa: PLC0415
+        from shared.definitions.updates import DAILY_JOB  # noqa: PLC0415
+        from shared.services import update_check  # noqa: PLC0415
+
+        with get_sync_session() as session:
+            if not update_check.never_checked(session):
+                return
+        celery_app.send_task("app.tasks.daily.run", kwargs={"jobs": [DAILY_JOB]})
+        logger.info("first update check dispatched")
+    except Exception:
+        logger.warning("update check could not be scheduled", exc_info=True)
 
 
 def _warm_library() -> None:

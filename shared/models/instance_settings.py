@@ -17,6 +17,7 @@ from shared.definitions.oast import (
     OastMode,
 )
 from shared.definitions.scan_admission import AUTOMATIC, MAX_CONCURRENT_SCANS
+from shared.definitions.updates import MAX_ERROR_LENGTH
 from shared.enums.instance import InstanceMode
 from shared.utils.datetime import utc_now
 
@@ -77,6 +78,9 @@ class InstanceSettings(SQLModel, table=True):
     oast_public_acknowledged: bool = Field(default=False)
     oast_wait_seconds: int = Field(default=DEFAULT_WAIT_SECONDS)
     concurrent_scans: int = Field(default=AUTOMATIC)
+    update_checks: bool = Field(default=True)
+    update_checked_at: datetime | None = Field(default=None)
+    update_check_error: str | None = Field(default=None, max_length=MAX_ERROR_LENGTH)
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
 
@@ -91,6 +95,7 @@ class InstanceSettingsUpdate(BaseModel):
     infostealer_lookups: bool | None = None
     source_ip_lookups: bool | None = None
     investigate_replay_kev: bool | None = None
+    update_checks: bool | None = None
     concurrent_scans: int | None = PydanticField(
         default=None, ge=AUTOMATIC, le=MAX_CONCURRENT_SCANS
     )
@@ -113,6 +118,7 @@ class InstanceSettingsRead(BaseModel):
     infostealer_lookups: bool = True
     source_ip_lookups: bool = True
     investigate_replay_kev: bool = False
+    update_checks: bool = True
     concurrent_scans: int = AUTOMATIC
     concurrent_scans_auto: int | None = None
     capabilities: list[str]

@@ -15,6 +15,7 @@ export interface InstanceSettings {
 	infostealer_lookups: boolean;
 	source_ip_lookups: boolean;
 	investigate_replay_kev: boolean;
+	update_checks: boolean;
 	concurrent_scans: number;
 	concurrent_scans_auto: number | null;
 	capabilities: string[];
@@ -32,5 +33,6 @@ export interface InstanceSettingsUpdate {
 	infostealer_lookups?: boolean;
 	source_ip_lookups?: boolean;
 	investigate_replay_kev?: boolean;
+	update_checks?: boolean;
 	concurrent_scans?: number;
 }

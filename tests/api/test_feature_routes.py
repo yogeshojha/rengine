@@ -519,6 +519,8 @@ POST /tripwires/preview
 GET /tripwires/runs/{run_id}
 GET /tripwires/{tripwire_id}/runs
 GET /tripwires/{tripwire_id}/runs/counts
+GET /updates
+POST /updates/check
 GET /users
 POST /users
 DELETE /users/{user_id}

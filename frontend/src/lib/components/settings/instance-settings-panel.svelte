@@ -12,8 +12,10 @@
 	import SettingRow from './setting-row.svelte';
 	import SettingSection from './setting-section.svelte';
 	import TimezonePicker from './timezone-picker.svelte';
+	import UpdateStatusRow from './update-status-row.svelte';
 	import { instanceSettingsStore } from '$lib/stores/instanceSettings.svelte';
 	import { capabilitiesStore } from '$lib/stores/capabilities.svelte';
+	import { updates } from '$lib/stores/updates.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { INSTANCE_MODES, MODE_LABELS, coerceInstanceMode } from '$lib/config/capabilities';
 	import { AUTOMATIC, CONCURRENT_SCAN_CHOICES } from '$lib/config/scan-admission';
@@ -67,6 +69,12 @@
 		} finally {
 			saving = false;
 		}
+	}
+
+	async function saveUpdateChecks(on: boolean) {
+		if (!(await save({ update_checks: on }, 'Update check'))) return;
+		if (on) await updates.check().catch(() => updates.fetch(true));
+		else await updates.fetch(true);
 	}
 
 	function commitName() {
@@ -272,6 +280,24 @@
 					</Select.Content>
 				</Select.Root>
 			</SettingRow>
+		</SettingSection>
+
+		<SettingSection title="Updates">
+			<SettingRow
+				label="Check for updates"
+				help="Asks GitHub for the latest release once a day"
+				for="instance-update-checks"
+			>
+				<Switch
+					id="instance-update-checks"
+					checked={settings.update_checks}
+					disabled={locked}
+					onCheckedChange={(v) => saveUpdateChecks(v)}
+				/>
+			</SettingRow>
+			{#if isAdmin}
+				<UpdateStatusRow />
+			{/if}
 		</SettingSection>
 
 		{#if !isAdmin}

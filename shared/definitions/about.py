@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 
-REPOSITORY_URL = "https://github.com/yogeshojha/rengine"
+REPOSITORY = "yogeshojha/rengine"
+REPOSITORY_URL = f"https://github.com/{REPOSITORY}"
 DOCUMENTATION_URL = "https://rengine.wiki"
 ISSUE_URL = f"{REPOSITORY_URL}/issues/new?template=bug_report.yaml"
 

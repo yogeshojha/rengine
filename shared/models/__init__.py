@@ -43,6 +43,7 @@ from shared.models.port import Port
 from shared.models.project import Project
 from shared.models.project_member import ProjectMember
 from shared.models.proxy import Proxy
+from shared.models.release import Release
 from shared.models.report import Report, ReportFont, ReportTemplate, ReportTheme
 from shared.models.ripestat import (
     RIPEStatAbuseContact,
@@ -158,6 +159,7 @@ __all__ = [
     "RIPEStatNetworkInfo",
     "RIPEStatPrefixOverview",
     "RIPEStatRelatedPrefix",
+    "Release",
     "Report",
     "ReportFont",
     "ReportTemplate",

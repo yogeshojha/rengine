@@ -167,6 +167,8 @@ DELETE /reports/themes/{slug}
 POST /reports/{report_id}/retry
 PUT /threat-intel/auto-sync
 POST /threat-intel/sync
+GET /updates
+POST /updates/check
 GET /users
 POST /users
 DELETE /users/{user_id}

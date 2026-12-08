@@ -10,6 +10,8 @@
 	import BrandMark from '$lib/components/icons/brand-mark.svelte';
 	import SectionHead from '$lib/components/section-head.svelte';
 	import { aboutApi } from '$lib/api/about';
+	import { availableLabel } from '$lib/config/updates';
+	import { updates } from '$lib/stores/updates.svelte';
 	import { NO_RESPONSE } from '$lib/api/client';
 	import { aboutDetails, checkCount, modeLabel, NOT_AVAILABLE } from '$lib/utilities/about-details';
 	import { relativeTimeLong } from '$lib/utilities/dates';
@@ -58,6 +60,11 @@
 			: []
 	);
 
+	function showUpdate() {
+		open = false;
+		updates.show();
+	}
+
 	async function copy() {
 		if (!about) return;
 		if (await writeClipboard(aboutDetails(about))) toast.success('Details copied');
@@ -94,6 +101,16 @@
 										Release notes
 										<ExternalLink class="size-3" aria-hidden="true" />
 									</a>
+								{/if}
+								{#if updates.available}
+									<span aria-hidden="true">·</span>
+									<Button
+										variant="link"
+										class="hit-24 h-auto p-0 text-xs font-normal"
+										onclick={() => showUpdate()}
+									>
+										{availableLabel(updates.available.latest)}
+									</Button>
 								{/if}
 							</span>
 						{:else if loading}

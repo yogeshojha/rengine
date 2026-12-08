@@ -92,6 +92,7 @@ Sirius. A rewrite as an attack surface management platform. A 2.x database is no
 - Per-user project access and features
 - Access keys for the API
 - About dialog with the version, instance details and bundled tool versions
+- Update check for administrators, with the release notes of every newer release and the update command
 - One-script installer with Caddy, the `rengine` command, backup, restore and update
 - Images for amd64 and arm64 on Docker Hub and GitHub Container Registry
 

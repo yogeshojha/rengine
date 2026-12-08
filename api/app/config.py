@@ -21,6 +21,10 @@ class Settings(BaseAppSettings):
     ADMIN_USERNAME: str = "rengine"
     ADMIN_PASSWORD: str = DEFAULT_ADMIN_PASSWORD
 
+    # written by install.sh
+    RENGINE_TAG: str = ""
+    RENGINE_SRC: str = ""
+
     @property
     def database_url(self) -> str:
         return self.database_url_async
