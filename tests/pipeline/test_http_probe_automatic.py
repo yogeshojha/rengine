@@ -4,6 +4,7 @@ from typing import ClassVar
 
 import pytest
 
+from shared.definitions.endpoints import EndpointSource
 from shared.enums.scan import Intensity, StageRole
 from shared.services.scan_resolve import merge_engine_context, validate_overrides
 from stages.presets import PRESETS, Preset, preset_stages
@@ -62,6 +63,17 @@ def test_every_port_setting_lives_on_the_port_scan():
 def test_no_preset_names_the_probe():
     for preset in PRESETS:
         assert _PROBE not in preset_stages(preset.name)
+
+
+def test_the_passive_preset_reads_public_archives():
+    passive = next(p for p in PRESETS if p.name == Preset.PASSIVE.value)
+    chosen = preset_stages(passive.name)
+    assert validate_overrides(chosen) == chosen
+    resolved = _resolve(stages=preset_stages(passive.name), intensity=passive.intensity)
+    discovery = resolved.stages["url_discovery"]
+    assert discovery["enabled"]
+    assert EndpointSource.ARCHIVE.value in discovery["providers"]
+    assert EndpointSource.CRAWL.value not in discovery["providers"]
 
 
 def test_the_passive_preset_is_passive_intensity():
