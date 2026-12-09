@@ -1,8 +1,31 @@
 # Changelog
 
+## v3.0.0-rc.1
+
+First release candidate of reNgine 3.0, codename Sirius.
+
+reNgine 3.0 is a complete rewrite, built from scratch. It is not backwards compatible with 2.x: a 2.x database, scan engine, API client or configuration does not work with 3.0. Install 3.0 as a new instance and add targets again.
+
+What 3.0 contains is listed under [v3.0.0](https://github.com/yogeshojha/rengine/blob/v3.0.0-rc.1/CHANGELOG.md#v300).
+
+### Install
+
+```sh
+curl -fsSL https://github.com/yogeshojha/rengine/releases/download/v3.0.0-rc.1/install.sh -o install.sh
+sudo bash install.sh --tag v3.0.0-rc.1
+```
+
+A release candidate is installed by its tag. The update check does not offer it. To move to a later candidate, name it: `sudo rengine update v3.0.0-rc.2`.
+
+### Known issues
+- On a host with less than 12 GB of memory, updating a source install (`--build`) builds beside the running stack and can take an hour. Install from images on such a host.
+- The scan summary counts ports listed only by Shodan as open.
+- The Passive Recon preset collects no URLs. Turn on Public archives in URL discovery.
+- A `--build` update leaves about 5 GB of build cache behind.
+
 ## v3.0.0
 
-Sirius. A rewrite as an attack surface management platform. A 2.x database is not imported: install 3.0 as a new instance and add targets again.
+Sirius. A complete rewrite as an attack surface management platform, built from scratch. It is not backwards compatible with 2.x: a 2.x database, scan engine, API client or configuration does not work with 3.0. Install 3.0 as a new instance and add targets again.
 
 ### Results
 - Seven result dimensions: web assets, endpoints, services, IP addresses, vulnerabilities, software CVEs and secrets, per scan and across a project
