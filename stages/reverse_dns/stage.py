@@ -6,6 +6,7 @@ from shared.definitions.intensity import TransportTool
 from shared.enums.scan import AssetKind, Phase, StageGroup, StageRole
 from shared.logging import get_logger
 from shared.models.ip_address import IpAddress
+from shared.services import ip_inventory
 from shared.services.scope_filter import ip_excluded
 from stages.base import ALL_TARGETS, Stage, StageResult
 from stages.reverse_dns.config import ReverseDnsConfig
@@ -22,7 +23,7 @@ class ReverseDnsStage(Stage):
     title = "Reverse DNS"
     description = "Resolve PTR records for every discovered IP."
     phase = Phase.DISCOVERY.value
-    depends_on = frozenset({"host_discovery", "seed_resolution"})
+    depends_on = frozenset({"host_discovery", "seed_resolution", "subdomain_discovery"})
     group = StageGroup.ADDRESSES.value
     role = StageRole.SUPPORT.value
     consumes = frozenset({AssetKind.ADDRESSES.value})
@@ -35,6 +36,12 @@ class ReverseDnsStage(Stage):
 
     def run(self) -> StageResult:
         self._check_abort()
+        ip_inventory.ensure(
+            self.session,
+            scan_id=self.ctx.scan_id,
+            target_id=self.ctx.target_id,
+            project_id=self.ctx.project_id,
+        )
         rows = list(
             self.session.execute(
                 select(IpAddress).where(IpAddress.scan_id == self.ctx.scan_id)
