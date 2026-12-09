@@ -13,7 +13,7 @@ from shared.definitions.notifications import (
     scan_digest,
     scan_failed,
 )
-from shared.definitions.ports import SENSITIVE_PORTS
+from shared.definitions.ports import PASSIVE_PORT_SOURCES, SENSITIVE_PORTS
 from shared.definitions.secrets import FINALIZE_SOURCES, SecretState
 from shared.definitions.source_ip import SourceIpPhase
 from shared.definitions.vulnerabilities import SUPPRESSED_STATES, CoverageStatus
@@ -237,18 +237,25 @@ WHERE p.scan_id = :sid
 
 _NEW_SERVICES_SQL = f"""
 WITH seen AS (
-    SELECT DISTINCT b.ip, b.number FROM ports b
+    SELECT DISTINCT b.ip, b.number, b.source <> ALL(:passive) AS reached FROM ports b
     JOIN scans bs ON bs.id = b.scan_id AND bs.scope = '{_FULL}'
                  AND bs.id <> :sid AND bs.started_at < :started
     WHERE b.target_id = :tid
 )
-SELECT count(*) AS total,
-       count(*) FILTER (WHERE p.number = ANY(:sensitive_ports)) AS sensitive
+SELECT count(*) FILTER (
+           WHERE NOT EXISTS (
+               SELECT 1 FROM seen s WHERE s.ip = p.ip AND s.number = p.number
+           )
+       ) AS total,
+       count(*) FILTER (
+           WHERE p.number = ANY(:sensitive_ports) AND p.source <> ALL(:passive)
+             AND NOT EXISTS (
+                 SELECT 1 FROM seen s
+                 WHERE s.ip = p.ip AND s.number = p.number AND s.reached
+             )
+       ) AS sensitive
 FROM ports p
 WHERE p.scan_id = :sid
-  AND NOT EXISTS (
-      SELECT 1 FROM seen s WHERE s.ip = p.ip AND s.number = p.number
-  )
 """  # noqa: S608
 
 _NEW_VULNS_SQL = """
@@ -336,6 +343,7 @@ def _count_new_services(session: Session, scan: Scan) -> tuple[int, int]:
         text(_NEW_SERVICES_SQL).bindparams(
             *_scope(scan),
             bindparam("sensitive_ports", SENSITIVE_PORTS, type_=ARRAY(Integer)),
+            bindparam("passive", sorted(PASSIVE_PORT_SOURCES), type_=ARRAY(String)),
         )
     ).one()
     return int(row.total or 0), int(row.sensitive or 0)
