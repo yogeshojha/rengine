@@ -97,9 +97,9 @@ stage() {
 
 migrate() {
   if docker compose config --services 2>/dev/null | grep -qx migrate; then
-    docker compose run --rm -T migrate
+    docker compose run --rm -T migrate </dev/null
   else
-    docker compose run --rm -T --no-deps api /app/.venv/bin/alembic upgrade head
+    docker compose run --rm -T --no-deps api /app/.venv/bin/alembic upgrade head </dev/null
   fi
 }
 
@@ -117,7 +117,7 @@ dump() {
   stage "$DEST"; work="$WORK"
 
   say "database"
-  docker compose exec -T db pg_dump -U "$DB_USER" -d "$DB_NAME" -Fc > "$work/db.dump"
+  docker compose exec -T db pg_dump -U "$DB_USER" -d "$DB_NAME" -Fc </dev/null > "$work/db.dump"
 
   if [ "$scope" = full ]; then
     say "scan media"
@@ -209,8 +209,8 @@ restore() {
 
   say "database"
   DROPPED=1
-  docker compose exec -T db dropdb -U "$DB_USER" --if-exists --force "$DB_NAME"
-  docker compose exec -T db createdb -U "$DB_USER" "$DB_NAME"
+  docker compose exec -T db dropdb -U "$DB_USER" --if-exists --force "$DB_NAME" </dev/null
+  docker compose exec -T db createdb -U "$DB_USER" "$DB_NAME" </dev/null
   docker compose exec -T db pg_restore -U "$DB_USER" -d "$DB_NAME" --no-owner < "$work/db.dump"
 
   say "schema"
@@ -223,7 +223,7 @@ restore() {
   redis_db="$(grep -E '^REDIS_DB=' .env | cut -d= -f2- || true)"
   [[ "$redis_db" =~ ^[0-9]+$ ]] || redis_db=0
   docker compose exec -T redis sh -c \
-    "[ -z \"\$REDIS_PASSWORD\" ] || export REDISCLI_AUTH=\"\$REDIS_PASSWORD\"; redis-cli -n $redis_db INCR rev:global" >/dev/null \
+    "[ -z \"\$REDIS_PASSWORD\" ] || export REDISCLI_AUTH=\"\$REDIS_PASSWORD\"; redis-cli -n $redis_db INCR rev:global" </dev/null >/dev/null \
     || say "cached aggregates not cleared"
 
   if [ -f "$work/scan_media.tar" ]; then
@@ -243,7 +243,7 @@ restore() {
     done
   fi
   if docker compose config --services 2>/dev/null | grep -qx volume-init; then
-    docker compose run --rm --no-deps volume-init >/dev/null 2>&1 || say "data directory owners not checked"
+    docker compose run --rm --no-deps volume-init </dev/null >/dev/null 2>&1 || say "data directory owners not checked"
   fi
 
   say "starting"

@@ -79,7 +79,7 @@ version_below() {
 running_scans() {
   docker compose exec -T db sh -c \
     'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "select count(*) from scans where status = '"'"'running'"'"'"' \
-    2>/dev/null || true
+    </dev/null 2>/dev/null || true
 }
 
 cmd_update() {

@@ -1,3 +1,4 @@
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -21,6 +22,34 @@ def _services(name: str) -> dict:
 
 def _text(name: str) -> str:
     return (ROOT / name).read_text()
+
+
+# ---------- stdin ----------
+
+_COMPOSE_CALL = re.compile(r"\bdocker compose (?:exec|run)\b")
+_INPUT = re.compile(r"(?:^|\s)<\s*(?:/dev/null|\")")
+
+
+@pytest.mark.parametrize("name", ["scripts/backup.sh", "deploy/rengine", "install.sh"])
+def test_a_compose_call_takes_its_input_from_a_file_never_the_terminal(name):
+    commands = _text(name).replace("\\\n", " ").splitlines()
+    calls = [
+        line.strip()
+        for line in commands
+        if _COMPOSE_CALL.search(line) and not line.lstrip().startswith("#")
+    ]
+    reads_terminal = [
+        line
+        for line in calls
+        if not _INPUT.search(line) and line != "local exec=(docker compose exec)"
+    ]
+    assert reads_terminal == []
+
+
+def test_the_snapshot_dump_reads_no_terminal():
+    assert 'pg_dump -U "$DB_USER" -d "$DB_NAME" -Fc </dev/null >' in _text(
+        "scripts/backup.sh"
+    )
 
 
 # ---------- backups ----------
