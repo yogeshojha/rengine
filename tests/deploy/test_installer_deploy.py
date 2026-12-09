@@ -92,6 +92,8 @@ DEPLOY = (
     "pull_failed",
     "quiesce",
     "start_failed",
+    "build_failed",
+    "clear_build_cache",
     "deploy",
     "recreate_caddy",
 )
@@ -99,6 +101,8 @@ DEPLOY = (
 DOCKER_LOG = """echo "$* RENGINE_TAG=$RENGINE_TAG" >>"$LOG"
 case "$*" in
   *" pull") exit "$PULL" ;;
+  *" build "*) exit "${BUILT:-0}" ;;
+  "builder prune -f") echo "Total reclaimed space: 5.2GB" ;;
   "manifest inspect"*) exit 0 ;;
   "compose up -d --remove-orphans") exit "$UP" ;;
 esac
@@ -115,8 +119,21 @@ def _release(root: Path, label: str) -> Path:
     return root
 
 
+def _settings(*names: str) -> str:
+    lines = _text("install.sh").splitlines()
+    return "\n".join(
+        next(line for line in lines if line.startswith(f"{name}=")) for name in names
+    )
+
+
 def _upgrade(
-    tmp_path: Path, pull: int, up: int = 0, backup: bool = False, build: bool = False
+    tmp_path: Path,
+    pull: int,
+    up: int = 0,
+    backup: bool = False,
+    build: bool = False,
+    mem: int = 16,
+    built: int = 0,
 ) -> tuple[subprocess.CompletedProcess, Path]:
     home = tmp_path / "home"
     _release(home, "3.0.0")
@@ -136,7 +153,10 @@ def _upgrade(
     shim = _shim(tmp_path, "docker", DOCKER_LOG)
     done = _sandbox(
         home,
-        f'export PATH="{shim}:$PATH" LOG="{tmp_path}/docker.log" PULL={pull} UP={up}\n'
+        f'export PATH="{shim}:$PATH" LOG="{tmp_path}/docker.log" PULL={pull} UP={up} '
+        f"BUILT={built}\n"
+        f"{_settings('BUILD_ALONE_BELOW_GB', 'WORKER_SERVICES', 'WORKERS_STOPPED')}\n"
+        f"MEM_GB={mem} "
         f'CHECKOUT=0 GIT_TAG=v3.0.1 SRC_DIR="{src}" SCRIPT_DIR="{src}" IMAGE_FLAGGED=0 '
         f"IMAGE_PREFIX=yogeshojha/rengine BUILD={int(build)} BUILT_SERVICES=(api) "
         f"NO_BACKUP={int(not backup)} KEEP_SETTINGS=1 "
@@ -195,6 +215,56 @@ def test_a_failed_start_after_a_source_build_names_the_checkout(tmp_path):
     )
     assert "rengine restore" not in done.stderr
     assert "the update to 3.0.1 did not complete" in done.stderr
+
+
+_WORKERS = "compose stop worker-default worker-scans worker-control worker-beat"
+
+
+def test_a_build_below_12_gb_stops_the_workers_before_it_builds(tmp_path):
+    done, home = _upgrade(tmp_path, pull=0, build=True, mem=7)
+    assert done.returncode == 0, done.stderr
+    log = (tmp_path / "docker.log").read_text()
+    assert log.index(_WORKERS) < log.index(" build api")
+    assert log.index(" build api") < log.index("compose stop api")
+    assert _env(home / ".env")["RENGINE_SRC"]
+
+
+def test_a_build_with_12_gb_keeps_the_workers_running(tmp_path):
+    done, _ = _upgrade(tmp_path, pull=0, build=True, mem=12)
+    assert done.returncode == 0, done.stderr
+    assert _WORKERS not in (tmp_path / "docker.log").read_text()
+
+
+def test_a_failed_build_starts_the_stopped_workers_again(tmp_path):
+    done, home = _upgrade(tmp_path, pull=0, build=True, mem=7, built=1)
+    assert done.returncode == 1
+    assert "the api image build failed" in done.stderr
+    log = (tmp_path / "docker.log").read_text()
+    assert log.index(_WORKERS) < log.index(
+        "compose start worker-default worker-scans worker-control worker-beat"
+    )
+    assert "builder prune" not in log
+    assert _env(home / ".env")["RENGINE_TAG"] == "3.0.0"
+
+
+def test_a_build_clears_the_build_cache_once_the_stack_starts(tmp_path):
+    done, _ = _upgrade(tmp_path, pull=0, build=True)
+    assert done.returncode == 0, done.stderr
+    log = (tmp_path / "docker.log").read_text()
+    assert log.index("compose up -d --remove-orphans") < log.index("builder prune -f")
+    assert "Total reclaimed space: 5.2GB" in done.stdout
+
+
+def test_a_pull_leaves_the_build_cache(tmp_path):
+    done, _ = _upgrade(tmp_path, pull=0)
+    assert done.returncode == 0, done.stderr
+    assert "builder prune" not in (tmp_path / "docker.log").read_text()
+
+
+def test_a_failed_start_after_a_build_leaves_the_build_cache(tmp_path):
+    done, _ = _upgrade(tmp_path, pull=0, up=1, build=True)
+    assert done.returncode == 1
+    assert "builder prune" not in (tmp_path / "docker.log").read_text()
 
 
 # ---------- port flags on an existing install ----------

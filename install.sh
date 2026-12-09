@@ -9,6 +9,9 @@ CADDY_ADDR="172.29.0.253"
 PORT_START_FILE=/proc/sys/net/ipv4/ip_unprivileged_port_start
 # the services docker-compose.prod.yml builds, one at a time
 BUILT_SERVICES=(api worker-default frontend)
+# below this memory in GB, an upgrade stops the workers before it builds
+BUILD_ALONE_BELOW_GB=12
+WORKER_SERVICES=(worker-default worker-scans worker-control worker-beat)
 # api/app/utils/validation.py:MIN_PASSWORD_LENGTH
 MIN_PASSWORD_LENGTH=10
 
@@ -1272,13 +1275,30 @@ start_failed() {
   die "the update to $IMAGE_TAG did not complete. Check the logs: $CLI logs migrate"
 }
 
+WORKERS_STOPPED=0
+build_failed() {
+  discard_release
+  [ "$WORKERS_STOPPED" -eq 0 ] || docker compose start "${WORKER_SERVICES[@]}" >/dev/null 2>&1 || true
+  die "the $1 image build failed. The output above names the step."
+}
+
+clear_build_cache() {
+  step "Clearing the build cache"
+  docker builder prune -f 2>/dev/null | tail -n 1 || true
+}
+
 deploy() {
   cd "$RENGINE_HOME"
   if [ "$BUILD" -eq 1 ]; then
     local svc
+    if [ "$UPGRADE" -eq 1 ] && [ "$MEM_GB" -lt "$BUILD_ALONE_BELOW_GB" ]; then
+      step "Stopping the workers for the build"
+      docker compose stop "${WORKER_SERVICES[@]}" >/dev/null 2>&1 || true
+      WORKERS_STOPPED=1
+    fi
     for svc in "${BUILT_SERVICES[@]}"; do
       step "Building the $svc image"
-      next_compose build "$svc" || { discard_release; die "the $svc image build failed. The output above names the step."; }
+      next_compose build "$svc" || build_failed "$svc"
     done
   else
     step "Pulling images"
@@ -1288,6 +1308,7 @@ deploy() {
   apply_release
   step "Starting"
   docker compose up -d --remove-orphans || start_failed
+  if [ "$BUILD" -eq 1 ]; then clear_build_cache; fi
   if [ "$KEEP_SETTINGS" -eq 1 ] || [ "$RECONFIGURE" -eq 1 ]; then recreate_caddy; fi
 }
 
