@@ -120,7 +120,7 @@ def test_the_runner_carries_the_alias_map(monkeypatch, module, build, aliases):
 class _Recording(_Runner):
     def run(self, **kwargs):
         self.ran = kwargs
-        return SimpleNamespace(output_lines=[])
+        return SimpleNamespace(output_lines=[], stderr="")
 
 
 def _reserved(kwargs: dict) -> tuple[str, ...]:

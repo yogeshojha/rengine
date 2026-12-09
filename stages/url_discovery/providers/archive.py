@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from shared.definitions.endpoints import EndpointSource
+from shared.definitions.vulnerabilities import CoverageStatus
 from shared.services.endpoint_inventory import EndpointObservation
 from stages.url_discovery.config import MAX_ARCHIVE_DOMAINS, MAX_URLS
 from stages.url_discovery.providers.base import ProviderResult, UrlProvider
@@ -22,7 +23,6 @@ class ArchiveProvider(UrlProvider):
             return
         try:
             client = UrlfinderClient(
-                timeout=self.ctx.transport.timeout,
                 proxy_url=self.ctx.net.proxy_url,
                 recorder=self.ctx.recorder,
                 extra_args=self.extra_args,
@@ -31,6 +31,7 @@ class ArchiveProvider(UrlProvider):
             raise RuntimeError(str(e)) from e
 
         found = 0
+        failed: set[str] = set()
         seen: set[str] = set()
         observations: list[EndpointObservation] = []
         cap = MAX_URLS
@@ -42,7 +43,9 @@ class ArchiveProvider(UrlProvider):
                 result.cap_reason = "The scan was cancelled."
                 break
             scanned += 1
-            for url in client.collect(domain):
+            collected = client.collect(domain)
+            failed.update(collected.failed)
+            for url in collected.urls:
                 found += 1
                 if url in seen:
                     continue
@@ -74,6 +77,11 @@ class ArchiveProvider(UrlProvider):
             )
         result.urls_found = found
         result.hosts_scanned = scanned
+        if failed:
+            result.errors = len(failed)
+        if failed and not found:
+            result.status = CoverageStatus.FAILED.value
+            result.error = f"Archives did not answer: {', '.join(sorted(failed))}."
         self.progress(
             f"{len(result.observations)} archived urls across {scanned} domains"
         )
