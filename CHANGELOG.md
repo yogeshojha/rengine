@@ -1,5 +1,29 @@
 # Changelog
 
+## v3.0.0-rc.2
+
+Second release candidate of reNgine 3.0, codename Sirius.
+
+reNgine 3.0 is a complete rewrite, built from scratch. It is not backwards compatible with 2.x: a 2.x database, scan engine, API client or configuration does not work with 3.0. Install 3.0 as a new instance and add targets again.
+
+What 3.0 contains is listed under [v3.0.0](https://github.com/yogeshojha/rengine/blob/v3.0.0-rc.2/CHANGELOG.md#v300).
+
+### Install
+
+```sh
+curl -fsSL https://github.com/yogeshojha/rengine/releases/download/v3.0.0-rc.2/install.sh -o install.sh
+sudo bash install.sh --tag v3.0.0-rc.2
+```
+
+From rc.1: `sudo rengine update v3.0.0-rc.2`. A release candidate is installed by its tag. The update check does not offer it.
+
+### Fixed since rc.1
+- On a host with less than 12 GB of memory, an update of a source install (`--build`) stops the workers before it builds. A failed build starts them again.
+- A `--build` clears the build cache that no image shares once the stack starts.
+- The scan summary counts an administrative or database port only when a scan reached it. A port listed only by Shodan or InternetDB is not counted.
+- The Passive Recon preset reads public archives in URL discovery.
+- Public archives get a 180-second request timeout. At the crawl's 15 seconds, the Wayback answer for a large domain did not arrive and the source stored 0 URLs as completed. An archive that does not answer is named on the source's coverage row.
+
 ## v3.0.0-rc.1
 
 First release candidate of reNgine 3.0, codename Sirius.
