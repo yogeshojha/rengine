@@ -8,8 +8,7 @@
   <a href="https://github.com/yogeshojha/rengine/releases"><img src="https://img.shields.io/badge/version-v3.0.0-informational?&logo=none" alt="Latest version" /></a>&nbsp;
   <a href="https://www.gnu.org/licenses/gpl-3.0"><img src="https://img.shields.io/badge/License-GPLv3-red.svg?&logo=none" alt="GPLv3" /></a>&nbsp;
   <a href="https://github.com/yogeshojha/rengine/actions/workflows/build.yml"><img src="https://github.com/yogeshojha/rengine/actions/workflows/build.yml/badge.svg" alt="Build" /></a>&nbsp;
-  <a href="https://github.com/yogeshojha/rengine/actions/workflows/codeql-analysis.yml"><img src="https://github.com/yogeshojha/rengine/actions/workflows/codeql-analysis.yml/badge.svg" alt="CodeQL" /></a>&nbsp;
-  <a href="https://discord.gg/H6WzebwX3H"><img src="https://img.shields.io/discord/880363103689277461" alt="Discord" /></a>
+  <a href="https://github.com/yogeshojha/rengine/actions/workflows/codeql-analysis.yml"><img src="https://github.com/yogeshojha/rengine/actions/workflows/codeql-analysis.yml/badge.svg" alt="CodeQL" /></a>
 </p>
 
 <p align="center">
@@ -24,16 +23,16 @@
 
 <h4>reNgine 3.0 Sirius is released</h4>
 <p>
-  reNgine 3.0 Sirius is a complete rewrite of reNgine as an attack surface management platform. It brings a seven-dimension attack surface model, a query language across all results, correlation of assets across targets, exploit intelligence from EPSS and KEV, software CVE inference, secret mining, run comparison, program watches for bug bounty scopes, an MCP server, remote control over Telegram and a Burp Suite connector.
+  reNgine 3.0 Sirius is a complete rewrite of reNgine as an attack surface management platform. It brings a seven-dimension attack surface model, a query language across all results, Ask for questions in plain words answered as counted rows, AI verification of findings, tripwires, timelines across runs, correlation of assets across targets, exploit intelligence from EPSS and KEV, software CVE inference, secret mining, detection of leaked logins, lookalike domains, exposed AI services and open cloud buckets, run comparison, program watches for bug bounty scopes, an MCP server, remote control over Telegram, issue filing into Jira, GitHub and GitLab, and a Burp Suite connector.
   <b>Read <a href="https://rengine.wiki/whats-new/3_0_0/">What's new in reNgine 3.0</a>.</b>
 </p>
 
 <h4>What is reNgine?</h4>
 <p>
-  reNgine is an open source attack surface management platform for security teams, penetration testers and bug bounty hunters. It maps the external attack surface of an organisation, finds subdomains, IP addresses, open ports, endpoints and running software, scans them for vulnerabilities, and keeps the results in one place. Scans are built from configurable engines, results are searched with a query language, and every scan can be scheduled, compared with the previous one and reported on.
+  reNgine is a self-hosted open source attack surface management platform for security teams, penetration testers and bug bounty hunters. It maps the external attack surface of an organisation, finds subdomains, IP addresses, open ports, endpoints and running software, scans them for vulnerabilities, and keeps the results in one place. Scans are built from configurable engines, results are searched with a query language, and every scan can be scheduled, compared with the previous one and reported on.
 </p>
 <p>
-  It runs on a self-hosted server with Docker Compose and works with subfinder, httpx, naabu, katana, ffuf, nuclei and dalfox.
+  It runs on a Linux server with Docker Compose and works with subfinder, httpx, naabu, katana, ffuf, nuclei and dalfox.
 </p>
 
 ## Documentation
@@ -66,11 +65,17 @@ Detailed documentation is available at [rengine.wiki](https://rengine.wiki).
 
 **Prioritisation.** Findings carry CVSS, EPSS and CISA KEV data, refreshed nightly from the feeds without a rescan. Software CVEs are inferred from fingerprinted versions against a local NVD corpus and shown as their own dimension. Every finding sits on one evidence ladder, from inferred to proven, and triage decisions carry across scans.
 
-**Continuous monitoring.** Scans run once, on an interval, daily at a fixed time or on a cron expression. What's new lists everything found since the last visit, grouped by run, and Compare runs shows the difference between any two scans of a target, including what changed in the configuration between them. Notifications go to Slack, Discord, Telegram, Microsoft Teams, email, webhooks and Apprise URLs.
+**Ask and Investigate.** Ask answers questions in plain words about a finding, a web asset or the whole attack surface. The model writes queries and the database counts the rows, so every number in an answer opens the rows behind it. Investigate verifies a finding with an AI agent, proposes a replay that a person approves, and saves a verdict that is searchable. Anthropic, OpenAI, Google and OpenAI-compatible servers such as Ollama are supported, with one usage ledger.
 
-**Bug bounty mode.** Bounty Hub syncs programs and scopes from HackerOne and Intigriti and imports the public program feed. A program watch turns a program's scope into targets, a scan context and a schedule, then follows certificate transparency logs and probes each new in-scope name as its certificate appears.
+**Detections.** Beyond the vulnerability scan, reNgine reports exposed AI services and the models they list, origin servers that answer directly past a CDN, cloud storage buckets anyone can list or read, broken link hijacking, lookalike domains with a verdict for each, leaked employee and user logins from infostealer logs, subdomain takeover, zone transfer, hostname ownership, web hygiene and domain posture. Candidate targets, the domains a target links to through redirects, certificates, DNS records and leaked logins, are listed for review.
 
-**Integrations.** An MCP server exposes reNgine's data and scan controls to AI agents with scoped service tokens. Remote control pairs a Telegram chat with the instance for scans, findings and progress from a phone. The Burp Suite connector feeds proxy traffic into the endpoint inventory and sends endpoints back to Burp. AI providers can be connected for report narration and exposure review.
+**Continuous monitoring.** Scans run once, on an interval, daily at a fixed time or on a cron expression. Tripwires are saved queries that send a notification or start a focused scan when a run produces matching rows. What's new lists everything found since the last visit, grouped by run, and Compare runs shows the difference between any two scans of a target, including what changed in the configuration between them. Timeline views show every web asset, screenshot, service and finding across the last 10, 25 or 50 runs. Monitored targets are tested daily against checks newly added to the library. Notifications go to Slack, Discord, Telegram, Microsoft Teams, email, webhooks and Apprise URLs.
+
+**Bug bounty mode.** An instance runs in bug bounty mode or corporate mode. Bounty Hub syncs programs and scopes from HackerOne and Intigriti, imports the public program feed for Bugcrowd, Intigriti and YesWeHack, and lists the account's HackerOne reports and earnings. A program watch turns a program's scope into targets, a scan context and a schedule, then follows certificate transparency logs and probes each new in-scope name as its certificate appears.
+
+**Integrations.** An MCP server exposes reNgine's data and scan controls to AI agents with scoped service tokens. Remote control pairs a Telegram chat with the instance for scans, findings and progress from a phone. The Burp Suite connector feeds proxy traffic into the endpoint inventory and sends findings and stored requests to Repeater, Intruder, Organizer or the site map. Findings are filed as issues in Jira Cloud, Jira Data Center, GitHub and GitLab, and the issue status is read back.
+
+**Teams.** Each person signs in with their own account. Administrators set the projects and features of each standard user. Two-factor authentication protects sign-in, and access keys let scripts use the HTTP API.
 
 **Reports.** PDF reports are assembled from sections such as executive summary, risk summary, findings, web assets, services, hosting, domain posture and remediation plan, styled with themes. Any result set exports as CSV, JSON or text.
 
@@ -81,27 +86,44 @@ Detailed documentation is available at [rengine.wiki](https://rengine.wiki).
   * IP address, ASN and country enrichment without an API key
   * Netblock sweeps and reverse DNS for ASN and IP range targets
   * Port scanning with service fingerprinting and banner grabbing
+  * Open ports from Shodan without a port scan
   * HTTP probing with technology, web server, TLS, CDN, WAF and favicon detection
   * URL discovery from crawling, archives and sitemaps
   * Content discovery with calibrated fuzzing
   * Virtual host discovery, zone transfer checks and subdomain takeover detection
   * Screenshot gallery with clustering of pages that look alike
+  * Candidate targets from redirects, certificates, DNS records and leaked logins
 * Vulnerability assessment
-  * Vulnerability scanning with nuclei over a planned input set
-  * DAST fuzzing with nuclei and dalfox
+  * Vulnerability scanning with nuclei, planned per origin: web assets that serve one backend are scanned once and findings are confirmed on each by replay
+  * Fuzzing with nuclei and dalfox
+  * Out-of-band checks through a self-hosted or public interactsh server
+  * Daily runs against checks newly added to the library
+  * Investigate: AI verification of a finding, with a replay a person approves
   * Software CVE inference against a local NVD corpus
   * Secret mining across stored responses
   * Web hygiene checks on headers, cookies, CSP and CORS
   * Domain posture checks on SPF, DMARC, DKIM, MTA-STS, DNSSEC and CAA
   * EPSS and CISA KEV exploit intelligence, refreshed nightly
   * Evidence ladder and triage carried across scans
+* Detections
+  * Exposed AI services such as Ollama and LiteLLM, and the models they list
+  * Origin servers that answer directly past a CDN
+  * Cloud storage buckets anyone can list or read
+  * Broken link hijacking
+  * Lookalike domains with a verdict for each
+  * Infostealer infections from Hudson Rock
+  * Hostname ownership checks
 * Attack surface management
   * Seven result dimensions across targets and per scan
   * Query language with autocomplete and saved rules
+  * Ask: questions in plain words, answered as counted rows
+  * Project dashboard scoped by target, organization and tag
   * Correlation graph and cross-target links
   * Exposures from keywords, saved rules, correlation and an AI judgement
   * What's new since the last visit
   * Compare any two runs of a target
+  * Timeline views across the last 10, 25 or 50 runs
+  * Tripwires that notify or start a focused scan when results match
   * Recon notes anchored to assets
   * Bulk triage, selection and export
 * Scanning
@@ -113,12 +135,15 @@ Detailed documentation is available at [rengine.wiki](https://rengine.wiki).
   * One-off, interval, daily and cron schedules
   * Projects for separating engagements
 * Bug bounty
+  * Bug bounty and corporate instance modes
   * Bounty Hub with HackerOne and Intigriti sync and the public program feed
+  * HackerOne reports and earnings
   * Program watches with certificate transparency monitoring
 * Integrations
   * MCP server for AI agents
   * Remote control over Telegram
-  * Burp Suite connector
+  * Burp Suite connector: browsed traffic in, findings and requests out
+  * Issue filing into Jira Cloud, Jira Data Center, GitHub and GitLab
   * OpenAI, Anthropic, Google and OpenAI-compatible AI providers
   * Notifications on Slack, Discord, Telegram, Microsoft Teams, email, webhooks and Apprise URLs
 * Reporting
@@ -126,7 +151,8 @@ Detailed documentation is available at [rengine.wiki](https://rengine.wiki).
   * CSV, JSON and text exports
 * Toolbox for one-off lookups: WHOIS, DNS, subdomains, HTTP probe, IP intelligence, CVE and domains by organization
 * Arsenal for nuclei templates, wordlists and threat intelligence feeds
-* Two-factor authentication and encrypted API keys
+* Users and administrators with per-user project access and features
+* Two-factor authentication, access keys for the HTTP API and encrypted API keys
 
 ## Quick Installation
 
@@ -193,7 +219,9 @@ A source install updates with `git pull`, then `install.sh --build`.
 
 ## Upgrading from reNgine 2.x
 
-reNgine 3.0 uses a new data model and does not import a 2.x database. Install 3.0 as a new instance and add targets again. 2.x receives no further fixes or security updates.
+reNgine 3.0 is a complete rewrite, built from scratch. It is not backward compatible with 2.x: a 2.x database, scan engine, API client or configuration does not work with 3.0. Moving to 3.0 means a new instance from the installer, with the targets added again.
+
+reNgine 2.x and earlier receive no further fixes or security updates. Security fixes go to 3.0.x.
 
 ## Contributing
 
