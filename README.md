@@ -51,6 +51,7 @@ Detailed documentation is available at [rengine.wiki](https://rengine.wiki).
 * [reNgine Support](#rengine-support)
 * [Support and Sponsoring](#support-and-sponsoring)
 * [Reporting Security Vulnerabilities](#reporting-security-vulnerabilities)
+* [Acknowledgements](#acknowledgements)
 * [License](#license)
 
 ## About reNgine
@@ -258,6 +259,10 @@ Ways to support the project:
 3. Include steps to reproduce, the impact and any suggested fix.
 
 Reports are usually answered within 72 hours. Responsible disclosure is credited after the fix is released, unless the reporter prefers to stay anonymous. See [SECURITY.md](.github/SECURITY.md).
+
+## Acknowledgements
+
+reNgine 3.0 was built with [Claude Code](https://claude.com/product/claude-code). Thanks to Anthropic for supporting reNgine through [Claude for Open Source](https://claude.com/contact-sales/claude-for-oss).
 
 ## License
 
