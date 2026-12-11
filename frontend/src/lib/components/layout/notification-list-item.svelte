@@ -1,0 +1,150 @@
+<script lang="ts">
+	import { Button } from '$lib/components/ui/button/index.js';
+	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
+	import Check from '@lucide/svelte/icons/check';
+	import X from '@lucide/svelte/icons/x';
+	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+	import { relativeTime } from '$lib/utilities/dates.js';
+	import { headline, SEVERITY_TILE_CLASS } from '$lib/utilities/notifications';
+	import { getTypeIcon } from '$lib/utilities/notification-icons';
+	import { NOTIFICATION_TYPE_LABELS, type Notification } from '$lib/types/notification';
+	import { cn } from '$lib/utils.js';
+
+	interface Props {
+		notification: Notification;
+		variant?: 'compact' | 'full';
+		onSelect: (id: string) => void;
+		onAction: (id: string, event: Event) => void;
+		onDelete: (id: string, event: Event) => void;
+		onMarkRead: (id: string, event: Event) => void;
+	}
+
+	let {
+		notification,
+		variant = 'compact',
+		onSelect,
+		onAction,
+		onDelete,
+		onMarkRead
+	}: Props = $props();
+
+	const full = $derived(variant === 'full');
+	const unread = $derived(!notification.is_read);
+	const TypeIcon = $derived(getTypeIcon(notification.type));
+	const meta = $derived(notification.notification_metadata);
+	const line = $derived(headline(notification.message));
+</script>
+
+<div
+	class={cn(
+		'group relative flex gap-3 text-left transition-colors hover:bg-accent/50 focus-within:bg-accent/60',
+		full ? 'rounded-lg border px-4 py-3' : 'px-4 py-2.5',
+		unread ? 'bg-primary/[0.03]' : 'opacity-70 hover:opacity-100 focus-within:opacity-100'
+	)}
+>
+	<div
+		class={cn(
+			'flex shrink-0 items-center justify-center rounded-md',
+			full ? 'size-8' : 'size-7',
+			SEVERITY_TILE_CLASS[notification.severity]
+		)}
+	>
+		<TypeIcon class={full ? 'size-4' : 'size-3.5'} />
+	</div>
+
+	<div class="min-w-0 flex-1">
+		<div class="flex items-start gap-2">
+			<button
+				type="button"
+				class={cn(
+					'min-w-0 flex-1 text-left text-sm leading-snug outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset',
+					unread ? 'font-medium text-foreground' : 'text-foreground/85'
+				)}
+				onclick={() => onSelect(notification.id)}
+			>
+				<span class={full ? 'wrap-anywhere' : 'line-clamp-1'}>{notification.title}</span>
+			</button>
+			<span
+				class="flex h-5 shrink-0 items-center text-2xs text-muted-foreground tabular-nums transition-opacity group-hover:opacity-0 group-focus-within:opacity-0"
+			>
+				{relativeTime(notification.created_at)}
+			</span>
+			{#if unread}
+				<span
+					class="flex h-5 shrink-0 items-center transition-opacity group-hover:opacity-0 group-focus-within:opacity-0"
+					aria-hidden="true"
+				>
+					<span class="size-1.5 rounded-full bg-primary"></span>
+				</span>
+			{/if}
+		</div>
+
+		{#if line}
+			<p class={cn('mt-0.5 truncate text-muted-foreground', full ? 'text-sm' : 'text-xs')}>
+				{line}
+			</p>
+		{/if}
+
+		<div class="mt-1.5 flex items-center gap-2">
+			<span class="text-2xs tracking-wide text-muted-foreground uppercase">
+				{NOTIFICATION_TYPE_LABELS[notification.type]}
+			</span>
+			{#if meta?.url}
+				<span class="text-muted-foreground" aria-hidden="true">·</span>
+				<button
+					type="button"
+					class="hit-24 z-10 inline-flex items-center gap-0.5 text-2xs font-medium text-primary hover:text-primary/80"
+					onclick={(e) => onAction(notification.id, e)}
+				>
+					Open
+					<ArrowUpRight class="size-3" />
+				</button>
+			{/if}
+		</div>
+	</div>
+
+	<div
+		class={cn(
+			'absolute top-1.5 right-3 z-10 flex items-center gap-0.5 rounded-md border p-0.5 shadow-sm transition-opacity',
+			'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
+			full ? 'bg-card' : 'bg-popover'
+		)}
+	>
+		{#if unread}
+			<Tooltip.Root>
+				<Tooltip.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							variant="ghost"
+							size="icon"
+							class="size-7"
+							onclick={(e: MouseEvent) => onMarkRead(notification.id, e)}
+							aria-label="Mark as read"
+						>
+							<Check class="size-3" />
+						</Button>
+					{/snippet}
+				</Tooltip.Trigger>
+				<Tooltip.Content side="bottom">Mark as read</Tooltip.Content>
+			</Tooltip.Root>
+		{/if}
+		<Tooltip.Root>
+			<Tooltip.Trigger>
+				{#snippet child({ props })}
+					<Button
+						{...props}
+						variant="ghost"
+						size="icon"
+						class="size-7 text-muted-foreground"
+						onclick={(e: MouseEvent) => onDelete(notification.id, e)}
+						aria-label="Dismiss"
+					>
+						<X class="size-3" />
+					</Button>
+				{/snippet}
+			</Tooltip.Trigger>
+			<Tooltip.Content side="bottom">Dismiss</Tooltip.Content>
+		</Tooltip.Root>
+	</div>
+</div>

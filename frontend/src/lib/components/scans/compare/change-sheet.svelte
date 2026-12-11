@@ -1,0 +1,252 @@
+<script lang="ts">
+	import { formatCount } from '$lib/utilities/numbers';
+	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+	import ChevronUp from '@lucide/svelte/icons/chevron-up';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import ImageOff from '@lucide/svelte/icons/image-off';
+	import * as Sheet from '$lib/components/ui/sheet';
+	import { Badge } from '$lib/components/ui/badge';
+	import { Button } from '$lib/components/ui/button';
+	import { ScrollArea } from '$lib/components/ui/scroll-area';
+	import { Kbd } from '$lib/components/ui/kbd';
+	import Hint from '$lib/components/hint.svelte';
+	import CopyButton from '$lib/components/copy-button.svelte';
+	import SeverityMark from '$lib/components/scans/results/vulnerabilities/severity-mark.svelte';
+	import VerbRail from './verb-rail.svelte';
+	import { titleClass } from './change-row.svelte';
+	import { SIGNAL_TONE_CLASS, VERB, signalSpec } from '$lib/config/compare';
+	import { surfaceSpec } from '$lib/config/surface';
+	import { ROUTES } from '$lib/config/routes';
+	import { screenshotUrl } from '$lib/utilities/media';
+	import { formatSeconds } from '$lib/utilities/format';
+	import { formatDateTime } from '$lib/utilities/dates';
+	import { cn } from '$lib/utils';
+	import { CHANGE_VERB, type ChangeRow, type RunSide } from '$lib/types/compare';
+
+	interface Props {
+		row: ChangeRow | null;
+		baseline: RunSide;
+		current: RunSide;
+		open: boolean;
+		index: number;
+		total: number;
+		onOpenChange: (open: boolean) => void;
+		onStep: (dir: -1 | 1) => void;
+	}
+
+	let { row, baseline, current, open, index, total, onOpenChange, onStep }: Props = $props();
+
+	let contentEl = $state<HTMLElement | null>(null);
+
+	let signal = $derived(row ? signalSpec(row.signal, row.dimension) : null);
+	let verb = $derived(row ? VERB[row.verb] : null);
+	let spec = $derived(row ? surfaceSpec(row.dimension) : undefined);
+	let unconfirmed = $derived(row?.verb === CHANGE_VERB.UNCONFIRMED);
+	let gone = $derived(row?.verb === CHANGE_VERB.DISAPPEARED || unconfirmed);
+	let appeared = $derived(row?.verb === CHANGE_VERB.APPEARED);
+	let leftShot = $derived(screenshotUrl(row?.screenshots?.baseline));
+	let rightShot = $derived(screenshotUrl(row?.screenshots?.current));
+	let hasShots = $derived(Boolean(leftShot || rightShot));
+
+	const tabTarget = (dimension: string) => surfaceSpec(dimension)?.tab ?? 'overview';
+</script>
+
+{#snippet head(label: string, side: RunSide, absent: boolean)}
+	<div class="flex min-w-0 flex-col gap-0.5">
+		<span class="text-2xs tracking-wide text-muted-foreground uppercase">{label}</span>
+		<a
+			href={ROUTES.scanTab(side.scan_id, tabTarget(row?.dimension ?? ''))}
+			class="hit-24 inline-flex items-center gap-1 text-xs font-medium wrap-anywhere hover:text-primary"
+		>
+			{side.engine_name}
+			<ArrowUpRight class="size-3 shrink-0" />
+		</a>
+		<span class="text-2xs wrap-anywhere text-muted-foreground tabular-nums">
+			{[
+				side.started_at ? formatDateTime(side.started_at) : '',
+				side.duration_seconds != null ? formatSeconds(side.duration_seconds) : ''
+			]
+				.filter(Boolean)
+				.join(' · ')}
+		</span>
+		{#if absent}
+			<span class="text-2xs text-muted-foreground">Not present</span>
+		{/if}
+	</div>
+{/snippet}
+
+<Sheet.Root {open} onOpenChange={(v) => onOpenChange(v)}>
+	<Sheet.Content
+		size="lg"
+		bind:ref={contentEl}
+		side="right"
+		tabindex={-1}
+		class="flex flex-col gap-0 p-0 outline-none"
+		aria-describedby={undefined}
+		onOpenAutoFocus={(e) => {
+			e.preventDefault();
+			contentEl?.focus();
+		}}
+	>
+		{#if row && signal && verb}
+			<Sheet.Header class="gap-2 border-b px-5 py-4 pr-12">
+				<div class="flex flex-wrap items-center gap-2">
+					<VerbRail verb={row.verb} size="dot" />
+					<Badge variant="outline" class="h-5 px-2 text-2xs">{verb.label}</Badge>
+					{#if row.verb !== CHANGE_VERB.UNCHANGED}
+						<span
+							class={cn(
+								'flex items-center gap-1.5 text-xs font-medium',
+								SIGNAL_TONE_CLASS[signal.tone]
+							)}
+						>
+							<signal.icon class="size-3.5" />
+							{signal.label}
+						</span>
+					{/if}
+					{#if spec}
+						<span class="flex items-center gap-1.5 text-xs text-muted-foreground">
+							<span class="opacity-40">·</span>
+							<spec.icon class="size-3.5" />
+							{spec.label}
+						</span>
+					{/if}
+				</div>
+
+				<Sheet.Title class="flex min-w-0 items-start gap-2 text-sm {titleClass(row.dimension)}">
+					{#if row.severity}
+						<SeverityMark severity={row.severity} class="mt-0.5 shrink-0" />
+					{/if}
+					<span class="min-w-0">{row.title}</span>
+					<span class="flex h-5 shrink-0 items-center"><CopyButton value={row.title} /></span>
+				</Sheet.Title>
+
+				{#if row.subtitle}
+					<p class="truncate text-xs text-muted-foreground">{row.subtitle}</p>
+				{/if}
+
+				<div class="flex items-center gap-2 pt-1">
+					<span class="text-xs text-muted-foreground tabular-nums">
+						{index + 1} of {formatCount(total)}
+					</span>
+					<div class="ml-auto flex items-center gap-1">
+						<Hint text="Previous change">
+							{#snippet child(props)}
+								<Button
+									{...props}
+									aria-label="Previous change"
+									variant="outline"
+									size="icon-sm"
+									disabled={index <= 0}
+									onclick={() => onStep(-1)}
+								>
+									<ChevronUp class="size-3.5" />
+								</Button>
+							{/snippet}
+						</Hint>
+						<Hint text="Next change">
+							{#snippet child(props)}
+								<Button
+									{...props}
+									aria-label="Next change"
+									variant="outline"
+									size="icon-sm"
+									disabled={index >= total - 1}
+									onclick={() => onStep(1)}
+								>
+									<ChevronDown class="size-3.5" />
+								</Button>
+							{/snippet}
+						</Hint>
+						<Kbd class="hidden sm:inline-flex">j</Kbd>
+						<Kbd class="hidden sm:inline-flex">k</Kbd>
+					</div>
+				</div>
+			</Sheet.Header>
+
+			<ScrollArea class="min-h-0 flex-1">
+				<div class="flex flex-col">
+					<div class="grid grid-cols-2 gap-4 border-b px-5 py-3.5">
+						{@render head('Baseline', baseline, appeared)}
+						{@render head('Current', current, gone)}
+					</div>
+
+					{#if hasShots}
+						<div class="grid grid-cols-2 gap-4 border-b px-5 py-4">
+							{#each [leftShot, rightShot] as shot, i (i)}
+								{#if shot}
+									<img
+										src={shot}
+										alt={i === 0 ? 'baseline screenshot' : 'current screenshot'}
+										loading="lazy"
+										class="aspect-[16/10] w-full rounded-md border object-cover object-top"
+									/>
+								{:else}
+									<div
+										class="flex aspect-[16/10] w-full items-center justify-center rounded-md border border-dashed text-muted-foreground"
+									>
+										<ImageOff class="size-4" />
+									</div>
+								{/if}
+							{/each}
+						</div>
+					{/if}
+
+					{#if row.fields.length}
+						<dl
+							class="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_minmax(0,1fr)] items-baseline"
+						>
+							<div
+								class="col-span-3 grid grid-cols-subgrid gap-x-4 border-b bg-muted/20 px-5 py-2 text-2xs font-medium tracking-wide text-muted-foreground uppercase"
+							>
+								<span></span>
+								<span>Was</span>
+								<span>Now</span>
+							</div>
+							{#each row.fields as f (f.field)}
+								<div
+									class="col-span-3 grid grid-cols-subgrid gap-x-4 border-b px-5 py-2 last:border-b-0"
+								>
+									<dt class="text-xs text-muted-foreground">{f.label}</dt>
+									<dd class="m-0 font-mono text-xs break-all text-muted-foreground">
+										{f.before ?? '—'}
+									</dd>
+									<dd class="m-0 font-mono text-xs break-all">
+										<span class="rounded bg-muted px-1 font-medium">{f.after ?? '—'}</span>
+									</dd>
+								</div>
+							{/each}
+						</dl>
+					{:else}
+						<p class="px-5 py-4 text-xs text-muted-foreground">
+							{unconfirmed
+								? 'Present in the baseline run, not confirmed by the current one.'
+								: gone
+									? 'Present in the baseline run, absent in the current one.'
+									: appeared
+										? 'Absent from the baseline run.'
+										: 'Identity only. No watched field differs.'}
+						</p>
+					{/if}
+				</div>
+			</ScrollArea>
+
+			<div class="flex flex-wrap items-center gap-2 border-t px-5 py-3">
+				<Button
+					variant="outline"
+					size="sm"
+					href={ROUTES.scanTab(row.scan_id, tabTarget(row.dimension))}
+				>
+					Open in results <ArrowUpRight class="size-3.5" />
+				</Button>
+				<span class="text-xs text-muted-foreground">
+					{unconfirmed
+						? 'Not confirmed by the current run'
+						: gone
+							? 'Last seen in the baseline run'
+							: 'Recorded by the current run'}
+				</span>
+			</div>
+		{/if}
+	</Sheet.Content>
+</Sheet.Root>

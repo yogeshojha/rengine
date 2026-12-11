@@ -1,0 +1,140 @@
+"""The saved configurations start_scan takes ids for."""
+
+from __future__ import annotations
+
+from pydantic import Field
+
+from mcp import links
+from mcp.context import ToolContext
+from mcp.result import ToolResult
+from mcp.tools._scope import parse_id, project_for
+from mcp.tools.base import Tool, ToolGroup, ToolInput
+from shared.utils.text import counted
+
+MAX_ROWS = 50
+
+
+class EnginesInput(ToolInput):
+    contains: str | None = Field(
+        default=None,
+        description="Only engines whose name or description contains this text.",
+    )
+    project_id: str | None = Field(
+        default=None,
+        description="Which project's engines. Omit when the token is scoped to one.",
+    )
+    limit: int = Field(default=25, ge=1, le=MAX_ROWS)
+
+
+class ListEngines(Tool):
+    name = "list_engines"
+    title = "List scan engines"
+    group = ToolGroup.ORIENT.value
+    description = (
+        "The saved scan engines in a project, with the id start_scan and plan_scan "
+        "take. An engine is a named configuration of stages."
+    )
+    Input = EnginesInput
+    examples = ("list_engines", "list_engines contains=passive")
+
+    async def run(self, ctx: ToolContext, args: EnginesInput) -> ToolResult:
+        from app.services.scan_engine import ScanEngineService  # noqa: PLC0415
+
+        project_id = await project_for(ctx, parse_id(args.project_id, "project_id"))
+        rows = await ScanEngineService(ctx.session).list(project_id)
+        if args.contains:
+            needle = args.contains.strip().lower()
+            rows = [
+                row
+                for row in rows
+                if needle in row.name.lower()
+                or needle in (row.description or "").lower()
+            ]
+
+        shown = rows[: args.limit]
+        return ToolResult(
+            summary=f"{counted(len(rows), 'scan engine')} in this project",
+            data=[
+                {
+                    "id": str(row.id),
+                    "name": row.name,
+                    "description": row.description,
+                    "intensity": row.intensity,
+                    "stages": sorted(
+                        name
+                        for name, cfg in (row.stages or {}).items()
+                        if cfg.get("enabled", True)
+                    ),
+                    "last_used_at": row.last_used_at,
+                }
+                for row in shown
+            ],
+            pivot=links.engines(ctx.ui_base_url),
+            caveats=[
+                *_more(len(rows), len(shown), "engines"),
+                "`stages` lists the stages the engine document names. An omitted stage "
+                "runs at its own default. plan_scan resolves what a run does.",
+            ],
+        )
+
+
+class ContextsInput(ToolInput):
+    project_id: str | None = Field(
+        default=None,
+        description="Which project's contexts. Omit when the token is scoped to one.",
+    )
+    limit: int = Field(default=25, ge=1, le=MAX_ROWS)
+
+
+class ListContexts(Tool):
+    name = "list_contexts"
+    title = "List scan contexts"
+    group = ToolGroup.ORIENT.value
+    description = (
+        "The saved scan contexts in a project, with the id start_scan takes. A context "
+        "carries authentication, scope, rate limits and proxy. Credentials are not "
+        "returned."
+    )
+    Input = ContextsInput
+    examples = ("list_contexts",)
+
+    async def run(self, ctx: ToolContext, args: ContextsInput) -> ToolResult:
+        from app.services.scan_context import ScanContextService  # noqa: PLC0415
+
+        project_id = await project_for(ctx, parse_id(args.project_id, "project_id"))
+        rows = await ScanContextService(ctx.session).list(project_id)
+        shown = rows[: args.limit]
+        return ToolResult(
+            summary=f"{counted(len(rows), 'scan context')} in this project",
+            data=[
+                {
+                    "id": str(row.id),
+                    "name": row.name,
+                    "description": row.description,
+                    "auth": row.auth_summary,
+                    "rate_limit_per_second": row.global_rate_limit_override,
+                    "excluded": {
+                        "hosts": row.excluded_subdomains,
+                        "paths": row.excluded_paths,
+                        "addresses": row.excluded_ips,
+                    },
+                    "only_these_hosts": row.included_subdomains,
+                    "through_proxy": row.proxy_id is not None,
+                    "last_used_at": row.last_used_at,
+                }
+                for row in shown
+            ],
+            pivot=links.contexts(ctx.ui_base_url),
+            caveats=[
+                *_more(len(rows), len(shown), "contexts"),
+                "Credentials are not returned.",
+            ],
+        )
+
+
+def _more(total: int, shown: int, noun: str) -> list[str]:
+    return (
+        [f"{total - shown} more {noun} not shown. Raise `limit`."]
+        if total > shown
+        else []
+    )

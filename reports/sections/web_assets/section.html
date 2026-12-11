@@ -1,0 +1,30 @@
+{% set listed = rows|length %}
+<p class="block muted small">{% if only_live %}{{ total|num }} of {{ all_hosts|num }} {{ all_hosts|plural('web asset') }} answered HTTP. {{ listed|num }} {{ 'is' if listed == 1 else 'are' }} listed.{% else %}{{ listed|num }} of {{ all_hosts|num }} {{ all_hosts|plural('web asset') }} {{ 'is' if listed == 1 else 'are' }} listed.{% endif %}</p>
+<table class="table table--fixed">
+  <thead>
+    <tr>
+      <th>Web asset</th>
+      {% for field in fields %}<th class="{{ 'num' if field in ('status', 'findings') }}" style="width:{{ {'status':12,'ip':27,'tech':34,'server':26,'cdn':22,'asn':34,'tls':22,'findings':15,'title':38}[field] }}mm">{{ labels[field] }}</th>{% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for host in rows %}
+    <tr>
+      <td class="wrap micro" style="font-family:var(--r-font-mono);overflow-wrap:anywhere">{{ host.name }}{% if show_new and host.is_new %} <span class="chip chip--accent">new</span>{% endif %}</td>
+      {% for field in fields %}
+      {% if field == 'status' %}<td class="num">{{ host.status or '—' }}</td>
+      {% elif field == 'title' %}<td class="wrap micro muted">{{ host.title|clip(56) or '—' }}</td>
+      {% elif field == 'ip' %}<td class="micro mono-break">{{ host.ips[:2]|join(', ') or '—' }}</td>
+      {% elif field == 'tech' %}<td class="micro muted wrap">{{ host.tech[:4]|join(', ') or '—' }}</td>
+      {% elif field == 'server' %}<td class="micro muted wrap">{{ host.webserver|clip(34) or '—' }}</td>
+      {% elif field == 'cdn' %}<td class="micro">{{ host.cdn_name or host.waf or ('CDN' if host.is_cdn else '—') }}</td>
+      {% elif field == 'asn' %}<td class="micro muted wrap">{{ host.asn_org|clip(40) or '—' }}</td>
+      {% elif field == 'tls' %}<td class="micro {{ 'faint' if not host.tls_not_after }}">{{ host.tls_not_after|date('%d %b %Y') if host.tls_not_after else '—' }}</td>
+      {% elif field == 'findings' %}<td class="num">{% if host.findings %}{{ host.findings|num }}{% else %}<span class="faint">0</span>{% endif %}</td>
+      {% endif %}
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if hidden %}<p class="micro faint" style="margin-top:1.4mm">{{ hidden|num }} further {{ hidden|plural('web asset') }} {{ 'is' if hidden == 1 else 'are' }} not listed.</p>{% endif %}

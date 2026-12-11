@@ -1,0 +1,120 @@
+import type { ScanContextRead, ScanContextCreate, HttpProtocol } from '$lib/types/scan-context';
+import { plural } from '$lib/utilities/strings';
+import { AUTH_TYPE_LABELS } from '$lib/config/scan-context';
+
+type CtxLike = ScanContextRead | ScanContextCreate;
+
+type FacetKey = 'auth' | 'headers' | 'rate' | 'scope' | 'runtime' | 'proxy';
+
+interface ContextFacet {
+	key: FacetKey;
+	label: string;
+	set: boolean;
+	value: string;
+}
+
+const FACET_LABELS: Record<FacetKey, string> = {
+	auth: 'Auth',
+	headers: 'Headers',
+	rate: 'Rate',
+	scope: 'Scope',
+	runtime: 'Runtime',
+	proxy: 'Proxy'
+};
+
+export const HTTP_PROTOCOL_LABELS: Record<HttpProtocol, string> = {
+	both: 'HTTP and HTTPS',
+	http_only: 'HTTP only',
+	https_only: 'HTTPS only'
+};
+
+const PASS_THROUGH = 'No overrides';
+
+function namedPart(ctx: CtxLike): string | null {
+	if (ctx.auth_type === 'basic') return ctx.auth?.basic_username || null;
+	if (ctx.auth_type === 'header') return ctx.auth?.header_name || null;
+	if (ctx.auth_type === 'api_key') return ctx.auth?.api_key_name || null;
+	return null;
+}
+
+function authLabel(ctx: CtxLike): string {
+	const label = AUTH_TYPE_LABELS[ctx.auth_type] ?? AUTH_TYPE_LABELS.none;
+	const named = namedPart(ctx);
+	return named ? `${label} · ${named}` : label;
+}
+
+function listOf(items: string[], max: number): string {
+	const shown = items.slice(0, max).join(', ');
+	const rest = items.length - max;
+	return rest > 0 ? `${shown} +${rest}` : shown;
+}
+
+export function contextFacets(ctx: CtxLike, proxyName?: string | null): ContextFacet[] {
+	const headerNames = ctx.extra_headers.map((h) => h.name).filter(Boolean);
+
+	const rate: string[] = [];
+	if (ctx.global_rate_limit_override != null) rate.push(`${ctx.global_rate_limit_override}/s cap`);
+	for (const [tool, value] of Object.entries(ctx.per_tool_rate_overrides)) {
+		rate.push(`${tool} ${value}/s`);
+	}
+	if (ctx.thread_multiplier !== 1.0) rate.push(`threads ×${ctx.thread_multiplier}`);
+	if (ctx.timeout_multiplier !== 1.0) rate.push(`timeouts ×${ctx.timeout_multiplier}`);
+
+	const scope: string[] = [];
+	if (ctx.included_subdomains.length) {
+		scope.push(`only ${plural(ctx.included_subdomains.length, 'included subdomain')}`);
+	}
+	if (ctx.excluded_subdomains.length) {
+		scope.push(plural(ctx.excluded_subdomains.length, 'excluded pattern'));
+	}
+	if (ctx.excluded_paths.length) scope.push(plural(ctx.excluded_paths.length, 'excluded path'));
+	if (ctx.excluded_ips.length) {
+		scope.push(plural(ctx.excluded_ips.length, 'excluded IP', 'excluded IPs'));
+	}
+
+	const runtime: string[] = [];
+	if (ctx.http_protocol !== 'both') runtime.push(HTTP_PROTOCOL_LABELS[ctx.http_protocol]);
+	if (ctx.follow_redirects_override != null) {
+		runtime.push(ctx.follow_redirects_override ? 'redirects followed' : 'redirects not followed');
+	}
+
+	const auth = ctx.auth_type !== 'none';
+	return [
+		{ key: 'auth', label: FACET_LABELS.auth, set: auth, value: auth ? authLabel(ctx) : 'None' },
+		{
+			key: 'headers',
+			label: FACET_LABELS.headers,
+			set: headerNames.length > 0,
+			value: headerNames.length ? listOf(headerNames, 3) : 'None'
+		},
+		{
+			key: 'rate',
+			label: FACET_LABELS.rate,
+			set: rate.length > 0,
+			value: rate.length ? rate.join(' · ') : 'Engine defaults'
+		},
+		{
+			key: 'scope',
+			label: FACET_LABELS.scope,
+			set: scope.length > 0,
+			value: scope.length ? scope.join(' · ') : 'Everything discovered'
+		},
+		{
+			key: 'runtime',
+			label: FACET_LABELS.runtime,
+			set: runtime.length > 0,
+			value: runtime.length ? runtime.join(' · ') : 'Engine defaults'
+		},
+		{
+			key: 'proxy',
+			label: FACET_LABELS.proxy,
+			set: Boolean(ctx.proxy_id),
+			value: ctx.proxy_id ? (proxyName ?? 'Proxy set') : 'Direct'
+		}
+	];
+}
+
+export function facetLine(ctx: CtxLike, proxyName?: string | null): string {
+	const set = contextFacets(ctx, proxyName).filter((f) => f.set);
+	return set.length ? set.map((f) => f.value).join(' · ') : PASS_THROUGH;
+}

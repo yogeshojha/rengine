@@ -1,0 +1,33 @@
+<p class="block muted small">{{ evaluated|num }} {{ evaluated|plural('web asset') }} {{ 'was' if evaluated == 1 else 'were' }} evaluated. {{ warning|num }} {{ 'fails' if warning == 1 else 'fail' }} a warning-level check, {{ info|num }} {{ 'fails' if info == 1 else 'fail' }} an informational check and {{ clean|num }} {{ 'passes' if clean == 1 else 'pass' }} every applicable check.{% if pending %} {{ pending|num }} {{ pending|plural('web asset') }} {{ 'is' if pending == 1 else 'are' }} not yet evaluated.{% endif %}</p>
+<table class="table table--fixed">
+  <thead><tr><th>Check</th><th style="width:24mm">Group</th><th class="num" style="width:18mm">Failing</th><th class="num" style="width:20mm">Applicable</th><th style="width:30mm">Share</th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td class="micro wrap"><span class="badge badge--{{ row.badge }}">{{ row.label }}</span><div class="micro muted" style="margin-top:0.6mm">{{ row.help }}</div></td>
+      <td class="micro muted">{{ row.group }}</td>
+      <td class="num micro">{% if row.failing %}{{ row.failing|num }}{% else %}<span class="faint">0</span>{% endif %}</td>
+      <td class="num micro muted">{{ row.applicable|num }}</td>
+      <td class="micro"><div class="meter"><div class="meter__track"><div class="meter__fill" style="width:{{ row.share }}%"></div></div><div class="meter__value">{{ row.share }}%</div></div></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if hosts %}
+<div class="sub">
+  <div class="label block">Web assets failing warning-level checks</div>
+  <table class="table table--fixed">
+    <thead><tr><th>Web asset</th><th style="width:96mm">Checks</th></tr></thead>
+    <tbody>
+      {% for host in hosts %}
+      <tr>
+        <td class="micro mono-break wrap">{{ host.name }}</td>
+        <td class="micro wrap">{{ host.checks|join(', ') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if hidden %}<p class="micro faint" style="margin-top:1.4mm">{{ hidden|num }} further web assets are not listed.</p>{% endif %}
+</div>
+{% endif %}

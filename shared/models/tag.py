@@ -1,0 +1,90 @@
+import uuid
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from pydantic import BaseModel, field_validator
+from sqlmodel import Field, Relationship, SQLModel, UniqueConstraint
+
+from shared.utils.datetime import utc_now
+from shared.utils.validation import validate_hex_color
+
+if TYPE_CHECKING:
+    from shared.models.target import Target
+
+MAX_TAG_LEN = 50
+DEFAULT_TAG_COLOR = "#64748B"
+
+
+class TagSummary(BaseModel):
+    id: uuid.UUID
+    name: str
+    slug: str
+    color: str
+
+
+class TargetTag(SQLModel, table=True):
+    __tablename__ = "target_tags"
+
+    target_id: uuid.UUID = Field(
+        foreign_key="targets.id", primary_key=True, ondelete="CASCADE"
+    )
+    tag_id: uuid.UUID = Field(
+        foreign_key="tags.id", primary_key=True, ondelete="CASCADE"
+    )
+
+
+class TagBase(SQLModel):
+    name: str = Field(max_length=MAX_TAG_LEN)
+    color: str = Field(
+        max_length=7,
+        description="Hex color code such as #FF5733",
+        default=DEFAULT_TAG_COLOR,
+    )
+
+    @field_validator("color")
+    @classmethod
+    def validate_color_format(cls, v: str) -> str:
+        return validate_hex_color(v)
+
+
+class Tag(TagBase, table=True):
+    __tablename__ = "tags"
+    __table_args__ = (
+        UniqueConstraint("name", "project_id", name="uq_tag_name_project"),
+        UniqueConstraint("slug", "project_id", name="uq_tag_slug_project"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    slug: str = Field(max_length=100, index=True)
+    project_id: uuid.UUID = Field(
+        foreign_key="projects.id", index=True, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(default_factory=utc_now)
+    created_by: uuid.UUID = Field(foreign_key="users.id")
+
+    targets: list["Target"] = Relationship(
+        link_model=TargetTag, sa_relationship_kwargs={"lazy": "selectin"}
+    )
+
+
+class TagCreate(TagBase):
+    project_slug: str
+
+
+class TagUpdate(SQLModel):
+    name: str | None = Field(default=None, max_length=MAX_TAG_LEN)
+    color: str | None = Field(default=None, max_length=7)
+
+    @field_validator("color")
+    @classmethod
+    def validate_color_format(cls, v: str | None) -> str | None:
+        return None if v is None else validate_hex_color(v)
+
+
+class TagRead(TagBase):
+    id: uuid.UUID
+    slug: str
+    project_id: uuid.UUID
+    created_at: datetime
+    created_by: uuid.UUID
+    target_count: int = 0

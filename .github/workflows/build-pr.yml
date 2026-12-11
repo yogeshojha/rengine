@@ -1,49 +1,52 @@
-name: 🏗️ Build Docker image for pull request
+name: 🏗️ Build Docker images for pull request
 
 on:
   pull_request:
-    branches: 
+    branches:
       - master
       - release/*
 
+permissions:
+  contents: read
+
+concurrency:
+  group: build-pr-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    name: 🐳 Build Docker image
-    runs-on: ubuntu-latest
+    name: 🐳 Build ${{ matrix.image }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     strategy:
+      fail-fast: false
       matrix:
-        platform:
-          - linux/amd64
-          - linux/arm64
-          # - linux/arm/v7
+        include:
+          - image: api
+            arch: amd64
+            runner: ubuntu-24.04
+          - image: worker
+            arch: amd64
+            runner: ubuntu-24.04
+          - image: worker
+            arch: arm64
+            runner: ubuntu-24.04-arm
+          - image: frontend
+            arch: amd64
+            runner: ubuntu-24.04
     steps:
       - name: 📥 Checkout the git repo
         uses: actions/checkout@v4
 
-      - name: 🖥️ Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
       - name: 🏗️ Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: 🏷️ Extract metadata (tags, labels) for Docker
-        id: meta
-        uses: docker/metadata-action@v5
+      - name: 🏗️ Build ${{ matrix.image }}
+        uses: docker/build-push-action@v6
         with:
-          images: yogeshojha/rengine
-          tags: |
-            type=raw,value=pr-${{ github.event.pull_request.number }}
-            type=sha,prefix=sha-
-            type=ref,event=branch
-            type=ref,event=pr
-
-      - name: 🏗️ Build Docker image
-        uses: docker/build-push-action@v5
-        with:
-          context: web/
-          platforms: ${{ matrix.platform }}
+          context: .
+          file: ${{ matrix.image }}/Dockerfile
+          target: production
+          platforms: linux/${{ matrix.arch }}
           push: false
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }}

@@ -1,0 +1,82 @@
+<script lang="ts">
+	import Stat from '$lib/components/stat.svelte';
+	import Cell from './cell.svelte';
+	import DailyBars, { type DailyPoint } from './daily-bars.svelte';
+	import { ROUTES } from '$lib/config/routes';
+	import { relativeTime } from '$lib/utilities/dates';
+	import { plural } from '$lib/utilities/strings';
+	import { bucketsSince, type DashboardBrowsing, type DashboardWindow } from '$lib/types/dashboard';
+
+	interface Props {
+		browsing: DashboardBrowsing;
+		window: DashboardWindow;
+		since: string;
+		class?: string;
+	}
+
+	let { browsing, window, since, class: className = '' }: Props = $props();
+
+	let data = $derived<DailyPoint[]>(
+		bucketsSince(browsing.daily, since).map((d) => ({
+			date: d.date,
+			browsed: d.kinds.browsed ?? 0
+		}))
+	);
+	let inWindow = $derived(data.reduce((n, d) => n + (d.browsed as number), 0));
+	const series = [{ key: 'browsed', label: 'Browsed', color: 'var(--series)' }];
+	let tiles = $derived(
+		[
+			{
+				key: 'browsed',
+				label: 'Browsed',
+				value: browsing.browsed,
+				sub: 'endpoints',
+				href: ROUTES.connectors('all')
+			},
+			{
+				key: 'unseen',
+				label: 'Missed by scans',
+				value: browsing.unseen,
+				sub: null,
+				href: ROUTES.connectors('missed')
+			},
+			{
+				key: 'flagged',
+				label: 'Flagged',
+				value: browsing.flagged,
+				sub: null,
+				href: ROUTES.connectors('flagged')
+			}
+		].filter((t) => t.value > 0)
+	);
+</script>
+
+<Cell
+	id="connectors"
+	projectWide
+	description="Proxy traffic"
+	href={ROUTES.connectors()}
+	hrefLabel="Connectors"
+	class={className}
+>
+	{#if tiles.length}
+		<div class="grid grid-cols-2 gap-2">
+			{#each tiles as t (t.key)}
+				<Stat boxed size="sm" label={t.label} value={t.value} caption={t.sub} href={t.href} />
+			{/each}
+		</div>
+	{/if}
+	{#if inWindow > 0}
+		{#key window}
+			<DailyBars {data} {series} height={84} />
+		{/key}
+	{/if}
+	{#snippet footer()}
+		<span>
+			{plural(
+				browsing.connectors,
+				'connector'
+			)}{#if browsing.last_seen_at}{` · last traffic ${relativeTime(browsing.last_seen_at)}`}{/if}
+		</span>
+	{/snippet}
+</Cell>

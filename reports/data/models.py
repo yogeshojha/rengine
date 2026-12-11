@@ -1,0 +1,212 @@
+"""Plain rows the sections render."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from uuid import UUID
+
+
+@dataclass
+class DimensionCoverage:
+    dimension: str
+    covered: bool = False
+    count: int = 0
+    previous: int | None = None
+    observed_at: datetime | None = None
+
+    @property
+    def delta(self) -> int | None:
+        if self.previous is None:
+            return None
+        return self.count - self.previous
+
+
+@dataclass
+class Finding:
+    template_id: str
+    name: str
+    severity: str
+    matched_at: str
+    host: str | None = None
+    ip: str | None = None
+    description: str | None = None
+    impact: str | None = None
+    remediation: str | None = None
+    references: list[str] = field(default_factory=list)
+    tags: list[str] = field(default_factory=list)
+    cve_ids: list[str] = field(default_factory=list)
+    cwe_ids: list[str] = field(default_factory=list)
+    cvss_score: float | None = None
+    epss_score: float | None = None
+    is_kev: bool = False
+    is_new: bool = False
+    extracted: list[str] = field(default_factory=list)
+    screenshot: str | None = None
+    asset_title: str | None = None
+    asset_status: int | None = None
+    id: UUID | None = None
+
+
+@dataclass
+class Issue:
+    """One weakness, with every place it was observed."""
+
+    template_id: str
+    name: str
+    severity: str
+    description: str | None = None
+    impact: str | None = None
+    remediation: str | None = None
+    references: list[str] = field(default_factory=list)
+    tags: list[str] = field(default_factory=list)
+    cve_ids: list[str] = field(default_factory=list)
+    cwe_ids: list[str] = field(default_factory=list)
+    cvss_score: float | None = None
+    epss_score: float | None = None
+    is_kev: bool = False
+    findings: list[Finding] = field(default_factory=list)
+    controls: dict[str, list[str]] = field(default_factory=dict)
+    cwe_rank: int | None = None
+    risk: float = 0.0
+
+    @property
+    def count(self) -> int:
+        return len(self.findings)
+
+    @property
+    def hosts(self) -> list[str]:
+        seen: dict[str, None] = {}
+        for finding in self.findings:
+            key = finding.host or finding.ip or ""
+            if key:
+                seen.setdefault(key, None)
+        return list(seen)
+
+    @property
+    def new_count(self) -> int:
+        return sum(1 for f in self.findings if f.is_new)
+
+
+@dataclass
+class Host:
+    name: str
+    status: int | None = None
+    title: str | None = None
+    url: str | None = None
+    ips: list[str] = field(default_factory=list)
+    tech: list[str] = field(default_factory=list)
+    webserver: str | None = None
+    is_cdn: bool = False
+    cdn_name: str | None = None
+    waf: str | None = None
+    asn_org: str | None = None
+    tls_not_after: datetime | None = None
+    screenshot: str | None = None
+    is_new: bool = False
+    findings: int = 0
+
+
+@dataclass
+class Address:
+    ip: str
+    asn: int | None = None
+    asn_org: str | None = None
+    country: str | None = None
+    is_cdn: bool = False
+    cdn_name: str | None = None
+    scan_policy: str | None = None
+    ptr: list[str] = field(default_factory=list)
+    open_ports: int = 0
+    hosts: list[str] = field(default_factory=list)
+    is_new: bool = False
+
+
+@dataclass
+class Service:
+    ip: str
+    port: int
+    service_name: str | None = None
+    service_class: str = "other"
+    product: str | None = None
+    version: str | None = None
+    banner: str | None = None
+    is_http: bool = False
+    tls: bool = False
+    sensitive: bool = False
+    hosts: list[str] = field(default_factory=list)
+
+
+@dataclass
+class EndpointRow:
+    host: str
+    path: str
+    status: int | None = None
+    endpoint_class: str = "other"
+    params: list[str] = field(default_factory=list)
+    interest: list[str] = field(default_factory=list)
+    is_new: bool = False
+
+
+@dataclass
+class HygieneCount:
+    key: str
+    failing: int = 0
+    applicable: int = 0
+
+
+@dataclass
+class HygieneHost:
+    name: str
+    checks: list[str] = field(default_factory=list)
+
+
+@dataclass
+class HygieneRollup:
+    evaluated: int = 0
+    pending: int = 0
+    clean: int = 0
+    warning: int = 0
+    info: int = 0
+    checks: list[HygieneCount] = field(default_factory=list)
+    hosts: list[HygieneHost] = field(default_factory=list)
+
+
+@dataclass
+class PostureZone:
+    zone: str
+    parent: str | None = None
+    hosts: int = 0
+    spf_all: str | None = None
+    dmarc_policy: str | None = None
+    dnssec: str = "unknown"
+    checks: list[str] = field(default_factory=list)
+
+
+@dataclass
+class PostureRollup:
+    evaluated: int = 0
+    zone_count: int = 0
+    mail_hosts: int = 0
+    clean: int = 0
+    warning: int = 0
+    info: int = 0
+    spoofable: int = 0
+    checks: list[HygieneCount] = field(default_factory=list)
+    zones: list[PostureZone] = field(default_factory=list)
+
+
+@dataclass
+class Certificate:
+    host: str
+    issuer: str | None = None
+    not_after: datetime | None = None
+    expired: bool | None = None
+    self_signed: bool | None = None
+    days_left: int | None = None
+
+
+@dataclass
+class Facet:
+    name: str
+    count: int

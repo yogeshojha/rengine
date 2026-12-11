@@ -1,0 +1,37 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { sourceFiles } from './test-utils/source-files';
+
+const SRC = join(import.meta.dirname, '..');
+const OPENING = /<ToggleGroup\.Root\b/g;
+const NAME = /\saria-label(?:ledby)?=/;
+
+const rel = (file: string) => file.slice(SRC.length + 1);
+
+function openingTag(source: string, from: number): string {
+	let depth = 0;
+	let quote = '';
+	for (let i = from; i < source.length; i++) {
+		const char = source[i];
+		if (quote) {
+			if (char === quote) quote = '';
+		} else if (depth === 0 && (char === '"' || char === "'")) quote = char;
+		else if (char === '{') depth++;
+		else if (char === '}') depth--;
+		else if (char === '>' && depth === 0) return source.slice(from, i);
+	}
+	return source.slice(from);
+}
+
+describe('toggle group name', () => {
+	it('names every toggle group', () => {
+		const offenders = sourceFiles(SRC, /\.svelte$/).flatMap((file) => {
+			const source = readFileSync(file, 'utf8');
+			return [...source.matchAll(OPENING)]
+				.filter((match) => !NAME.test(openingTag(source, match.index + match[0].length)))
+				.map(() => rel(file));
+		});
+		expect(offenders).toEqual([]);
+	});
+});

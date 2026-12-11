@@ -1,480 +1,269 @@
 <p align="center">
-<a href="https://rengine.wiki"><img src=".github/screenshots/banner.gif" alt=""/></a>
+  <a href="https://www.youtube.com/watch?v=8l2zLbxgTm0"><img src=".github/screenshots/trailer.jpg" alt="reNgine 3.0 trailer" width="720" /></a>
+</p>
+
+<h3 align="center">reNgine: Open Source Attack Surface Management</h3>
+
+<p align="center">
+  <a href="https://github.com/yogeshojha/rengine/releases"><img src="https://img.shields.io/badge/version-v3.0.0-informational?&logo=none" alt="Latest version" /></a>&nbsp;
+  <a href="https://www.gnu.org/licenses/gpl-3.0"><img src="https://img.shields.io/badge/License-GPLv3-red.svg?&logo=none" alt="GPLv3" /></a>&nbsp;
+  <a href="https://github.com/yogeshojha/rengine/actions/workflows/build.yml"><img src="https://github.com/yogeshojha/rengine/actions/workflows/build.yml/badge.svg" alt="Build" /></a>&nbsp;
+  <a href="https://github.com/yogeshojha/rengine/actions/workflows/codeql-analysis.yml"><img src="https://github.com/yogeshojha/rengine/actions/workflows/codeql-analysis.yml/badge.svg" alt="CodeQL" /></a>
 </p>
 
 <p align="center">
-  <h3>reNgine: The Ultimate Web Reconnaissance & Vulnerability Scanner 🚀</h3>
+  <a href="https://www.youtube.com/watch?v=Xk_YH83IQgg"><img src="https://img.shields.io/badge/BlackHat--Arsenal--Asia-2023-blue.svg?logo=none" alt="" /></a>&nbsp;
+  <a href="https://www.youtube.com/watch?v=Xk_YH83IQgg"><img src="https://img.shields.io/badge/BlackHat--Arsenal--USA-2022-blue.svg?logo=none" alt="" /></a>&nbsp;
+  <a href="https://www.youtube.com/watch?v=Xk_YH83IQgg"><img src="https://img.shields.io/badge/Open--Source--Summit-2022-blue.svg?logo=none" alt="" /></a>&nbsp;
+  <a href="https://cyberweek.ae/2021/hitb-armory/"><img src="https://img.shields.io/badge/HITB--Armory-2021-blue.svg?logo=none" alt="" /></a>&nbsp;
+  <a href="https://www.youtube.com/watch?v=7uvP6MaQOX0"><img src="https://img.shields.io/badge/BlackHat--Arsenal--USA-2021-blue.svg?logo=none" alt="" /></a>&nbsp;
+  <a href="https://drive.google.com/file/d/1Bh8lbf-Dztt5ViHJVACyrXMiglyICPQ2/view?usp=sharing"><img src="https://img.shields.io/badge/Defcon--Demolabs--29-2021-blue.svg?logo=none" alt="" /></a>&nbsp;
+  <a href="https://www.youtube.com/watch?v=A1oNOIc0h5A"><img src="https://img.shields.io/badge/BlackHat--Arsenal--Europe-2020-blue.svg?&logo=none" alt="" /></a>
 </p>
 
-<p align="center"><a href="https://github.com/yogeshojha/rengine/releases" target="_blank"><img src="https://img.shields.io/badge/version-v3.0.0-informational?&logo=none" alt="reNgine Latest Version" /></a>&nbsp;<a href="https://www.gnu.org/licenses/gpl-3.0" target="_blank"><img src="https://img.shields.io/badge/License-GPLv3-red.svg?&logo=none" alt="License" /></a>&nbsp;<a href="#" target="_blank"><img src="https://img.shields.io/badge/first--timers--only-friendly-blue.svg?&logo=none" alt="" /></a></p>
-
-<p align="center">
-  <a href="https://www.youtube.com/watch?v=Xk_YH83IQgg" target="_blank"><img src="https://img.shields.io/badge/BlackHat--Arsenal--Asia-2023-blue.svg?logo=none" alt="" /></a>&nbsp;
-  <a href="https://www.youtube.com/watch?v=Xk_YH83IQgg" target="_blank"><img src="https://img.shields.io/badge/BlackHat--Arsenal--USA-2022-blue.svg?logo=none" alt="" /></a>&nbsp;
-  <a href="https://www.youtube.com/watch?v=Xk_YH83IQgg" target="_blank"><img src="https://img.shields.io/badge/Open--Source--Summit-2022-blue.svg?logo=none" alt="" /></a>&nbsp;
-  <a href="https://cyberweek.ae/2021/hitb-armory/" target="_blank"><img src="https://img.shields.io/badge/HITB--Armory-2021-blue.svg?logo=none" alt="" /></a>&nbsp;
-  <a href="https://www.youtube.com/watch?v=7uvP6MaQOX0" target="_blank"><img src="https://img.shields.io/badge/BlackHat--Arsenal--USA-2021-blue.svg?logo=none" alt="" /></a>&nbsp;
-  <a href="https://drive.google.com/file/d/1Bh8lbf-Dztt5ViHJVACyrXMiglyICPQ2/view?usp=sharing" target="_blank"><img src="https://img.shields.io/badge/Defcon--Demolabs--29-2021-blue.svg?logo=none" alt="" /></a>&nbsp;
-  <a href="https://www.youtube.com/watch?v=A1oNOIc0h5A" target="_blank"><img src="https://img.shields.io/badge/BlackHat--Arsenal--Europe-2020-blue.svg?&logo=none" alt="" /></a>&nbsp;
-</p>
-
-<p align="center">
-<a href="https://github.com/yogeshojha/rengine/actions/workflows/codeql-analysis.yml" target="_blank"><img src="https://github.com/yogeshojha/rengine/actions/workflows/codeql-analysis.yml/badge.svg" alt="" /></a>&nbsp;<a href="https://github.com/yogeshojha/rengine/actions/workflows/build.yml" target="_blank"><img src="https://github.com/yogeshojha/rengine/actions/workflows/build.yml/badge.svg" alt="" /></a>&nbsp;
-</p>
-
-<p align="center">
-<a href="https://discord.gg/H6WzebwX3H" target="_blank"><img src="https://img.shields.io/discord/880363103689277461" alt="" /></a>&nbsp;
-</p>
-
-<p align="center">
-<a href="https://opensourcesecurityindex.io/" target="_blank" rel="noopener">
-<img style="width: 282px; height: 56px" src="https://opensourcesecurityindex.io/badge.svg" alt="Open Source Security Index - Fastest Growing Open Source Security Projects" width="282" height="56" /> </a>
-</p>
-<h4>reNgine 2.2.0 is released!</h4>
+<h4>reNgine 3.0 Sirius is released</h4>
 <p>
-  reNgine 2.2.0 comes with bounty hub where you can sync and import your hackerone programs, in app notifications, chaos as subdomain enumeration tool, ability to upload multiple nuclei and gf patterns, support for regex in out of scope subdomain config, additional pdf report template and many more. 
-  <b>Check out <a href="https://rengine.wiki/whats-new/2_2_0/">What's new in reNgine 2.2.0!</a></b>
+  reNgine 3.0 Sirius is a complete rewrite of reNgine as an attack surface management platform. It brings a seven-dimension attack surface model, a query language across all results, Ask for questions in plain words answered as counted rows, AI verification of findings, tripwires, timelines across runs, correlation of assets across targets, exploit intelligence from EPSS and KEV, software CVE inference, secret mining, detection of leaked logins, lookalike domains, exposed AI services and open cloud buckets, run comparison, program watches for bug bounty scopes, an MCP server, remote control over Telegram, issue filing into Jira, GitHub and GitLab, and a Burp Suite connector.
+  <b>Read <a href="https://rengine.wiki/whats-new/3_0_0/">What's new in reNgine 3.0</a>.</b>
 </p>
-
 
 <h4>What is reNgine?</h4>
-reNgine is your ultimate web application reconnaissance suite, designed to supercharge the recon process for security pros, pentesters, and bug bounty hunters. It is go-to web application reconnaissance suite that's designed to simplify and streamline the reconnaissance process for all the needs of security professionals, penetration testers, and bug bounty hunters. With its highly configurable engines, data correlation capabilities, continuous monitoring, database-backed reconnaissance data, and an intuitive user interface, reNgine redefines how you gather critical information about your target web applications.
-
-Traditional reconnaissance tools often fall short in terms of configurability and efficiency. reNgine addresses these shortcomings and emerges as an excellent alternative to existing commercial tools.
-
-reNgine was created to address the limitations of traditional reconnaissance tools and provide a better alternative, even surpassing some commercial offerings. Whether you're a bug bounty hunter, a penetration tester, or a corporate security team, reNgine is your go-to solution for automating and enhancing your information-gathering efforts.
+<p>
+  reNgine is a self-hosted open source attack surface management platform for security teams, penetration testers and bug bounty hunters. It maps the external attack surface of an organisation, finds subdomains, IP addresses, open ports, endpoints and running software, scans them for vulnerabilities, and keeps the results in one place. Scans are built from configurable engines, results are searched with a query language, and every scan can be scheduled, compared with the previous one and reported on.
 </p>
-
-[Watch reNgine 2.0-jasper release trailer here!](https://youtu.be/VwkOWqiWW5g)
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
+<p>
+  It runs on a Linux server with Docker Compose and works with subfinder, httpx, naabu, katana, ffuf, nuclei and dalfox.
+</p>
 
 ## Documentation
 
-Detailed documentation available at [https://rengine.wiki](https://rengine.wiki) 
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
-
+Detailed documentation is available at [rengine.wiki](https://rengine.wiki).
 
 ## Table of Contents
 
 * [About reNgine](#about-rengine)
-* [Workflow](#workflow)
 * [Features](#features)
-* [Enterprise Support](#enterprise-support)
 * [Quick Installation](#quick-installation)
-* [Installation Video](#installation-video-tutorial)
-* [Community-Curated Videos](#community-curated-videos)
-* [Screenshots](#screenshots)
+* [Updating](#updating)
+* [Upgrading from reNgine 2.x](#upgrading-from-rengine-2x)
 * [What's new in reNgine](https://github.com/yogeshojha/rengine/releases)
 * [Contributing](#contributing)
 * [reNgine Support](#rengine-support)
 * [Support and Sponsoring](#support-and-sponsoring)
 * [Reporting Security Vulnerabilities](#reporting-security-vulnerabilities)
+* [Acknowledgements](#acknowledgements)
 * [License](#license)
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
 
 ## About reNgine
 
-reNgine is not an ordinary reconnaissance suite; it's a game-changer! We've turbocharged the traditional workflow with groundbreaking features that is sure to ease your reconnaissance game. reNgine redefines the art of reconnaissance with highly configurable scan engines, recon data correlation, continuous monitoring, GPT powered Vulnerability Report, Project Management and role based access control etc.
+**Attack surface, not a subdomain list.** Every scan produces seven kinds of result: web assets, endpoints, services, IP addresses, vulnerabilities, software CVEs and secrets. Each kind has its own page across all targets in a project and its own tab on every scan. A target can be a domain, an IP address, an IP range, an ASN or a URL.
 
+**Scan engines.** A scan engine is a saved set of stages: subdomain discovery, host discovery, port scanning, HTTP probing, screenshots, URL discovery, content discovery, vulnerability scanning, DAST fuzzing, secret mining and more. Each stage has its own settings, every engine can run at passive, normal or aggressive intensity, and a scan context supplies authentication headers, scope exclusions, proxies and rate limits for the target. Any stage can be overridden for a single run, and a focused rescan runs selected stages against selected assets.
 
-🦾&nbsp;&nbsp; reNgine has advanced reconnaissance capabilities, harnessing a range of open-source tools to deliver a comprehensive web application reconnaissance experience. With its intuitive User Interface, it excels in subdomain discovery, pinpointing IP addresses and open ports, collecting endpoints, conducting directory and file fuzzing, capturing screenshots, and performing vulnerability scans. To summarize, it does end-to-end reconnaissance. With WHOIS identification and WAF detection, it offers deep insights into target domains. Additionally, reNgine also identifies misconfigured S3 buckets and find interesting subdomains and URLS, based on specific keywords to helps you identify your next target, making it a go-to tool for efficient reconnaissance.
+**Query language.** All results are searchable with the same query syntax. `is:live tech:nginx` finds live nginx web assets, `severity:critical is:new` finds critical findings not seen in any earlier scan of the target, `port:22` finds SSH services and `cve:CVE-2024-3400` finds every asset affected by one CVE. Queries drive filters, saved rules, dashboard counts, exports and notifications.
 
-🗃️&nbsp; &nbsp; Say goodbye to recon data chaos! reNgine seamlessly integrates with a database, providing you with unmatched data correlation and organization. Forgot the hassle of grepping through json, txt or csv files. Plus, our custom query language lets you filter reconnaissance data effortlessly using natural language like operators such as filtering all alive subdomains with `http_status=200` and also filter all subdomains that are alive and has admin in name `http_status=200&name=admin`
+**Correlation.** Web assets that share an IP address, certificate, page title, favicon, body hash, JARM fingerprint, technology or CDN are grouped and drawn as a graph. Links are drawn across targets in a project, and targets are related to each other by certificate, registrant, network and nameserver. Provider infrastructure such as CDN edges and shared platform hostnames is recognised and not drawn as a relation.
 
-🔧&nbsp;&nbsp; reNgine offers unparalleled flexibility through its highly configurable scan engines, based on a YAML-based configuration. It offers the freedom to create and customize recon scan engines based on any kind of requirement, users can tailor them to their specific objectives and preferences, from thread management to timeout settings and rate-limit configurations, everything is customizable. Additionally, reNgine offers a range of pre-configured scan engines right out of the box, including Full Scan, Passive Scan, Screenshot Gathering, and the OSINT Scan Engine. These ready-to-use engines eliminate the need for extensive manual setup, aligning perfectly with reNgine's core mission of simplifying the reconnaissance process and enabling users to effortlessly access the right reconnaissance data with minimal effort.
+**Prioritisation.** Findings carry CVSS, EPSS and CISA KEV data, refreshed nightly from the feeds without a rescan. Software CVEs are inferred from fingerprinted versions against a local NVD corpus and shown as their own dimension. Every finding sits on one evidence ladder, from inferred to proven, and triage decisions carry across scans.
 
-💎&nbsp;&nbsp;Subscans: Subscan is a game-changing feature in reNgine, setting it apart as the only open-source tool of its kind to offer this capability. With Subscan, waiting for the entire pipeline to complete is a thing of the past. Now, users can swiftly respond to newfound discoveries during reconnaissance. Whether you've stumbled upon an intriguing subdomain and wish to conduct a focused port scan or want to delve deeper with a vulnerability assessment, reNgine has you covered.
+**Ask and Investigate.** Ask answers questions in plain words about a finding, a web asset or the whole attack surface. The model writes queries and the database counts the rows, so every number in an answer opens the rows behind it. Investigate verifies a finding with an AI agent, proposes a replay that a person approves, and saves a verdict that is searchable. Anthropic, OpenAI, Google and OpenAI-compatible servers such as Ollama are supported, with one usage ledger.
 
-📃&nbsp;&nbsp; PDF Reports: In addition to its robust reconnaissance capabilities, reNgine goes the extra mile by simplifying the report generation process, recognizing the crucial role that PDF reports play in the realm of end-to-end reconnaissance. Users can effortlessly generate and customize PDF reports to suit their exact needs. Whether it's a Full Scan Report, Vulnerability Report, or a concise reconnaissance report, reNgine provides the flexibility to choose the report type that best communicates your findings. Moreover, the level of customization is unparalleled, allowing users to select report colors, fine-tune executive summaries, and even add personalized touches like company names and footers. With GPT integration, your reports aren't just a report, with remediation steps, and impacts, you get 360-degree view of the vulnerabilities you've uncovered.
+**Detections.** Beyond the vulnerability scan, reNgine reports exposed AI services and the models they list, origin servers that answer directly past a CDN, cloud storage buckets anyone can list or read, broken link hijacking, lookalike domains with a verdict for each, leaked employee and user logins from infostealer logs, subdomain takeover, zone transfer, hostname ownership, web hygiene and domain posture. Candidate targets, the domains a target links to through redirects, certificates, DNS records and leaked logins, are listed for review.
 
-🔖&nbsp; &nbsp; Say Hello to Projects! reNgine 2.0 introduces a powerful addition that enables you to efficiently organize your web application reconnaissance efforts. With this feature, you can create distinct project spaces, each tailored to a specific purpose, such as personal bug bounty hunting, client engagements, or any other specialized recon task. Each projects will have separate dashboard and all the scan results will be separated from each project, while scan engines and configuration will be shared across all the projects.
+**Continuous monitoring.** Scans run once, on an interval, daily at a fixed time or on a cron expression. Tripwires are saved queries that send a notification or start a focused scan when a run produces matching rows. What's new lists everything found since the last visit, grouped by run, and Compare runs shows the difference between any two scans of a target, including what changed in the configuration between them. Timeline views show every web asset, screenshot, service and finding across the last 10, 25 or 50 runs. Monitored targets are tested daily against checks newly added to the library. Notifications go to Slack, Discord, Telegram, Microsoft Teams, email, webhooks and Apprise URLs.
 
-⚙️&nbsp; &nbsp; Roles and Permissions! In reNgine 2.0, we've taken your web application reconnaissance to a whole new level of control and security. Now, you can assign distinct roles to your team members—Sys Admin, Penetration Tester, and Auditor—each with precisely defined permissions to tailor their access and actions within the reNgine ecosystem.
+**Bug bounty mode.** An instance runs in bug bounty mode or corporate mode. Bounty Hub syncs programs and scopes from HackerOne and Intigriti, imports the public program feed for Bugcrowd, Intigriti and YesWeHack, and lists the account's HackerOne reports and earnings. A program watch turns a program's scope into targets, a scan context and a schedule, then follows certificate transparency logs and probes each new in-scope name as its certificate appears.
 
-  - 🔐 Sys Admin: Sys Admin is a superuser that has permission to modify system and scan related configurations, scan engines, create new users, add new tools etc. Superuser can initiate scans and subscans effortlessly.
-  - 🔍 Penetration Tester: Penetration Tester will be allowed to modify and initiate scans and subscans, add or update targets, etc. A penetration tester will not be allowed to modify system configurations.
-  - 📊 Auditor: Auditor can only view and download the report. An auditor can not change any system or scan related configurations nor can initiate any scans or subscans.
+**Integrations.** An MCP server exposes reNgine's data and scan controls to AI agents with scoped service tokens. Remote control pairs a Telegram chat with the instance for scans, findings and progress from a phone. The Burp Suite connector feeds proxy traffic into the endpoint inventory and sends findings and stored requests to Repeater, Intruder, Organizer or the site map. Findings are filed as issues in Jira Cloud, Jira Data Center, GitHub and GitLab, and the issue status is read back.
 
-🚀&nbsp;&nbsp; GPT Vulnerability Report Generation: Get ready for the future of penetration testing reports with reNgine's groundbreaking feature: "GPT-Powered Report Generation"! With the power of OpenAI's GPT, reNgine now provides you with detailed vulnerability descriptions, remediation strategies, and impact assessments that read like they were written by a human security expert! **But that's not all!** Our GPT-driven reports go the extra mile by scouring the web for related news articles, blogs, and references, so you have a 360-degree view of the vulnerabilities you've uncovered. With reNgine 2.0 revolutionize your penetration testing game and impress your clients with reports that are not just informative but engaging and comprehensive with detailed analysis on impact assessment and remediation strategies.
+**Teams.** Each person signs in with their own account. Administrators set the projects and features of each standard user. Two-factor authentication protects sign-in, and access keys let scripts use the HTTP API.
 
-🥷&nbsp;&nbsp; GPT-Powered Attack Surface Generation: With reNgine 2.0, reNgine seamlessly integrates with GPT to identify the attacks that you can likely perform on a subdomain. By making use of reconnaissance data such as page title, open ports, subdomain name etc. reNgine can advise you the attacks you could perform on a target. reNgine will also provide you the rationale on why the specific attack is likely to be successful.
-
-🧭&nbsp;&nbsp;Continuous monitoring: Continuous monitoring is at the core of reNgine's mission, and it's robust continuous monitoring feature ensures that their targets are under constant scrutiny. With the flexibility to schedule scans at regular intervals, penetration testers can effortlessly stay informed about their targets. What sets reNgine apart is its seamless integration with popular notification channels such as Discord, Slack, and Telegram, delivering real-time alerts for newly discovered subdomains, vulnerabilities, or any changes in reconnaissance data.
-
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
-
-## Workflow
-
-<img src="https://github.com/yogeshojha/rengine/assets/17223002/10c475b8-b4a8-440d-9126-77fe2038a386">
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
+**Reports.** PDF reports are assembled from sections such as executive summary, risk summary, findings, web assets, services, hosting, domain posture and remediation plan, styled with themes. Any result set exports as CSV, JSON or text.
 
 ## Features
 
-* Reconnaissance:
-  * Subdomain Discovery
-  * IP and Open Ports Identification
-  * Endpoints Discovery
-  * Directory/Files fuzzing
-  * Screenshot Gathering
-  * Vulnerability Scan
-    * Nuclei
-    * Dalfox XSS Scanner
-    * CRLFuzzer
-    * Misconfigured S3 Scanner
-  * WHOIS Identification
-  * WAF Detection
-* OSINT Capabilities
-  * Meta info Gathering
-  * Employees Gathering
-  * Email Address gathering
-  * Google Dorking for sensitive info and urls
-* Projects, create distinct project spaces, each tailored to a specific purpose, such as personal bug bounty hunting, client engagements, or any other specialized recon task.
-* Perform Advanced Query lookup using natural language alike and, or, not operations
-* Highly configurable YAML-based Scan Engines
-* Support for Parallel Scans
-* Support for Subscans
-* Recon Data visualization
-* GPT Vulnerability Description, Impact and Remediation generation
-* GPT Attack Surface Generator
-* Multiple Roles and Permissions to cater a team's need
-* Customizable Alerts/Notifications on Slack, Discord, and Telegram
-* Automatically report Vulnerabilities to HackerOne
-* Recon Notes and Todos
-* Clocked Scans (Run reconnaissance exactly at X Hours and Y minutes) and Periodic Scans (Runs reconnaissance every X minutes/- hours/days/week)
-* Proxy Support
-* Screenshot Gallery with Filters
-* Powerful recon data filtering with autosuggestions
-* Recon Data changes, find new/removed subdomains/endpoints
-* Tag targets into the Organization
-* Smart Duplicate endpoint removal based on page title and content length to cleanup the reconnaissance data
-* Identify Interesting Subdomains
-* Custom GF patterns and custom Nuclei Templates
-* Edit tool-related configuration files (Nuclei, Subfinder, Naabu, amass)
-* Add external tools from GitHub/Go
-* Interoperable with other tools, Import/Export Subdomains/Endpoints
-* Import Targets via IP and/or CIDRs
-* Report Generation
-* Toolbox: Comes bundled with most commonly used tools during penetration testing such as whois lookup, CMS detector, CVE lookup, etc.
-* Identification of related domains and related TLDs for targets
-* Find actionable insights such as Most Common Vulnerability, Most Common CVE ID, Most Vulnerable Target/Subdomain, etc.
-* You can now use local LLMs for Attack surface identification and vulnerability description (NEW: reNgine 2.1.0)
-* BountyHub, a central hub to manage your hackerone targets
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
-
-<p align="center">
-  <h3>Enterprise Support</h3>
-</p>
-
-<p align="center">
-  <a href="https://hailbytes.com/hardened-ubuntu-rengine/" target="_blank">
-    <img src="https://hailbytes.com/wp-content/uploads/2020/04/HailBytes-Logo-2023-350-%C3%97-100-px.png" alt="HailBytes - Enterprise reNgine Support" height="60"/>
-  </a>
-</p>
-
-<p align="center">
-  Official enterprise-grade support, deployment, and maintenance services for reNgine are available through <a href="https://hailbytes.com">HailBytes</a>.
-</p>
-
-<p align="center">
-You can also find the deep dive video on how to use and install reNgine from here <a href="https://www.youtube.com/watch?v=C6BFBxLmZIA">reNgine Deep Dive by HailBytes</a>
-</p>
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
+* Reconnaissance
+  * Subdomain discovery from passive sources, certificate transparency, wordlists and permutations
+  * IP address, ASN and country enrichment without an API key
+  * Netblock sweeps and reverse DNS for ASN and IP range targets
+  * Port scanning with service fingerprinting and banner grabbing
+  * Open ports from Shodan without a port scan
+  * HTTP probing with technology, web server, TLS, CDN, WAF and favicon detection
+  * URL discovery from crawling, archives and sitemaps
+  * Content discovery with calibrated fuzzing
+  * Virtual host discovery, zone transfer checks and subdomain takeover detection
+  * Screenshot gallery with clustering of pages that look alike
+  * Candidate targets from redirects, certificates, DNS records and leaked logins
+* Vulnerability assessment
+  * Vulnerability scanning with nuclei, planned per origin: web assets that serve one backend are scanned once and findings are confirmed on each by replay
+  * Fuzzing with nuclei and dalfox
+  * Out-of-band checks through a self-hosted or public interactsh server
+  * Daily runs against checks newly added to the library
+  * Investigate: AI verification of a finding, with a replay a person approves
+  * Software CVE inference against a local NVD corpus
+  * Secret mining across stored responses
+  * Web hygiene checks on headers, cookies, CSP and CORS
+  * Domain posture checks on SPF, DMARC, DKIM, MTA-STS, DNSSEC and CAA
+  * EPSS and CISA KEV exploit intelligence, refreshed nightly
+  * Evidence ladder and triage carried across scans
+* Detections
+  * Exposed AI services such as Ollama and LiteLLM, and the models they list
+  * Origin servers that answer directly past a CDN
+  * Cloud storage buckets anyone can list or read
+  * Broken link hijacking
+  * Lookalike domains with a verdict for each
+  * Infostealer infections from Hudson Rock
+  * Hostname ownership checks
+* Attack surface management
+  * Seven result dimensions across targets and per scan
+  * Query language with autocomplete and saved rules
+  * Ask: questions in plain words, answered as counted rows
+  * Project dashboard scoped by target, organization and tag
+  * Correlation graph and cross-target links
+  * Exposures from keywords, saved rules, correlation and an AI judgement
+  * What's new since the last visit
+  * Compare any two runs of a target
+  * Timeline views across the last 10, 25 or 50 runs
+  * Tripwires that notify or start a focused scan when results match
+  * Recon notes anchored to assets
+  * Bulk triage, selection and export
+* Scanning
+  * Scan engines built from stages, with a built-in engine per project
+  * Passive, normal and aggressive intensity
+  * Scan contexts for authentication, scope, proxies and rate limits
+  * Single-run overrides and focused rescans
+  * Pause, resume and cancel
+  * One-off, interval, daily and cron schedules
+  * Projects for separating engagements
+* Bug bounty
+  * Bug bounty and corporate instance modes
+  * Bounty Hub with HackerOne and Intigriti sync and the public program feed
+  * HackerOne reports and earnings
+  * Program watches with certificate transparency monitoring
+* Integrations
+  * MCP server for AI agents
+  * Remote control over Telegram
+  * Burp Suite connector: browsed traffic in, findings and requests out
+  * Issue filing into Jira Cloud, Jira Data Center, GitHub and GitLab
+  * OpenAI, Anthropic, Google and OpenAI-compatible AI providers
+  * Notifications on Slack, Discord, Telegram, Microsoft Teams, email, webhooks and Apprise URLs
+* Reporting
+  * PDF reports from configurable sections and themes
+  * CSV, JSON and text exports
+* Toolbox for one-off lookups: WHOIS, DNS, subdomains, HTTP probe, IP intelligence, CVE and domains by organization
+* Arsenal for nuclei templates, wordlists and threat intelligence feeds
+* Users and administrators with per-user project access and features
+* Two-factor authentication, access keys for the HTTP API and encrypted API keys
 
 ## Quick Installation
 
-### Quick Setup for Ubuntu/VPS
+reNgine installs on a Linux host, local or VPS, with one script. It checks for Docker and Docker Compose v2, sizes the database for the machine, generates the secrets and starts the stack behind a Caddy reverse proxy that terminates HTTPS.
 
-1. Clone the repository
+```bash
+curl -fsSL https://github.com/yogeshojha/rengine/releases/latest/download/install.sh -o install.sh
+sudo bash install.sh
+```
 
-    ```bash
-    git clone https://github.com/yogeshojha/rengine && cd rengine
-    ```
+The guided setup asks where the instance is reached: a public domain with a Let's Encrypt certificate, a server address with a self-signed certificate, this machine only, or a domain or server address with its own certificate. It then asks for the UI port, whether the API is also published over plain HTTP on 127.0.0.1, and the administrator credentials. Everything else is generated. The UI, agents and connectors all reach the API at `/api` on the same origin, so no other port needs to be open.
 
-1. Configure the environment
+For an unattended install, pass the answers as flags:
 
-    ```bash
-    nano .env
-    ```
+```bash
+sudo bash install.sh --domain asm.example.com
+sudo bash install.sh --local --ui-port 8080
+sudo bash install.sh --domain rengine.corp.example --tls-cert fullchain.pem --tls-key key.pem
+```
 
-    **Ensure you change the `POSTGRES_PASSWORD` for security.**
+With `--tls-cert` and `--tls-key`, `--domain` or `--ip` names the host and Let's Encrypt is not used. The certificate file holds the certificate followed by its chain, and the key is RSA, Ed25519 or ECDSA P-256, P-384 or P-521 with no passphrase. The installer refuses a key that does not match or a certificate that has expired, and copies both into `tls/` in the install directory. `sudo rengine tls set <cert> <key>` replaces them later and restarts Caddy alone, and `rengine tls show` prints the names and the days left. When the certificate is issued by a private CA, a client that verifies certificates, such as the Burp extension or an MCP client, needs that CA in its trust store. Backups do not hold the certificate or its key.
 
-1. (Optional) For non-interactive install, set admin credentials in `.env`
+The administrator password comes from the prompt, from stdin with `--admin-password-stdin` or from `RENGINE_ADMIN_PASSWORD`, and is generated when none is given. `install.sh --help` lists every option. 4 GB of memory and 10 GB of disk are the minimum. 8 GB of memory and 25 GB of disk are recommended for regular scanning.
 
-    ```bash
-    DJANGO_SUPERUSER_USERNAME=yourUsername
-    DJANGO_SUPERUSER_EMAIL=YourMail@example.com
-    DJANGO_SUPERUSER_PASSWORD=yourStrongPassword
-    ```
-    If you need to carry out a non-interactive installation, you can setup the login, email and password of the web interface admin directly from the .env file (instead of manually setting them from prompts during the installation process). This option can be interesting for automated installation (via ansible, vagrant, etc.).
+Images are published for amd64 and arm64 on Docker Hub and on the GitHub Container Registry. `--image ghcr.io/yogeshojha/rengine` installs from the second, and `--image` also takes the prefix of a private mirror.
 
-    * `DJANGO_SUPERUSER_USERNAME`: web interface admin username (used to login to the web interface).
+After the install, the `rengine` command manages the instance:
 
-    * `DJANGO_SUPERUSER_EMAIL`: web interface admin email.
+```bash
+sudo rengine status      # services and API health
+sudo rengine logs api    # follow one service
+sudo rengine backup      # archive the database, scan media and settings
+sudo rengine update      # move to the latest release
+```
 
-    * `DJANGO_SUPERUSER_PASSWORD`: web interface admin password (used to login to the web interface).
+A backup holds the instance key. Run from a terminal, `rengine backup` asks for a passphrase and encrypts the archive with it.
 
-1. Adjust Celery worker scaling in `.env`
+To regain access to an account, `sudo rengine reset-password <username>` asks for a new password and signs the account out everywhere. `--remove-2fa` also removes two-factor authentication. A password piped to stdin skips the prompt.
 
-    ```bash
-    MAX_CONCURRENCY=80
-    MIN_CONCURRENCY=10
-    ```
+### From source
 
-    `MAX_CONCURRENCY`: This parameter specifies the maximum number of reNgine's concurrent Celery worker processes that can be spawned. In this case, it's set to 80, meaning that the application can utilize up to 80 concurrent worker processes to execute tasks concurrently. This is useful for handling a high volume of scans or when you want to scale up processing power during periods of high demand. If you have more CPU cores, you will need to increase this for maximised performance.
+A checkout installs the same way with images built locally instead of pulled. Cloning needs `git`:
 
-    `MIN_CONCURRENCY`: On the other hand, MIN_CONCURRENCY specifies the minimum number of concurrent worker processes that should be maintained, even during periods of lower demand. In this example, it's set to 10, which means that even when there are fewer tasks to process, at least 10 worker processes will be kept running. This helps ensure that the application can respond promptly to incoming tasks without the overhead of repeatedly starting and stopping worker processes.
+```bash
+git clone https://github.com/yogeshojha/rengine && cd rengine
+sudo bash install.sh --build
+```
 
-    These settings allow for dynamic scaling of Celery workers, ensuring that the application efficiently manages its workload by adjusting the number of concurrent workers based on the workload's size and complexity.
-
-    Here is the ideal value for `MIN_CONCURRENCY` and `MAX_CONCURRENCY` depending on the number of RAM your machine has:
-
-    * 4GB: `MAX_CONCURRENCY=10`
-    * 8GB: `MAX_CONCURRENCY=30`
-    * 16GB: `MAX_CONCURRENCY=50`
-
-    This is just an ideal value which developers have tested and tried out and works! But feel free to play around with the values.
-    Maximum number of scans is determined by various factors, your network bandwidth, RAM, number of CPUs available. etc
-
-1. Run the installation script:
-
-    ```bash
-    sudo ./install.sh
-    ```
-
-    For non-interactive install: `sudo ./install.sh -n`
-
-    *Note: If needed, run `chmod +x install.sh` to grant execution permissions.*
-
-**reNgine can now be accessed from <https://127.0.0.1> or if you're on the VPS <https://your_vps_ip_address>**
-
-**Unless you are on development branch, please do not access reNgine via any ports**
-
-### Installation on Other Platforms
-
-For Mac, Windows, or other systems, refer to our detailed installation guide [https://reNgine.wiki/install/detailed/](https://reNgine.wiki/install/detailed/)
-
-### Installation Video Tutorial
-
-If you encounter any issues during installation or prefer a visual guide, one of our community members has created an excellent installation video for Kali Linux installation. You can find it here: [https://www.youtube.com/watch?v=7OFfrU6VrWw](https://www.youtube.com/watch?v=7OFfrU6VrWw)
-
-Please note: This is community-curated content and is not owned by reNgine. The installation process may change, so please refer to the official documentation for the most up-to-date instructions.
+For development with hot reload, copy `.env.example` to `.env`, set a secret key and the credentials, then `docker compose up -d --build` and `make migrate`. The development UI serves at `http://127.0.0.1:5173`.
 
 ## Updating
 
-1. To update reNgine, run:
+```bash
+sudo rengine update
+```
 
-    ```bash
-    cd rengine &&  sudo ./update.sh
-    ```
+The update pulls the new images, saves a database snapshot to `backups/`, stops the services, applies the migrations and starts the new release. Running scans resume afterwards and repeat the stages that were in flight. `rengine update --no-backup` skips the snapshot.
 
-    If `update.sh` lacks execution permissions, use:
+`rengine update` leaves the Caddyfile as written. To pick up a release's proxy settings, run that release's `install.sh` and choose Keep the settings and redeploy. The Caddyfile is written again from the stored mode, own certificate included, and Caddy is restarted alone.
 
-    ```bash
-    sudo chmod +x update.sh
-    ```
+To return to the earlier release, run `rengine update v<earlier> --no-backup`. If the database was already migrated, follow it with `rengine restore backups/<snapshot>`.
 
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
+A source install updates with `git pull`, then `install.sh --build`.
 
-## Community-Curated Videos
+## Upgrading from reNgine 2.x
 
-reNgine has a vibrant community that often creates helpful content about installation, features, and usage. Below is a collection of community-curated videos that you might find useful. Please note that these videos are not official reNgine content, and the information they contain may become outdated as reNgine evolves.
+reNgine 3.0 is a complete rewrite, built from scratch. It is not backward compatible with 2.x: a 2.x database, scan engine, API client or configuration does not work with 3.0. Moving to 3.0 means a new instance from the installer, with the targets added again.
 
-Always refer to the official documentation for the most up-to-date and accurate information. If you've created a video about reNgine and would like it featured here, please send a pull request updating this table.
-
-| Video Title | Language | Publisher | Date | Link |
-|-------------|----------|----------|------|------|
-| reNgine Installation on Kali Linux | English | Secure the Cyber World | 2024-02-29 | [Watch](https://www.youtube.com/watch?v=7OFfrU6VrWw) |
-| Resultados do ReNgine - Automação para Recon | Portuguese | Guia Anônima | 2023-04-18 | [Watch](https://www.youtube.com/watch?v=6aNvDy1FzIM) |
-| reNgine Introduction | Moroccan Arabic | Th3 Hacker News Bdarija | 2021-07-27 | [Watch](https://www.youtube.com/watch?v=9FuRrcmWgWU) |
-| Automated recon? ReNgine - Hacker Tools | English | Intigriti | 2021-08-24 | [Watch](https://www.youtube.com/watch?v=vP7tBopQSEc) |
-
-We appreciate the community's contributions in creating these resources.
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
-
-
-## Screenshots
-
-### Scan Results
-
-![](.github/screenshots/scan_results.gif)
-
-### General Usage
-
-<img src="https://user-images.githubusercontent.com/17223002/164993781-b6012995-522b-480a-a8bf-911193d35894.gif">
-
-### Initiating Subscan
-
-<img src="https://user-images.githubusercontent.com/17223002/164993749-1ad343d6-8ce7-43d6-aee7-b3add0321da7.gif">
-
-### Recon Data filtering
-
-<img src="https://user-images.githubusercontent.com/17223002/164993687-b63f3de8-e033-4ac0-808e-a2aa377d3cf8.gif">
-
-### Report Generation
-
-<img src="https://user-images.githubusercontent.com/17223002/164993689-c796c6cd-eb61-43f4-800d-08aba9740088.gif">
-
-### Toolbox
-
-<img src="https://user-images.githubusercontent.com/17223002/164993751-d687e88a-eb79-440f-9dc0-0ad006901620.gif">
-
-### Adding Custom tool in Tools Arsenal
-
-<img src="https://user-images.githubusercontent.com/17223002/164993670-466f6459-9499-498b-a9bd-526476d735a7.gif">
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
+reNgine 2.x and earlier receive no further fixes or security updates. Security fixes go to 3.0.x.
 
 ## Contributing
 
-We welcome contributions of all sizes! The open-source community thrives on collaboration, and your input is invaluable. Whether you're fixing a typo, improving UI, or adding new features, every contribution matters.
+Contributions of all sizes are welcome: code, documentation, bug reports, feature proposals and interface work.
 
-How you can contribute:
-  * Code improvements
-  * Documentation updates
-  * Bug reports and fixes
-  * New feature suggestions and implementations
-  * UI/UX enhancements
+1. Read the [Contributing Guide](.github/CONTRIBUTING.md)
+2. Pick an [open issue](https://github.com/yogeshojha/rengine/issues) or propose a new one
+3. Fork the repository and create a branch
+4. Make the change, run `make lint` and `make test`, and open a pull request
 
-To get started:
-
-  1. Check our [Contributing Guide](.github/CONTRIBUTING.md)
-  2. Pick an [open issue](https://github.com/yogeshojha/rengine/issues) or propose a new one
-  3. Fork the repository and create your branch
-  4. Make your changes and submit a pull request
-
-Remember, no contribution is too small. Your efforts help make reNgine better for everyone!
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
-
-## Submitting issues
-
-When submitting issues, provide as much valuable information as possible to help developers resolve the problem quickly. Follow these steps to gather detailed debug information:
-
-1. Enable Debug Mode:
-   - Edit `web/entrypoint.sh` in the project root
-   - Add `export DEBUG=1` at the top of the file:
-     ```bash
-     #!/bin/bash
-
-     export DEBUG=1
-
-     python3 manage.py migrate
-     python3 manage.py runserver 0.0.0.0:8000
-
-     exec "$@"
-     ```
-   - Restart the web container: `docker-compose restart web`
-
-2. View Debug Output:
-   - Run `make logs` to see the full stack trace
-   - Check the browser's developer console for XHR requests with 500 errors
-
-3. Example Debug Output:
-    ```
-    web_1          |   File "/usr/local/lib/python3.10/dist-packages/celery/app/task.py", line 411, in __call__
-    web_1          |     return self.run(*args, **kwargs)
-    web_1          | TypeError: run_command() got an unexpected keyword argument 'echo'
-    ```
-
-4. Submit Your Issue:
-    - Include the full stack trace in your GitHub issue
-    - Describe the steps to reproduce the problem
-    - Mention any relevant system information
-
-5. Disable Debug Mode:
-    - Set `DEBUG=0` in `web/entrypoint.sh`
-    - Restart the web container
-
-By providing this detailed information, you significantly help developers identify and fix issues more efficiently.
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
-
-## First-time Open Source contributors
-
-reNgine is an open-source project that welcomes contributors of all experience levels, including beginners. If you've never contributed to open source before, we encourage you to start here!
-
-* We're proud to support your first Pull Request (PR)
-* Check our [open issues](https://github.com/yogeshojha/rengine/issues) for starter-friendly tasks
-* Don't hesitate to ask questions in our community channels
-
-Your contribution, no matter how small, is valuable to us.
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
+Development setup and commands are in [dev-README.md](dev-README.md). First-time open source contributors are welcome.
 
 ## reNgine Support
 
-Before seeking support:
-
-* Please carefully read the README and documentation at [rengine.wiki](https://rengine.wiki).
-* Most common questions and issues are addressed there.
-
-If you still need assistance:
+Read the [documentation](https://rengine.wiki) before asking for help. Most questions are answered there.
 
 * Do not use GitHub issues for support requests.
-* Join our [community-maintained Discord channel](https://discord.gg/azv6fzhNCE).
-
-Please note:
-* The Discord channel is maintained by the community.
-* While we strive to help, there's no guarantee of support or response time.
-* For confirmed bugs or feature requests, consider opening a GitHub issue.
-
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
+* Join the [community-maintained Discord](https://discord.gg/azv6fzhNCE). There is no guaranteed response time.
+* Open a GitHub issue for confirmed bugs and feature requests.
 
 ## Support and Sponsoring
 
-reNgine is a passion project developed in my free time, alongside my day job. Your support helps keep this project alive and growing. Here's how you can contribute:
+Ways to support the project:
 
-* Add a [GitHub Star](https://github.com/yogeshojha/rengine) to the project.
-* Share about reNgine on social media or in blog posts
-* Nominate me for [GitHub Stars?](https://stars.github.com/nominate/)
-* Use my [DigitalOcean referral link](https://m.do.co/c/e353502d19fc) to get $100 credit (I receive $25)
-
-Your support, whether through donations or simply giving a star, tells me that reNgine is valuable to you. It motivates me to continue improving and adding features to make reNgine the go-to tool for reconnaissance.
-
-Thank you for your support!
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
+* Adding a [GitHub Star](https://github.com/yogeshojha/rengine)
+* Writing or posting about reNgine
+* Nominating the author for [GitHub Stars](https://stars.github.com/nominate/)
+* Sponsoring through the links in [FUNDING.yml](.github/FUNDING.yml)
 
 ## Reporting Security Vulnerabilities
 
-We appreciate your efforts to responsibly disclose your findings and will make every effort to acknowledge your contributions.
+1. Do not disclose the vulnerability in a public issue or forum.
+2. Open the [Security tab](https://github.com/yogeshojha/rengine/security) and choose "Report a vulnerability".
+3. Include steps to reproduce, the impact and any suggested fix.
 
-To report a security vulnerability, please follow these steps:
+Reports are usually answered within 72 hours. Responsible disclosure is credited after the fix is released, unless the reporter prefers to stay anonymous. See [SECURITY.md](.github/SECURITY.md).
 
-1. **Do Not** disclose the vulnerability publicly on GitHub issues or any other public forum.
+## Acknowledgements
 
-2. Go to the [Security tab](https://github.com/yogeshojha/rengine/security) of the reNgine repository.
-
-3. Click on "Report a vulnerability" to open GitHub's private vulnerability reporting form.
-
-4. Provide a detailed description of the vulnerability, including:
-   - Steps to reproduce
-   - Potential impact
-   - Any suggested fixes or mitigations (if you have them)
-
-5. I will review your report and respond as quickly as possible, usually within 48-72 hours.
-
-6. Please allow some time to investigate and address the vulnerability before disclosing it to others.
-
-We are committed to working with security researchers to verify and address any potential vulnerabilities reported to us. After fixing the issue, we will publicly acknowledge your responsible disclosure, unless you prefer to remain anonymous.
-
-Thank you for helping to keep reNgine and its users safe!
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
+reNgine 3.0 was built with [Claude Code](https://claude.com/product/claude-code). Thanks to Anthropic for supporting reNgine through [Claude for Open Source](https://claude.com/contact-sales/claude-for-oss).
 
 ## License
 
 Distributed under the GNU GPL v3 License. See [LICENSE](LICENSE) for more information.
-
-![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
-
-<p align="right"><i>Note: Parts of this README were written or refined using AI language models.</i></p>

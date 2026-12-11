@@ -1,0 +1,123 @@
+{% import 'macros.html' as m with context %}
+{% for row in rows %}
+{% set issue = row.issue %}
+{% set sample = row.sample %}
+<div class="finding finding--{{ ctx.theme.layout.finding }} sev-{{ issue.severity }}" id="{{ row.anchor }}">
+  <div class="finding__head">
+    <div class="finding__meta">
+      {{ m.sev(issue.severity) }}
+      {% if issue.is_kev %}<span class="badge badge--critical">Known exploited</span>{% endif %}
+      <span class="chip">{{ issue.count|num }} observed</span>
+      <span class="chip">{{ issue.hosts|length|num }} {{ issue.hosts|length|plural('asset') }}</span>
+      {% if issue.new_count %}<span class="chip chip--accent">{{ issue.new_count|num }} new</span>{% endif %}
+    </div>
+    <h3 class="finding__title">{{ issue.name }}</h3>
+    <div class="finding__where">{{ sample.matched_at|clip(120) }}</div>
+  </div>
+  <div class="finding__body">
+    {% if cfg.show_classification and (issue.cve_ids or issue.cwe_ids or issue.cvss_score or issue.epss_score) %}
+    <div class="facts">
+      {% if issue.cvss_score %}<span><span class="facts__k">CVSS</span><span class="facts__v">{{ issue.cvss_score }}</span></span>{% endif %}
+      {% if issue.epss_score %}<span><span class="facts__k">EPSS</span><span class="facts__v">{{ (issue.epss_score * 100)|round(1) }}%</span></span>{% endif %}
+      {% if issue.cve_ids %}<span><span class="facts__k">CVE</span><span class="facts__v mono">{{ issue.cve_ids[:3]|join(', ') }}</span></span>{% endif %}
+      {% if issue.cwe_ids %}<span><span class="facts__k">CWE</span><span class="facts__v mono">{{ issue.cwe_ids[:3]|join(', ') }}{% if issue.cwe_rank %} <span class="faint">Top 25 #{{ issue.cwe_rank }}</span>{% endif %}</span></span>{% endif %}
+      <span><span class="facts__k">Check</span><span class="facts__v mono">{{ issue.template_id }}</span></span>
+    </div>
+    {% endif %}
+
+    {% if row.explainer %}
+    <h5>Assessment</h5>
+    <div class="md">{{ row.explainer|md|safe }}</div>
+    {% endif %}
+
+    {% if cfg.show_description and issue.description %}
+    <h5>Description</h5>
+    <div class="md">{{ issue.description|md|safe }}</div>
+    {% endif %}
+
+    {% if cfg.show_impact and issue.impact and row.full %}
+    <h5>Impact</h5>
+    <div class="md">{{ issue.impact|md|safe }}</div>
+    {% endif %}
+
+    <h5>Affected</h5>
+    {% set detailed = row.assets | selectattr('asset_status') | list or row.details | select | list %}
+    {% if detailed %}
+    <table class="table table--fixed">
+      <thead><tr><th style="width:58%">Location</th><th style="width:20mm">Status</th><th>Detail</th></tr></thead>
+      <tbody>
+        {% for finding in row.assets %}
+        <tr>
+          <td class="wrap mono-break micro">{{ finding.matched_at|clip(140) }}{% if finding.is_new %} <span class="chip chip--accent">new</span>{% endif %}</td>
+          <td class="micro">{{ finding.asset_status if finding.asset_status else '—' }}</td>
+          <td class="micro muted wrap">{{ row.details[loop.index0]|clip(70) or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <ul class="locations">
+      {% for finding in row.assets %}
+      <li class="mono-break micro">{{ finding.matched_at|clip(140) }}{% if finding.is_new %} <span class="chip chip--accent">new</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if row.more %}<p class="micro faint">{{ row.more|num }} further locations are {{ 'listed in the asset appendix' if appendix else 'not listed' }}.</p>{% endif %}
+
+    {% if cfg.show_remediation and issue.remediation %}
+    <h5>Remediation</h5>
+    <div class="md">{{ issue.remediation|md|safe }}</div>
+    {% endif %}
+
+    {% if row.curl %}
+    <h5>Reproduce</h5>
+    <pre class="evidence">{{ row.curl }}</pre>
+    {% endif %}
+
+    {% if row.request %}
+    <h5>Request</h5>
+    <pre class="evidence evidence--tall">{{ row.request }}</pre>
+    {% endif %}
+    {% if row.response %}
+    <h5>Response</h5>
+    <pre class="evidence evidence--tall">{{ row.response }}</pre>
+    {% endif %}
+
+    {% set src = sample.screenshot|shot if cfg.show_screenshot else '' %}
+    {% if src %}
+    <figure class="figure"><img class="shot" src="{{ src }}" alt=""><figcaption class="figcaption">{{ sample.host }}</figcaption></figure>
+    {% endif %}
+
+    {% if row.controls %}
+    <h5>Control mapping</h5>
+    <div class="controls">{% for line in row.controls %}<div>{{ line|safe }}</div>{% endfor %}</div>
+    {% endif %}
+
+    {% if cfg.show_references and issue.references and row.full %}
+    <h5>References</h5>
+    <ul class="micro">{% for ref in issue.references[:6] %}<li class="mono-break">{{ ref }}</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+</div>
+{% endfor %}
+
+{% if rolled %}
+<div class="sub">
+  <h3 class="sub__title">Observations</h3>
+  <p class="micro faint block">Informational checks that fired.</p>
+  <table class="table table--fixed">
+    <thead><tr><th style="width:17mm">Severity</th><th>Check</th><th class="num" style="width:16mm">Seen</th><th class="num" style="width:16mm">Assets</th><th style="width:58mm">First location</th></tr></thead>
+    <tbody>
+      {% for row in rolled %}
+      <tr>
+        <td>{{ m.sev(row.issue.severity) }}</td>
+        <td class="wrap">{{ row.issue.name }}</td>
+        <td class="num">{{ row.issue.count|num }}</td>
+        <td class="num">{{ row.hosts|num }}</td>
+        <td class="mono-break micro muted">{{ row.sample.matched_at|clip(70) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}

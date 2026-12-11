@@ -1,0 +1,50 @@
+{% import 'macros.html' as m with context %}
+{% if first_run %}
+<div class="callout callout--quiet">No earlier completed run of {{ ctx.data.subject }}.</div>
+{% else %}
+<p class="block muted small">Compared against the run of {{ previous.completed_at|date('%d %b %Y') }}. Dimensions the previous run did not produce are omitted.</p>
+
+{% set unconfirmed = rows|sum(attribute='unconfirmed') %}
+<table class="table block">
+  <thead><tr><th>Dimension</th><th class="num" style="width:24mm">Added</th><th class="num" style="width:26mm">Removed</th>{% if unconfirmed %}<th class="num" style="width:28mm">Unconfirmed</th>{% endif %}</tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr><td>{{ row.label }}</td><td class="num">{{ row.added|num }}</td><td class="num">{{ row.gone|num }}</td>{% if unconfirmed %}<td class="num">{{ row.unconfirmed|num }}</td>{% endif %}</tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% for row in rows %}
+{% if row.added_sample or row.gone_sample or row.unconfirmed_sample %}
+<div class="sub">
+  <div class="label block">{{ row.label }}</div>
+  {% if row.added_sample %}
+  <p class="small"><strong>Added</strong></p>
+  <div class="chips block">{% for item in row.added_sample %}<span class="chip">{{ item|clip(48) }}</span>{% endfor %}{% if row.added > row.added_sample|length %}<span class="chip chip--solid">+{{ (row.added - row.added_sample|length)|num }} more</span>{% endif %}</div>
+  {% endif %}
+  {% if row.gone_sample %}
+  <p class="small"><strong>Removed</strong></p>
+  <div class="chips">{% for item in row.gone_sample %}<span class="chip">{{ item|clip(48) }}</span>{% endfor %}{% if row.gone > row.gone_sample|length %}<span class="chip chip--solid">+{{ (row.gone - row.gone_sample|length)|num }} more</span>{% endif %}</div>
+  {% endif %}
+  {% if row.unconfirmed_sample %}
+  <p class="small"><strong>Unconfirmed</strong></p>
+  <div class="chips">{% for item in row.unconfirmed_sample %}<span class="chip">{{ item|clip(48) }}</span>{% endfor %}{% if row.unconfirmed > row.unconfirmed_sample|length %}<span class="chip chip--solid">+{{ (row.unconfirmed - row.unconfirmed_sample|length)|num }} more</span>{% endif %}</div>
+  {% endif %}
+</div>
+{% endif %}
+{% endfor %}
+
+{% if new_findings %}
+<div class="sub">
+  <div class="label block">Findings added</div>
+  <table class="table table--fixed">
+    <thead><tr><th style="width:18mm">Severity</th><th>Weakness</th><th style="width:56mm">Location</th></tr></thead>
+    <tbody>
+      {% for finding in new_findings %}
+      <tr><td>{{ m.sev(finding.severity) }}</td><td class="wrap">{{ finding.name }}</td><td class="micro mono-break wrap">{{ finding.matched_at|clip(70) }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endif %}

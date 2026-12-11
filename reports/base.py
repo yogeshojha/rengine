@@ -1,0 +1,82 @@
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from datetime import datetime
+from typing import TYPE_CHECKING, ClassVar
+
+from reports.config import SectionConfig
+from shared.definitions.reports import ReportSpec, SectionGroup, SectionRole
+
+if TYPE_CHECKING:
+    from reports.analysis.brief import ReportBrief
+    from reports.data.source import ReportSource
+    from reports.narrate.base import Narrator
+    from shared.definitions.report_theme import ThemeTokens
+
+
+@dataclass
+class RenderContext:
+    spec: ReportSpec
+    theme: ThemeTokens
+    data: ReportSource
+    brief: ReportBrief
+    narrator: Narrator
+    now: datetime
+
+    @property
+    def style(self):
+        return self.spec.style
+
+    @property
+    def branding(self):
+        return self.spec.branding
+
+    @property
+    def palette(self) -> dict[str, str]:
+        colour = self.theme.color
+        return {
+            "ink": colour.ink,
+            "ink_soft": colour.ink_soft,
+            "ink_faint": colour.ink_faint,
+            "surface": colour.surface,
+            "accent": colour.accent,
+            "accent_ink": colour.accent_ink,
+            "rule": colour.rule,
+        }
+
+    def sev(self, severity: str | None) -> str:
+        table = self.theme.color.severity
+        return table.get((severity or "unknown").lower(), self.theme.color.ink_faint)
+
+    def hue(self, index: int) -> str:
+        scale = self.theme.color.chart or [self.theme.color.accent]
+        return scale[index % len(scale)]
+
+
+class Section(ABC):
+    name: ClassVar[str]
+    title: ClassVar[str]
+    description: ClassVar[str] = ""
+    group: ClassVar[str] = SectionGroup.SUMMARY.value
+    role: ClassVar[str] = SectionRole.CONTENT.value
+    order: ClassVar[int] = 100
+    launch_fields: ClassVar[frozenset[str]] = frozenset()
+    requires: ClassVar[frozenset[str]] = frozenset()
+    repeatable: ClassVar[bool] = False
+    default_enabled: ClassVar[bool] = True
+    in_toc: ClassVar[bool] = True
+    page_break: ClassVar[str] = "auto"
+    template: ClassVar[str] = ""
+    config_model: ClassVar[type[SectionConfig]] = SectionConfig
+
+    @classmethod
+    def template_name(cls) -> str:
+        return cls.template or f"{cls.name}/section.html"
+
+    def available(self, ctx: RenderContext) -> bool:
+        return not self.requires or bool(self.requires & ctx.data.covered_dimensions)
+
+    @abstractmethod
+    def build(self, ctx: RenderContext, cfg: SectionConfig) -> dict | None:
+        """Template variables, or None to skip the section."""

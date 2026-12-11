@@ -1,0 +1,122 @@
+<script lang="ts">
+	import Stat from '$lib/components/stat.svelte';
+	import { formatCount } from '$lib/utilities/numbers';
+	import Hint from '$lib/components/hint.svelte';
+	import BadgeCheck from '@lucide/svelte/icons/badge-check';
+	import BadgeX from '@lucide/svelte/icons/badge-x';
+	import BadgeMinus from '@lucide/svelte/icons/badge-minus';
+	import * as Tabs from '$lib/components/ui/tabs';
+	import type { TargetImportResult } from '$lib/types/target';
+
+	interface Props {
+		total: number;
+		imported: number;
+		failed: number;
+		skipped_duplicates: number;
+		results: TargetImportResult[];
+	}
+
+	let { total, imported, failed, skipped_duplicates, results }: Props = $props();
+
+	let successResults = $derived(results.filter((r) => r.success));
+	let failedResults = $derived(results.filter((r) => !r.success && !r.duplicate));
+	let duplicateResults = $derived(results.filter((r) => !r.success && r.duplicate));
+
+	let availableTabs = $derived.by(() => {
+		const tabs: { value: string; label: string; count: number }[] = [];
+		if (successResults.length > 0)
+			tabs.push({
+				value: 'imported',
+				label: 'Imported',
+				count: successResults.length
+			});
+		if (failedResults.length > 0)
+			tabs.push({
+				value: 'failed',
+				label: 'Failed',
+				count: failedResults.length
+			});
+		if (duplicateResults.length > 0)
+			tabs.push({
+				value: 'duplicates',
+				label: 'Skipped',
+				count: duplicateResults.length
+			});
+		return tabs;
+	});
+
+	let defaultTab = $derived(
+		failedResults.length > 0 ? 'failed' : successResults.length > 0 ? 'imported' : 'duplicates'
+	);
+
+	let userSelectedTab = $state<string | null>(null);
+	let activeTab = $derived(userSelectedTab ?? defaultTab);
+
+	let activeItems = $derived.by(() => {
+		if (activeTab === 'failed') return failedResults;
+		if (activeTab === 'duplicates') return duplicateResults;
+		return successResults;
+	});
+</script>
+
+<div class="space-y-4">
+	<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+		<Stat boxed label="Total" value={total} />
+		<Stat boxed label="Imported" value={imported} />
+		<Stat boxed label="Skipped" value={skipped_duplicates} />
+		<Stat boxed label="Failed" value={failed} tone="text-destructive" />
+	</div>
+
+	{#if availableTabs.length > 0}
+		<div class="flex flex-col gap-3">
+			<Tabs.Root
+				value={activeTab}
+				onValueChange={(v) => {
+					userSelectedTab = v;
+				}}
+			>
+				<Tabs.List variant="line">
+					{#each availableTabs as tab (tab.value)}
+						<Tabs.Trigger value={tab.value} class="flex-none px-3">
+							{tab.label}
+							<span class="text-xs text-muted-foreground tabular-nums">
+								{formatCount(tab.count)}
+							</span>
+						</Tabs.Trigger>
+					{/each}
+				</Tabs.List>
+			</Tabs.Root>
+
+			<ul class="divide-y rounded-md border">
+				{#each activeItems as result, i (`${result.target_value}:${i}`)}
+					<li class="flex items-center justify-between gap-3 px-4 py-2.5">
+						<div class="flex min-w-0 flex-1 items-center gap-2">
+							{#if activeTab === 'imported'}
+								<BadgeCheck class="size-3.5 shrink-0 text-foreground" />
+							{:else if activeTab === 'failed'}
+								<BadgeX class="size-3.5 shrink-0 text-destructive" />
+							{:else}
+								<BadgeMinus class="size-3.5 shrink-0 text-muted-foreground" />
+							{/if}
+							<Hint text={result.target_value}>
+								{#snippet child(props)}
+									<code {...props} class="truncate font-mono text-xs">{result.target_value}</code>
+								{/snippet}
+							</Hint>
+						</div>
+
+						{#if result.error && activeTab !== 'imported'}
+							<span
+								class="max-w-1/2 text-right text-xs wrap-anywhere {activeTab === 'failed'
+									? 'text-destructive'
+									: 'text-muted-foreground'}"
+							>
+								{result.error}
+							</span>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
+</div>

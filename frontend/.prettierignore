@@ -1,0 +1,13 @@
+# Package Managers
+package.json
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+bun.lock
+bun.lockb
+
+# Miscellaneous
+/static/
+
+# vendored geodata (Natural Earth via world-atlas)
+src/lib/data

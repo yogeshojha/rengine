@@ -1,0 +1,42 @@
+<script lang="ts">
+	import { Badge } from '$lib/components/ui/badge';
+	import Hint from '$lib/components/hint.svelte';
+	import {
+		SIGNAL_ICONS,
+		SIGNAL_LABELS,
+		SIGNAL_QUERY,
+		signalVariant
+	} from '$lib/config/threat-intel';
+
+	interface Props {
+		kind: string;
+		onFilter?: (token: string) => void;
+	}
+
+	let { kind, onFilter }: Props = $props();
+
+	let Icon = $derived(SIGNAL_ICONS[kind]);
+	let label = $derived(SIGNAL_LABELS[kind] ?? kind);
+	let token = $derived(SIGNAL_QUERY[kind] ?? '');
+	let variant = $derived(signalVariant(kind));
+</script>
+
+<Hint text={label}>
+	{#snippet child(props)}
+		<button
+			{...props}
+			type="button"
+			class="hit-24 flex h-5 shrink-0 items-center"
+			disabled={!onFilter}
+			onclick={(e) => {
+				e.stopPropagation();
+				onFilter?.(token);
+			}}
+			aria-label={label}
+		>
+			<Badge {variant} class="gap-1 px-1.5 text-2xs font-normal">
+				{#if Icon}<Icon class="size-2.5" />{/if}
+			</Badge>
+		</button>
+	{/snippet}
+</Hint>
