@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://rengine.wiki"><img src=".github/screenshots/banner.gif" alt="reNgine" /></a>
+  <a href="https://www.youtube.com/watch?v=8l2zLbxgTm0"><img src=".github/screenshots/trailer.jpg" alt="reNgine 3.0 trailer" width="720" /></a>
 </p>
 
 <h3 align="center">reNgine: Open Source Attack Surface Management</h3>
@@ -25,9 +25,6 @@
 <p>
   reNgine 3.0 Sirius is a complete rewrite of reNgine as an attack surface management platform. It brings a seven-dimension attack surface model, a query language across all results, Ask for questions in plain words answered as counted rows, AI verification of findings, tripwires, timelines across runs, correlation of assets across targets, exploit intelligence from EPSS and KEV, software CVE inference, secret mining, detection of leaked logins, lookalike domains, exposed AI services and open cloud buckets, run comparison, program watches for bug bounty scopes, an MCP server, remote control over Telegram, issue filing into Jira, GitHub and GitLab, and a Burp Suite connector.
   <b>Read <a href="https://rengine.wiki/whats-new/3_0_0/">What's new in reNgine 3.0</a>.</b>
-</p>
-<p align="center">
-  <a href="https://www.youtube.com/watch?v=8l2zLbxgTm0"><img src=".github/screenshots/trailer.jpg" alt="reNgine 3.0 trailer" width="720" /></a>
 </p>
 
 <h4>What is reNgine?</h4>
