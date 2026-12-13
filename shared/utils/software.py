@@ -25,6 +25,7 @@ _PAREN = re.compile(r"\(([^)]*)\)")
 _UNESCAPE = re.compile(r"\\(.)")
 _RUNS = re.compile(r"\d+|[^\d]+")
 _TRAILING_JUNK = re.compile(r"[^\w.+\-]+$")
+_WORDS = re.compile(r"[a-z]+")
 
 DISTRO_MARKERS: frozenset[str] = frozenset(
     {
@@ -106,6 +107,18 @@ def parse_tech(entry: str) -> tuple[str, str | None]:
     if version is None:
         return entry.strip()[:MAX_NAME], None
     return name.strip()[:MAX_NAME], version
+
+
+def banner_distro(banner: str | None) -> str | None:
+    """The distribution a service banner names, as in 'OpenSSH_9.6p1 Ubuntu-3ubuntu13.20'."""
+    if not banner:
+        return None
+    lowered = banner.lower()
+    words = set(_WORDS.findall(lowered))
+    for marker in sorted(DISTRO_MARKERS):
+        if marker in words or (" " in marker and marker in lowered):
+            return marker
+    return None
 
 
 def parse_banner(banner: str | None) -> tuple[str | None, str | None, str | None]:

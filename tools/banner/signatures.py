@@ -17,6 +17,13 @@ class Signature:
 
 
 SIGNATURES: tuple[Signature, ...] = (
+    # "OpenSSH_9.6p1 Ubuntu-3ubuntu13.20", "dropbear_2022.83": the software and its release
+    Signature(
+        "ssh",
+        re.compile(rb"^SSH-\d+\.\d+-([A-Za-z][A-Za-z0-9]*)[_-]v?(\d[\w.]*)"),
+        product_group=1,
+        version_group=2,
+    ),
     Signature(
         "ssh",
         re.compile(rb"^SSH-\d+\.\d+-([^\r\n]+)"),
