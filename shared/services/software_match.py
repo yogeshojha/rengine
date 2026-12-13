@@ -32,6 +32,7 @@ from shared.definitions.threat_intel import (
     exploit_score,
 )
 from shared.definitions.vulnerabilities import (
+    DETECTION_TAGS,
     SEVERITY_ORDER,
     SUPPRESSED_STATES,
     Severity,
@@ -329,6 +330,50 @@ SELECT id, ip, number, product, version
 """
 
 
+# fingerprint templates name the NVD pair in their CPE and read the version
+_DETECTED_COMPONENTS = """
+SELECT id, host, ip, port, url, http_asset_id, port_id, cpe, extra, extracted_results
+  FROM vulnerabilities
+ WHERE scan_id = :scan_id
+   AND severity = :info
+   AND json_array_length(extracted_results) > 0
+   AND jsonb_exists_any(tags::jsonb, cast(:tags AS text[]))
+"""
+
+_VERSION_LIKE = re.compile(r"^v?(\d+(?:\.\d+)+[0-9A-Za-z]*(?:[-+.][0-9A-Za-z]+)*)$")
+_CPE_PARTS = ("a", "o", "h")
+_CPE_PART, _CPE_VENDOR, _CPE_PRODUCT = 2, 3, 4
+
+
+def _cpe_pair(cpe: str | None, extra: dict | None) -> tuple[str, str] | None:
+    """The vendor and product a detection names: its CPE, else its metadata."""
+    parts = (cpe or "").split(":")
+    if (
+        len(parts) > _CPE_PRODUCT
+        and parts[0] == "cpe"
+        and parts[_CPE_PART] in _CPE_PARTS
+    ):
+        vendor, product = parts[_CPE_VENDOR], parts[_CPE_PRODUCT]
+    else:
+        meta = extra or {}
+        vendor, product = meta.get("vendor"), meta.get("product")
+    vendor = str(vendor or "").strip().lower()
+    product = str(product or "").strip().lower()
+    if not vendor or not product or "*" in (vendor, product):
+        return None
+    return vendor[:200], product[:200]
+
+
+def _detected_version(values) -> str | None:
+    """The one release a detection read; none when it read several or none."""
+    found = set()
+    for value in values or []:
+        match = _VERSION_LIKE.match(str(value).strip())
+        if match and len(match.group(1)) <= MAX_VERSION:
+            found.add(match.group(1))
+    return found.pop() if len(found) == 1 else None
+
+
 @dataclass
 class _Component:
     ref: uuid.UUID
@@ -464,6 +509,42 @@ def _gather(
                 source=VersionSource.BANNER.value,
                 distro=None,
                 coarse=_is_coarse(row.version),
+            )
+        )
+
+    detected = session.execute(
+        text(_DETECTED_COMPONENTS),
+        {
+            "scan_id": str(scan_id),
+            "info": Severity.INFO.value,
+            "tags": list(DETECTION_TAGS),
+        },
+    )
+    for row in detected:
+        pair = _cpe_pair(row.cpe, row.extra)
+        version = _detected_version(row.extracted_results)
+        key = version_key(version)
+        if pair is None or not version or not key:
+            continue
+        vendor, product = pair
+        found.append(
+            _Component(
+                ref=uuid.uuid4(),
+                host=row.host,
+                ip=row.ip,
+                port=row.port,
+                url=row.url,
+                http_asset_id=row.http_asset_id,
+                port_id=row.port_id,
+                name=product,
+                version=version,
+                version_key=key,
+                version_kind=version_kind(key) or "n",
+                vendor=vendor,
+                product=product,
+                source=VersionSource.FINGERPRINT.value,
+                distro=None,
+                coarse=_is_coarse(version),
             )
         )
     return found, unmapped

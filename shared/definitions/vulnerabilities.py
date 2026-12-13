@@ -237,6 +237,8 @@ class TemplateSet:
     dirs: tuple[str, ...] = ()
     default: bool = False
     headless: bool = False
+    # informational fingerprints: run whatever the severity filter says
+    detection: bool = False
 
 
 TEMPLATE_SETS: tuple[TemplateSet, ...] = (
@@ -339,12 +341,29 @@ TEMPLATE_SETS: tuple[TemplateSet, ...] = (
         dirs=("headless",),
         headless=True,
     ),
+    TemplateSet(
+        key="technologies",
+        label="Technology versions",
+        description=(
+            "Product and version fingerprints. Informational on their own; "
+            "the versions they read feed the software CVE match."
+        ),
+        dirs=("http/technologies",),
+        detection=True,
+    ),
 )
 
 TEMPLATE_SET_KEYS: tuple[str, ...] = tuple(s.key for s in TEMPLATE_SETS)
 TEMPLATE_SET_BY_KEY: dict[str, TemplateSet] = {s.key: s for s in TEMPLATE_SETS}
 DEFAULT_TEMPLATE_SETS: list[str] = [s.key for s in TEMPLATE_SETS if s.default]
 HEADLESS_SETS: frozenset[str] = frozenset(s.key for s in TEMPLATE_SETS if s.headless)
+DETECTION_SETS: frozenset[str] = frozenset(s.key for s in TEMPLATE_SETS if s.detection)
+# their trees, so fingerprints can run early instead of with the blind sweep
+DETECTION_DIRS: tuple[str, ...] = tuple(
+    d for s in TEMPLATE_SETS if s.detection for d in s.dirs
+)
+# tags a detection template carries; its extracted version feeds the software match
+DETECTION_TAGS: tuple[str, ...] = ("tech", "detect")
 
 
 def reject_unknown(values: list[str], known, axis: str) -> list[str]:

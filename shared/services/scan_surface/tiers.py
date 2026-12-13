@@ -16,6 +16,7 @@ from shared.definitions.scan_surface import (
     product_tags,
 )
 from shared.definitions.vulnerabilities import (
+    DETECTION_DIRS,
     SEVERITY_RANK,
     Protocol,
     is_kev,
@@ -96,6 +97,9 @@ def split(rows: Iterable) -> TierPlan:
             plan.one_request.append(row)
         elif is_universal(row.tags) and requests_of(row) <= SWEEP_REQUEST_CAP:
             plan.universal.append(row)
+        elif is_detection(row) and requests_of(row) <= SWEEP_REQUEST_CAP:
+            # a fingerprint is cheap and feeds the software match: every origin, early
+            plan.universal.append(row)
         else:
             plan.product.append(row)
     return plan
@@ -132,6 +136,12 @@ def tech_groups(
         if group.rows:
             out.append(group)
     return out
+
+
+def is_detection(row) -> bool:
+    """A fingerprint from a detection set's tree."""
+    path = str(getattr(row, "path", "") or "")
+    return any(path.startswith(f"{directory}/") for directory in DETECTION_DIRS)
 
 
 def requests_of(row) -> int:

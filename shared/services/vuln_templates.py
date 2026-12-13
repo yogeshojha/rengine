@@ -528,6 +528,17 @@ def _set_predicate(keys: Iterable[str]):
     return or_(*branches) if branches else None
 
 
+def _detection_predicate(keys: Iterable[str]):
+    """The fingerprint trees of the chosen detection sets, exempt from the severity gate."""
+    branches = [
+        VulnTemplate.path.like(f"{directory}/%")
+        for key in keys
+        if (spec := TEMPLATE_SET_BY_KEY.get(key)) is not None and spec.detection
+        for directory in spec.dirs
+    ]
+    return or_(*branches) if branches else None
+
+
 def _runnable(headless: bool) -> list:
     clauses = [VulnTemplate.protocol != Protocol.FILE.value]
     if not headless:
@@ -540,10 +551,12 @@ def selection_predicate(selection: TemplateSelection, *, official_only: bool = T
     clauses = [VulnTemplate.enabled.is_(True)]
     if official_only:
         clauses.append(VulnTemplate.origin == TemplateOrigin.OFFICIAL.value)
-    clauses.append(VulnTemplate.severity.in_(list(selection.severities)))
-    clauses.append(
-        VulnTemplate.severity.notin_([Severity.INFO.value, Severity.UNKNOWN.value])
+    graded = and_(
+        VulnTemplate.severity.in_(list(selection.severities)),
+        VulnTemplate.severity.notin_([Severity.INFO.value, Severity.UNKNOWN.value]),
     )
+    detection = _detection_predicate(selection.template_sets)
+    clauses.append(graded if detection is None else or_(graded, detection))
     chosen = _set_predicate(selection.template_sets)
     extra = _tags_overlap(selection.include_tags)
     reach = [c for c in (chosen, extra) if c is not None]
