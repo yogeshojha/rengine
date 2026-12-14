@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.0.1
+
+### Software CVEs
+- OpenSSH services reach the CVE match. The release is read from the SSH banner, so `OpenSSH_9.6p1` is matched as OpenSSH 9.6p1. Existing services are matched on their next scan. Contributed by @dustin2050 in #1595.
+- An OpenSSH build from a distribution or vendor carries the Distribution build caveat: a banner that names a distribution, carries a comment or has no portable suffix, as Red Hat, Alpine and OpenBSD builds do.
+- A CVE that NVD pins to a portable release matches that release: CVE-2024-6387 on 8.5p1, CVE-2023-38408 on 9.3p1. The NVD corpus takes this at its next refresh.
+- The nightly CVE refresh updates the scan the Software page shows. A target whose newest scan was cancelled, Passive or failed kept its old software CVEs. Reported by @dustin2050 in #1594.
+
+### Dependencies
+- Frontend development: cross-spawn 7.1.2, minimatch 11.0.12.
+- CI: setup-uv 7, setup-node 7, github-script 9, build-push-action 7, upload-artifact 7.
+
 ## v3.0.0
 
 Sirius. A complete rewrite as an attack surface management platform, built from scratch. It is not backwards compatible with 2.x: a 2.x database, scan engine, API client or configuration does not work with 3.0. Install 3.0 as a new instance and add targets again.
