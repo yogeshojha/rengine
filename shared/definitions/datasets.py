@@ -20,6 +20,7 @@ class DatasetKind(StrEnum):
     EPSS = FeedKind.EPSS.value
     KEV = FeedKind.KEV.value
     NVD = FeedKind.NVD.value
+    CVE_LIST = FeedKind.CVE_LIST.value
     IP_RANGES = "ip_ranges"
     PROGRAM_FEED = "program_feed"
     AI_PRICES = "ai_prices"
@@ -72,6 +73,7 @@ DATASETS: tuple[DatasetSpec, ...] = (
     _feed(FeedKind.EPSS),
     _feed(FeedKind.KEV),
     _feed(FeedKind.NVD),
+    _feed(FeedKind.CVE_LIST),
     DatasetSpec(
         kind=DatasetKind.IP_RANGES.value,
         label="IP ranges",

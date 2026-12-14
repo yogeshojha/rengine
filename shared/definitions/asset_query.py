@@ -61,6 +61,7 @@ from shared.definitions.software import (
     CONFIDENCE_ORDER as CONFIDENCE_KEYS,
 )
 from shared.definitions.software import (
+    RANGE_SOURCE_LABELS,
     VERSION_SOURCE_LABELS,
 )
 from shared.definitions.surface import SURFACE_NOUN, SurfaceDimension
@@ -2887,6 +2888,7 @@ ENDPOINT_QUERY = QueryRegistry(
 # ---------- software ----------
 
 VERSION_SOURCE_KEYS: tuple[str, ...] = tuple(VERSION_SOURCE_LABELS)
+RANGE_SOURCE_KEYS: tuple[str, ...] = tuple(RANGE_SOURCE_LABELS)
 
 SOFTWARE_GROUPS: tuple[str, ...] = (
     "Software",
@@ -3017,6 +3019,15 @@ SOFTWARE_FIELDS: tuple[QueryField, ...] = (
         example="evidence:cross-checked",
         values=(Evidence.INFERRED.value, Evidence.CROSS_CHECKED.value),
         facet="evidence",
+    ),
+    QueryField(
+        name="range",
+        type=FieldType.ENUM,
+        group="Confidence",
+        description="Where the affected versions come from: NVD, or the CVE record when NVD has not analysed the CVE.",
+        example="range:record",
+        values=tuple(RANGE_SOURCE_KEYS),
+        facet="range",
     ),
     QueryField(
         name="target",

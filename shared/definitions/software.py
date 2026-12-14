@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -22,6 +23,24 @@ class VersionSource(StrEnum):
 VERSION_SOURCE_LABELS: dict[str, str] = {
     VersionSource.BANNER.value: "Server header",
     VersionSource.FINGERPRINT.value: "Fingerprint",
+}
+
+
+class RangeSource(StrEnum):
+    NVD = "nvd"
+    RECORD = "record"
+
+
+RANGE_SOURCE_LABELS: dict[str, str] = {
+    RangeSource.NVD.value: "NVD",
+    RangeSource.RECORD.value: "CVE record",
+}
+
+RANGE_SOURCE_HELP: dict[str, str] = {
+    RangeSource.NVD.value: "The affected versions NVD states for the CVE.",
+    RangeSource.RECORD.value: (
+        "The affected versions the CVE's publisher states. NVD has not analysed this CVE."
+    ),
 }
 
 
@@ -214,3 +233,154 @@ PRODUCTS: tuple[SoftwareProduct, ...] = (
 )
 
 PRODUCTS_BY_KEY: dict[str, SoftwareProduct] = {p.key: p for p in PRODUCTS}
+
+PRODUCT_PAIRS: frozenset[tuple[str, str]] = frozenset(
+    (p.vendor, p.product) for p in PRODUCTS if p.vendor
+)
+UNVENDORED_PRODUCTS: frozenset[str] = frozenset(
+    p.product for p in PRODUCTS if p.vendor is None
+)
+
+
+def known_pair(vendor: str, product: str) -> bool:
+    """Whether the match files a product under this NVD pair."""
+    return (vendor, product) in PRODUCT_PAIRS or product in UNVENDORED_PRODUCTS
+
+
+# ---------- how a CVE's publisher names a product ----------
+
+# (nvd vendor, nvd product, record vendor, record product); a trailing " *" is a prefix
+CVE_RECORD_NAMES: tuple[tuple[str, str, str, str], ...] = (
+    # servers and runtimes
+    ("apache", "http_server", "apache software foundation", "apache http server"),
+    ("apache", "tomcat", "apache software foundation", "apache tomcat"),
+    ("apache", "apisix", "apache software foundation", "apache apisix"),
+    ("openresty", "openresty", "openresty", "openresty"),
+    ("litespeedtech", "litespeed_web_server", "litespeedtech", "litespeed web server"),
+    ("eclipse", "jetty", "eclipse foundation", "eclipse jetty"),
+    ("eclipse", "jetty", "eclipse foundation", "jetty"),
+    ("eclipse", "jetty", "eclipse", "jetty.project"),
+    ("eclipse", "jetty", "jetty", "jetty.project"),
+    ("squid-cache", "squid", "squid-cache", "squid"),
+    ("haproxy", "haproxy", "haproxy", "haproxy"),
+    ("traefik", "traefik", "traefik", "traefik"),
+    ("caddyserver", "caddy", "caddyserver", "caddy"),
+    ("envoyproxy", "envoy", "envoyproxy", "envoy"),
+    ("exim", "exim", "exim", "exim"),
+    ("postfix", "postfix", "postfix", "postfix"),
+    ("dovecot", "dovecot", "open-xchange gmbh", "ox dovecot ce"),
+    ("openbsd", "openssh", "openbsd", "openssh"),
+    ("proftpd", "proftpd", "proftpd", "proftpd"),
+    ("proftpd", "proftpd", "proftpd project", "proftpd"),
+    ("beasts", "vsftpd", "vsftpd", "vsftpd"),
+    ("php", "php", "php group", "php"),
+    ("php", "php", "php", "php"),
+    ("perl", "perl", "perl", "perl"),
+    ("python", "python", "python software foundation", "cpython"),
+    ("openssl", "openssl", "openssl", "openssl"),
+    ("nodejs", "node.js", "nodejs", "node"),
+    ("openjsf", "express", "expressjs", "express"),
+    ("openjsf", "express", "express", "express"),
+    # applications
+    ("wordpress", "wordpress", "wordpress", "wordpress"),
+    ("wordpress", "wordpress", "wordpress foundation", "wordpress"),
+    ("drupal", "drupal", "drupal", "drupal core"),
+    ("joomla", "joomla\\!", "joomla! project", "joomla! cms"),
+    ("moodle", "moodle", "moodle", "moodle"),
+    ("moodle", "moodle", "moodle project", "moodle"),
+    ("phpmyadmin", "phpmyadmin", "phpmyadmin", "phpmyadmin"),
+    ("webmin", "webmin", "webmin", "webmin"),
+    ("cpanel", "cpanel", "webpros", "cpanel"),
+    ("plesk", "plesk", "plesk", "plesk"),
+    ("typo3", "typo3", "typo3", "typo3"),
+    ("typo3", "typo3", "typo3", "typo3 cms"),
+    ("adobe", "magento", "adobe", "magento open source"),
+    ("jenkins", "jenkins", "jenkins project", "jenkins"),
+    ("grafana", "grafana", "grafana", "grafana"),
+    ("grafana", "grafana", "grafana", "grafana oss"),
+    ("redhat", "keycloak", "red hat", "red hat build of keycloak *"),
+    ("strapi", "strapi", "strapi", "strapi"),
+    ("gitlab", "gitlab", "gitlab", "gitlab"),
+    ("atlassian", "confluence", "atlassian", "confluence data center"),
+    ("atlassian", "confluence", "atlassian", "confluence server"),
+    ("atlassian", "jira", "atlassian", "jira software data center"),
+    ("atlassian", "jira", "atlassian", "jira software server"),
+    ("atlassian", "jira", "atlassian", "jira core data center"),
+    ("atlassian", "jira", "atlassian", "jira core server"),
+    ("zimbra", "zimbra_collaboration_suite", "zimbra", "zimbra collaboration suite"),
+    (
+        "zimbra",
+        "zimbra_collaboration_suite",
+        "zimbra",
+        "zimbra collaboration suite (zcs)",
+    ),
+    ("zimbra", "zimbra_collaboration_suite", "zimbra", "collaboration"),
+    ("zimbra", "zimbra_collaboration_suite", "synacor", "zimbra collaboration"),
+    ("roundcube", "webmail", "roundcube", "webmail"),
+    ("n8n", "n8n", "n8n-io", "n8n"),
+    ("n8n", "n8n", "n8n", "n8n"),
+    ("modoboa", "modoboa", "modoboa", "modoboa"),
+    ("fit2cloud", "jumpserver", "jumpserver", "jumpserver"),
+    # wordpress plugins and themes
+    ("rocklobster", "contact_form_7", "rocklobsterinc", "contact form 7"),
+    ("yoast", "yoast_seo", "yoast", "yoast seo"),
+    ("themepunch", "slider_revolution", "revolution slider", "slider revolution"),
+    ("themepunch", "slider_revolution", "themepunch ohg", "slider revolution"),
+    ("wpml", "wpml", "wpml", "wpml"),
+    ("wpml", "wpml", "wpml", "wpml multilingual cms"),
+    ("aioseo", "all_in_one_seo", "smub", "all in one seo"),
+    ("semperplugins", "all_in_one_seo_pack", "syed balkhi", "all in one seo pack"),
+    ("woocommerce", "woocommerce", "automattic", "woocommerce"),
+    ("woocommerce", "woocommerce", "woocommerce", "woocommerce"),
+    ("elementor", "website_builder", "elementor", "elementor website builder"),
+    ("elementor", "website_builder", "elemntor", "elementor website builder"),
+    ("monsterinsights", "monsterinsights", "chriscct7", "monsterinsights"),
+    ("elegantthemes", "divi", "elegant themes", "divi"),
+    ("megamenu", "max_mega_menu", "megamenu", "max mega menu"),
+    ("wpchill", "download_monitor", "wpchill", "download monitor"),
+    ("tablepress", "tablepress", "tobiasbg", "tablepress"),
+    ("tablepress", "tablepress", "tablepress", "tablepress"),
+    ("kreaturamedia", "layerslider", "layerslider", "layerslider"),
+    # front-end libraries
+    ("getbootstrap", "bootstrap", "twbs", "bootstrap"),
+    ("lodash", "lodash", "lodash", "lodash"),
+    ("momentjs", "moment", "moment", "moment"),
+    ("vercel", "next.js", "vercel", "next.js"),
+    ("vercel", "next.js", "vercel", "next"),
+    ("angular", "angular", "angular", "angular"),
+    ("axios", "axios", "axios", "axios"),
+)
+
+# a plugin's tagline after its name
+_RECORD_TAIL = re.compile(r"\s+(?:\u2013|\u2014|\|)\s.*$")
+_PREFIX = " *"
+
+
+def record_name(text: str) -> str:
+    """A publisher's vendor or product name, as the map keys it."""
+    value = " ".join((text or "").lower().split())
+    return _RECORD_TAIL.sub("", value)
+
+
+RECORD_NAMES_BY_KEY: dict[tuple[str, str], tuple[str, str]] = {
+    (vendor, product): (nvd_vendor, nvd_product)
+    for nvd_vendor, nvd_product, vendor, product in CVE_RECORD_NAMES
+    if not product.endswith(_PREFIX)
+}
+RECORD_NAME_PREFIXES: tuple[tuple[str, str, tuple[str, str]], ...] = tuple(
+    (vendor, product.removesuffix(_PREFIX), (nvd_vendor, nvd_product))
+    for nvd_vendor, nvd_product, vendor, product in CVE_RECORD_NAMES
+    if product.endswith(_PREFIX)
+)
+
+
+def record_pair(vendor: str, product: str) -> tuple[str, str] | None:
+    """The NVD pair a publisher's names map to; None for a name the map does not hold."""
+    key = (record_name(vendor), record_name(product))
+    found = RECORD_NAMES_BY_KEY.get(key)
+    if found is not None:
+        return found
+    for prefix_vendor, prefix, pair in RECORD_NAME_PREFIXES:
+        if key[0] == prefix_vendor and key[1].startswith(prefix):
+            return pair
+    return None

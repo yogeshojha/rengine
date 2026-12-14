@@ -23,6 +23,7 @@ from shared.definitions.software import (
     PRODUCTS_BY_KEY,
     Caveat,
     Confidence,
+    RangeSource,
     VersionSource,
 )
 from shared.definitions.surface import SurfaceDimension
@@ -91,6 +92,10 @@ SELECT n.cve, n.host, n.ip, n.port, n.name, n.version, n.severity, n.is_kev,
 _NEWLY_EXPOSED_COUNT = f"SELECT count(*) FROM software_new n WHERE {_NOT_STORED}"  # noqa: S608
 
 # ---------- merge ----------
+_SOURCES = {
+    "nvd_source": RangeSource.NVD.value,
+    "record_source": RangeSource.RECORD.value,
+}
 _KEY_COLUMNS = ("id", "scan_id", "target_id", "project_id", "fingerprint", "cve")
 _JSON_COLUMNS = ("intel_kinds", "caveats")
 _MUTABLE_COLUMNS = (
@@ -100,6 +105,7 @@ _MUTABLE_COLUMNS = (
     "product",
     "cpe",
     "version_source",
+    "range_source",
     "severity",
     "cvss_score",
     "epss_score",
@@ -184,7 +190,35 @@ SELECT * FROM unnest(
        CAST(:distro AS text[]), CAST(:coarse AS boolean[]))
 """
 
-_BUILD = """
+
+def _range_match(alias: str) -> str:
+    return f"""
+           {alias}.product = c.product
+       AND (c.vendor IS NULL OR {alias}.vendor = c.vendor)
+       AND {alias}.version_kind = c.version_kind
+       AND ({alias}.exact_key IS NULL OR {alias}.exact_key = c.version_key)
+       AND ({alias}.start_key IS NULL OR c.version_key > {alias}.start_key
+            OR ({alias}.start_incl AND c.version_key = {alias}.start_key))
+       AND ({alias}.end_key IS NULL OR c.version_key < {alias}.end_key
+            OR ({alias}.end_incl AND c.version_key = {alias}.end_key))"""
+
+
+# NVD's ranges, else the CVE record's for a CVE NVD has not analysed
+_RANGES = f"""
+    JOIN LATERAL (
+        SELECT n.cve, n.vendor, n.product, n.conditional,
+               cast(:nvd_source AS varchar) AS range_source
+          FROM nvd_cpe_matches n
+         WHERE {_range_match("n")}
+        UNION ALL
+        SELECT r.cve, r.vendor, r.product, r.conditional,
+               cast(:record_source AS varchar) AS range_source
+          FROM cve_record_ranges r
+         WHERE {_range_match("r")}
+           AND NOT EXISTS (SELECT 1 FROM nvd_cpe_matches x WHERE x.cve = r.cve)
+    ) m ON true"""  # noqa: S608
+
+_BUILD = f"""
 CREATE TEMP TABLE software_new ON COMMIT DROP AS
 SELECT matched.*,
        CASE WHEN json_array_length(matched.caveats) >= :low_caveats THEN cast(:low AS varchar)
@@ -210,6 +244,7 @@ SELECT DISTINCT ON (fingerprint) * FROM (
         'cpe:2.3:a:' || m.vendor || ':' || m.product || ':' || c.version
             || ':*:*:*:*:*:*:*' AS cpe,
         cast(c.source AS varchar) AS version_source,
+        m.range_source,
         cast(coalesce(v.severity, :unknown) AS varchar) AS severity,
         v.cvss_score,
         e.score AS epss_score,
@@ -240,15 +275,7 @@ SELECT DISTINCT ON (fingerprint) * FROM (
         cast(:now AS timestamptz) AS discovered_at,
         cast(:now AS timestamptz) AS created_at
     FROM software_components c
-    JOIN nvd_cpe_matches m
-      ON m.product = c.product
-     AND (c.vendor IS NULL OR m.vendor = c.vendor)
-     AND m.version_kind = c.version_kind
-     AND (m.exact_key IS NULL OR m.exact_key = c.version_key)
-     AND (m.start_key IS NULL OR c.version_key > m.start_key
-          OR (m.start_incl AND c.version_key = m.start_key))
-     AND (m.end_key IS NULL OR c.version_key < m.end_key
-          OR (m.end_incl AND c.version_key = m.end_key))
+    {_RANGES}
     LEFT JOIN nvd_cves v ON v.cve = m.cve
     LEFT JOIN epss_scores e ON e.cve = m.cve
     LEFT JOIN kev_entries k ON k.cve = m.cve
@@ -269,22 +296,14 @@ ORDER BY is_kev DESC,
          fingerprint
 LIMIT :cap
 ) matched
-"""
+"""  # noqa: S608
 
-_CARRIED = """
+_CARRIED = f"""
 SELECT DISTINCT c.product, c.version, m.cve
   FROM (SELECT DISTINCT product, vendor, version, version_key, version_kind
           FROM software_components WHERE NOT coarse) c
-  JOIN nvd_cpe_matches m
-    ON m.product = c.product
-   AND (c.vendor IS NULL OR m.vendor = c.vendor)
-   AND m.version_kind = c.version_kind
-   AND (m.exact_key IS NULL OR m.exact_key = c.version_key)
-   AND (m.start_key IS NULL OR c.version_key > m.start_key
-        OR (m.start_incl AND c.version_key = m.start_key))
-   AND (m.end_key IS NULL OR c.version_key < m.end_key
-        OR (m.end_incl AND c.version_key = m.end_key))
-"""
+  {_RANGES}
+"""  # noqa: S608
 
 _FIXED_TEMP = """
 CREATE TEMP TABLE software_fixed (
@@ -530,7 +549,7 @@ def _mark_fixed(
     session: Session, scan_id: uuid.UUID, components: list[_Component]
 ) -> None:
     carried: dict[tuple[str, str], set[str]] = defaultdict(set)
-    for product, version, cve in session.execute(text(_CARRIED)):
+    for product, version, cve in session.execute(text(_CARRIED), _SOURCES):
         carried[(product, version)].add(cve)
     fixed = fixed_releases(components, carried)
     session.execute(text(_FIXED_TEMP))
@@ -678,6 +697,7 @@ def match_scan(
             "fingerprint": Caveat.FINGERPRINT.value,
             "fingerprint_source": VersionSource.FINGERPRINT.value,
             "coarse": Caveat.COARSE.value,
+            **_SOURCES,
             "cap": MAX_MATCHES_PER_SCAN,
             "severities": list(SEVERITY_ORDER),
         },

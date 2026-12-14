@@ -18,6 +18,7 @@ from shared.definitions.software import (
     CONFIDENCE_ORDER,
     MAX_MATCHES_PER_SCAN,
     PRODUCTS_BY_KEY,
+    RANGE_SOURCE_LABELS,
     VERSION_SOURCE_LABELS,
 )
 from shared.definitions.threat_intel import STALE_AFTER_HOURS, FeedKind, exploit_band
@@ -158,6 +159,8 @@ class SoftwareService:
             cpe=row.cpe,
             version_source=row.version_source,
             version_source_label=VERSION_SOURCE_LABELS.get(row.version_source, ""),
+            range_source=row.range_source,
+            range_source_label=RANGE_SOURCE_LABELS.get(row.range_source, ""),
             severity=row.severity,
             cvss_score=row.cvss_score,
             epss_score=row.epss_score,
@@ -252,6 +255,12 @@ class SoftwareService:
                 caveat=await self._caveat_facet(scope),
                 evidence=await self._facet(
                     scope, SoftwareCve.evidence, EVIDENCE_LABELS, EVIDENCE_ORDER
+                ),
+                range=await self._facet(
+                    scope,
+                    SoftwareCve.range_source,
+                    RANGE_SOURCE_LABELS,
+                    tuple(RANGE_SOURCE_LABELS),
                 ),
                 product=await self._facet(scope, SoftwareCve.name, {}, ()),
             )

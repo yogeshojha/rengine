@@ -19,6 +19,8 @@ export interface SoftwareCve {
 	cpe: string;
 	version_source: string;
 	version_source_label: string;
+	range_source: string;
+	range_source_label: string;
 	severity: string;
 	cvss_score: number | null;
 	epss_score: number | null;
@@ -66,6 +68,7 @@ export interface SoftwareFacets {
 	source: SoftwareFacet[];
 	caveat: SoftwareFacet[];
 	evidence: SoftwareFacet[];
+	range: SoftwareFacet[];
 	product: SoftwareFacet[];
 }
 

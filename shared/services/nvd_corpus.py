@@ -221,7 +221,7 @@ def _match_rows(item: dict) -> Iterator[tuple[Any, ...]]:
             )
 
 
-def _copy(session: Session, table: str, columns: str, path: Path) -> None:
+def copy_csv(session: Session, table: str, columns: str, path: Path) -> None:
     raw = session.connection().connection
     cursor = raw.cursor()
     with path.open("r", encoding="utf-8") as handle:
@@ -318,13 +318,13 @@ def load(
         _require_complete(missing, cve_count)
         session.execute(text("TRUNCATE TABLE nvd_cpe_matches"))
         session.execute(text("TRUNCATE TABLE nvd_cves"))
-        _copy(
+        copy_csv(
             session,
             "nvd_cves",
             "cve, severity, cvss_score, cvss_vector, description, published_at, last_modified_at",
             cve_path,
         )
-        _copy(
+        copy_csv(
             session,
             "nvd_cpe_matches",
             "cve, vendor, product, version_kind, exact_key, start_key, "

@@ -35,7 +35,14 @@
 	import { plural } from '$lib/utilities/strings';
 	import { bracketed } from '$lib/utilities/net';
 	import { may } from '$lib/utilities/features';
-	import { CAVEAT_HELP, CONFIDENCE_HELP, CONFIDENCE_VARIANT, nvdUrl } from '$lib/config/software';
+	import {
+		CAVEAT_HELP,
+		CONFIDENCE_HELP,
+		CONFIDENCE_VARIANT,
+		RANGE_SOURCE_HELP,
+		RangeSource,
+		nvdUrl
+	} from '$lib/config/software';
 	import type { SoftwareCve } from '$lib/types/software';
 	import type { AskSubject } from '$lib/types/ask';
 
@@ -240,6 +247,15 @@
 								</dd>
 								<dt class={DT}>Version from</dt>
 								<dd>{row.version_source_label}</dd>
+								<dt class={DT}>Affected versions from</dt>
+								<dd class="flex flex-col">
+									{row.range_source_label}
+									{#if row.range_source === RangeSource.RECORD}
+										<span class="text-xs text-muted-foreground">
+											{RANGE_SOURCE_HELP[row.range_source]}
+										</span>
+									{/if}
+								</dd>
 								{#if row.fixed_in}
 									<dt class={DT}>Fixed in</dt>
 									<dd>

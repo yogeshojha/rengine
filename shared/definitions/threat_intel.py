@@ -14,6 +14,7 @@ class FeedKind(StrEnum):
     EPSS = "epss"
     KEV = "kev"
     NVD = "nvd"
+    CVE_LIST = "cve_list"
 
 
 class FeedStatus(StrEnum):
@@ -50,6 +51,7 @@ class FeedSpec:
 
 
 NVD_RELEASE = "https://github.com/fkie-cad/nvd-json-data-feeds/releases/latest/download"
+CVE_LIST_RELEASES = "https://api.github.com/repos/CVEProject/cvelistV5/releases"
 
 FEEDS: tuple[FeedSpec, ...] = (
     FeedSpec(
@@ -96,6 +98,21 @@ FEEDS: tuple[FeedSpec, ...] = (
         license="US Government public domain",
         rows_table="nvd_cves",
         rows_noun="published CVEs",
+    ),
+    FeedSpec(
+        kind=FeedKind.CVE_LIST.value,
+        label="CVE List",
+        tagline="Affected versions from the CVE record",
+        description=(
+            "The CVE Program's record of each CVE, with the versions its publisher "
+            "names as affected. Read for a CVE NVD has not analysed."
+        ),
+        url=CVE_LIST_RELEASES,
+        source="CVE Program",
+        source_url="https://www.cve.org/",
+        license="CVE Program terms of use",
+        rows_table="cve_record_ranges",
+        rows_noun="version ranges",
     ),
 )
 
