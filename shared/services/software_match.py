@@ -44,6 +44,7 @@ from shared.services.asset_query.lead_cache import bump_sync
 from shared.utils.datetime import utc_now
 from shared.utils.software import (
     MAX_VERSION,
+    banner_distro,
     components_of,
     normalize_product,
     version_key,
@@ -320,7 +321,7 @@ SELECT id, host, ip, port, url, software
 """
 
 _PORT_COMPONENTS = """
-SELECT id, ip, number, product, version
+SELECT id, ip, number, product, version, banner
   FROM ports
  WHERE scan_id = :scan_id
    AND product IS NOT NULL
@@ -462,7 +463,7 @@ def _gather(
                 vendor=vendor,
                 product=product,
                 source=VersionSource.BANNER.value,
-                distro=None,
+                distro=banner_distro(row.banner),
                 coarse=_is_coarse(row.version),
             )
         )

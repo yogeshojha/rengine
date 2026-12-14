@@ -25,6 +25,10 @@ _PAREN = re.compile(r"\(([^)]*)\)")
 _UNESCAPE = re.compile(r"\\(.)")
 _RUNS = re.compile(r"\d+|[^\d]+")
 _TRAILING_JUNK = re.compile(r"[^\w.+\-]+$")
+_WORDS = re.compile(r"[a-z]+")
+# release, then the packager's comment
+_OPENSSH_BANNER = re.compile(r"^SSH-\d+\.\d+-OpenSSH_(\d\S*)( +\S)?", re.I)
+_PORTABLE_RELEASE = re.compile(r"p\d+$", re.I)
 
 DISTRO_MARKERS: frozenset[str] = frozenset(
     {
@@ -43,6 +47,7 @@ DISTRO_MARKERS: frozenset[str] = frozenset(
         "almalinux",
     }
 )
+VENDOR_BUILD = "vendor"
 
 
 def _numeric_segment(run: str) -> str:
@@ -106,6 +111,21 @@ def parse_tech(entry: str) -> tuple[str, str | None]:
     if version is None:
         return entry.strip()[:MAX_NAME], None
     return name.strip()[:MAX_NAME], version
+
+
+def banner_distro(banner: str | None) -> str | None:
+    """The distribution that built a service, read from its banner."""
+    if not banner:
+        return None
+    lowered = banner.lower()
+    words = set(_WORDS.findall(lowered))
+    for marker in sorted(DISTRO_MARKERS):
+        if marker in words or (" " in marker and marker in lowered):
+            return marker
+    ssh = _OPENSSH_BANNER.match(banner)
+    if ssh and (ssh.group(2) or not _PORTABLE_RELEASE.search(ssh.group(1))):
+        return VENDOR_BUILD
+    return None
 
 
 def parse_banner(banner: str | None) -> tuple[str | None, str | None, str | None]:
