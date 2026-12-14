@@ -25,6 +25,7 @@ from shared.definitions.software import (
     Confidence,
     VersionSource,
 )
+from shared.definitions.surface import SurfaceDimension
 from shared.definitions.threat_intel import (
     BANDS_BY_KEY,
     SIGNALS_BY_KIND,
@@ -36,11 +37,12 @@ from shared.definitions.vulnerabilities import (
     SUPPRESSED_STATES,
     Severity,
 )
-from shared.enums.scan import ScanScope, ScanStatus
+from shared.enums.scan import SCAN_TERMINAL_STATUSES
 from shared.logging import get_logger
-from shared.models.software import SoftwareCoverage
+from shared.models.software import SoftwareCoverage, SoftwareCve
 from shared.services import locks
 from shared.services.asset_query.lead_cache import bump_sync
+from shared.services.scan_scope import newest_covering
 from shared.utils.datetime import utc_now
 from shared.utils.software import (
     MAX_VERSION,
@@ -742,27 +744,16 @@ def match_scan(
     return MatchResult(coverage=coverage, exposed=exposed, exposed_total=exposed_total)
 
 
-_LATEST_SCANS = """
-SELECT DISTINCT ON (target_id) id, target_id, project_id
-  FROM scans
- WHERE status = ANY(:settled)
-   AND scope <> :focused
- ORDER BY target_id, coalesce(started_at, created_at) DESC
-"""
-
-
 def rematch_latest(session: Session) -> RematchResult:
-    """Rebuild the covering run of every target against the current corpus."""
+    """Rebuild the run each target's software page reads, unless it is still open."""
     rows = session.execute(
-        text(_LATEST_SCANS),
-        {
-            "settled": [ScanStatus.COMPLETED.value, ScanStatus.CANCELLED.value],
-            "focused": ScanScope.FOCUSED.value,
-        },
+        newest_covering(SoftwareCve, SurfaceDimension.SOFTWARE.value)
     ).all()
     out = RematchResult()
     touched: list[uuid.UUID] = []
     for row in rows:
+        if row.status not in SCAN_TERMINAL_STATUSES:
+            continue
         try:
             result = match_scan(
                 session,

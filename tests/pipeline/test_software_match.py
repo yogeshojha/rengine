@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 
 import pytest
 import sqlalchemy as sa
@@ -8,10 +9,12 @@ import sqlalchemy as sa
 from app.services import software as software_service
 from app.services.software import SoftwareService
 from shared.definitions.software import Confidence, VersionSource
+from shared.definitions.surface import SurfaceDimension
+from shared.definitions.threat_intel import FeedKind
 from shared.models.http_asset import HttpAsset
 from shared.models.software import NvdCpeMatch, NvdCve
-from shared.models.threat_intel import KevEntry
-from shared.services import locks, software_match
+from shared.models.threat_intel import KevEntry, ThreatFeed
+from shared.services import locks, software_match, surface_scope_sync
 from shared.utils.software import version_key
 from tools.httpx.parser import parse_httpx_record
 
@@ -257,3 +260,64 @@ async def test_the_cap_keeps_the_known_exploited_match_and_says_so(
 
     assert [r.cve for r in await _rows(estate, "s1")] == [CVE]
     assert (coverage.findings, coverage.capped_at) == (1, 1)
+
+
+@pytest.mark.parametrize(
+    ("status", "stages", "probed", "rebuilt"),
+    [
+        pytest.param("cancelled", {}, False, "old", id="cancelled-before-it-started"),
+        pytest.param(
+            "completed", {"http_probe": "skipped"}, False, "old", id="passive"
+        ),
+        pytest.param("failed", {"http_probe": "success"}, True, "new", id="failed"),
+        pytest.param("running", {"http_probe": "success"}, True, None, id="running"),
+    ],
+)
+async def test_the_rematch_rebuilds_the_run_the_software_page_reads(
+    durable_estate, now, status: str, stages: dict, probed: bool, rebuilt: str | None
+):
+    estate = durable_estate
+    s = estate.session
+    held = await s.get(ThreatFeed, FeedKind.NVD.value)
+    rows_before = held.rows if held else None
+    await _corpus(estate)
+    await s.merge(ThreatFeed(kind=FeedKind.NVD.value, rows=1))
+    earlier = now - timedelta(days=1)
+    await estate.scan("t", "old", at=earlier)
+    await estate.activity("old", {"http_probe": "success"}, at=earlier)
+    await estate.assets("old", ["www.example.com"], at=earlier)
+    await _software(estate, "old", "www.example.com", NGINX)
+    await estate.scan("t", "new", at=now, status=status)
+    await estate.activity("new", stages, at=now)
+    if probed:
+        await estate.assets("new", ["www.example.com"], at=now)
+        await _software(estate, "new", "www.example.com", NGINX)
+
+    try:
+        result = await s.run_sync(software_match.rematch_latest)
+        shown = await s.run_sync(
+            lambda session: surface_scope_sync.project_scope(
+                session, estate.project_id, SurfaceDimension.SOFTWARE.value
+            )
+        )
+        matched = {
+            name: CVE in {r.cve for r in await _rows(estate, name)}
+            for name in ("old", "new")
+        }
+    finally:
+        if rows_before is None:
+            await s.execute(
+                sa.delete(ThreatFeed).where(ThreatFeed.kind == FeedKind.NVD.value)
+            )
+        else:
+            await s.merge(ThreatFeed(kind=FeedKind.NVD.value, rows=rows_before))
+        await s.commit()
+
+    if rebuilt is None:
+        assert result.scans == 0
+        assert matched == {"old": False, "new": False}
+        assert shown.ids == (estate.scans["new"],)
+    else:
+        assert result.scans == 1
+        assert matched == {"old": rebuilt == "old", "new": rebuilt == "new"}
+        assert shown.ids == (estate.scans[rebuilt],)
