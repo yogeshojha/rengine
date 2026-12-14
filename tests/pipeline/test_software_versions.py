@@ -93,6 +93,18 @@ def test_a_pinned_version_becomes_an_exact_key() -> None:
     assert parsed[2] == version_key("9.0.1")
 
 
+@pytest.mark.parametrize(
+    ("update", "release"),
+    [("p1", "9.3p1"), ("rc1", "9.3rc1"), ("-", "9.3"), ("*", "9.3"), ("1", "9.3")],
+)
+def test_a_lettered_update_is_part_of_the_pinned_release(
+    update: str, release: str
+) -> None:
+    parsed = _bounds(_match(f"cpe:2.3:a:openbsd:openssh:9.3:{update}:*:*:*:*:*:*"))
+    assert parsed is not None
+    assert parsed[2] == version_key(release)
+
+
 def test_a_range_keeps_its_bounds_and_inclusivity() -> None:
     parsed = _bounds(
         _match(

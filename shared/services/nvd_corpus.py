@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import lzma
+import re
 import shutil
 import tempfile
 import time
@@ -45,6 +46,8 @@ _METRIC_ORDER = (
 _WILDCARDS = frozenset({"*", "-", ""})
 _PARTS = frozenset({"a", "o"})
 _MIN_CPE_FIELDS = 6
+_UPDATE_FIELD = 6
+_LETTERED = re.compile(r"^[a-z]", re.I)
 _REJECTED = "Rejected"
 
 _SEVERITIES = {
@@ -148,6 +151,13 @@ def _nodes(node: dict, out: list[dict]) -> None:
         _nodes(child, out)
 
 
+def _pinned_release(version: str, update: str) -> str:
+    """A pinned version with its lettered update, as in 9.3 and p1."""
+    if update in _WILDCARDS or not _LETTERED.match(update):
+        return version
+    return f"{version}.{update}"
+
+
 def _bounds(
     match: dict,
 ) -> tuple[str, str | None, str | None, bool, str | None, bool] | None:
@@ -156,6 +166,7 @@ def _bounds(
     if len(parts) < _MIN_CPE_FIELDS or parts[2] not in _PARTS:
         return None
     exact = parts[5]
+    update = parts[_UPDATE_FIELD] if len(parts) > _UPDATE_FIELD else ""
     start_raw = match.get("versionStartIncluding") or match.get("versionStartExcluding")
     end_raw = match.get("versionEndIncluding") or match.get("versionEndExcluding")
     values = [v for v in (start_raw, end_raw) if v] or (
@@ -166,7 +177,9 @@ def _bounds(
     if not keys or not all(keys) or len(kinds) != 1:
         return None
     kind = kinds.pop()
-    exact_key = None if exact in _WILDCARDS else version_key(exact)
+    exact_key = (
+        None if exact in _WILDCARDS else version_key(_pinned_release(exact, update))
+    )
     if kind is None or (exact_key is not None and version_kind(exact_key) != kind):
         return None
     return (
