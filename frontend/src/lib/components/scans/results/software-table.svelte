@@ -561,7 +561,9 @@
 				onChange={setSeverityTab}
 			/>
 		</div>
-		<Hint text="Reported versions matched against the NVD corpus. Not confirmed by a request.">
+		<Hint
+			text="Reported versions matched against NVD and CVE record ranges. Not confirmed by a request."
+		>
 			{#snippet child(props)}
 				<Badge {...props} variant="outline" class="h-5 shrink-0 px-1.5 text-2xs">Inferred</Badge>
 			{/snippet}

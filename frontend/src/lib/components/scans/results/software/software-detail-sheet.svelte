@@ -224,7 +224,10 @@
 							<div class="flex items-start gap-2">
 								<Info class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
 								<p class="text-muted-foreground">
-									Inferred from the reported version against the NVD corpus. No request was sent.
+									Inferred from the reported version against {row.range_source ===
+									RangeSource.RECORD
+										? 'the CVE record'
+										: 'the NVD corpus'}. No request was sent.
 								</p>
 							</div>
 						</div>
