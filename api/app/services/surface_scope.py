@@ -35,7 +35,7 @@ from shared.models.surface import SurfaceCoverage, SurfaceOverview, SurfaceTarge
 from shared.models.target import Target
 from shared.models.vulnerability import Vulnerability
 from shared.services.asset_query import QueryScope, lead_cache, vuln_suppressed
-from shared.services.scan_scope import census_only, covers
+from shared.services.scan_scope import covers, newest_covering, run_started
 from shared.utils.datetime import utc_now
 
 
@@ -118,10 +118,6 @@ async def baselined_targets(
     return {row[0] for row in rows.all()}
 
 
-def _started():
-    return func.coalesce(Scan.started_at, Scan.created_at)
-
-
 def follow_ups_after(runs, after: dict[UUID, datetime | None]) -> list[UUID]:
     """The follow-up runs started after their target's census pick."""
     return [
@@ -159,7 +155,7 @@ class SurfaceScopeService:
         if not target_ids:
             return []
         rows = await self.session.execute(
-            select(Scan.id, Scan.target_id, _started().label("at")).where(
+            select(Scan.id, Scan.target_id, run_started().label("at")).where(
                 Scan.project_id == project_id,
                 Scan.scope == ScanScope.FOCUSED.value,
                 Scan.status == ScanStatus.COMPLETED.value,
@@ -190,14 +186,7 @@ class SurfaceScopeService:
             return cached
         model = TABLES[dimension]
         rows = await self.session.execute(
-            select(Scan.id, Scan.target_id, Scan.status, _started().label("at"))
-            .where(
-                Scan.project_id == project_id,
-                census_only(),
-                covers(model, dimension),
-            )
-            .distinct(Scan.target_id)
-            .order_by(Scan.target_id, _started().desc())
+            newest_covering(model, dimension).where(Scan.project_id == project_id)
         )
         picks = list(rows.all())
         self._picked[(project_id, dimension)] = picks
