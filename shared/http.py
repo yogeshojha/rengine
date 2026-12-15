@@ -13,6 +13,11 @@ from shared.utils.net import is_public_address
 
 MAX_RETRIES = 3
 CHUNK_BYTES = 1 << 20
+CONNECT_SECONDS = 10.0
+
+
+def _timeout(seconds: float) -> httpx.Timeout:
+    return httpx.Timeout(seconds, connect=min(seconds, CONNECT_SECONDS))
 
 
 def egress_proxy() -> str | None:
@@ -23,7 +28,7 @@ def egress_proxy() -> str | None:
 def _base_kwargs() -> dict:
     settings = base_settings()
     kwargs: dict = {
-        "timeout": httpx.Timeout(settings.EGRESS_TIMEOUT),
+        "timeout": _timeout(settings.EGRESS_TIMEOUT),
         "headers": {"User-Agent": settings.EGRESS_USER_AGENT},
         "follow_redirects": True,
     }
@@ -170,7 +175,7 @@ def download(
     """Stream a file to disk and return its size."""
     copied = 0
     with (
-        get_sync_client(timeout=timeout) as client,
+        get_sync_client(timeout=_timeout(timeout)) as client,
         client.stream("GET", url) as response,
     ):
         response.raise_for_status()
@@ -190,7 +195,7 @@ def fetch(url: str, *, timeout: float, max_bytes: int) -> bytes:
     """The first max_bytes of a response body."""
     body = bytearray()
     with (
-        get_sync_client(timeout=timeout) as client,
+        get_sync_client(timeout=_timeout(timeout)) as client,
         client.stream("GET", url) as response,
     ):
         response.raise_for_status()
