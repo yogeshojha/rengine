@@ -24,7 +24,7 @@ from shared.definitions.threat_intel import (
 from shared.http import download
 from shared.logging import get_logger
 from shared.models.threat_intel import EpssScore, KevEntry, ThreatFeed
-from shared.services import feed_ledger, locks, nvd_corpus
+from shared.services import cve_list, feed_ledger, locks, nvd_corpus
 from shared.services.locks import sync_lock
 from shared.utils.datetime import utc_now
 from shared.utils.text import strip_control
@@ -119,6 +119,8 @@ def _load_kev(session: Session, path: Path) -> tuple[int, str | None]:
 
 
 _LOADERS = {FeedKind.EPSS.value: _load_epss, FeedKind.KEV.value: _load_kev}
+# loaders that skip an unchanged release
+_STAMPED = {FeedKind.NVD.value: nvd_corpus.load, FeedKind.CVE_LIST.value: cve_list.load}
 
 
 def _sync_single(session: Session, kind: str, spec) -> tuple[int, str | None, int]:
@@ -136,11 +138,11 @@ def sync_feed(session: Session, kind: str) -> int:
             return 0
         try:
             with feed_ledger.refreshing(session, kind) as refresh:
-                if kind == FeedKind.NVD.value:
+                if kind in _STAMPED:
                     stamp = session.execute(
                         select(ThreatFeed.version).where(ThreatFeed.kind == kind)
                     ).scalar()
-                    refresh.rows, refresh.version, refresh.size = nvd_corpus.load(
+                    refresh.rows, refresh.version, refresh.size = _STAMPED[kind](
                         session, current_version=stamp
                     )
                 else:

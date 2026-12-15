@@ -36,7 +36,7 @@ from shared.models.cve_exposure import (
     CveLocation,
     CveTargetRow,
 )
-from shared.models.software import NvdCpeMatch, NvdCve, SoftwareCve
+from shared.models.software import CveRecord, NvdCpeMatch, NvdCve, SoftwareCve
 from shared.models.target import Target
 from shared.models.threat_intel import EpssScore, KevEntry
 from shared.models.vulnerability import Vulnerability, VulnerabilityTriage
@@ -51,6 +51,13 @@ from shared.services.asset_query import (
 from shared.utils.datetime import utc_now
 
 MAX_LOCATIONS = 500
+_STATED_FIELDS = (
+    "severity",
+    "cvss_score",
+    "cvss_vector",
+    "description",
+    "published_at",
+)
 MAX_INDEX_ROWS = 200
 DEFAULT_PAGE_SIZE = 50
 _DEFERRED = (
@@ -92,10 +99,11 @@ WITH sw AS (
            max(r.cvss_score) AS cvss_score,
            max(r.epss_score) AS epss_score,
            min(r.discovered_at) AS first_seen,
-           coalesce(max(n.severity), {sev_label}) AS severity,
+           coalesce(max(n.severity), max(d.severity), {sev_label}) AS severity,
            {ev_label} AS top_evidence
       FROM rows r
       LEFT JOIN nvd_cves n ON n.cve = r.cve
+      LEFT JOIN cve_records d ON d.cve = r.cve
      WHERE (:needle = '' OR r.cve ILIKE :needle)
      GROUP BY r.cve
 )
@@ -429,13 +437,14 @@ class CveExposureService:
 
     async def _intel(self, out: CveExposure) -> None:
         nvd = await self.session.get(NvdCve, out.cve)
-        if nvd is not None:
+        for stated in (nvd, await self.session.get(CveRecord, out.cve)):
+            if stated is None:
+                continue
             out.known = True
-            out.severity = nvd.severity
-            out.cvss_score = nvd.cvss_score
-            out.cvss_vector = nvd.cvss_vector
-            out.description = nvd.description
-            out.published_at = nvd.published_at
+            for name in _STATED_FIELDS:
+                if getattr(out, name) is None:
+                    setattr(out, name, getattr(stated, name))
+        if nvd is not None:
             out.last_modified_at = nvd.last_modified_at
         epss = await self.session.get(EpssScore, out.cve)
         if epss is not None:

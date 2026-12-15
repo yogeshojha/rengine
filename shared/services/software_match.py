@@ -23,6 +23,8 @@ from shared.definitions.software import (
     PRODUCTS_BY_KEY,
     Caveat,
     Confidence,
+    RangeSource,
+    SoftwareProduct,
     VersionSource,
 )
 from shared.definitions.surface import SurfaceDimension
@@ -91,6 +93,10 @@ SELECT n.cve, n.host, n.ip, n.port, n.name, n.version, n.severity, n.is_kev,
 _NEWLY_EXPOSED_COUNT = f"SELECT count(*) FROM software_new n WHERE {_NOT_STORED}"  # noqa: S608
 
 # ---------- merge ----------
+_SOURCES = {
+    "nvd_source": RangeSource.NVD.value,
+    "record_source": RangeSource.RECORD.value,
+}
 _KEY_COLUMNS = ("id", "scan_id", "target_id", "project_id", "fingerprint", "cve")
 _JSON_COLUMNS = ("intel_kinds", "caveats")
 _MUTABLE_COLUMNS = (
@@ -100,6 +106,7 @@ _MUTABLE_COLUMNS = (
     "product",
     "cpe",
     "version_source",
+    "range_source",
     "severity",
     "cvss_score",
     "epss_score",
@@ -166,6 +173,8 @@ CREATE TEMP TABLE software_components (
     version_kind varchar(1),
     vendor varchar(200),
     product varchar(200),
+    filed_vendor varchar(200),
+    filed_product varchar(200),
     source varchar(16),
     distro varchar(40),
     coarse boolean
@@ -174,17 +183,49 @@ CREATE TEMP TABLE software_components (
 
 _FILL_COMPONENTS = """
 INSERT INTO software_components (ref, host, ip, port, url, http_asset_id, port_id,
-       name, version, version_key, version_kind, vendor, product, source, distro, coarse)
+       name, version, version_key, version_kind, vendor, product,
+       filed_vendor, filed_product, source, distro, coarse)
 SELECT * FROM unnest(
        CAST(:ref AS uuid[]), CAST(:host AS text[]), CAST(:ip AS text[]),
        CAST(:port AS integer[]), CAST(:url AS text[]), CAST(:http_asset_id AS uuid[]),
        CAST(:port_id AS uuid[]), CAST(:name AS text[]), CAST(:version AS text[]),
        CAST(:version_key AS text[]), CAST(:version_kind AS text[]),
-       CAST(:vendor AS text[]), CAST(:product AS text[]), CAST(:source AS text[]),
-       CAST(:distro AS text[]), CAST(:coarse AS boolean[]))
+       CAST(:vendor AS text[]), CAST(:product AS text[]),
+       CAST(:filed_vendor AS text[]), CAST(:filed_product AS text[]),
+       CAST(:source AS text[]), CAST(:distro AS text[]), CAST(:coarse AS boolean[]))
 """
 
-_BUILD = """
+
+def _range_match(alias: str) -> str:
+    return f"""
+           {alias}.product = c.product
+       AND (c.vendor IS NULL OR {alias}.vendor = c.vendor)
+       AND {alias}.version_kind = c.version_kind
+       AND ({alias}.exact_key IS NULL OR {alias}.exact_key = c.version_key)
+       AND ({alias}.start_key IS NULL OR c.version_key > {alias}.start_key
+            OR ({alias}.start_incl AND c.version_key = {alias}.start_key))
+       AND ({alias}.end_key IS NULL OR c.version_key < {alias}.end_key
+            OR ({alias}.end_incl AND c.version_key = {alias}.end_key))"""
+
+
+# NVD's ranges, else the CVE record's for a CVE NVD has not analysed; filed under the product's pair
+_RANGES = f"""
+    JOIN LATERAL (
+        SELECT n.cve, coalesce(c.filed_vendor, n.vendor) AS vendor,
+               coalesce(c.filed_product, n.product) AS product, n.conditional,
+               cast(:nvd_source AS varchar) AS range_source
+          FROM nvd_cpe_matches n
+         WHERE {_range_match("n")}
+        UNION ALL
+        SELECT r.cve, coalesce(c.filed_vendor, r.vendor) AS vendor,
+               coalesce(c.filed_product, r.product) AS product, r.conditional,
+               cast(:record_source AS varchar) AS range_source
+          FROM cve_record_ranges r
+         WHERE {_range_match("r")}
+           AND NOT EXISTS (SELECT 1 FROM nvd_cpe_matches x WHERE x.cve = r.cve)
+    ) m ON true"""  # noqa: S608
+
+_BUILD = f"""
 CREATE TEMP TABLE software_new ON COMMIT DROP AS
 SELECT matched.*,
        CASE WHEN json_array_length(matched.caveats) >= :low_caveats THEN cast(:low AS varchar)
@@ -210,8 +251,9 @@ SELECT DISTINCT ON (fingerprint) * FROM (
         'cpe:2.3:a:' || m.vendor || ':' || m.product || ':' || c.version
             || ':*:*:*:*:*:*:*' AS cpe,
         cast(c.source AS varchar) AS version_source,
-        cast(coalesce(v.severity, :unknown) AS varchar) AS severity,
-        v.cvss_score,
+        m.range_source,
+        cast(coalesce(v.severity, d.severity, :unknown) AS varchar) AS severity,
+        coalesce(v.cvss_score, d.cvss_score) AS cvss_score,
         e.score AS epss_score,
         e.percentile AS epss_percentile,
         (k.cve IS NOT NULL) AS is_kev,
@@ -240,16 +282,9 @@ SELECT DISTINCT ON (fingerprint) * FROM (
         cast(:now AS timestamptz) AS discovered_at,
         cast(:now AS timestamptz) AS created_at
     FROM software_components c
-    JOIN nvd_cpe_matches m
-      ON m.product = c.product
-     AND (c.vendor IS NULL OR m.vendor = c.vendor)
-     AND m.version_kind = c.version_kind
-     AND (m.exact_key IS NULL OR m.exact_key = c.version_key)
-     AND (m.start_key IS NULL OR c.version_key > m.start_key
-          OR (m.start_incl AND c.version_key = m.start_key))
-     AND (m.end_key IS NULL OR c.version_key < m.end_key
-          OR (m.end_incl AND c.version_key = m.end_key))
+    {_RANGES}
     LEFT JOIN nvd_cves v ON v.cve = m.cve
+    LEFT JOIN cve_records d ON d.cve = m.cve
     LEFT JOIN epss_scores e ON e.cve = m.cve
     LEFT JOIN kev_entries k ON k.cve = m.cve
 ) rows
@@ -269,22 +304,15 @@ ORDER BY is_kev DESC,
          fingerprint
 LIMIT :cap
 ) matched
-"""
+"""  # noqa: S608
 
-_CARRIED = """
-SELECT DISTINCT c.product, c.version, m.cve
-  FROM (SELECT DISTINCT product, vendor, version, version_key, version_kind
+_CARRIED = f"""
+SELECT DISTINCT coalesce(c.filed_product, c.product) AS product, c.version, m.cve
+  FROM (SELECT DISTINCT product, vendor, filed_product, filed_vendor,
+               version, version_key, version_kind
           FROM software_components WHERE NOT coarse) c
-  JOIN nvd_cpe_matches m
-    ON m.product = c.product
-   AND (c.vendor IS NULL OR m.vendor = c.vendor)
-   AND m.version_kind = c.version_kind
-   AND (m.exact_key IS NULL OR m.exact_key = c.version_key)
-   AND (m.start_key IS NULL OR c.version_key > m.start_key
-        OR (m.start_incl AND c.version_key = m.start_key))
-   AND (m.end_key IS NULL OR c.version_key < m.end_key
-        OR (m.end_incl AND c.version_key = m.end_key))
-"""
+  {_RANGES}
+"""  # noqa: S608
 
 _FIXED_TEMP = """
 CREATE TEMP TABLE software_fixed (
@@ -350,6 +378,12 @@ class _Component:
     source: str
     distro: str | None
     coarse: bool
+    filed_vendor: str | None = None
+    filed_product: str | None = None
+
+    @property
+    def filed(self) -> str:
+        return self.filed_product or self.product
 
 
 @dataclass(frozen=True)
@@ -392,11 +426,28 @@ def _is_coarse(version: str) -> bool:
     return len([p for p in version.split(".") if p]) < _SEGMENTS_FOR_PRECISION
 
 
-def _resolve(name: str, version: str) -> tuple[str | None, str] | None:
+def _resolve(name: str, version: str) -> SoftwareProduct | None:
     spec = PRODUCTS_BY_KEY.get(normalize_product(name))
-    if spec is None or not version:
-        return None
-    return spec.vendor, spec.product
+    return None if spec is None or not version else spec
+
+
+def _components(spec: SoftwareProduct, **fields) -> list[_Component]:
+    """One component per NVD pair the product is filed under, each written under the first."""
+    out = [
+        _Component(ref=uuid.uuid4(), vendor=spec.vendor, product=spec.product, **fields)
+    ]
+    out.extend(
+        _Component(
+            ref=uuid.uuid4(),
+            vendor=vendor,
+            product=product,
+            filed_vendor=spec.vendor,
+            filed_product=spec.product,
+            **fields,
+        )
+        for vendor, product in spec.other_pairs
+    )
+    return out
 
 
 def _gather(
@@ -412,14 +463,13 @@ def _gather(
             key = version_key(version)
             if not name or not key:
                 continue
-            pair = _resolve(name, version)
-            if pair is None:
+            spec = _resolve(name, version)
+            if spec is None:
                 unmapped.append((name, entry.get("source") or ""))
                 continue
-            vendor, product = pair
-            found.append(
-                _Component(
-                    ref=uuid.uuid4(),
+            found.extend(
+                _components(
+                    spec,
                     host=row.host,
                     ip=row.ip,
                     port=row.port,
@@ -430,8 +480,6 @@ def _gather(
                     version=version,
                     version_key=key,
                     version_kind=version_kind(key) or "n",
-                    vendor=vendor,
-                    product=product,
                     source=entry.get("source") or VersionSource.FINGERPRINT.value,
                     distro=entry.get("distro"),
                     coarse=_is_coarse(version),
@@ -444,14 +492,13 @@ def _gather(
         key = version_key(row.version)
         if not key:
             continue
-        pair = _resolve(row.product, row.version)
-        if pair is None:
+        spec = _resolve(row.product, row.version)
+        if spec is None:
             unmapped.append((row.product, VersionSource.BANNER.value))
             continue
-        vendor, product = pair
-        found.append(
-            _Component(
-                ref=uuid.uuid4(),
+        found.extend(
+            _components(
+                spec,
                 host=None,
                 ip=row.ip,
                 port=row.number,
@@ -462,8 +509,6 @@ def _gather(
                 version=row.version,
                 version_key=key,
                 version_kind=version_kind(key) or "n",
-                vendor=vendor,
-                product=product,
                 source=VersionSource.BANNER.value,
                 distro=banner_distro(row.banner),
                 coarse=_is_coarse(row.version),
@@ -507,8 +552,8 @@ def fixed_releases(
     for c in components:
         if c.coarse or c.version_kind != "n":
             continue
-        versions[c.product].setdefault(c.version_key, c.version)
-        assets[(c.product, c.version_key)].add(c.http_asset_id or c.port_id or c.ref)
+        versions[c.filed].setdefault(c.version_key, c.version)
+        assets[(c.filed, c.version_key)].add(c.http_asset_id or c.port_id or c.ref)
     out: dict[tuple[str, str, str], tuple[str, int]] = {}
     for product, releases in versions.items():
         keys = _plausible(releases)
@@ -530,7 +575,7 @@ def _mark_fixed(
     session: Session, scan_id: uuid.UUID, components: list[_Component]
 ) -> None:
     carried: dict[tuple[str, str], set[str]] = defaultdict(set)
-    for product, version, cve in session.execute(text(_CARRIED)):
+    for product, version, cve in session.execute(text(_CARRIED), _SOURCES):
         carried[(product, version)].add(cve)
     fixed = fixed_releases(components, carried)
     session.execute(text(_FIXED_TEMP))
@@ -622,10 +667,11 @@ def match_scan(
         {"key": locks.software_match(scan_id)},
     )
     components, unmapped = _gather(session, scan_id)
+    mapped = sum(c.filed_product is None for c in components)
     had_previous = bool(session.execute(text(_HAD_PREVIOUS), params).scalar())
     coverage = SoftwareCoverage(
-        components=len(components) + len(unmapped),
-        mapped=len(components),
+        components=mapped + len(unmapped),
+        mapped=mapped,
         unmapped=len(unmapped),
     )
     if not components:
@@ -654,6 +700,8 @@ def match_scan(
             "version_kind": [c.version_kind for c in components],
             "vendor": [c.vendor for c in components],
             "product": [c.product for c in components],
+            "filed_vendor": [c.filed_vendor for c in components],
+            "filed_product": [c.filed_product for c in components],
             "source": [c.source for c in components],
             "distro": [c.distro for c in components],
             "coarse": [c.coarse for c in components],
@@ -678,6 +726,7 @@ def match_scan(
             "fingerprint": Caveat.FINGERPRINT.value,
             "fingerprint_source": VersionSource.FINGERPRINT.value,
             "coarse": Caveat.COARSE.value,
+            **_SOURCES,
             "cap": MAX_MATCHES_PER_SCAN,
             "severities": list(SEVERITY_ORDER),
         },
@@ -737,7 +786,7 @@ def match_scan(
     logger.info(
         "software matched",
         scan=str(scan_id),
-        components=len(components),
+        components=mapped,
         findings=coverage.findings,
         newly_exposed=exposed_total,
     )

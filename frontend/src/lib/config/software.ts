@@ -16,6 +16,17 @@ export const CAVEAT_HELP: Record<string, string> = {
 		'Only a major version was reported. The match covers every release in that series.'
 };
 
+export enum RangeSource {
+	NVD = 'nvd',
+	RECORD = 'record'
+}
+
+export const RANGE_SOURCE_HELP: Record<string, string> = {
+	[RangeSource.NVD]: 'The affected versions NVD states for the CVE.',
+	[RangeSource.RECORD]:
+		"The affected versions the CVE's publisher states. NVD has not analysed this CVE."
+};
+
 export enum Confidence {
 	HIGH = 'high',
 	MEDIUM = 'medium',

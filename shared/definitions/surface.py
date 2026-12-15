@@ -178,6 +178,7 @@ SURFACE_COLUMNS: dict[str, tuple[str, ...]] = {
         "confidence",
         "caveats",
         "version_source",
+        "range_source",
         "host",
         "ip",
         "port",

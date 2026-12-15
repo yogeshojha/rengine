@@ -109,6 +109,7 @@
 		source: [],
 		caveat: [],
 		evidence: [],
+		range: [],
 		product: []
 	};
 	const DEFAULT_SORT = { key: 'rank', dir: -1 as const };
@@ -221,7 +222,8 @@
 		confidence: facets.confidence.map((f) => ({ value: f.key, label: f.label, count: f.count })),
 		source: facets.source.map((f) => ({ value: f.key, label: f.label, count: f.count })),
 		caveat: facets.caveat.map((f) => ({ value: f.key, label: f.label, count: f.count })),
-		evidence: facets.evidence.map((f) => ({ value: f.key, label: f.label, count: f.count }))
+		evidence: facets.evidence.map((f) => ({ value: f.key, label: f.label, count: f.count })),
+		range: facets.range.map((f) => ({ value: f.key, label: f.label, count: f.count }))
 	});
 
 	$effect(() => {
@@ -559,7 +561,9 @@
 				onChange={setSeverityTab}
 			/>
 		</div>
-		<Hint text="Reported versions matched against the NVD corpus. Not confirmed by a request.">
+		<Hint
+			text="Reported versions matched against NVD and CVE record ranges. Not confirmed by a request."
+		>
 			{#snippet child(props)}
 				<Badge {...props} variant="outline" class="h-5 shrink-0 px-1.5 text-2xs">Inferred</Badge>
 			{/snippet}

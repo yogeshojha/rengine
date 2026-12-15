@@ -57,6 +57,7 @@ export async function loadTripwireFacets(
 					source: keyed(f.source),
 					caveat: keyed(f.caveat),
 					evidence: keyed(f.evidence),
+					range: keyed(f.range),
 					product: keyed(f.product)
 				};
 			}

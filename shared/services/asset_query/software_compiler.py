@@ -78,6 +78,7 @@ _BUILDERS = {
     "vendor": lambda c, _ctx: string_match(SoftwareCve.vendor, c),
     "version": lambda c, _ctx: string_match(SoftwareCve.version, c),
     "source": lambda c, _ctx: string_match(SoftwareCve.version_source, c),
+    "range": lambda c, _ctx: string_match(SoftwareCve.range_source, c),
     "severity": lambda c, _ctx: string_match(SoftwareCve.severity, c),
     "cvss": lambda c, _ctx: number_match(SoftwareCve.cvss_score, c, float_coerce(c)),
     "epss": lambda c, _ctx: number_match(SoftwareCve.epss_score, c, float_coerce(c)),
