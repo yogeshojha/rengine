@@ -249,7 +249,12 @@
 									<CopyButton value={row.cpe} />
 								</dd>
 								<dt class={DT}>Version from</dt>
-								<dd>{row.version_source_label}</dd>
+								<dd class="flex flex-col">
+									{row.version_source_label}
+									{#if row.version_check}
+										<span class="font-mono text-xs text-muted-foreground">{row.version_check}</span>
+									{/if}
+								</dd>
 								<dt class={DT}>Affected versions from</dt>
 								<dd class="flex flex-col">
 									{row.range_source_label}

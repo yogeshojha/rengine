@@ -29,6 +29,8 @@ _WORDS = re.compile(r"[a-z]+")
 # release, then the packager's comment
 _OPENSSH_BANNER = re.compile(r"^SSH-\d+\.\d+-OpenSSH_(\d\S*)( +\S)?", re.I)
 _PORTABLE_RELEASE = re.compile(r"p\d+$", re.I)
+_CPE_PARTS = frozenset({"a", "o", "h"})
+_CPE_PART, _CPE_VENDOR, _CPE_PRODUCT = 2, 3, 4
 
 DISTRO_MARKERS: frozenset[str] = frozenset(
     {
@@ -182,3 +184,31 @@ def components_of(tech: list[str], webserver: str | None) -> list[dict]:
             }
         )
     return out
+
+
+def cpe_pair(cpe: str | None) -> tuple[str, str] | None:
+    """The vendor and product a CPE 2.3 string names."""
+    parts = str(cpe or "").strip().split(":")
+    if (
+        len(parts) <= _CPE_PRODUCT
+        or parts[0] != "cpe"
+        or parts[_CPE_PART] not in _CPE_PARTS
+    ):
+        return None
+    vendor, product = parts[_CPE_VENDOR].lower(), parts[_CPE_PRODUCT].lower()
+    if not vendor or not product or "*" in (vendor, product):
+        return None
+    return vendor, product
+
+
+def stated_pair(cpe: str | None, metadata: dict | None) -> tuple[str, str] | None:
+    """The NVD pair a check names: its CPE, else its metadata."""
+    pair = cpe_pair(cpe)
+    if pair is not None:
+        return pair
+    meta = metadata or {}
+    vendor = str(meta.get("vendor") or "").strip().lower()
+    product = str(meta.get("product") or "").strip().lower()
+    if not vendor or not product or "*" in (vendor, product):
+        return None
+    return vendor, product

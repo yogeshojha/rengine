@@ -8,6 +8,7 @@ from shared.services.vuln_templates import (
     TemplateOrigin,
     custom_root,
     index_directory,
+    reindex_official,
     sync_official,
 )
 
@@ -27,3 +28,17 @@ def sync() -> dict:
         return {"skipped": "already_running", "custom": custom}
     logger.info("check library synced", official=official, custom=custom)
     return {"official": official, "custom": custom}
+
+
+@shared_task(name="app.tasks.vuln_templates.reindex")
+def reindex() -> dict:
+    """Re-read the library on disk after its row shape changed."""
+    with get_sync_session() as session:
+        official = reindex_official(session)
+        if official == 0:
+            official = sync_official(session)
+    if official is None:
+        logger.info("check library load already running")
+        return {"skipped": "already_running"}
+    logger.info("check library reindexed", official=official)
+    return {"official": official}

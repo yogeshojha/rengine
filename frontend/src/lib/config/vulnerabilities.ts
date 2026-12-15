@@ -5,6 +5,7 @@ import CircleHelp from '@lucide/svelte/icons/circle-help';
 import Cloud from '@lucide/svelte/icons/cloud';
 import FileText from '@lucide/svelte/icons/file-text';
 import FileWarning from '@lucide/svelte/icons/file-warning';
+import Fingerprint from '@lucide/svelte/icons/fingerprint';
 import Flame from '@lucide/svelte/icons/flame';
 import Globe from '@lucide/svelte/icons/globe';
 import IdCard from '@lucide/svelte/icons/id-card';
@@ -229,7 +230,8 @@ export const TEMPLATE_SET_ICONS: Record<string, IconComponent> = {
 	network: Plug,
 	ssl: Lock,
 	dns: Network,
-	headless: Chrome
+	headless: Chrome,
+	technologies: Fingerprint
 };
 
 export const TEMPLATE_SET_LABELS: Record<string, string> = {
@@ -245,7 +247,8 @@ export const TEMPLATE_SET_LABELS: Record<string, string> = {
 	network: 'Network services',
 	ssl: 'TLS and certificates',
 	dns: 'DNS hygiene',
-	headless: 'Browser checks'
+	headless: 'Browser checks',
+	technologies: 'Technology versions'
 };
 
 export const TemplateOrigin = { OFFICIAL: 'official', CUSTOM: 'custom' } as const;

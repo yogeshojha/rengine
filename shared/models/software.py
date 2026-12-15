@@ -9,6 +9,7 @@ from shared.definitions.asset_query import MAX_QUERY_LENGTH
 from shared.definitions.endpoints import MAX_HOST_LENGTH, MAX_URL_LENGTH
 from shared.definitions.evidence import Evidence
 from shared.definitions.software import (
+    MAX_CHECK_ID,
     MAX_CPE,
     MAX_NAME,
     MAX_PRODUCT,
@@ -116,6 +117,7 @@ class SoftwareCve(SQLModel, table=True):
     product: str = Field(max_length=MAX_PRODUCT)
     cpe: str = Field(max_length=MAX_CPE)
     version_source: str = Field(default=VersionSource.BANNER.value, max_length=16)
+    version_check: str | None = Field(default=None, max_length=MAX_CHECK_ID)
     range_source: str = Field(default=RangeSource.NVD.value, max_length=16)
 
     # what it is worth
@@ -163,6 +165,7 @@ class SoftwareCveRead(BaseModel):
     cpe: str
     version_source: str
     version_source_label: str
+    version_check: str | None = None
     range_source: str
     range_source_label: str
     severity: str

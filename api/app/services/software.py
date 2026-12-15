@@ -160,6 +160,7 @@ class SoftwareService:
             cpe=row.cpe,
             version_source=row.version_source,
             version_source_label=VERSION_SOURCE_LABELS.get(row.version_source, ""),
+            version_check=row.version_check,
             range_source=row.range_source,
             range_source_label=RANGE_SOURCE_LABELS.get(row.range_source, ""),
             severity=row.severity,

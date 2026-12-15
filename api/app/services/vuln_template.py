@@ -107,6 +107,7 @@ class VulnTemplateService:
             cvss_score=row.cvss_score,
             requests=row.requests,
             enabled=row.enabled,
+            reads_version=row.reads_version,
             sets=sets_for(row.tags or [], row.path),
             raw=row.raw if raw else None,
             created_at=row.created_at,

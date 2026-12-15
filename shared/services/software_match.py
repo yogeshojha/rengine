@@ -26,6 +26,7 @@ from shared.definitions.software import (
     RangeSource,
     SoftwareProduct,
     VersionSource,
+    product_for_pair,
 )
 from shared.definitions.surface import SurfaceDimension
 from shared.definitions.threat_intel import (
@@ -35,7 +36,6 @@ from shared.definitions.threat_intel import (
     exploit_score,
 )
 from shared.definitions.vulnerabilities import (
-    DETECTION_TAGS,
     SEVERITY_ORDER,
     SUPPRESSED_STATES,
     Severity,
@@ -98,6 +98,11 @@ _SOURCES = {
     "nvd_source": RangeSource.NVD.value,
     "record_source": RangeSource.RECORD.value,
 }
+_SOURCE_ORDER = (
+    VersionSource.BANNER.value,
+    VersionSource.CHECK.value,
+    VersionSource.FINGERPRINT.value,
+)
 _KEY_COLUMNS = ("id", "scan_id", "target_id", "project_id", "fingerprint", "cve")
 _JSON_COLUMNS = ("intel_kinds", "caveats")
 _MUTABLE_COLUMNS = (
@@ -107,6 +112,7 @@ _MUTABLE_COLUMNS = (
     "product",
     "cpe",
     "version_source",
+    "version_check",
     "range_source",
     "severity",
     "cvss_score",
@@ -176,6 +182,7 @@ CREATE TEMP TABLE software_components (
     product varchar(200),
     filed_vendor varchar(200),
     filed_product varchar(200),
+    check_id varchar(200),
     source varchar(16),
     distro varchar(40),
     coarse boolean
@@ -185,7 +192,7 @@ CREATE TEMP TABLE software_components (
 _FILL_COMPONENTS = """
 INSERT INTO software_components (ref, host, ip, port, url, http_asset_id, port_id,
        name, version, version_key, version_kind, vendor, product,
-       filed_vendor, filed_product, source, distro, coarse)
+       filed_vendor, filed_product, check_id, source, distro, coarse)
 SELECT * FROM unnest(
        CAST(:ref AS uuid[]), CAST(:host AS text[]), CAST(:ip AS text[]),
        CAST(:port AS integer[]), CAST(:url AS text[]), CAST(:http_asset_id AS uuid[]),
@@ -193,7 +200,7 @@ SELECT * FROM unnest(
        CAST(:version_key AS text[]), CAST(:version_kind AS text[]),
        CAST(:vendor AS text[]), CAST(:product AS text[]),
        CAST(:filed_vendor AS text[]), CAST(:filed_product AS text[]),
-       CAST(:source AS text[]), CAST(:distro AS text[]), CAST(:coarse AS boolean[]))
+       CAST(:check_id AS text[]), CAST(:source AS text[]), CAST(:distro AS text[]), CAST(:coarse AS boolean[]))
 """
 
 
@@ -252,6 +259,7 @@ SELECT DISTINCT ON (fingerprint) * FROM (
         'cpe:2.3:a:' || m.vendor || ':' || m.product || ':' || c.version
             || ':*:*:*:*:*:*:*' AS cpe,
         cast(c.source AS varchar) AS version_source,
+        c.check_id AS version_check,
         m.range_source,
         cast(coalesce(v.severity, d.severity, :unknown) AS varchar) AS severity,
         coalesce(v.cvss_score, d.cvss_score) AS cvss_score,
@@ -269,7 +277,7 @@ SELECT DISTINCT ON (fingerprint) * FROM (
                 UNION ALL
                 SELECT :backport WHERE c.distro IS NOT NULL
                 UNION ALL
-                SELECT :fingerprint WHERE c.source = :fingerprint_source
+                SELECT :fingerprint WHERE c.source IN (:fingerprint_source, :check_source)
                 UNION ALL
                 SELECT :coarse WHERE c.coarse
             ) caveat
@@ -290,7 +298,7 @@ SELECT DISTINCT ON (fingerprint) * FROM (
     LEFT JOIN kev_entries k ON k.cve = m.cve
 ) rows
 ORDER BY fingerprint,
-         version_source = :fingerprint_source,
+         array_position(cast(:source_order AS varchar[]), version_source),
          http_asset_id IS NULL,
          json_array_length(caveats),
          name,
@@ -351,6 +359,15 @@ SELECT id, host, ip, port, url, software
    AND json_array_length(software) > 0
 """
 
+_PAIRS_HELD = """
+SELECT p.vendor, p.product
+  FROM unnest(CAST(:vendors AS text[]), CAST(:products AS text[])) AS p(vendor, product)
+ WHERE EXISTS (SELECT 1 FROM nvd_cpe_matches n
+                WHERE n.product = p.product AND n.vendor = p.vendor)
+    OR EXISTS (SELECT 1 FROM cve_record_ranges r
+                WHERE r.product = p.product AND r.vendor = p.vendor)
+"""
+
 _PORT_COMPONENTS = """
 SELECT id, ip, number, product, version, banner
   FROM ports
@@ -359,50 +376,6 @@ SELECT id, ip, number, product, version, banner
    AND version IS NOT NULL
    AND version <> ''
 """
-
-
-# fingerprint templates name the NVD pair in their CPE and read the version
-_DETECTED_COMPONENTS = """
-SELECT id, host, ip, port, url, http_asset_id, port_id, cpe, extra, extracted_results
-  FROM vulnerabilities
- WHERE scan_id = :scan_id
-   AND severity = :info
-   AND json_array_length(extracted_results) > 0
-   AND jsonb_exists_any(tags::jsonb, cast(:tags AS text[]))
-"""
-
-_VERSION_LIKE = re.compile(r"^v?(\d+(?:\.\d+)+[0-9A-Za-z]*(?:[-+.][0-9A-Za-z]+)*)$")
-_CPE_PARTS = ("a", "o", "h")
-_CPE_PART, _CPE_VENDOR, _CPE_PRODUCT = 2, 3, 4
-
-
-def _cpe_pair(cpe: str | None, extra: dict | None) -> tuple[str, str] | None:
-    """The vendor and product a detection names: its CPE, else its metadata."""
-    parts = (cpe or "").split(":")
-    if (
-        len(parts) > _CPE_PRODUCT
-        and parts[0] == "cpe"
-        and parts[_CPE_PART] in _CPE_PARTS
-    ):
-        vendor, product = parts[_CPE_VENDOR], parts[_CPE_PRODUCT]
-    else:
-        meta = extra or {}
-        vendor, product = meta.get("vendor"), meta.get("product")
-    vendor = str(vendor or "").strip().lower()
-    product = str(product or "").strip().lower()
-    if not vendor or not product or "*" in (vendor, product):
-        return None
-    return vendor[:200], product[:200]
-
-
-def _detected_version(values) -> str | None:
-    """The one release a detection read; none when it read several or none."""
-    found = set()
-    for value in values or []:
-        match = _VERSION_LIKE.match(str(value).strip())
-        if match and len(match.group(1)) <= MAX_VERSION:
-            found.add(match.group(1))
-    return found.pop() if len(found) == 1 else None
 
 
 @dataclass
@@ -425,6 +398,7 @@ class _Component:
     coarse: bool
     filed_vendor: str | None = None
     filed_product: str | None = None
+    check: str | None = None
 
     @property
     def filed(self) -> str:
@@ -501,6 +475,7 @@ def _gather(
     found: list[_Component] = []
     unmapped: list[tuple[str, str]] = []
 
+    stated: dict[tuple[str, str], list[_Component]] = {}
     for row in session.execute(text(_COMPONENTS), {"scan_id": str(scan_id)}):
         for entry in row.software or []:
             name = (entry or {}).get("name") or ""
@@ -508,28 +483,33 @@ def _gather(
             key = version_key(version)
             if not name or not key:
                 continue
-            spec = _resolve(name, version)
+            pair = _stated_pair(entry)
+            known = _resolve(name, version) if pair is None else product_for_pair(*pair)
+            spec = known or (_stated_product(pair) if pair else None)
             if spec is None:
                 unmapped.append((name, entry.get("source") or ""))
                 continue
-            found.extend(
-                _components(
-                    spec,
-                    host=row.host,
-                    ip=row.ip,
-                    port=row.port,
-                    url=row.url,
-                    http_asset_id=row.id,
-                    port_id=None,
-                    name=name,
-                    version=version,
-                    version_key=key,
-                    version_kind=version_kind(key) or "n",
-                    source=entry.get("source") or VersionSource.FINGERPRINT.value,
-                    distro=entry.get("distro"),
-                    coarse=_is_coarse(version),
-                )
+            components = _components(
+                spec,
+                host=row.host,
+                ip=row.ip,
+                port=row.port,
+                url=row.url,
+                http_asset_id=row.id,
+                port_id=None,
+                name=name,
+                version=version,
+                version_key=key,
+                version_kind=version_kind(key) or "n",
+                source=entry.get("source") or VersionSource.FINGERPRINT.value,
+                distro=entry.get("distro"),
+                coarse=_is_coarse(version),
+                check=(entry.get("check") or None),
             )
+            if known is None:
+                stated.setdefault(pair, []).extend(components)
+            else:
+                found.extend(components)
 
     for row in session.execute(text(_PORT_COMPONENTS), {"scan_id": str(scan_id)}):
         if len(row.version or "") > MAX_VERSION:
@@ -560,42 +540,37 @@ def _gather(
             )
         )
 
-    detected = session.execute(
-        text(_DETECTED_COMPONENTS),
-        {
-            "scan_id": str(scan_id),
-            "info": Severity.INFO.value,
-            "tags": list(DETECTION_TAGS),
-        },
-    )
-    for row in detected:
-        pair = _cpe_pair(row.cpe, row.extra)
-        version = _detected_version(row.extracted_results)
-        key = version_key(version)
-        if pair is None or not version or not key:
-            continue
-        vendor, product = pair
-        found.append(
-            _Component(
-                ref=uuid.uuid4(),
-                host=row.host,
-                ip=row.ip,
-                port=row.port,
-                url=row.url,
-                http_asset_id=row.http_asset_id,
-                port_id=row.port_id,
-                name=product,
-                version=version,
-                version_key=key,
-                version_kind=version_kind(key) or "n",
-                vendor=vendor,
-                product=product,
-                source=VersionSource.FINGERPRINT.value,
-                distro=None,
-                coarse=_is_coarse(version),
-            )
-        )
+    held = _in_corpus(session, stated)
+    for pair, components in stated.items():
+        if pair in held:
+            found.extend(components)
+        else:
+            unmapped.append((":".join(pair), components[0].source))
     return found, unmapped
+
+
+def _stated_pair(entry: dict) -> tuple[str, str] | None:
+    """The NVD pair a fingerprint check wrote on the entry."""
+    vendor = str(entry.get("vendor") or "").lower()
+    product = str(entry.get("product") or "").lower()
+    return (vendor, product) if vendor and product else None
+
+
+def _stated_product(pair: tuple[str, str]) -> SoftwareProduct:
+    return SoftwareProduct(":".join(pair), pair[1], pair[0])
+
+
+def _in_corpus(
+    session: Session, pairs: dict[tuple[str, str], list[_Component]]
+) -> set[tuple[str, str]]:
+    """The stated pairs at least one range in either corpus is filed under."""
+    if not pairs:
+        return set()
+    rows = session.execute(
+        text(_PAIRS_HELD),
+        {"vendors": [v for v, _ in pairs], "products": [p for _, p in pairs]},
+    )
+    return {(row.vendor, row.product) for row in rows}
 
 
 _LEADING = re.compile(r"\d+")
@@ -783,6 +758,7 @@ def match_scan(
             "product": [c.product for c in components],
             "filed_vendor": [c.filed_vendor for c in components],
             "filed_product": [c.filed_product for c in components],
+            "check_id": [c.check for c in components],
             "source": [c.source for c in components],
             "distro": [c.distro for c in components],
             "coarse": [c.coarse for c in components],
@@ -806,6 +782,8 @@ def match_scan(
             "backport": Caveat.BACKPORT.value,
             "fingerprint": Caveat.FINGERPRINT.value,
             "fingerprint_source": VersionSource.FINGERPRINT.value,
+            "check_source": VersionSource.CHECK.value,
+            "source_order": list(_SOURCE_ORDER),
             "coarse": Caveat.COARSE.value,
             **_SOURCES,
             "cap": MAX_MATCHES_PER_SCAN,
