@@ -67,3 +67,52 @@ def test_a_load_that_never_lands_stops_at_the_wait(monkeypatch):
 
     with pytest.raises(RuntimeError, match="did not finish"):
         VulnerabilityScanStage._ensure_library(_Stage())
+
+
+def _patch_index(monkeypatch, *, indexed, loads):
+    indexed, loads = iter(indexed), iter(loads)
+
+    def load(_session):
+        value = next(loads)
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    monkeypatch.setattr(vuln_stage, "library_ready", lambda _s: True)
+    monkeypatch.setattr(vuln_stage, "shape_indexed", lambda _s: next(indexed))
+    monkeypatch.setattr(vuln_stage, "reindex_official", load)
+    monkeypatch.setattr(vuln_stage.time, "sleep", lambda _s: None)
+
+
+def test_a_library_missing_its_row_shape_is_reindexed_in_the_stage(monkeypatch):
+    _patch_index(monkeypatch, indexed=[False], loads=[13606])
+    stage = _Stage()
+
+    VulnerabilityScanStage._ensure_library(stage)
+
+    assert stage.progress == ["indexing the check library", "13606 checks indexed"]
+
+
+def test_a_reindex_held_elsewhere_is_waited_for(monkeypatch):
+    _patch_index(monkeypatch, indexed=[False, False, True], loads=[None, None])
+    stage = _Stage()
+
+    VulnerabilityScanStage._ensure_library(stage)
+
+    assert stage.polls == 1
+
+
+def test_a_reindex_that_fails_names_the_index(monkeypatch):
+    _patch_index(monkeypatch, indexed=[False], loads=[OSError("disk full")])
+
+    with pytest.raises(RuntimeError, match="could not be indexed: disk full"):
+        VulnerabilityScanStage._ensure_library(_Stage())
+
+
+def test_an_indexed_library_is_left_alone(monkeypatch):
+    _patch_index(monkeypatch, indexed=[True], loads=[])
+    stage = _Stage()
+
+    VulnerabilityScanStage._ensure_library(stage)
+
+    assert stage.progress == []
