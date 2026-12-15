@@ -17,6 +17,7 @@ export interface VulnTemplateRead {
 	cvss_score: number | null;
 	requests: number;
 	enabled: boolean;
+	reads_version: boolean | null;
 	sets: string[];
 	raw: string | null;
 	created_at: string;

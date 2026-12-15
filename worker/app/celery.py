@@ -437,10 +437,16 @@ def _warm_library() -> None:
     """Load the check library on first boot."""
     try:
         from app.database import get_sync_session  # noqa: PLC0415
-        from shared.services.vuln_templates import library_ready  # noqa: PLC0415
+        from shared.services.vuln_templates import (  # noqa: PLC0415
+            library_ready,
+            shape_indexed,
+        )
 
         with get_sync_session() as session:
             if library_ready(session):
+                if not shape_indexed(session):
+                    celery_app.send_task("app.tasks.vuln_templates.reindex")
+                    logger.info("check library index incomplete, reindex dispatched")
                 return
         celery_app.send_task("app.tasks.vuln_templates.sync")
         logger.info("check library empty, sync dispatched")

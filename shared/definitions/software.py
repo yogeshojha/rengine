@@ -13,16 +13,19 @@ MAX_VENDOR = 200
 MAX_NAME = 120
 MAX_VERSION = 64
 MAX_CPE = 300
+MAX_CHECK_ID = 200
 
 
 class VersionSource(StrEnum):
     BANNER = "banner"
     FINGERPRINT = "fingerprint"
+    CHECK = "check"
 
 
 VERSION_SOURCE_LABELS: dict[str, str] = {
     VersionSource.BANNER.value: "Server header",
     VersionSource.FINGERPRINT.value: "Fingerprint",
+    VersionSource.CHECK.value: "Fingerprint check",
 }
 
 
@@ -273,6 +276,12 @@ UNVENDORED_PRODUCTS: frozenset[str] = frozenset(
 FILED_UNDER: dict[tuple[str, str], tuple[str, str]] = {
     pair: (p.vendor, p.product) for p in PRODUCTS if p.vendor for pair in p.other_pairs
 }
+PRODUCTS_BY_PAIR: dict[tuple[str, str], SoftwareProduct] = {
+    (p.vendor, p.product): p for p in PRODUCTS if p.vendor
+}
+_UNVENDORED_BY_PRODUCT: dict[str, SoftwareProduct] = {
+    p.product: p for p in PRODUCTS if p.vendor is None
+}
 
 
 def known_pair(vendor: str, product: str) -> bool:
@@ -286,6 +295,14 @@ def canonical_pair(vendor: str, product: str) -> tuple[str, str] | None:
     if filed is not None:
         return filed
     return (vendor, product) if known_pair(vendor, product) else None
+
+
+def product_for_pair(vendor: str, product: str) -> SoftwareProduct | None:
+    """The product the match files a known NVD pair under; None for a pair it does not read."""
+    filed = canonical_pair(vendor, product)
+    if filed is None:
+        return None
+    return PRODUCTS_BY_PAIR.get(filed) or _UNVENDORED_BY_PRODUCT.get(product)
 
 
 # ---------- how a CVE's publisher names a product ----------

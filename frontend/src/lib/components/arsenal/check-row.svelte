@@ -99,6 +99,15 @@
 			{#if custom}
 				<Badge variant="info" class="h-4 px-1.5 text-2xs">Custom</Badge>
 			{/if}
+			{#if template.reads_version}
+				<Hint text="The version it reads feeds the software CVE match.">
+					{#snippet child(props)}
+						<span {...props} class="flex h-5 items-center">
+							<Badge variant="secondary" class="h-4 px-1.5 text-2xs">Reads version</Badge>
+						</span>
+					{/snippet}
+				</Hint>
+			{/if}
 			{#if fresh}
 				<Hint text="Added {relativeTime(template.created_at)}">
 					{#snippet child(props)}

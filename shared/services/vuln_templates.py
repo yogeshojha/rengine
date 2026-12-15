@@ -43,6 +43,7 @@ from shared.services import feed_ledger
 from shared.services.locks import dataset, sync_lock
 from shared.services.scan_surface.tiers import requests_of
 from shared.utils.datetime import utc_now
+from shared.utils.software import stated_pair
 from shared.utils.text import strip_control
 from shared.utils.yaml_safe import DocumentTooLargeError, load_document
 
@@ -99,6 +100,7 @@ class ParsedTemplate:
     paths: list[str] = field(default_factory=list)
     simple: bool = False
     needs_oast: bool = False
+    reads_version: bool = False
 
 
 def _as_list(value: Any) -> list[str]:
@@ -172,6 +174,23 @@ _COMPLEX_KEYS = (
     "disable-cookie",
 )
 _BASE_URL = "{{BaseURL}}"
+
+
+def _reads_version(document: dict, info: dict) -> bool:
+    """Whether a check extracts a value and names the NVD pair it belongs to."""
+    classification = info.get("classification")
+    metadata = info.get("metadata")
+    pair = stated_pair(
+        (classification or {}).get("cpe") if isinstance(classification, dict) else None,
+        metadata if isinstance(metadata, dict) else None,
+    )
+    if pair is None:
+        return False
+    for key in _REQUEST_KEYS:
+        block = document.get(key)
+        if isinstance(block, list):
+            return any(isinstance(r, dict) and r.get("extractors") for r in block)
+    return False
 
 
 def _request_shape(document: dict) -> tuple[list[str], bool]:
@@ -267,6 +286,7 @@ def parse_template(raw: str) -> ParsedTemplate:
         paths=shape[0],
         simple=shape[1],
         needs_oast=needs_callback(raw, _as_list(info.get("tags"))),
+        reads_version=_reads_version(document, info),
     )
 
 
@@ -312,6 +332,7 @@ def _row(
         "paths": parsed.paths,
         "simple": parsed.simple,
         "needs_oast": parsed.needs_oast,
+        "reads_version": parsed.reads_version,
         "digest": hashlib.sha256((raw or path).encode("utf-8", "ignore")).hexdigest(),
         "raw": raw,
         "enabled": True,
@@ -336,18 +357,21 @@ def shape_indexed(session: Session) -> bool:
         .select_from(VulnTemplate)
         .where(
             VulnTemplate.origin == TemplateOrigin.OFFICIAL.value,
-            VulnTemplate.simple.is_(None),
+            or_(VulnTemplate.simple.is_(None), VulnTemplate.reads_version.is_(None)),
         )
     )
     return not missing
 
 
-def reindex_official(session: Session) -> int:
-    """Re-read the templates already on disk."""
+def reindex_official(session: Session) -> int | None:
+    """Re-read the templates already on disk. None when another load holds the lock."""
     root = official_root()
     if not root.exists():
         return 0
-    return index_directory(session, root, TemplateOrigin.OFFICIAL.value)
+    with sync_lock(session, dataset(DatasetKind.LIBRARY.value)) as held:
+        if not held:
+            return None
+        return index_directory(session, root, TemplateOrigin.OFFICIAL.value)
 
 
 def library_ready(session: Session) -> bool:
@@ -528,6 +552,19 @@ def _set_predicate(keys: Iterable[str]):
     return or_(*branches) if branches else None
 
 
+def _detection_predicate(keys: Iterable[str]):
+    """The version-reading fingerprints of the chosen detection sets."""
+    branches = [
+        VulnTemplate.path.like(f"{directory}/%")
+        for key in keys
+        if (spec := TEMPLATE_SET_BY_KEY.get(key)) is not None and spec.detection
+        for directory in spec.dirs
+    ]
+    if not branches:
+        return None
+    return and_(or_(*branches), VulnTemplate.reads_version.is_(True))
+
+
 def _runnable(headless: bool) -> list:
     clauses = [VulnTemplate.protocol != Protocol.FILE.value]
     if not headless:
@@ -540,10 +577,12 @@ def selection_predicate(selection: TemplateSelection, *, official_only: bool = T
     clauses = [VulnTemplate.enabled.is_(True)]
     if official_only:
         clauses.append(VulnTemplate.origin == TemplateOrigin.OFFICIAL.value)
-    clauses.append(VulnTemplate.severity.in_(list(selection.severities)))
-    clauses.append(
-        VulnTemplate.severity.notin_([Severity.INFO.value, Severity.UNKNOWN.value])
+    graded = and_(
+        VulnTemplate.severity.in_(list(selection.severities)),
+        VulnTemplate.severity.notin_([Severity.INFO.value, Severity.UNKNOWN.value]),
     )
+    detection = _detection_predicate(selection.template_sets)
+    clauses.append(graded if detection is None else or_(graded, detection))
     chosen = _set_predicate(selection.template_sets)
     extra = _tags_overlap(selection.include_tags)
     reach = [c for c in (chosen, extra) if c is not None]

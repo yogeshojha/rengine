@@ -55,6 +55,7 @@ class VulnTemplate(SQLModel, table=True):
     )
     simple: bool | None = Field(default=None)
     needs_oast: bool = Field(default=False)
+    reads_version: bool | None = Field(default=None)
     digest: str = Field(default="", max_length=64)
     raw: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
     enabled: bool = Field(default=True, index=True)
@@ -82,6 +83,7 @@ class VulnTemplateRead(BaseModel):
     cvss_score: float | None = None
     requests: int = 0
     enabled: bool = True
+    reads_version: bool | None = None
     sets: list[str] = PydanticField(default_factory=list)
     raw: str | None = None
     created_at: datetime

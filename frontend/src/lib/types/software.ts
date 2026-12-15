@@ -19,6 +19,7 @@ export interface SoftwareCve {
 	cpe: string;
 	version_source: string;
 	version_source_label: string;
+	version_check: string | null;
 	range_source: string;
 	range_source_label: string;
 	severity: string;
