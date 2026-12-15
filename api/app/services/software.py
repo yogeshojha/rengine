@@ -26,6 +26,7 @@ from shared.definitions.vulnerabilities import SEVERITY_LABELS, SEVERITY_ORDER
 from shared.logging import get_logger
 from shared.models.asset_query import QueryCounts
 from shared.models.software import (
+    CveRecord,
     NvdCve,
     SoftwareCoverage,
     SoftwareCve,
@@ -198,10 +199,14 @@ class SoftwareService:
     async def _descriptions(self, cves: list[str]) -> dict[str, str]:
         if not cves:
             return {}
-        rows = await self.session.execute(
-            select(NvdCve.cve, NvdCve.description).where(NvdCve.cve.in_(set(cves)))
-        )
-        return {cve: description for cve, description in rows.all() if description}
+        wanted = set(cves)
+        out: dict[str, str] = {}
+        for model in (CveRecord, NvdCve):
+            rows = await self.session.execute(
+                select(model.cve, model.description).where(model.cve.in_(wanted))
+            )
+            out.update({cve: text for cve, text in rows.all() if text})
+        return out
 
     async def counts(self, scope: ScopeLike, queries: list[str]) -> QueryCounts:
         scope = QueryScope.of(scope)

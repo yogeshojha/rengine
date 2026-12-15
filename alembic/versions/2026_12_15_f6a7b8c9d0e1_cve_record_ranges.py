@@ -19,6 +19,16 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     op.create_table(
+        "cve_records",
+        sa.Column("cve", sa.String(length=30), nullable=False),
+        sa.Column("severity", sa.String(length=16), nullable=True),
+        sa.Column("cvss_score", sa.Float(), nullable=True),
+        sa.Column("cvss_vector", sa.String(length=200), nullable=True),
+        sa.Column("description", sa.Text(), nullable=True),
+        sa.Column("published_at", sa.DateTime(timezone=True), nullable=True),
+        sa.PrimaryKeyConstraint("cve", name="cve_records_pkey"),
+    )
+    op.create_table(
         "cve_record_ranges",
         sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
         sa.Column("cve", sa.String(length=30), nullable=False),
@@ -61,3 +71,4 @@ def downgrade() -> None:
     op.drop_index("ix_cve_record_ranges_lookup", table_name="cve_record_ranges")
     op.drop_index("ix_cve_record_ranges_cve", table_name="cve_record_ranges")
     op.drop_table("cve_record_ranges")
+    op.drop_table("cve_records")

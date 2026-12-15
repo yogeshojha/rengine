@@ -104,12 +104,15 @@ LOW_CAVEATS = 2
 
 @dataclass(frozen=True)
 class SoftwareProduct:
-    """One name a tool reports, and the NVD pair it is filed under."""
+    """One name a tool reports, the NVD pair it is filed under, and the other pairs NVD has filed it under."""
 
     key: str
     product: str
     vendor: str | None = None
+    other_pairs: tuple[tuple[str, str], ...] = ()
 
+
+_IIS_PAIRS = (("microsoft", "internet_information_server"),)
 
 # ---------- servers and runtimes ----------
 
@@ -118,8 +121,10 @@ _SERVERS: tuple[SoftwareProduct, ...] = (
     SoftwareProduct("apache", "http_server", "apache"),
     SoftwareProduct("apache_http_server", "http_server", "apache"),
     SoftwareProduct("openresty", "openresty", "openresty"),
-    SoftwareProduct("iis", "internet_information_services", "microsoft"),
-    SoftwareProduct("microsoft_iis", "internet_information_services", "microsoft"),
+    SoftwareProduct("iis", "internet_information_services", "microsoft", _IIS_PAIRS),
+    SoftwareProduct(
+        "microsoft_iis", "internet_information_services", "microsoft", _IIS_PAIRS
+    ),
     SoftwareProduct("litespeed", "litespeed_web_server", "litespeedtech"),
     SoftwareProduct("openlitespeed", "openlitespeed", "litespeedtech"),
     SoftwareProduct("tomcat", "tomcat", "apache"),
@@ -138,7 +143,7 @@ _SERVERS: tuple[SoftwareProduct, ...] = (
     SoftwareProduct("dovecot", "dovecot", "dovecot"),
     SoftwareProduct("openssh", "openssh", "openbsd"),
     SoftwareProduct("proftpd", "proftpd", "proftpd"),
-    SoftwareProduct("vsftpd", "vsftpd", "beasts"),
+    SoftwareProduct("vsftpd", "vsftpd", "beasts", (("vsftpd_project", "vsftpd"),)),
     SoftwareProduct("phusion_passenger", "phusion_passenger"),
     SoftwareProduct("twistedweb", "twistedweb", "twistedmatrix"),
 )
@@ -170,15 +175,40 @@ _APPS: tuple[SoftwareProduct, ...] = (
     SoftwareProduct("cpanel", "cpanel", "cpanel"),
     SoftwareProduct("plesk", "plesk", "plesk"),
     SoftwareProduct("typo3", "typo3", "typo3"),
-    SoftwareProduct("magento", "magento", "adobe"),
+    SoftwareProduct(
+        "magento",
+        "magento",
+        "adobe",
+        (("magento", "magento"), ("adobe", "magento_open_source")),
+    ),
     SoftwareProduct("jenkins", "jenkins", "jenkins"),
     SoftwareProduct("grafana", "grafana", "grafana"),
     SoftwareProduct("keycloak", "keycloak", "redhat"),
     SoftwareProduct("strapi", "strapi", "strapi"),
     SoftwareProduct("gitlab", "gitlab", "gitlab"),
-    SoftwareProduct("confluence", "confluence", "atlassian"),
-    SoftwareProduct("jira", "jira", "atlassian"),
-    SoftwareProduct("zimbra", "zimbra_collaboration_suite", "zimbra"),
+    SoftwareProduct(
+        "confluence",
+        "confluence",
+        "atlassian",
+        (("atlassian", "confluence_server"), ("atlassian", "confluence_data_center")),
+    ),
+    SoftwareProduct(
+        "jira",
+        "jira",
+        "atlassian",
+        (
+            ("atlassian", "jira_server"),
+            ("atlassian", "jira_data_center"),
+            ("atlassian", "jira_software_data_center"),
+            ("atlassian", "jira_server_and_data_center"),
+        ),
+    ),
+    SoftwareProduct(
+        "zimbra",
+        "zimbra_collaboration_suite",
+        "zimbra",
+        (("synacor", "zimbra_collaboration_suite"), ("zimbra", "zimbra")),
+    ),
     SoftwareProduct("roundcube", "webmail", "roundcube"),
     SoftwareProduct("nextcloud", "nextcloud_server", "nextcloud"),
     SoftwareProduct("n8n", "n8n", "n8n"),
@@ -236,15 +266,26 @@ PRODUCTS_BY_KEY: dict[str, SoftwareProduct] = {p.key: p for p in PRODUCTS}
 
 PRODUCT_PAIRS: frozenset[tuple[str, str]] = frozenset(
     (p.vendor, p.product) for p in PRODUCTS if p.vendor
-)
+) | frozenset(pair for p in PRODUCTS for pair in p.other_pairs)
 UNVENDORED_PRODUCTS: frozenset[str] = frozenset(
     p.product for p in PRODUCTS if p.vendor is None
 )
+FILED_UNDER: dict[tuple[str, str], tuple[str, str]] = {
+    pair: (p.vendor, p.product) for p in PRODUCTS if p.vendor for pair in p.other_pairs
+}
 
 
 def known_pair(vendor: str, product: str) -> bool:
-    """Whether the match files a product under this NVD pair."""
+    """Whether the match reads this NVD pair."""
     return (vendor, product) in PRODUCT_PAIRS or product in UNVENDORED_PRODUCTS
+
+
+def canonical_pair(vendor: str, product: str) -> tuple[str, str] | None:
+    """The pair the match files a known NVD pair under; None for a pair it does not read."""
+    filed = FILED_UNDER.get((vendor, product))
+    if filed is not None:
+        return filed
+    return (vendor, product) if known_pair(vendor, product) else None
 
 
 # ---------- how a CVE's publisher names a product ----------
@@ -295,9 +336,13 @@ CVE_RECORD_NAMES: tuple[tuple[str, str, str, str], ...] = (
     ("typo3", "typo3", "typo3", "typo3"),
     ("typo3", "typo3", "typo3", "typo3 cms"),
     ("adobe", "magento", "adobe", "magento open source"),
+    ("adobe", "magento", "adobe", "adobe commerce"),
     ("jenkins", "jenkins", "jenkins project", "jenkins"),
     ("grafana", "grafana", "grafana", "grafana"),
     ("grafana", "grafana", "grafana", "grafana oss"),
+    ("grafana", "grafana", "grafana", "grafana enterprise"),
+    ("grafana", "grafana", "grafana", "grafana/grafana"),
+    ("grafana", "grafana", "grafana", "grafana/grafana-enterprise"),
     ("redhat", "keycloak", "red hat", "red hat build of keycloak *"),
     ("strapi", "strapi", "strapi", "strapi"),
     ("gitlab", "gitlab", "gitlab", "gitlab"),
@@ -344,6 +389,8 @@ CVE_RECORD_NAMES: tuple[tuple[str, str, str, str], ...] = (
     # front-end libraries
     ("getbootstrap", "bootstrap", "twbs", "bootstrap"),
     ("lodash", "lodash", "lodash", "lodash"),
+    ("lodash", "lodash", "lodash", "lodash-es"),
+    ("lodash", "lodash", "lodash", "lodash-amd"),
     ("momentjs", "moment", "moment", "moment"),
     ("vercel", "next.js", "vercel", "next.js"),
     ("vercel", "next.js", "vercel", "next"),

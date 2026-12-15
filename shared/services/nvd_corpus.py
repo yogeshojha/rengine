@@ -57,6 +57,25 @@ _SEVERITIES = {
     "LOW": Severity.LOW.value,
     "NONE": Severity.INFO.value,
 }
+_CRITICAL_FROM = 9.0
+_HIGH_FROM = 7.0
+_MEDIUM_FROM = 4.0
+
+
+def cvss_severity(
+    label: str | None, score: float | None, *, v2: bool = False
+) -> str | None:
+    """The severity a CVSS block states, else the band its score falls in."""
+    stated = _SEVERITIES.get(str(label or "").upper())
+    if stated or score is None:
+        return stated
+    if score >= _CRITICAL_FROM and not v2:
+        return Severity.CRITICAL.value
+    if score >= _HIGH_FROM:
+        return Severity.HIGH.value
+    if score >= _MEDIUM_FROM:
+        return Severity.MEDIUM.value
+    return Severity.LOW.value if score > 0 else Severity.INFO.value
 
 
 def _fetch(name: str, target: Path) -> int:
@@ -110,7 +129,7 @@ def _iter_items(path: Path) -> Iterator[dict]:
             yield item
 
 
-def _as_datetime(raw: str | None) -> str | None:
+def as_datetime(raw: str | None) -> str | None:
     if not raw:
         return None
     try:
@@ -130,9 +149,10 @@ def _score(item: dict) -> tuple[float | None, str | None, str | None]:
             continue
         data = entries[0].get("cvssData") or {}
         severity = data.get("baseSeverity") or entries[0].get("baseSeverity")
+        score = data.get("baseScore")
         return (
-            data.get("baseScore"),
-            _SEVERITIES.get(str(severity).upper()),
+            score,
+            cvss_severity(severity, score, v2=key == "cvssMetricV2"),
             str(data.get("vectorString") or "")[:200] or None,
         )
     return None, None, None
@@ -300,8 +320,8 @@ def load(
                             "" if score is None else score,
                             vector or "",
                             _description(item) or "",
-                            _as_datetime(item.get("published")) or "",
-                            _as_datetime(item.get("lastModified")) or "",
+                            as_datetime(item.get("published")) or "",
+                            as_datetime(item.get("lastModified")) or "",
                         ]
                     )
                     cve_count += 1

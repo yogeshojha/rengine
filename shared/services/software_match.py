@@ -24,6 +24,7 @@ from shared.definitions.software import (
     Caveat,
     Confidence,
     RangeSource,
+    SoftwareProduct,
     VersionSource,
 )
 from shared.definitions.surface import SurfaceDimension
@@ -172,6 +173,8 @@ CREATE TEMP TABLE software_components (
     version_kind varchar(1),
     vendor varchar(200),
     product varchar(200),
+    filed_vendor varchar(200),
+    filed_product varchar(200),
     source varchar(16),
     distro varchar(40),
     coarse boolean
@@ -180,14 +183,16 @@ CREATE TEMP TABLE software_components (
 
 _FILL_COMPONENTS = """
 INSERT INTO software_components (ref, host, ip, port, url, http_asset_id, port_id,
-       name, version, version_key, version_kind, vendor, product, source, distro, coarse)
+       name, version, version_key, version_kind, vendor, product,
+       filed_vendor, filed_product, source, distro, coarse)
 SELECT * FROM unnest(
        CAST(:ref AS uuid[]), CAST(:host AS text[]), CAST(:ip AS text[]),
        CAST(:port AS integer[]), CAST(:url AS text[]), CAST(:http_asset_id AS uuid[]),
        CAST(:port_id AS uuid[]), CAST(:name AS text[]), CAST(:version AS text[]),
        CAST(:version_key AS text[]), CAST(:version_kind AS text[]),
-       CAST(:vendor AS text[]), CAST(:product AS text[]), CAST(:source AS text[]),
-       CAST(:distro AS text[]), CAST(:coarse AS boolean[]))
+       CAST(:vendor AS text[]), CAST(:product AS text[]),
+       CAST(:filed_vendor AS text[]), CAST(:filed_product AS text[]),
+       CAST(:source AS text[]), CAST(:distro AS text[]), CAST(:coarse AS boolean[]))
 """
 
 
@@ -203,15 +208,17 @@ def _range_match(alias: str) -> str:
             OR ({alias}.end_incl AND c.version_key = {alias}.end_key))"""
 
 
-# NVD's ranges, else the CVE record's for a CVE NVD has not analysed
+# NVD's ranges, else the CVE record's for a CVE NVD has not analysed; filed under the product's pair
 _RANGES = f"""
     JOIN LATERAL (
-        SELECT n.cve, n.vendor, n.product, n.conditional,
+        SELECT n.cve, coalesce(c.filed_vendor, n.vendor) AS vendor,
+               coalesce(c.filed_product, n.product) AS product, n.conditional,
                cast(:nvd_source AS varchar) AS range_source
           FROM nvd_cpe_matches n
          WHERE {_range_match("n")}
         UNION ALL
-        SELECT r.cve, r.vendor, r.product, r.conditional,
+        SELECT r.cve, coalesce(c.filed_vendor, r.vendor) AS vendor,
+               coalesce(c.filed_product, r.product) AS product, r.conditional,
                cast(:record_source AS varchar) AS range_source
           FROM cve_record_ranges r
          WHERE {_range_match("r")}
@@ -245,8 +252,8 @@ SELECT DISTINCT ON (fingerprint) * FROM (
             || ':*:*:*:*:*:*:*' AS cpe,
         cast(c.source AS varchar) AS version_source,
         m.range_source,
-        cast(coalesce(v.severity, :unknown) AS varchar) AS severity,
-        v.cvss_score,
+        cast(coalesce(v.severity, d.severity, :unknown) AS varchar) AS severity,
+        coalesce(v.cvss_score, d.cvss_score) AS cvss_score,
         e.score AS epss_score,
         e.percentile AS epss_percentile,
         (k.cve IS NOT NULL) AS is_kev,
@@ -277,6 +284,7 @@ SELECT DISTINCT ON (fingerprint) * FROM (
     FROM software_components c
     {_RANGES}
     LEFT JOIN nvd_cves v ON v.cve = m.cve
+    LEFT JOIN cve_records d ON d.cve = m.cve
     LEFT JOIN epss_scores e ON e.cve = m.cve
     LEFT JOIN kev_entries k ON k.cve = m.cve
 ) rows
@@ -299,8 +307,9 @@ LIMIT :cap
 """  # noqa: S608
 
 _CARRIED = f"""
-SELECT DISTINCT c.product, c.version, m.cve
-  FROM (SELECT DISTINCT product, vendor, version, version_key, version_kind
+SELECT DISTINCT coalesce(c.filed_product, c.product) AS product, c.version, m.cve
+  FROM (SELECT DISTINCT product, vendor, filed_product, filed_vendor,
+               version, version_key, version_kind
           FROM software_components WHERE NOT coarse) c
   {_RANGES}
 """  # noqa: S608
@@ -369,6 +378,12 @@ class _Component:
     source: str
     distro: str | None
     coarse: bool
+    filed_vendor: str | None = None
+    filed_product: str | None = None
+
+    @property
+    def filed(self) -> str:
+        return self.filed_product or self.product
 
 
 @dataclass(frozen=True)
@@ -411,11 +426,28 @@ def _is_coarse(version: str) -> bool:
     return len([p for p in version.split(".") if p]) < _SEGMENTS_FOR_PRECISION
 
 
-def _resolve(name: str, version: str) -> tuple[str | None, str] | None:
+def _resolve(name: str, version: str) -> SoftwareProduct | None:
     spec = PRODUCTS_BY_KEY.get(normalize_product(name))
-    if spec is None or not version:
-        return None
-    return spec.vendor, spec.product
+    return None if spec is None or not version else spec
+
+
+def _components(spec: SoftwareProduct, **fields) -> list[_Component]:
+    """One component per NVD pair the product is filed under, each written under the first."""
+    out = [
+        _Component(ref=uuid.uuid4(), vendor=spec.vendor, product=spec.product, **fields)
+    ]
+    out.extend(
+        _Component(
+            ref=uuid.uuid4(),
+            vendor=vendor,
+            product=product,
+            filed_vendor=spec.vendor,
+            filed_product=spec.product,
+            **fields,
+        )
+        for vendor, product in spec.other_pairs
+    )
+    return out
 
 
 def _gather(
@@ -431,14 +463,13 @@ def _gather(
             key = version_key(version)
             if not name or not key:
                 continue
-            pair = _resolve(name, version)
-            if pair is None:
+            spec = _resolve(name, version)
+            if spec is None:
                 unmapped.append((name, entry.get("source") or ""))
                 continue
-            vendor, product = pair
-            found.append(
-                _Component(
-                    ref=uuid.uuid4(),
+            found.extend(
+                _components(
+                    spec,
                     host=row.host,
                     ip=row.ip,
                     port=row.port,
@@ -449,8 +480,6 @@ def _gather(
                     version=version,
                     version_key=key,
                     version_kind=version_kind(key) or "n",
-                    vendor=vendor,
-                    product=product,
                     source=entry.get("source") or VersionSource.FINGERPRINT.value,
                     distro=entry.get("distro"),
                     coarse=_is_coarse(version),
@@ -463,14 +492,13 @@ def _gather(
         key = version_key(row.version)
         if not key:
             continue
-        pair = _resolve(row.product, row.version)
-        if pair is None:
+        spec = _resolve(row.product, row.version)
+        if spec is None:
             unmapped.append((row.product, VersionSource.BANNER.value))
             continue
-        vendor, product = pair
-        found.append(
-            _Component(
-                ref=uuid.uuid4(),
+        found.extend(
+            _components(
+                spec,
                 host=None,
                 ip=row.ip,
                 port=row.number,
@@ -481,8 +509,6 @@ def _gather(
                 version=row.version,
                 version_key=key,
                 version_kind=version_kind(key) or "n",
-                vendor=vendor,
-                product=product,
                 source=VersionSource.BANNER.value,
                 distro=banner_distro(row.banner),
                 coarse=_is_coarse(row.version),
@@ -526,8 +552,8 @@ def fixed_releases(
     for c in components:
         if c.coarse or c.version_kind != "n":
             continue
-        versions[c.product].setdefault(c.version_key, c.version)
-        assets[(c.product, c.version_key)].add(c.http_asset_id or c.port_id or c.ref)
+        versions[c.filed].setdefault(c.version_key, c.version)
+        assets[(c.filed, c.version_key)].add(c.http_asset_id or c.port_id or c.ref)
     out: dict[tuple[str, str, str], tuple[str, int]] = {}
     for product, releases in versions.items():
         keys = _plausible(releases)
@@ -641,10 +667,11 @@ def match_scan(
         {"key": locks.software_match(scan_id)},
     )
     components, unmapped = _gather(session, scan_id)
+    mapped = sum(c.filed_product is None for c in components)
     had_previous = bool(session.execute(text(_HAD_PREVIOUS), params).scalar())
     coverage = SoftwareCoverage(
-        components=len(components) + len(unmapped),
-        mapped=len(components),
+        components=mapped + len(unmapped),
+        mapped=mapped,
         unmapped=len(unmapped),
     )
     if not components:
@@ -673,6 +700,8 @@ def match_scan(
             "version_kind": [c.version_kind for c in components],
             "vendor": [c.vendor for c in components],
             "product": [c.product for c in components],
+            "filed_vendor": [c.filed_vendor for c in components],
+            "filed_product": [c.filed_product for c in components],
             "source": [c.source for c in components],
             "distro": [c.distro for c in components],
             "coarse": [c.coarse for c in components],
@@ -757,7 +786,7 @@ def match_scan(
     logger.info(
         "software matched",
         scan=str(scan_id),
-        components=len(components),
+        components=mapped,
         findings=coverage.findings,
         newly_exposed=exposed_total,
     )

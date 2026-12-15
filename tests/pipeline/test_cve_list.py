@@ -1,23 +1,36 @@
 from __future__ import annotations
 
+from collections import Counter
+from datetime import UTC, datetime
+
 import pytest
 import sqlalchemy as sa
 
 from app.services.software import SoftwareService
 from shared.definitions.software import (
     CVE_RECORD_NAMES,
+    PRODUCTS,
     RangeSource,
+    canonical_pair,
     known_pair,
     record_name,
     record_pair,
 )
 from shared.models.http_asset import HttpAsset
-from shared.models.software import CveRecordRange, NvdCpeMatch, NvdCve, SoftwareFilter
+from shared.models.software import (
+    CveRecord,
+    CveRecordRange,
+    NvdCpeMatch,
+    NvdCve,
+    SoftwareFilter,
+)
 from shared.services import software_match
 from shared.services.cve_list import (
     Release,
     apply_records,
     deltas_since,
+    note_unmapped,
+    record_facts,
     record_rows,
 )
 from shared.utils.software import version_key as K  # noqa: N812
@@ -34,6 +47,20 @@ def _record(cve: str, *blocks: dict, state: str = "PUBLISHED") -> dict:
 
 def _block(vendor: str, product: str, *versions: dict, **extra) -> dict:
     return {"vendor": vendor, "product": product, "versions": list(versions), **extra}
+
+
+def _cvss(key: str, score: float, severity: str | None = None) -> dict:
+    data = {"baseScore": score, "vectorString": f"{key}/AV:N"}
+    if severity:
+        data["baseSeverity"] = severity
+    return {key: data, "format": "CVSS"}
+
+
+def _scored(record: dict, *metrics: dict, adp: list[dict] | None = None) -> dict:
+    record["containers"]["cna"]["metrics"] = list(metrics)
+    if adp is not None:
+        record["containers"]["adp"] = adp
+    return record
 
 
 def _spans(rows: list) -> list[tuple]:
@@ -181,12 +208,83 @@ def test_a_publisher_cpe_names_the_pair():
                 {"version": "0", "lessThan": "2.0"},
                 cpes=["cpe:/a:redhat:keycloak"],
             ),
+            _block(
+                "someone",
+                "further",
+                {"version": "0", "lessThan": "8.0"},
+                cpes=["cpe:2.3:a:atlassian:confluence_data_center:*:*:*:*:*:*:*:*"],
+            ),
         )
     )
     assert [(r[1], r[2]) for r in rows] == [
         ("gitlab", "gitlab"),
         ("redhat", "keycloak"),
+        ("atlassian", "confluence"),
     ]
+
+
+def test_another_pair_nvd_files_a_product_under_reads_as_the_first():
+    assert canonical_pair("atlassian", "confluence_server") == (
+        "atlassian",
+        "confluence",
+    )
+    assert canonical_pair("synacor", "zimbra_collaboration_suite") == (
+        "zimbra",
+        "zimbra_collaboration_suite",
+    )
+    assert canonical_pair("f5", "nginx") == ("f5", "nginx")
+    assert canonical_pair("someone", "something") is None
+    firsts = {(p.vendor, p.product) for p in PRODUCTS}
+    for spec in PRODUCTS:
+        for pair in spec.other_pairs:
+            assert spec.vendor, spec.key
+            assert pair not in firsts, pair
+            assert known_pair(*pair)
+
+
+def test_the_record_states_its_publishers_score():
+    record = _scored(
+        _record("CVE-2099-9", _block("gitlab", "gitlab", {"version": "1.0"})),
+        _cvss("cvssV3_1", 9.8, "CRITICAL"),
+    )
+    record["cveMetadata"]["datePublished"] = "2026-12-14T21:00:00.000Z"
+    record["containers"]["cna"]["descriptions"] = [
+        {"lang": "de", "value": "nein"},
+        {"lang": "en-US", "value": "A flaw.\x00"},
+    ]
+    assert record_facts(record) == (
+        "CVE-2099-9",
+        "critical",
+        9.8,
+        "cvssV3_1/AV:N",
+        "A flaw.",
+        datetime(2026, 12, 14, 21, tzinfo=UTC),
+    )
+    blank = _record("CVE-2099-9", _block("gitlab", "gitlab", {"version": "1.0"}))
+    assert record_facts(blank) == ("CVE-2099-9", None, None, None, None, None)
+    from_adp = _scored(blank, adp=[{"metrics": [_cvss("cvssV3_1", 7.5, "HIGH")]}])
+    assert record_facts(from_adp)[1:3] == ("high", 7.5)
+    banded = _scored(blank, _cvss("cvssV2_0", 10.0), _cvss("cvssV3_0", 5.3))
+    assert record_facts(banded)[1:3] == ("medium", 5.3)
+    assert record_facts(_scored(blank, _cvss("cvssV2_0", 10.0)))[1:3] == ("high", 10.0)
+    assert record_facts(_scored(blank, _cvss("cvssV4_0", 9.3)))[1:3] == (
+        "critical",
+        9.3,
+    )
+
+
+def test_a_distribution_package_block_is_not_an_unmapped_name():
+    counted: Counter = Counter()
+    record = _record(
+        "CVE-2099-10",
+        _block("Red Hat", "Red Hat Enterprise Linux 9", packageName="openssl"),
+        _block("Nextcloud", "security-advisories"),
+        _block("lodash", "lodash-es", packageName="lodash-es"),
+    )
+    note_unmapped(record, {"CVE-2099-11"}, counted)
+    assert not counted
+    note_unmapped(record, {"CVE-2099-10"}, counted)
+    assert counted == {"nextcloud|security-advisories": 1}
 
 
 def test_a_distribution_build_drops_its_release_and_keeps_the_stream_name():
@@ -298,10 +396,33 @@ async def _rows(estate, scan: str) -> dict[str, str]:
     return dict(result.all())
 
 
-async def _clear_intel(s) -> None:
-    for model in (NvdCpeMatch, NvdCve, CveRecordRange):
-        await s.execute(sa.delete(model).where(model.cve.in_([RECORD_ONLY, ANALYSED])))
+async def _scores(estate, scan: str) -> dict[str, tuple]:
+    result = await estate.session.execute(
+        sa.text(
+            "SELECT cve, severity, cvss_score, vendor, product "
+            "FROM software_cves WHERE scan_id = :s"
+        ),
+        {"s": str(estate.scans[scan])},
+    )
+    return {row[0]: tuple(row[1:]) for row in result.all()}
+
+
+async def _clear_intel(s, *cves: str) -> None:
+    named = list(cves or (RECORD_ONLY, ANALYSED))
+    for model in (NvdCpeMatch, NvdCve, CveRecordRange, CveRecord):
+        await s.execute(sa.delete(model).where(model.cve.in_(named)))
     await s.commit()
+
+
+async def _match(estate, scan):
+    target_id = await estate._target_of(scan)
+
+    def run(session):
+        return software_match.match_scan(
+            session, scan_id=scan, target_id=target_id, project_id=estate.project_id
+        )
+
+    return await estate.session.run_sync(run)
 
 
 async def test_a_record_range_matches_where_nvd_has_none_and_nvd_wins_elsewhere(
@@ -311,8 +432,9 @@ async def test_a_record_range_matches_where_nvd_has_none_and_nvd_wins_elsewhere(
     s = estate.session
     await _clear_intel(s)
     try:
-        s.add(NvdCve(cve=RECORD_ONLY, severity="high", cvss_score=8.0))
+        s.add(CveRecord(cve=RECORD_ONLY, severity="critical", cvss_score=9.8))
         s.add(NvdCve(cve=ANALYSED, severity="high", cvss_score=8.0))
+        s.add(CveRecord(cve=ANALYSED, severity="critical", cvss_score=9.8))
         s.add(_range(NvdCpeMatch, ANALYSED, "1.21.0"))
         s.add(_range(CveRecordRange, RECORD_ONLY, "1.21.0"))
         s.add(_range(CveRecordRange, ANALYSED, "1.0.0"))
@@ -325,21 +447,15 @@ async def test_a_record_range_matches_where_nvd_has_none_and_nvd_wins_elsewhere(
             .values(software=NGINX)
         )
         await s.flush()
-        target_id = await estate._target_of(scan)
 
-        def run(session):
-            return software_match.match_scan(
-                session,
-                scan_id=scan,
-                target_id=target_id,
-                project_id=estate.project_id,
-            )
-
-        await s.run_sync(run)
+        await _match(estate, scan)
         assert await _rows(estate, "s1") == {
             RECORD_ONLY: RangeSource.RECORD.value,
             ANALYSED: RangeSource.NVD.value,
         }
+        scores = await _scores(estate, "s1")
+        assert scores[RECORD_ONLY][:2] == ("critical", 9.8)
+        assert scores[ANALYSED][:2] == ("high", 8.0)
 
         page = await SoftwareService(s).search(
             scan, SoftwareFilter(q="range:record", limit=50)
@@ -350,12 +466,65 @@ async def test_a_record_range_matches_where_nvd_has_none_and_nvd_wins_elsewhere(
         facets = await SoftwareService(s).facets(scan)
         assert {f.key: f.count for f in facets.range} == {"nvd": 1, "record": 1}
 
-        s.add(_range(NvdCpeMatch, RECORD_ONLY, "1.0.0"))
+        s.add(NvdCve(cve=RECORD_ONLY, severity="high", cvss_score=8.0))
+        s.add(_range(NvdCpeMatch, RECORD_ONLY, "1.21.0"))
         await s.flush()
-        await s.run_sync(run)
-        assert await _rows(estate, "s1") == {ANALYSED: RangeSource.NVD.value}
+        await _match(estate, scan)
+        assert await _rows(estate, "s1") == {
+            RECORD_ONLY: RangeSource.NVD.value,
+            ANALYSED: RangeSource.NVD.value,
+        }
+        assert (await _scores(estate, "s1"))[RECORD_ONLY][:2] == ("high", 8.0)
     finally:
         await _clear_intel(s)
+
+
+MAGENTO_OLD = "CVE-2099-0203"
+MAGENTO_BOTH = "CVE-2099-0204"
+
+
+async def test_a_product_nvd_files_under_several_pairs_is_read_on_each(
+    durable_estate, now
+):
+    estate = durable_estate
+    s = estate.session
+    await _clear_intel(s, MAGENTO_OLD, MAGENTO_BOTH)
+
+    def match(cve: str, vendor: str) -> NvdCpeMatch:
+        return NvdCpeMatch(
+            cve=cve,
+            vendor=vendor,
+            product="magento",
+            version_kind="n",
+            end_key=K("2.3.1"),
+            end_incl=False,
+        )
+
+    try:
+        s.add(NvdCve(cve=MAGENTO_OLD, severity="high", cvss_score=8.0))
+        s.add(NvdCve(cve=MAGENTO_BOTH, severity="medium", cvss_score=5.0))
+        s.add(match(MAGENTO_OLD, "magento"))
+        s.add(match(MAGENTO_BOTH, "magento"))
+        s.add(match(MAGENTO_BOTH, "adobe"))
+        await s.flush()
+        scan = await estate.scan("t", "s1", at=now)
+        await estate.assets("s1", ["shop.example.com"], at=now)
+        await s.execute(
+            sa.update(HttpAsset)
+            .where(HttpAsset.scan_id == scan, HttpAsset.host == "shop.example.com")
+            .values(
+                software=[{"name": "Magento", "version": "2.3.0", "source": "banner"}]
+            )
+        )
+        await s.flush()
+        result = await _match(estate, scan)
+        assert (result.coverage.components, result.coverage.mapped) == (1, 1)
+        assert await _scores(estate, "s1") == {
+            MAGENTO_OLD: ("high", 8.0, "adobe", "magento"),
+            MAGENTO_BOTH: ("medium", 5.0, "adobe", "magento"),
+        }
+    finally:
+        await _clear_intel(s, MAGENTO_OLD, MAGENTO_BOTH)
 
 
 async def test_a_delta_replaces_a_record_and_a_rejection_removes_it(durable_estate):
@@ -367,29 +536,26 @@ async def test_a_delta_replaces_a_record_and_a_rejection_removes_it(durable_esta
     def apply(session, records):
         return apply_records(session, records)
 
+    async def stored() -> tuple[list, str | None]:
+        ends = await s.execute(
+            sa.select(CveRecordRange.end_key).where(CveRecordRange.cve == RECORD_ONLY)
+        )
+        return ends.scalars().all(), await s.scalar(
+            sa.select(CveRecord.severity).where(CveRecord.cve == RECORD_ONLY)
+        )
+
     try:
-        first = {RECORD_ONLY: record_rows(_record(RECORD_ONLY, block))}
-        assert await s.run_sync(apply, first) == 1
+        first = _scored(_record(RECORD_ONLY, block), _cvss("cvssV3_1", 7.5, "HIGH"))
+        assert await s.run_sync(apply, {RECORD_ONLY: first}) == 1
+        assert await stored() == ([K("1.0")], "high")
         later = _block("gitlab", "gitlab", {"version": "0", "lessThan": "2.0"})
-        second = {RECORD_ONLY: record_rows(_record(RECORD_ONLY, later))}
-        assert await s.run_sync(apply, second) == 1
-        ends = (
-            (
-                await s.execute(
-                    sa.select(CveRecordRange.end_key).where(
-                        CveRecordRange.cve == RECORD_ONLY
-                    )
-                )
-            )
-            .scalars()
-            .all()
+        second = _scored(
+            _record(RECORD_ONLY, later), _cvss("cvssV3_1", 9.8, "CRITICAL")
         )
-        assert ends == [K("2.0")]
+        assert await s.run_sync(apply, {RECORD_ONLY: second}) == 1
+        assert await stored() == ([K("2.0")], "critical")
         rejected = _record(RECORD_ONLY, later, state="REJECTED")
-        assert await s.run_sync(apply, {RECORD_ONLY: record_rows(rejected)}) == 0
-        left = await s.scalar(
-            sa.select(sa.func.count()).where(CveRecordRange.cve == RECORD_ONLY)
-        )
-        assert left == 0
+        assert await s.run_sync(apply, {RECORD_ONLY: rejected}) == 0
+        assert await stored() == ([], None)
     finally:
         await _clear_intel(s)

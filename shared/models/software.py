@@ -59,6 +59,19 @@ class NvdCpeMatch(SQLModel, table=True):
     conditional: bool = Field(default=False)
 
 
+class CveRecord(SQLModel, table=True):
+    """One published CVE as its publisher states it, for the products the match knows."""
+
+    __tablename__ = "cve_records"
+
+    cve: str = Field(max_length=30, primary_key=True)
+    severity: str | None = Field(default=None, max_length=16)
+    cvss_score: float | None = Field(default=None)
+    cvss_vector: str | None = Field(default=None, max_length=200)
+    description: str | None = Field(default=None, sa_column=Column(Text))
+    published_at: datetime | None = Field(default=None)
+
+
 class CveRecordRange(SQLModel, table=True):
     """One version range a CVE's publisher states, filed under the NVD pair."""
 

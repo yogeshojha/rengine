@@ -47,7 +47,13 @@ from shared.definitions.software import (
 from shared.models.ask import AskFlagRead, Fact
 from shared.models.http_asset import HttpAsset
 from shared.models.port import Port
-from shared.models.software import CveRecordRange, NvdCpeMatch, NvdCve, SoftwareCve
+from shared.models.software import (
+    CveRecord,
+    CveRecordRange,
+    NvdCpeMatch,
+    NvdCve,
+    SoftwareCve,
+)
 from shared.models.vuln_template import VulnTemplate
 from shared.models.vulnerability import Vulnerability
 from shared.services.scan_resolve import MASK
@@ -109,6 +115,7 @@ needs rows the context does not hold.
 class SoftwareBundle:
     row: SoftwareCve
     nvd: NvdCve | None = None
+    record: CveRecord | None = None
     ranges: list[str] = field(default_factory=list)
     in_range: bool = False
     asset: HttpAsset | None = None
@@ -120,6 +127,10 @@ class SoftwareBundle:
     other_assets: int = 0
     other_cves: int = 0
     other_kev: int = 0
+
+    @property
+    def stated(self) -> NvdCve | CveRecord | None:
+        return self.nvd or self.record
 
 
 def _bound(key: str | None, sign: str) -> str | None:
@@ -292,7 +303,11 @@ async def load(
     row = (await session.execute(query.limit(1))).scalars().first()
     if row is None:
         return None
-    bundle = SoftwareBundle(row=row, nvd=await session.get(NvdCve, row.cve))
+    bundle = SoftwareBundle(
+        row=row,
+        nvd=await session.get(NvdCve, row.cve),
+        record=await session.get(CveRecord, row.cve),
+    )
     await _ranges(session, bundle)
     await _source(session, bundle)
     await _tested(session, bundle)
@@ -367,7 +382,7 @@ def _verdict(bundle: SoftwareBundle) -> str:
 
 
 def _recorded(bundle: SoftwareBundle) -> dict:
-    row, nvd = bundle.row, bundle.nvd
+    row, stated = bundle.row, bundle.stated
     return {
         "cve": row.cve,
         "component": {
@@ -378,8 +393,8 @@ def _recorded(bundle: SoftwareBundle) -> dict:
         },
         "severity": row.severity,
         "cvss": row.cvss_score,
-        "cvss_vector": nvd.cvss_vector if nvd else None,
-        "published": nvd.published_at if nvd else None,
+        "cvss_vector": stated.cvss_vector if stated else None,
+        "published": stated.published_at if stated else None,
         "epss": row.epss_score,
         "epss_percentile": row.epss_percentile,
         "known_exploited": row.is_kev,
@@ -412,7 +427,7 @@ def _observed(bundle: SoftwareBundle) -> dict:
     out: dict = {
         "url": masked(row.url),
         "nvd_description": _clip(
-            masked(bundle.nvd.description if bundle.nvd else None)
+            masked(bundle.stated.description if bundle.stated else None)
         ),
         "header_lines": [masked(h) for h in bundle.headers],
     }
@@ -439,7 +454,7 @@ def _flags(bundle: SoftwareBundle) -> list[AskFlagRead]:
     texts = [
         asset.title if asset is not None else None,
         port.banner if port is not None else None,
-        bundle.nvd.description if bundle.nvd else None,
+        bundle.stated.description if bundle.stated else None,
         *bundle.headers,
     ]
     return [

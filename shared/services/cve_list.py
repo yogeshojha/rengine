@@ -10,6 +10,7 @@ import tempfile
 import zipfile
 from collections import Counter
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -18,16 +19,22 @@ from sqlalchemy import text
 from shared.definitions.software import (
     PRODUCT_PAIRS,
     UNVENDORED_PRODUCTS,
-    known_pair,
+    canonical_pair,
     record_name,
     record_pair,
 )
 from shared.definitions.threat_intel import CVE_LIST_RELEASES
 from shared.http import download, fetch
 from shared.logging import get_logger
-from shared.models.software import CveRecordRange
-from shared.services.nvd_corpus import copy_csv
+from shared.models.software import CveRecord, CveRecordRange
+from shared.services.nvd_corpus import (
+    MAX_DESCRIPTION,
+    as_datetime,
+    copy_csv,
+    cvss_severity,
+)
 from shared.utils.software import version_key, version_kind
+from shared.utils.text import strip_control
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -54,6 +61,15 @@ COLUMNS = (
     "end_incl",
     "conditional",
 )
+RECORD_COLUMNS = (
+    "cve",
+    "severity",
+    "cvss_score",
+    "cvss_vector",
+    "description",
+    "published_at",
+)
+_METRIC_KEYS = ("cvssV4_0", "cvssV3_1", "cvssV3_0", "cvssV2_0")
 
 _TAG = re.compile(r"^cve_(\d{4}-\d{2}-\d{2})_\d{4}Z$")
 _BUNDLE = re.compile(r"^\d{4}-\d{2}-\d{2}_all_CVEs_at_midnight\.zip\.zip$")
@@ -108,8 +124,9 @@ def block_pair(block: dict) -> tuple[str, str] | None:
     """The NVD pair one affected block names, by its CPE or by its publisher's names."""
     for cpe in block.get("cpes") or []:
         pair = _cpe_pair(str(cpe))
-        if pair is not None and known_pair(*pair):
-            return pair
+        filed = canonical_pair(*pair) if pair is not None else None
+        if filed is not None:
+            return filed
     return record_pair(str(block.get("vendor") or ""), str(block.get("product") or ""))
 
 
@@ -298,6 +315,62 @@ def record_rows(record: dict) -> list[tuple[Any, ...]]:
     return rows
 
 
+def _metric(container: dict) -> tuple[float | None, str | None, str | None]:
+    entries = [m for m in container.get("metrics") or [] if isinstance(m, dict)]
+    for key in _METRIC_KEYS:
+        for entry in entries:
+            data = entry.get(key)
+            if not isinstance(data, dict):
+                continue
+            try:
+                score = float(data["baseScore"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            severity = cvss_severity(
+                data.get("baseSeverity"), score, v2=key == "cvssV2_0"
+            )
+            vector = str(data.get("vectorString") or "")[:200] or None
+            return score, severity, vector
+    return None, None, None
+
+
+def _description(cna: dict) -> str | None:
+    for entry in cna.get("descriptions") or []:
+        if isinstance(entry, dict) and str(entry.get("lang") or "").startswith("en"):
+            return (
+                strip_control(str(entry.get("value") or ""))[:MAX_DESCRIPTION] or None
+            )
+    return None
+
+
+def _csv_row(row: tuple[Any, ...]) -> list[Any]:
+    return [
+        value.isoformat()
+        if isinstance(value, datetime)
+        else ("" if value is None else value)
+        for value in row
+    ]
+
+
+def _published(raw: Any) -> datetime | None:
+    stamp = as_datetime(str(raw)) if raw else None
+    return datetime.fromisoformat(stamp) if stamp else None
+
+
+def record_facts(record: dict) -> tuple[Any, ...]:
+    """The CVE's score, severity, description and publication date as the record states them."""
+    containers = record.get("containers") or {}
+    cna = containers.get("cna") or {}
+    score, severity, vector = _metric(cna)
+    for adp in containers.get("adp") or []:
+        if score is not None:
+            break
+        if isinstance(adp, dict):
+            score, severity, vector = _metric(adp)
+    published = _published((record.get("cveMetadata") or {}).get("datePublished"))
+    return record_cve(record), severity, score, vector, _description(cna), published
+
+
 # ---------- the releases ----------
 
 
@@ -389,7 +462,8 @@ def analysed_cves(session: Session) -> set[str]:
     return {row[0] for row in rows}
 
 
-def _note_unmapped(record: dict, analysed: set[str], unmapped: Counter) -> None:
+def note_unmapped(record: dict, analysed: set[str], unmapped: Counter) -> None:
+    """Count the publisher's names the map does not hold, for a CVE NVD files under a known product."""
     if record_cve(record) not in analysed:
         return
     cna = (record.get("containers") or {}).get("cna") or {}
@@ -398,6 +472,9 @@ def _note_unmapped(record: dict, analysed: set[str], unmapped: Counter) -> None:
             continue
         vendor = record_name(str(block.get("vendor") or ""))
         product = record_name(str(block.get("product") or ""))
+        package = record_name(str(block.get("packageName") or ""))
+        if package and package != product:
+            continue
         if product and product not in _UNSTATED and vendor not in _UNSTATED:
             unmapped[f"{vendor}|{product}"] += 1
 
@@ -419,19 +496,29 @@ def _load_bundle(
             shutil.copyfileobj(src, dst, 1 << 20)
     outer.unlink()
     rows_path = workdir / "ranges.csv"
+    facts_path = workdir / "records.csv"
     unmapped: Counter = Counter()
     records = ranges = 0
-    with rows_path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle)
+    with (
+        rows_path.open("w", encoding="utf-8", newline="") as rows_file,
+        facts_path.open("w", encoding="utf-8", newline="") as facts_file,
+    ):
+        writer = csv.writer(rows_file)
+        facts = csv.writer(facts_file)
         for record in _records(inner):
             records += 1
-            for row in record_rows(record):
+            rows = record_rows(record)
+            for row in rows:
                 writer.writerow(["" if value is None else value for value in row])
                 ranges += 1
-            _note_unmapped(record, analysed, unmapped)
+            if rows:
+                facts.writerow(_csv_row(record_facts(record)))
+            note_unmapped(record, analysed, unmapped)
     inner.unlink()
     session.execute(text("TRUNCATE TABLE cve_record_ranges"))
+    session.execute(text("TRUNCATE TABLE cve_records"))
     copy_csv(session, "cve_record_ranges", ", ".join(COLUMNS), rows_path)
+    copy_csv(session, "cve_records", ", ".join(RECORD_COLUMNS), facts_path)
     logger.info("cve list loaded", release=tag, records=records, ranges=ranges)
     if unmapped:
         logger.warning(
@@ -440,21 +527,28 @@ def _load_bundle(
     return downloaded
 
 
-def apply_records(session: Session, records: dict[str, list[tuple[Any, ...]]]) -> int:
+def apply_records(session: Session, records: dict[str, dict]) -> int:
     """Replace the rows of each CVE with what its record states now."""
     if not records:
         return 0
+    cves = {"cves": list(records)}
     session.execute(
         text("DELETE FROM cve_record_ranges WHERE cve = ANY(CAST(:cves AS text[]))"),
-        {"cves": list(records)},
+        cves,
     )
-    rows = [
-        dict(zip(COLUMNS, row, strict=True))
-        for cve_rows in records.values()
-        for row in cve_rows
-    ]
+    session.execute(
+        text("DELETE FROM cve_records WHERE cve = ANY(CAST(:cves AS text[]))"), cves
+    )
+    rows: list[dict] = []
+    facts: list[dict] = []
+    for record in records.values():
+        stated = record_rows(record)
+        rows.extend(dict(zip(COLUMNS, row, strict=True)) for row in stated)
+        if stated:
+            facts.append(dict(zip(RECORD_COLUMNS, record_facts(record), strict=True)))
     if rows:
         session.execute(CveRecordRange.__table__.insert(), rows)
+        session.execute(CveRecord.__table__.insert(), facts)
     return len(rows)
 
 
@@ -463,7 +557,7 @@ def _apply_delta(session: Session, tag: str, url: str, workdir: Path) -> int:
     downloaded = download(
         url, path, timeout=DOWNLOAD_TIMEOUT, max_bytes=MAX_DELTA_BYTES
     )
-    changed = {record_cve(r): record_rows(r) for r in _records(path)}
+    changed = {record_cve(r): r for r in _records(path)}
     changed.pop("", None)
     path.unlink()
     ranges = apply_records(session, changed)
