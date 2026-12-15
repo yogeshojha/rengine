@@ -47,7 +47,13 @@ from shared.definitions.software import (
 from shared.models.ask import AskFlagRead, Fact
 from shared.models.http_asset import HttpAsset
 from shared.models.port import Port
-from shared.models.software import NvdCpeMatch, NvdCve, SoftwareCve
+from shared.models.software import (
+    CveRecord,
+    CveRecordRange,
+    NvdCpeMatch,
+    NvdCve,
+    SoftwareCve,
+)
 from shared.models.vuln_template import VulnTemplate
 from shared.models.vulnerability import Vulnerability
 from shared.services.scan_resolve import MASK
@@ -109,6 +115,7 @@ needs rows the context does not hold.
 class SoftwareBundle:
     row: SoftwareCve
     nvd: NvdCve | None = None
+    record: CveRecord | None = None
     ranges: list[str] = field(default_factory=list)
     in_range: bool = False
     asset: HttpAsset | None = None
@@ -121,13 +128,17 @@ class SoftwareBundle:
     other_cves: int = 0
     other_kev: int = 0
 
+    @property
+    def stated(self) -> NvdCve | CveRecord | None:
+        return self.nvd or self.record
+
 
 def _bound(key: str | None, sign: str) -> str | None:
     shown = key_version(key)
     return f"{sign} {shown}" if shown else None
 
 
-def range_text(m: NvdCpeMatch) -> str | None:
+def range_text(m: NvdCpeMatch | CveRecordRange) -> str | None:
     if m.exact_key:
         return f"= {key_version(m.exact_key)}"
     parts = [
@@ -137,7 +148,7 @@ def range_text(m: NvdCpeMatch) -> str | None:
     return ", ".join(p for p in parts if p) or None
 
 
-def holds(m: NvdCpeMatch, key: str | None) -> bool:
+def holds(m: NvdCpeMatch | CveRecordRange, key: str | None) -> bool:
     """Whether a version key sits inside one stated range."""
     if not key or m.version_kind != version_kind(key):
         return False
@@ -167,24 +178,30 @@ def _here(row: SoftwareCve, model) -> tuple:
     return (model.scan_id == row.scan_id, model.ip == row.ip)
 
 
-async def _ranges(session: AsyncSession, bundle: SoftwareBundle) -> None:
-    row = bundle.row
-    rows = (
+async def _stated_ranges(session: AsyncSession, model, row: SoftwareCve) -> list:
+    return list(
         (
             await session.execute(
-                select(NvdCpeMatch)
+                select(model)
                 .where(
-                    NvdCpeMatch.cve == row.cve,
-                    NvdCpeMatch.vendor == row.vendor,
-                    NvdCpeMatch.product == row.product,
+                    model.cve == row.cve,
+                    model.vendor == row.vendor,
+                    model.product == row.product,
                 )
-                .order_by(NvdCpeMatch.id)
+                .order_by(model.id)
                 .limit(RANGE_ROWS)
             )
         )
         .scalars()
         .all()
     )
+
+
+async def _ranges(session: AsyncSession, bundle: SoftwareBundle) -> None:
+    row = bundle.row
+    rows = await _stated_ranges(session, NvdCpeMatch, row)
+    if not rows:
+        rows = await _stated_ranges(session, CveRecordRange, row)
     key = version_key(row.version)
     inside = [m for m in rows if holds(m, key)]
     bundle.in_range = bool(inside)
@@ -286,7 +303,11 @@ async def load(
     row = (await session.execute(query.limit(1))).scalars().first()
     if row is None:
         return None
-    bundle = SoftwareBundle(row=row, nvd=await session.get(NvdCve, row.cve))
+    bundle = SoftwareBundle(
+        row=row,
+        nvd=await session.get(NvdCve, row.cve),
+        record=await session.get(CveRecord, row.cve),
+    )
     await _ranges(session, bundle)
     await _source(session, bundle)
     await _tested(session, bundle)
@@ -361,7 +382,7 @@ def _verdict(bundle: SoftwareBundle) -> str:
 
 
 def _recorded(bundle: SoftwareBundle) -> dict:
-    row, nvd = bundle.row, bundle.nvd
+    row, stated = bundle.row, bundle.stated
     return {
         "cve": row.cve,
         "component": {
@@ -372,8 +393,8 @@ def _recorded(bundle: SoftwareBundle) -> dict:
         },
         "severity": row.severity,
         "cvss": row.cvss_score,
-        "cvss_vector": nvd.cvss_vector if nvd else None,
-        "published": nvd.published_at if nvd else None,
+        "cvss_vector": stated.cvss_vector if stated else None,
+        "published": stated.published_at if stated else None,
         "epss": row.epss_score,
         "epss_percentile": row.epss_percentile,
         "known_exploited": row.is_kev,
@@ -406,7 +427,7 @@ def _observed(bundle: SoftwareBundle) -> dict:
     out: dict = {
         "url": masked(row.url),
         "nvd_description": _clip(
-            masked(bundle.nvd.description if bundle.nvd else None)
+            masked(bundle.stated.description if bundle.stated else None)
         ),
         "header_lines": [masked(h) for h in bundle.headers],
     }
@@ -433,7 +454,7 @@ def _flags(bundle: SoftwareBundle) -> list[AskFlagRead]:
     texts = [
         asset.title if asset is not None else None,
         port.banner if port is not None else None,
-        bundle.nvd.description if bundle.nvd else None,
+        bundle.stated.description if bundle.stated else None,
         *bundle.headers,
     ]
     return [

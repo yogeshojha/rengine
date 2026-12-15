@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import lzma
+import re
 import shutil
 import tempfile
 import time
@@ -45,6 +46,8 @@ _METRIC_ORDER = (
 _WILDCARDS = frozenset({"*", "-", ""})
 _PARTS = frozenset({"a", "o"})
 _MIN_CPE_FIELDS = 6
+_UPDATE_FIELD = 6
+_LETTERED = re.compile(r"^[a-z]", re.I)
 _REJECTED = "Rejected"
 
 _SEVERITIES = {
@@ -54,6 +57,25 @@ _SEVERITIES = {
     "LOW": Severity.LOW.value,
     "NONE": Severity.INFO.value,
 }
+_CRITICAL_FROM = 9.0
+_HIGH_FROM = 7.0
+_MEDIUM_FROM = 4.0
+
+
+def cvss_severity(
+    label: str | None, score: float | None, *, v2: bool = False
+) -> str | None:
+    """The severity a CVSS block states, else the band its score falls in."""
+    stated = _SEVERITIES.get(str(label or "").upper())
+    if stated or score is None:
+        return stated
+    if score >= _CRITICAL_FROM and not v2:
+        return Severity.CRITICAL.value
+    if score >= _HIGH_FROM:
+        return Severity.HIGH.value
+    if score >= _MEDIUM_FROM:
+        return Severity.MEDIUM.value
+    return Severity.LOW.value if score > 0 else Severity.INFO.value
 
 
 def _fetch(name: str, target: Path) -> int:
@@ -107,7 +129,7 @@ def _iter_items(path: Path) -> Iterator[dict]:
             yield item
 
 
-def _as_datetime(raw: str | None) -> str | None:
+def as_datetime(raw: str | None) -> str | None:
     if not raw:
         return None
     try:
@@ -127,9 +149,10 @@ def _score(item: dict) -> tuple[float | None, str | None, str | None]:
             continue
         data = entries[0].get("cvssData") or {}
         severity = data.get("baseSeverity") or entries[0].get("baseSeverity")
+        score = data.get("baseScore")
         return (
-            data.get("baseScore"),
-            _SEVERITIES.get(str(severity).upper()),
+            score,
+            cvss_severity(severity, score, v2=key == "cvssMetricV2"),
             str(data.get("vectorString") or "")[:200] or None,
         )
     return None, None, None
@@ -148,6 +171,13 @@ def _nodes(node: dict, out: list[dict]) -> None:
         _nodes(child, out)
 
 
+def _pinned_release(version: str, update: str) -> str:
+    """A pinned version with its lettered update, as in 9.3 and p1."""
+    if update in _WILDCARDS or not _LETTERED.match(update):
+        return version
+    return f"{version}.{update}"
+
+
 def _bounds(
     match: dict,
 ) -> tuple[str, str | None, str | None, bool, str | None, bool] | None:
@@ -156,6 +186,7 @@ def _bounds(
     if len(parts) < _MIN_CPE_FIELDS or parts[2] not in _PARTS:
         return None
     exact = parts[5]
+    update = parts[_UPDATE_FIELD] if len(parts) > _UPDATE_FIELD else ""
     start_raw = match.get("versionStartIncluding") or match.get("versionStartExcluding")
     end_raw = match.get("versionEndIncluding") or match.get("versionEndExcluding")
     values = [v for v in (start_raw, end_raw) if v] or (
@@ -166,7 +197,9 @@ def _bounds(
     if not keys or not all(keys) or len(kinds) != 1:
         return None
     kind = kinds.pop()
-    exact_key = None if exact in _WILDCARDS else version_key(exact)
+    exact_key = (
+        None if exact in _WILDCARDS else version_key(_pinned_release(exact, update))
+    )
     if kind is None or (exact_key is not None and version_kind(exact_key) != kind):
         return None
     return (
@@ -208,7 +241,7 @@ def _match_rows(item: dict) -> Iterator[tuple[Any, ...]]:
             )
 
 
-def _copy(session: Session, table: str, columns: str, path: Path) -> None:
+def copy_csv(session: Session, table: str, columns: str, path: Path) -> None:
     raw = session.connection().connection
     cursor = raw.cursor()
     with path.open("r", encoding="utf-8") as handle:
@@ -287,8 +320,8 @@ def load(
                             "" if score is None else score,
                             vector or "",
                             _description(item) or "",
-                            _as_datetime(item.get("published")) or "",
-                            _as_datetime(item.get("lastModified")) or "",
+                            as_datetime(item.get("published")) or "",
+                            as_datetime(item.get("lastModified")) or "",
                         ]
                     )
                     cve_count += 1
@@ -305,13 +338,13 @@ def load(
         _require_complete(missing, cve_count)
         session.execute(text("TRUNCATE TABLE nvd_cpe_matches"))
         session.execute(text("TRUNCATE TABLE nvd_cves"))
-        _copy(
+        copy_csv(
             session,
             "nvd_cves",
             "cve, severity, cvss_score, cvss_vector, description, published_at, last_modified_at",
             cve_path,
         )
-        _copy(
+        copy_csv(
             session,
             "nvd_cpe_matches",
             "cve, vendor, product, version_kind, exact_key, start_key, "

@@ -64,7 +64,13 @@ from shared.models.scan_schedule import ScanSchedule
 from shared.models.scan_surface import ScanSurfaceItem
 from shared.models.scan_tag import ScanTag, ScanTagLink
 from shared.models.secret import Secret, SecretCoverage, SecretSighting
-from shared.models.software import NvdCpeMatch, NvdCve, SoftwareCve
+from shared.models.software import (
+    CveRecord,
+    CveRecordRange,
+    NvdCpeMatch,
+    NvdCve,
+    SoftwareCve,
+)
 from shared.models.subdomain import Subdomain
 from shared.models.tag import Tag, TagSummary
 from shared.models.target import (
@@ -116,6 +122,8 @@ __all__ = [
     "ConnectorAction",
     "ConnectorCandidate",
     "ConnectorHost",
+    "CveRecord",
+    "CveRecordRange",
     "DnsLookup",
     "DnsRecord",
     "DomainPosture",

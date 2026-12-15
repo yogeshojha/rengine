@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from sqlalchemy import and_, exists, select
+from sqlalchemy import and_, exists, func, select
 
 from shared.definitions.surface import SURFACE_KINDS, SURFACE_ORDER, SurfaceDimension
 from shared.definitions.threat_intel import FeedKind
@@ -134,6 +134,28 @@ def covers(model, dimension: str):
     if dimension == SurfaceDimension.SOFTWARE.value:
         staged = and_(staged, corpus_loaded())
     return exists(rows) | staged
+
+
+def run_started(model=Scan):
+    """When a run started, or when it was created if it never started."""
+    return func.coalesce(model.started_at, model.created_at)
+
+
+def newest_covering(model, dimension: str):
+    """The newest census run of each target that covered the dimension."""
+    started = run_started()
+    return (
+        select(
+            Scan.id,
+            Scan.target_id,
+            Scan.project_id,
+            Scan.status,
+            started.label("at"),
+        )
+        .where(census_only(), covers(model, dimension))
+        .distinct(Scan.target_id)
+        .order_by(Scan.target_id, started.desc())
+    )
 
 
 @lru_cache(maxsize=1)

@@ -15,6 +15,7 @@ from shared.definitions.software import (
     MAX_VENDOR,
     MAX_VERSION,
     Confidence,
+    RangeSource,
     VersionSource,
 )
 from shared.definitions.surface import MAX_SELECTED_ROWS
@@ -58,6 +59,39 @@ class NvdCpeMatch(SQLModel, table=True):
     conditional: bool = Field(default=False)
 
 
+class CveRecord(SQLModel, table=True):
+    """One published CVE as its publisher states it, for the products the match knows."""
+
+    __tablename__ = "cve_records"
+
+    cve: str = Field(max_length=30, primary_key=True)
+    severity: str | None = Field(default=None, max_length=16)
+    cvss_score: float | None = Field(default=None)
+    cvss_vector: str | None = Field(default=None, max_length=200)
+    description: str | None = Field(default=None, sa_column=Column(Text))
+    published_at: datetime | None = Field(default=None)
+
+
+class CveRecordRange(SQLModel, table=True):
+    """One version range a CVE's publisher states, filed under the NVD pair."""
+
+    __tablename__ = "cve_record_ranges"
+
+    id: int | None = Field(
+        default=None, sa_column=Column(BigInteger, primary_key=True, autoincrement=True)
+    )
+    cve: str = Field(max_length=30, index=True)
+    vendor: str = Field(max_length=MAX_VENDOR)
+    product: str = Field(max_length=MAX_PRODUCT)
+    version_kind: str = Field(max_length=1)
+    exact_key: str | None = Field(default=None, max_length=160)
+    start_key: str | None = Field(default=None, max_length=160)
+    start_incl: bool = Field(default=False)
+    end_key: str | None = Field(default=None, max_length=160)
+    end_incl: bool = Field(default=False)
+    conditional: bool = Field(default=False)
+
+
 class SoftwareCve(SQLModel, table=True):
     """A CVE inferred from the version an asset reports."""
 
@@ -82,6 +116,7 @@ class SoftwareCve(SQLModel, table=True):
     product: str = Field(max_length=MAX_PRODUCT)
     cpe: str = Field(max_length=MAX_CPE)
     version_source: str = Field(default=VersionSource.BANNER.value, max_length=16)
+    range_source: str = Field(default=RangeSource.NVD.value, max_length=16)
 
     # what it is worth
     severity: str = Field(default=Severity.UNKNOWN.value, max_length=16)
@@ -128,6 +163,8 @@ class SoftwareCveRead(BaseModel):
     cpe: str
     version_source: str
     version_source_label: str
+    range_source: str
+    range_source_label: str
     severity: str
     cvss_score: float | None = None
     epss_score: float | None = None
@@ -182,6 +219,7 @@ class SoftwareFacets(BaseModel):
     source: list[SoftwareFacet] = []
     caveat: list[SoftwareFacet] = []
     evidence: list[SoftwareFacet] = []
+    range: list[SoftwareFacet] = []
     product: list[SoftwareFacet] = []
 
 
