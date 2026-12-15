@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from shared.definitions.evidence import Evidence
 from shared.definitions.software import (
     LOW_CAVEATS,
+    MAX_CHECK_ID,
     MAX_MATCHES_PER_SCAN,
     MEDIUM_CAVEATS,
     OUTLIER_FACTOR,
@@ -504,7 +505,7 @@ def _gather(
                 source=entry.get("source") or VersionSource.FINGERPRINT.value,
                 distro=entry.get("distro"),
                 coarse=_is_coarse(version),
-                check=(entry.get("check") or None),
+                check=(str(entry.get("check") or "")[:MAX_CHECK_ID] or None),
             )
             if known is None:
                 stated.setdefault(pair, []).extend(components)

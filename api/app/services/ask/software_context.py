@@ -332,6 +332,11 @@ def assess(bundle: SoftwareBundle) -> tuple[str, list[Fact]]:
 
     if row.version_source == VersionSource.BANNER.value:
         add(FactTone.FOR, f"{row.name} {row.version} stated in a {_stated(bundle)}")
+    elif row.version_source == VersionSource.CHECK.value and row.version_check:
+        add(
+            FactTone.FOR,
+            f"{row.name} {row.version} read by the {row.version_check} check",
+        )
     if bundle.ranges:
         fixed = f"Fixed in {row.fixed_in}" if row.fixed_in else None
         add(
@@ -390,6 +395,7 @@ def _recorded(bundle: SoftwareBundle) -> dict:
             "nvd_product": f"{row.vendor}:{row.product}",
             "cpe": row.cpe,
             "version_from": VERSION_SOURCE_LABELS.get(row.version_source),
+            "version_check": row.version_check,
         },
         "severity": row.severity,
         "cvss": row.cvss_score,

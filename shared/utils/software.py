@@ -7,6 +7,8 @@ import re
 from shared.definitions.software import (
     MAX_COMPONENTS_PER_ASSET,
     MAX_NAME,
+    MAX_PRODUCT,
+    MAX_VENDOR,
     MAX_VERSION,
     VersionSource,
 )
@@ -198,7 +200,7 @@ def cpe_pair(cpe: str | None) -> tuple[str, str] | None:
     vendor, product = parts[_CPE_VENDOR].lower(), parts[_CPE_PRODUCT].lower()
     if not vendor or not product or "*" in (vendor, product):
         return None
-    return vendor, product
+    return vendor[:MAX_VENDOR], product[:MAX_PRODUCT]
 
 
 def stated_pair(cpe: str | None, metadata: dict | None) -> tuple[str, str] | None:
@@ -211,4 +213,4 @@ def stated_pair(cpe: str | None, metadata: dict | None) -> tuple[str, str] | Non
     product = str(meta.get("product") or "").strip().lower()
     if not vendor or not product or "*" in (vendor, product):
         return None
-    return vendor, product
+    return vendor[:MAX_VENDOR], product[:MAX_PRODUCT]

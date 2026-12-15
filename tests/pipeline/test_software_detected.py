@@ -23,7 +23,7 @@ from shared.services.software_detections import (
 )
 from shared.services.vuln_templates import parse_template, selection_predicate
 from shared.utils.software import cpe_pair, stated_pair, version_key
-from stages.vulnerability_scan.scanners.nuclei import _partition
+from stages.vulnerability_scan.scanners.nuclei import _detection_ids, _partition
 from tools.nuclei.parser import parse_finding
 
 pytestmark = pytest.mark.pipeline
@@ -140,6 +140,10 @@ def test_the_pair_falls_back_to_the_metadata():
         "nextcloud",
         "nextcloud_server",
     )
+    assert stated_pair(None, {"vendor": "v" * 300, "product": "p" * 300}) == (
+        "v" * 200,
+        "p" * 200,
+    )
 
 
 @pytest.mark.parametrize(
@@ -151,6 +155,8 @@ def test_the_pair_falls_back_to_the_metadata():
         ("1.0.2k", Reading("1.0.2k")),
         ("2024.1.0", Reading("2024.1.0")),
         ("2.0.0-beta1", Reading("2.0.0-beta1")),
+        ("3.1.2.RELEASE", Reading("3.1.2.RELEASE")),
+        ("2.0.0.Final", Reading("2.0.0.Final")),
         ("8.4.24-1ubuntu1", Reading("8.4.24", "ubuntu")),
         ("7.4.3+deb10u1", Reading("7.4.3", "debian")),
         ("2.4.57-2.el9", Reading("2.4.57", "rhel")),
@@ -255,6 +261,26 @@ def test_a_detection_folds_into_the_software_list():
     assert merge_entry([], _entry("34.0.5")) == [_entry("34.0.5")]
     full = [{"name": f"p{i}", "version": "1.0"} for i in range(60)]
     assert merge_entry(full, _entry("34.0.5")) is None
+
+
+def _check(path: str, template_id: str, severity: str, reads: bool):
+    row = _row(path, requests=1)
+    row.template_id, row.severity, row.reads_version = template_id, severity, reads
+    return row
+
+
+def test_only_info_fingerprints_that_read_a_version_are_diverted():
+    rows = [
+        _check(
+            "http/technologies/nextcloud-detect.yaml", "nextcloud-detect", "info", True
+        ),
+        _check(
+            "http/technologies/firebase-detect.yaml", "firebase-detect", "low", False
+        ),
+        _check("http/technologies/casaos-page.yaml", "casaos-page", "info", False),
+        _check("http/cves/2099/CVE-2099-0001.yaml", "CVE-2099-0001", "high", True),
+    ]
+    assert _detection_ids(rows) == {"nextcloud-detect"}
 
 
 def test_a_batch_splits_into_findings_and_detections():

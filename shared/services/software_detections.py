@@ -34,7 +34,9 @@ if TYPE_CHECKING:
 
     from shared.services.vuln_inventory import AssetIndex
 
-_VERSION = re.compile(r"^v?(\d+(?:\.\d+)+[a-z]?\d*)(?:[-+~ ]([\w.+~-]*))?$", re.I)
+_VERSION = re.compile(
+    r"^v?(\d+(?:\.\d+)+[a-z]?\d*)(?:[-+~ ]([\w.+~-]*)|\.([a-z][\w.+~-]*))?$", re.I
+)
 _WORDS = re.compile(r"[a-z]+")
 _DASH = "\u2013"
 _NAME_NOISE = re.compile(
@@ -101,7 +103,7 @@ def read_version(value: object) -> Reading | None:
     match = _VERSION.match(stated)
     if match is None:
         return None
-    head, tail = match.group(1), match.group(2)
+    head, tail = match.group(1), match.group(2) or match.group(3)
     if tail:
         distro = _package_distro(tail)
         if distro is not None:

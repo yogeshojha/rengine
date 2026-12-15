@@ -556,6 +556,27 @@ def test_a_software_cve_is_inferred_until_something_else_agrees():
     assert "No library check for this CVE" in {f.label for f in facts}
 
 
+def test_a_version_a_check_read_is_a_fact_naming_the_check():
+    bundle = software.SoftwareBundle(
+        row=_row(
+            version_source=VersionSource.CHECK.value,
+            version_check="apache-httpd-eol",
+            caveats=[Caveat.FINGERPRINT.value],
+        )
+    )
+    _verdict, facts = software.assess(bundle)
+    assert facts[0].label == (
+        "Apache HTTP Server 2.4.49 read by the apache-httpd-eol check"
+    )
+    assert facts[0].tone == FactTone.FOR.value
+    assert [f.label for f in facts if f.tone == FactTone.AGAINST.value] == [
+        "Fingerprinted version"
+    ]
+    assert software._recorded(bundle)["component"]["version_check"] == (
+        "apache-httpd-eol"
+    )
+
+
 def test_a_software_context_fences_what_others_wrote():
     bundle = software.SoftwareBundle(
         row=_row(url="https://www.example.com/?token=abcdef0123456789abcdef"),
