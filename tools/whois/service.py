@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from shared.definitions.domains import registrable_domain
+from shared.definitions.domains import public_suffix, registrable_domain
 from shared.enums.target import HOSTNAME_TARGET_TYPES, TargetType
 from shared.enums.whois import WhoisLookupType
 from shared.logging import get_logger
@@ -169,7 +169,8 @@ class WhoisService:
         try:
             raw = port43.lookup_domain(domain, proxy_url=self._proxy_url)
         except port43.Port43Error as e:
-            msg = f"No RDAP server for .{domain.rsplit('.', 1)[-1]}. {e}"
+            suffix = public_suffix(domain) or domain.rsplit(".", 1)[-1]
+            msg = f"No RDAP server for .{suffix}. {e}"
             raise WhoisLookupError(msg) from e
         return parse_domain_response(raw, domain)
 

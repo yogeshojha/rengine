@@ -100,6 +100,42 @@ def test_the_registry_named_by_iana_is_asked(registry):
     assert shape["nameservers"] == ["ns1.example.net"]
 
 
+def test_a_second_level_za_zone_uses_its_registry(registry):
+    def answers(query: str) -> bytes:
+        if query in ("za", "co.za"):
+            pytest.fail(f"asked IANA for {query}")
+        return (
+            b"Domain Name: example.co.za\n"
+            b"Registrar: Example Registrar\n"
+            b"Name Server: ns1.example.net\n"
+        )
+
+    server = registry(answers)
+
+    shape = port43.lookup_domain("example.co.za")
+
+    assert server.queries == ["example.co.za"]
+    assert shape["whois_server"] == "coza-whois.registry.net.za"
+    assert shape["nameservers"] == ["ns1.example.net"]
+
+
+def test_a_failed_za_fallback_names_the_public_suffix(monkeypatch):
+    def lookup(_domain, proxy_url=None):
+        msg = "IANA lists no WHOIS server for .za."
+        raise port43.Port43Error(msg)
+
+    monkeypatch.setattr(port43, "lookup_domain", lookup)
+    service = WhoisService()
+    service._provider = _Rdap(RDAPUnsupportedError("no rdap"))
+
+    with pytest.raises(WhoisLookupError) as caught:
+        service.lookup_domain("example.co.za")
+
+    assert str(caught.value) == (
+        "No RDAP server for .co.za. IANA lists no WHOIS server for .za."
+    )
+
+
 def test_the_referral_is_asked_once_per_tld(registry):
     server = registry(_answers)
 

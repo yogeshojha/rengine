@@ -7,7 +7,12 @@ from datetime import date
 import httpx
 import pytest
 
-from shared.definitions.domains import owning_zone, registrable_domain, target_zone
+from shared.definitions.domains import (
+    owning_zone,
+    public_suffix,
+    registrable_domain,
+    target_zone,
+)
 from shared.utils.net import redact_url_queries
 from tools.crtsh import client as crtsh_client
 from tools.crtsh.client import CrtShClient, CrtShError
@@ -55,6 +60,22 @@ SUFFIXES = [
 @pytest.mark.parametrize(("host", "domain"), SUFFIXES)
 def test_registrable_domain_reads_the_public_suffix_list(host, domain):
     assert registrable_domain(host) == domain
+
+
+PUBLIC_SUFFIXES = [
+    ("example.co.za", "co.za"),
+    ("www.example.co.za", "co.za"),
+    ("co.za", "co.za"),
+    ("example.com", "com"),
+    ("x.uber.co.uk", "co.uk"),
+    ("1.2.3.4", ""),
+    ("", ""),
+]
+
+
+@pytest.mark.parametrize(("host", "suffix"), PUBLIC_SUFFIXES)
+def test_public_suffix_reads_the_public_suffix_list(host, suffix):
+    assert public_suffix(host) == suffix
 
 
 ZONES = [
