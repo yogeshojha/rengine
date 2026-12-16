@@ -119,6 +119,45 @@ def test_a_second_level_za_zone_uses_its_registry(registry):
     assert shape["nameservers"] == ["ns1.example.net"]
 
 
+def test_a_uk_zone_uses_nominet_when_iana_lists_none(registry):
+    def answers(query: str) -> bytes:
+        if query in ("uk", "co.uk"):
+            pytest.fail(f"asked IANA for {query}")
+        return (
+            b"Domain name: example.co.uk\n"
+            b"Registrar: Example Registrar\n"
+            b"Name servers: ns1.example.net\n"
+        )
+
+    server = registry(answers)
+
+    shape = port43.lookup_domain("example.co.uk")
+
+    assert server.queries == ["example.co.uk"]
+    assert shape["whois_server"] == "whois.nic.uk"
+
+
+def test_a_second_level_zone_still_asks_iana_when_the_parent_lists_a_server(registry):
+    def answers(query: str) -> bytes:
+        if query == "com.br":
+            pytest.fail("asked IANA for com.br")
+        if query == "br":
+            return b"whois:        whois.registro.br\n"
+        return (
+            b"domain: example.com.br\n"
+            b"owner: Example Org\n"
+            b"nserver: ns1.example.net\n"
+            b"status: published\n"
+        )
+
+    server = registry(answers)
+
+    shape = port43.lookup_domain("example.com.br")
+
+    assert server.queries == ["br", "example.com.br"]
+    assert shape["whois_server"] == "whois.registro.br"
+
+
 def test_a_failed_za_fallback_names_the_public_suffix(monkeypatch):
     def lookup(_domain, proxy_url=None):
         msg = "IANA lists no WHOIS server for .za."
