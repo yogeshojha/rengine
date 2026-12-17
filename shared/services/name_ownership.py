@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from uuid import UUID
 
@@ -30,6 +31,7 @@ from shared.definitions.name_ownership import (
     ClaimEvidence,
     NameClaim,
 )
+from shared.enums.target import TargetType
 from shared.models.http_asset import HttpAsset
 from shared.models.target import Target
 from shared.utils.infra import generic_page
@@ -40,6 +42,8 @@ _LINK = re.compile(r"""(?:href|src|action)\s*=\s*["']https?://([a-z0-9.-]+)""", 
 _HTTP_OK = 200
 _HTTP_REDIRECT = 300
 _HTTPS = "https"
+_ADDRESS_TARGETS = frozenset({TargetType.IP, TargetType.IP_RANGE})
+_Network = ipaddress.IPv4Network | ipaddress.IPv6Network
 
 
 @dataclass
@@ -55,6 +59,7 @@ class Asset:
     location: str | None
     tls_subject_cn: str | None
     tls_sans: list[str]
+    tls_issuer_org: str | None
     is_cdn: bool
     content_hash: str | None
     content_length: int | None
@@ -118,6 +123,22 @@ def _foreign(domain: str, root: str, owned: set[str]) -> bool:
     return not (provider_of(domain) or provider_of(f"www.{domain}"))
 
 
+def _vendor_certificate(domain: str, issuer_org: str | None) -> bool:
+    """Whether the certificate's issuer is the brand it names."""
+    brand = domain.split(".", maxsplit=1)[0]
+    return len(brand) >= MIN_ALIAS_LABEL and brand in (issuer_org or "").lower()
+
+
+def _owned_address(ip: str | None, networks: Collection[_Network]) -> bool:
+    if not ip or not networks:
+        return False
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return any(address in network for network in networks)
+
+
 def _evidence(asset: Asset, default: Asset | None) -> dict[str, list[tuple[str, str]]]:
     found: dict[str, list[tuple[str, str]]] = defaultdict(list)
     for url in (asset.final_url, asset.location):
@@ -132,6 +153,8 @@ def _evidence(asset: Asset, default: Asset | None) -> dict[str, list[tuple[str, 
         domains.discard("")
         if len(domains) <= MAX_CERT_DOMAINS:
             for domain in domains:
+                if _vendor_certificate(domain, asset.tls_issuer_org):
+                    continue
                 found[domain].append(
                     (ClaimEvidence.CERTIFICATE.value, asset.tls_subject_cn)
                 )
@@ -165,10 +188,16 @@ def _served(asset: Asset) -> bool:
 
 
 def _judge_one(
-    asset: Asset, default: Asset | None, root: str, owned: set[str]
+    asset: Asset,
+    default: Asset | None,
+    root: str,
+    owned: set[str],
+    addresses: Collection[_Network] = (),
 ) -> Claim | None:
     host = asset.host.lower()
     if asset.is_cdn or validate_ip(host) or not _inside(host, root):
+        return None
+    if _owned_address(asset.ip, addresses):
         return None
     if asset.body and root in asset.body.lower():
         return None
@@ -243,15 +272,19 @@ def _ranked(best: dict[str, Claim]) -> list[Claim]:
     return claims
 
 
-def judge(assets: list[Asset], root: str, owned: set[str]) -> list[Claim]:
+def judge(
+    assets: list[Asset],
+    root: str,
+    owned: set[str],
+    addresses: Collection[_Network] = (),
+) -> list[Claim]:
     """One claim per hostname, strongest first."""
     root = root.lower().rstrip(".")
     defaults = _defaults(assets)
     best: dict[str, Claim] = {}
     for asset in assets:
-        _keep(
-            best, _judge_one(asset, defaults.get((asset.ip, asset.port)), root, owned)
-        )
+        default = defaults.get((asset.ip, asset.port))
+        _keep(best, _judge_one(asset, default, root, owned, addresses))
     return _ranked(best)
 
 
@@ -267,11 +300,13 @@ _COLUMNS = (
     HttpAsset.location,
     HttpAsset.tls_subject_cn,
     HttpAsset.tls_sans,
+    HttpAsset.tls_issuer_org,
     HttpAsset.is_cdn,
     HttpAsset.content_hash,
     HttpAsset.content_length,
     HttpAsset.asn_org,
 )
+_BODY = len(_COLUMNS)
 
 
 def _asset(r, body: str | None) -> Asset:
@@ -287,10 +322,11 @@ def _asset(r, body: str | None) -> Asset:
         location=r[8],
         tls_subject_cn=r[9],
         tls_sans=[str(s) for s in (r[10] or [])],
-        is_cdn=bool(r[11]),
-        content_hash=r[12],
-        content_length=r[13],
-        asn_org=r[14],
+        tls_issuer_org=r[11],
+        is_cdn=bool(r[12]),
+        content_hash=r[13],
+        content_length=r[14],
+        asn_org=r[15],
         body=body,
     )
 
@@ -305,15 +341,31 @@ def owned_zones(values: Iterable[str], root: str) -> set[str]:
     return zones
 
 
+def owned_addresses(
+    targets: Iterable[tuple[TargetType | str, str]],
+) -> frozenset[_Network]:
+    """Networks named by the project's IP and IP-range targets."""
+    networks: set[_Network] = set()
+    for kind, value in targets:
+        if TargetType(kind) not in _ADDRESS_TARGETS:
+            continue
+        try:
+            networks.add(ipaddress.ip_network(value.strip(), strict=False))
+        except ValueError:
+            continue
+    return frozenset(networks)
+
+
 def claims(session: Session, scan_id: UUID, root: str, project_id: UUID) -> list[Claim]:
     """Claims for a scan's web assets against the target root and the project's other targets."""
     root = root.lower().rstrip(".")
-    owned = owned_zones(
-        session.execute(
-            select(Target.target_value).where(Target.project_id == project_id)
-        ).scalars(),
-        root,
-    )
+    targets = session.execute(
+        select(Target.target_type, Target.target_value).where(
+            Target.project_id == project_id
+        )
+    ).all()
+    owned = owned_zones((value for _, value in targets), root)
+    addresses = owned_addresses(targets)
     light = session.execute(
         select(*_COLUMNS).where(
             HttpAsset.scan_id == scan_id, HttpAsset.content_hash.is_not(None)
@@ -328,9 +380,7 @@ def claims(session: Session, scan_id: UUID, root: str, project_id: UUID) -> list
     )
     for batch in result.partitions():
         for r in batch:
-            asset = _asset(r, r[15])
-            _keep(
-                best,
-                _judge_one(asset, defaults.get((asset.ip, asset.port)), root, owned),
-            )
+            asset = _asset(r, r[_BODY])
+            default = defaults.get((asset.ip, asset.port))
+            _keep(best, _judge_one(asset, default, root, owned, addresses))
     return _ranked(best)
