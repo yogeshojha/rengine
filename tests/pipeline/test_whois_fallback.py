@@ -167,6 +167,16 @@ def test_a_three_label_suffix_asks_iana_for_the_tld(registry):
     assert shape["nameservers"] == ["ns1.example.net"]
 
 
+def test_a_three_label_suffix_finds_a_known_registry_above_it(monkeypatch):
+    def dial(*_args):
+        pytest.fail("dialled IANA")
+
+    monkeypatch.setattr(port43, "_dial", dial)
+    monkeypatch.setitem(port43.WHOIS_SERVERS, "kawasaki.jp", "whois.example.jp")
+
+    assert port43.whois_server_for("foo.kawasaki.jp") == "whois.example.jp"
+
+
 def test_a_known_registry_rides_the_proxy_once(registry, monkeypatch):
     server = registry(
         lambda _query: REGISTERED.replace("example.be", "example.co.za").encode()
@@ -311,6 +321,19 @@ def test_an_unregistered_domain_is_named(registry, reply: bytes):
 
     with pytest.raises(port43.Port43Error, match=r"^example\.be is not registered\.$"):
         port43.lookup_domain("example.be")
+
+
+def test_a_public_suffix_is_not_called_unregistered(registry):
+    server = registry(
+        lambda _query: b"Available\n\n\n\nNo information was found matching that query.\n"
+    )
+
+    with pytest.raises(
+        port43.Port43Error, match=r"returned no registration data for co\.za\.$"
+    ):
+        port43.lookup_domain("co.za")
+
+    assert server.queries == ["co.za"]
 
 
 def test_a_refusal_is_not_a_record(registry):

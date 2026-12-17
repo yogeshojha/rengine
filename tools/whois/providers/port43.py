@@ -275,7 +275,7 @@ def whois_server_for(suffix: str, proxy_url: str | None = None) -> str:
         if "." not in suffix:
             msg = f".{suffix} is not a top-level domain."
             raise Port43Error(msg)
-        return whois_server_for(suffix.rsplit(".", 1)[-1], proxy_url)
+        return whois_server_for(suffix.split(".", 1)[1], proxy_url)
     for line in _query(IANA_WHOIS, suffix, proxy_url).splitlines():
         key, _, value = line.partition(":")
         server = value.strip().lower().rstrip(".")
@@ -534,7 +534,7 @@ def lookup_domain(domain: str, proxy_url: str | None = None) -> dict[str, Any]:
     text = _query(server, query, proxy_url)
     shape = to_whoisit_shape(domain, server, text)
     if not _evidence(shape):
-        if _NOT_REGISTERED.search(text):
+        if domain != suffix and _NOT_REGISTERED.search(text):
             msg = f"{domain} is not registered."
             raise Port43Error(msg)
         if not shape["status"]:
