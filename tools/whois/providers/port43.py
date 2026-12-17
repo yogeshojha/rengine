@@ -29,12 +29,8 @@ REFERRAL_CACHE = 512
 UNREACHABLE_SECONDS = 60
 MAX_LINE_LENGTH = 1024
 
-# Port-43 hosts for public suffixes whose parent TLD IANA lists with an empty
-# whois field. Parents that already name a server (e.g. .br, .au) are omitted
-# so whois_server_for still asks IANA. cy/eg/gr/np/ph/vn are web-only.
+# second-level registries the IANA root does not list
 WHOIS_SERVERS: dict[str, str] = {
-    "uk": "whois.nic.uk",
-    "ac.uk": "whois.nic.ac.uk",
     "co.za": "coza-whois.registry.net.za",
     "net.za": "net-whois.registry.net.za",
     "org.za": "org-whois.registry.net.za",
@@ -140,8 +136,9 @@ _REGISTRANT_NAME_KEYS = (
 )
 _NOT_REGISTERED = re.compile(
     r"no match|not found|no entries found|no data found|no object found"
-    r"|not registered|status:\s*(available|free)\b",
-    re.I,
+    r"|no information was found|not registered|status:\s*(available|free)\b"
+    r"|^\s*available\s*$",
+    re.I | re.M,
 )
 
 _HOSTNAME = re.compile(

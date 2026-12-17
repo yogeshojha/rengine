@@ -66,10 +66,22 @@ PUBLIC_SUFFIXES = [
     ("example.co.za", "co.za"),
     ("www.example.co.za", "co.za"),
     ("co.za", "co.za"),
+    ("za", "za"),
+    ("Example.CO.ZA.", "co.za"),
+    ("*.example.co.uk", "co.uk"),
     ("example.com", "com"),
     ("x.uber.co.uk", "co.uk"),
+    ("sub.gov.np", "gov.np"),
+    ("foo.ck", "foo.ck"),
+    ("www.ck", "ck"),
+    ("example.foo.kawasaki.jp", "foo.kawasaki.jp"),
+    ("city.kawasaki.jp", "kawasaki.jp"),
+    ("example.xn--p1ai", "xn--p1ai"),
+    ("intranet.corp", "corp"),
+    ("localhost", "localhost"),
     ("1.2.3.4", ""),
     ("", ""),
+    (".", ""),
 ]
 
 
