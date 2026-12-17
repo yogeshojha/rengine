@@ -11,6 +11,7 @@ from typing import Any
 
 import idna
 
+from shared.definitions.domains import public_suffix
 from shared.logging import get_logger
 from shared.utils.net import is_public_address
 from shared.utils.privacy import clean_name
@@ -27,6 +28,14 @@ MAX_RESPONSE_BYTES = 256 * 1024
 REFERRAL_CACHE = 512
 UNREACHABLE_SECONDS = 60
 MAX_LINE_LENGTH = 1024
+
+# second-level registries the IANA root does not list
+WHOIS_SERVERS: dict[str, str] = {
+    "co.za": "coza-whois.registry.net.za",
+    "net.za": "net-whois.registry.net.za",
+    "org.za": "org-whois.registry.net.za",
+    "web.za": "web-whois.registry.net.za",
+}
 
 QUERY_FORMATS: dict[str, str] = {
     "whois.denic.de": "-T dn,ace {}",
@@ -127,8 +136,9 @@ _REGISTRANT_NAME_KEYS = (
 )
 _NOT_REGISTERED = re.compile(
     r"no match|not found|no entries found|no data found|no object found"
-    r"|not registered|status:\s*(available|free)\b",
-    re.I,
+    r"|no information was found|not registered|status:\s*(available|free)\b"
+    r"|^\s*available\s*$",
+    re.I | re.M,
 )
 
 _HOSTNAME = re.compile(
@@ -256,17 +266,22 @@ def _query(server: str, query: str, proxy_url: str | None = None) -> str:
 
 
 @lru_cache(maxsize=REFERRAL_CACHE)
-def whois_server_for(tld: str, proxy_url: str | None = None) -> str:
-    """The registry's WHOIS server, as the IANA root lists it."""
-    if not _LABEL.fullmatch(tld):
-        msg = f".{tld} is not a top-level domain."
-        raise Port43Error(msg)
-    for line in _query(IANA_WHOIS, tld, proxy_url).splitlines():
+def whois_server_for(suffix: str, proxy_url: str | None = None) -> str:
+    """The registry's WHOIS server for a TLD or public suffix."""
+    suffix = suffix.strip(".").lower()
+    if known := WHOIS_SERVERS.get(suffix):
+        return known
+    if not _LABEL.fullmatch(suffix):
+        if "." not in suffix:
+            msg = f".{suffix} is not a top-level domain."
+            raise Port43Error(msg)
+        return whois_server_for(suffix.split(".", 1)[1], proxy_url)
+    for line in _query(IANA_WHOIS, suffix, proxy_url).splitlines():
         key, _, value = line.partition(":")
         server = value.strip().lower().rstrip(".")
         if key.strip().lower() in ("whois", "refer") and _HOSTNAME.fullmatch(server):
             return server
-    msg = f"IANA lists no WHOIS server for .{tld}."
+    msg = f"IANA lists no WHOIS server for .{suffix}."
     raise Port43Error(msg)
 
 
@@ -513,12 +528,13 @@ def _ascii(domain: str) -> str:
 
 def lookup_domain(domain: str, proxy_url: str | None = None) -> dict[str, Any]:
     domain = _ascii(domain)
-    server = whois_server_for(domain.rsplit(".", 1)[-1], proxy_url)
+    suffix = public_suffix(domain) or domain.rsplit(".", 1)[-1]
+    server = whois_server_for(suffix, proxy_url)
     query = QUERY_FORMATS.get(server, "{}").format(domain)
     text = _query(server, query, proxy_url)
     shape = to_whoisit_shape(domain, server, text)
     if not _evidence(shape):
-        if _NOT_REGISTERED.search(text):
+        if domain != suffix and _NOT_REGISTERED.search(text):
             msg = f"{domain} is not registered."
             raise Port43Error(msg)
         if not shape["status"]:

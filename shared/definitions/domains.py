@@ -392,6 +392,17 @@ def owning_zone(apex: str, zones: Collection[str]) -> str | None:
 
 
 @lru_cache(maxsize=PURE_CACHE)
+def public_suffix(hostname: str) -> str:
+    """The ICANN public suffix the hostname ends with; empty when none."""
+    host = hostname.strip().lower().rstrip(".").removeprefix("*.")
+    labels = [part for part in host.split(".") if part]
+    if not labels or labels[-1].isdigit():
+        return ""
+    size = _suffix_length(labels)
+    return ".".join(labels[-size:])
+
+
+@lru_cache(maxsize=PURE_CACHE)
 def registrable_domain(hostname: str) -> str:
     """The registrable domain under the ICANN public suffix list; empty for a suffix."""
     host = hostname.strip().lower().rstrip(".").removeprefix("*.")

@@ -100,6 +100,145 @@ def test_the_registry_named_by_iana_is_asked(registry):
     assert shape["nameservers"] == ["ns1.example.net"]
 
 
+def test_a_second_level_za_zone_uses_its_registry(registry):
+    def answers(query: str) -> bytes:
+        if query in ("za", "co.za"):
+            pytest.fail(f"asked IANA for {query}")
+        return (
+            b"Domain Name: example.co.za\n"
+            b"Registrar: Example Registrar\n"
+            b"Name Server: ns1.example.net\n"
+        )
+
+    server = registry(answers)
+
+    shape = port43.lookup_domain("example.co.za")
+
+    assert server.queries == ["example.co.za"]
+    assert shape["whois_server"] == "coza-whois.registry.net.za"
+    assert shape["nameservers"] == ["ns1.example.net"]
+
+
+@pytest.mark.parametrize(
+    ("suffix", "server"),
+    [
+        ("co.za", "coza-whois.registry.net.za"),
+        (".CO.ZA.", "coza-whois.registry.net.za"),
+        ("web.za", "web-whois.registry.net.za"),
+    ],
+)
+def test_a_known_registry_is_not_asked_of_iana(monkeypatch, suffix: str, server: str):
+    def dial(*_args):
+        pytest.fail("dialled IANA")
+
+    monkeypatch.setattr(port43, "_dial", dial)
+
+    assert port43.whois_server_for(suffix) == server
+
+
+def test_a_second_level_zone_with_no_registry_asks_iana_for_the_tld(registry):
+    def answers(query: str) -> bytes:
+        if query == "za":
+            return b"domain:       ZA\nwhois:        \nstatus:       ACTIVE\n"
+        pytest.fail(f"asked for {query}")
+
+    server = registry(answers)
+
+    with pytest.raises(port43.Port43Error, match=r"no WHOIS server for \.za\.$"):
+        port43.lookup_domain("example.gov.za")
+
+    assert server.queries == ["za"]
+
+
+def test_a_three_label_suffix_asks_iana_for_the_tld(registry):
+    def answers(query: str) -> bytes:
+        if query == "jp":
+            return b"whois:        whois.jprs.jp\n"
+        return (
+            b"[Domain Name]  EXAMPLE.FOO.KAWASAKI.JP\n[Name Server]  ns1.example.net\n"
+        )
+
+    server = registry(answers)
+
+    shape = port43.lookup_domain("example.foo.kawasaki.jp")
+
+    assert server.queries == ["jp", "example.foo.kawasaki.jp/e"]
+    assert shape["whois_server"] == "whois.jprs.jp"
+    assert shape["nameservers"] == ["ns1.example.net"]
+
+
+def test_a_three_label_suffix_finds_a_known_registry_above_it(monkeypatch):
+    def dial(*_args):
+        pytest.fail("dialled IANA")
+
+    monkeypatch.setattr(port43, "_dial", dial)
+    monkeypatch.setitem(port43.WHOIS_SERVERS, "kawasaki.jp", "whois.example.jp")
+
+    assert port43.whois_server_for("foo.kawasaki.jp") == "whois.example.jp"
+
+
+def test_a_known_registry_rides_the_proxy_once(registry, monkeypatch):
+    server = registry(
+        lambda _query: REGISTERED.replace("example.be", "example.co.za").encode()
+    )
+    tunnels: list[tuple] = []
+
+    def tunnel(proxy_url, host, port, timeout, *, verify=False, deadline=None):
+        tunnels.append((proxy_url, host, port, verify))
+        return socket.create_connection(("127.0.0.1", server.port), timeout=timeout)
+
+    def direct(*_args):
+        pytest.fail("dialled past the proxy")
+
+    monkeypatch.setattr(port43, "open_tunnel", tunnel)
+    monkeypatch.setattr(port43, "_dial", direct)
+
+    port43.lookup_domain("example.co.za", "socks5://127.0.0.1:1080")
+
+    assert tunnels == [
+        ("socks5://127.0.0.1:1080", "coza-whois.registry.net.za", 43, True)
+    ]
+    assert server.queries == ["example.co.za"]
+
+
+def test_a_second_level_zone_still_asks_iana_when_the_parent_lists_a_server(registry):
+    def answers(query: str) -> bytes:
+        if query == "com.br":
+            pytest.fail("asked IANA for com.br")
+        if query == "br":
+            return b"whois:        whois.registro.br\n"
+        return (
+            b"domain: example.com.br\n"
+            b"owner: Example Org\n"
+            b"nserver: ns1.example.net\n"
+            b"status: published\n"
+        )
+
+    server = registry(answers)
+
+    shape = port43.lookup_domain("example.com.br")
+
+    assert server.queries == ["br", "example.com.br"]
+    assert shape["whois_server"] == "whois.registro.br"
+
+
+def test_a_failed_za_fallback_names_the_public_suffix(monkeypatch):
+    def lookup(_domain, proxy_url=None):
+        msg = "IANA lists no WHOIS server for .za."
+        raise port43.Port43Error(msg)
+
+    monkeypatch.setattr(port43, "lookup_domain", lookup)
+    service = WhoisService()
+    service._provider = _Rdap(RDAPUnsupportedError("no rdap"))
+
+    with pytest.raises(WhoisLookupError) as caught:
+        service.lookup_domain("example.co.za")
+
+    assert str(caught.value) == (
+        "No RDAP server for .co.za. IANA lists no WHOIS server for .za."
+    )
+
+
 def test_the_referral_is_asked_once_per_tld(registry):
     server = registry(_answers)
 
@@ -169,6 +308,7 @@ def test_a_query_that_is_not_a_domain_is_refused(domain: str):
         b"Domain:\texample.be\nStatus:\tAVAILABLE\n",
         b"Domain Name: example.be\nDomain Status: No Object Found\n",
         b"Domain: example.be\nStatus: Not Registered, and may be available if valid\n",
+        b"Available\n\n\n\nNo information was found matching that query.\n\n>>> Last update of WHOIS database: 2026-12-17T05:24:02Z <<<\n",
     ],
 )
 def test_an_unregistered_domain_is_named(registry, reply: bytes):
@@ -181,6 +321,19 @@ def test_an_unregistered_domain_is_named(registry, reply: bytes):
 
     with pytest.raises(port43.Port43Error, match=r"^example\.be is not registered\.$"):
         port43.lookup_domain("example.be")
+
+
+def test_a_public_suffix_is_not_called_unregistered(registry):
+    server = registry(
+        lambda _query: b"Available\n\n\n\nNo information was found matching that query.\n"
+    )
+
+    with pytest.raises(
+        port43.Port43Error, match=r"returned no registration data for co\.za\.$"
+    ):
+        port43.lookup_domain("co.za")
+
+    assert server.queries == ["co.za"]
 
 
 def test_a_refusal_is_not_a_record(registry):
