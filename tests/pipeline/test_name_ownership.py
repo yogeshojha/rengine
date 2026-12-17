@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import ipaddress
+
 import pytest
 
 from shared.definitions.name_ownership import CLAIM_TEMPLATES, NameClaim
 from shared.definitions.vulnerabilities import Scanner, Severity
-from shared.services.name_ownership import Asset, judge, owned_zones
+from shared.enums.target import TargetType
+from shared.services.name_ownership import Asset, judge, owned_addresses, owned_zones
 from stages.name_ownership.finding import claim_finding
 from stages.name_ownership.stage import NameOwnershipStage
 
@@ -27,6 +30,7 @@ def _asset(host: str, **kw) -> Asset:
         "location": None,
         "tls_subject_cn": "tenant.shop",
         "tls_sans": ["tenant.shop", "www.tenant.shop"],
+        "tls_issuer_org": "Let's Encrypt",
         "is_cdn": False,
         "content_hash": "abc",
         "content_length": 900,
@@ -139,6 +143,74 @@ def test_a_default_page_on_a_foreign_certificate_is_unhosted():
 def test_a_certificate_alone_is_not_enough():
     asset = _asset("office.gov.example", final_url=None, body="plain page " * 80)
     assert judge([asset], ROOT, set()) == []
+
+
+def _appliance(host: str, **kw) -> Asset:
+    base = {
+        "title": "DS920 - NasVendor DiskStation",
+        "final_url": None,
+        "body": "login " * 120,
+        "tls_subject_cn": "nasvendor.shop",
+        "tls_sans": ["nasvendor.shop"],
+        "tls_issuer_org": "NasVendor Inc. CA",
+    }
+    base.update(kw)
+    return _asset(host, **base)
+
+
+def test_a_vendor_certificate_names_no_owner():
+    default = _appliance("198.51.100.7")
+    named = _appliance("nas.gov.example")
+    assert judge([default, named], ROOT, set()) == []
+
+    named.tls_issuer_org = "Let's Encrypt"
+    found = judge([default, named], ROOT, set())
+    assert [(c.kind, c.domain) for c in found] == [
+        (NameClaim.FOREIGN_SITE.value, "nasvendor.shop")
+    ]
+
+
+def test_a_self_signed_certificate_for_another_site_is_claimed():
+    default = _appliance(
+        "198.51.100.7",
+        title="VILLA GROUP",
+        tls_subject_cn="villagroup.shop",
+        tls_sans=[],
+        tls_issuer_org=None,
+    )
+    named = _appliance(
+        "dado.gov.example",
+        title="VILLA GROUP",
+        tls_subject_cn="villagroup.shop",
+        tls_sans=[],
+        tls_issuer_org=None,
+    )
+    found = judge([default, named], ROOT, set())
+    assert [(c.kind, c.domain) for c in found] == [
+        (NameClaim.FOREIGN_SITE.value, "villagroup.shop")
+    ]
+
+
+def test_a_name_on_the_projects_own_address_is_not_claimed():
+    networks = owned_addresses(
+        [
+            (TargetType.IP_RANGE, "198.51.100.0/24"),
+            (TargetType.IP, "203.0.113.9"),
+            (TargetType.ASN, "AS64500"),
+            (TargetType.DOMAIN, "gov.example"),
+        ]
+    )
+    assert networks == {
+        ipaddress.ip_network("198.51.100.0/24"),
+        ipaddress.ip_network("203.0.113.9/32"),
+    }
+    assert judge([_asset("dado.gov.example")], ROOT, set())
+    assert judge([_asset("dado.gov.example")], ROOT, set(), networks) == []
+    assert (
+        judge([_asset("dado.gov.example", ip="203.0.113.9")], ROOT, set(), networks)
+        == []
+    )
+    assert judge([_asset("dado.gov.example", ip="203.0.113.10")], ROOT, set(), networks)
 
 
 def test_a_same_tld_redirect_to_an_error_page_is_not_claimed():
