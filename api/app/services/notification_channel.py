@@ -348,6 +348,7 @@ class NotificationChannelService:
             if isinstance(value, str) and MASK in value:
                 msg = f"'{field}' carries a masked value. Enter the value again."
                 raise _bad(msg)
+        await self.session.commit()
         await asyncio.to_thread(_validate_config, provider, config)
         ok, reason = await asyncio.to_thread(
             send_one, provider, config, _test_message(provider.capitalize())
@@ -359,6 +360,7 @@ class NotificationChannelService:
     async def test(self, id: UUID) -> NotificationChannelTestResult:
         channel = await self._get_or_404(id)
         config = await self._with_shared_bot(channel.provider, _decrypt_config(channel))
+        await self.session.commit()
         ok, reason = await asyncio.to_thread(
             send_one, channel.provider, config, _test_message(channel.name)
         )

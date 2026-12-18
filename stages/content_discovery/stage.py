@@ -113,6 +113,7 @@ class ContentDiscoveryStage(Stage):
         rounds = max(1, -(-len(hosts) // _MAX_WORKERS))
         per_host = max(_MIN_HOST_BUDGET, (cfg.max_minutes * 60) // rounds)
         self._index = endpoint_inventory.build_index(self.session, self.ctx.scan_id)
+        self.session.commit()
         sink = self.results_sink(
             SurfaceDimension.ENDPOINTS.value, self._write, rows=_SINK_ROWS
         )

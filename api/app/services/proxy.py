@@ -258,6 +258,7 @@ class ProxyService:
             )
 
         tested = endpoints[:_MAX_TESTED]
+        await self.session.commit()
         results = await asyncio.gather(
             *(self._probe(ep, _build_url(ep)) for ep in tested)
         )

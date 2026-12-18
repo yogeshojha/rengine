@@ -127,6 +127,7 @@ class EndpointProbeStage(Stage):
             SurfaceDimension.ENDPOINTS.value, _write, rows=_WRITE_BATCH
         )
         canaries = self._canaries(selected)
+        self.session.commit()
         fingerprints: dict = {}
         with client.stream_probe([*canaries, *selected]) as stream:
             for record in stream.records:

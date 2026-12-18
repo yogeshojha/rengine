@@ -33,6 +33,16 @@ async def test_a_statement_timeout_is_a_503_without_the_statement():
     assert body == {"detail": "The query timed out. Narrow the filter and try again."}
 
 
+async def test_a_lock_timeout_is_a_503():
+    out = await data_exception_handler(_request(), _error("55P03"))
+
+    assert out.status_code == 503
+    body = json.loads(out.body)
+    assert body == {
+        "detail": "The database is busy updating this record. Try again in a moment."
+    }
+
+
 async def test_a_data_exception_is_still_a_400():
     out = await data_exception_handler(_request(), _error("22001"))
 
