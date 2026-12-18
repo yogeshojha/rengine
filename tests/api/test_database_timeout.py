@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated
 
 import httpx
 import pytest
 from fastapi import Depends, FastAPI
+from sqlalchemy import text
 from sqlalchemy.exc import TimeoutError as SATimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import database
 from app.core.db_errors import timeout_handler
+from shared.services import locks
 
 pytestmark = pytest.mark.api
 
@@ -102,3 +105,23 @@ async def test_pool_exhaustion_timeout_answers_503():
     assert r1.json()["detail"] == database.DATABASE_UNAVAILABLE
     assert r2.status_code == 503
     assert r2.json()["detail"] == database.DATABASE_UNAVAILABLE
+
+
+async def test_an_advisory_lock_wait_outlasts_the_connection_lock_timeout(engine):
+    key = 0x7E570001
+    async with engine.connect() as holder, AsyncSession(engine) as waiter:
+        await holder.execute(text("SELECT pg_advisory_lock(:k)"), {"k": key})
+        await waiter.execute(text("SELECT set_config('lock_timeout', '200ms', true)"))
+
+        async def release() -> None:
+            await asyncio.sleep(0.6)
+            await holder.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": key})
+
+        releaser = asyncio.create_task(release())
+        async with locks.unbounded_async(waiter):
+            await waiter.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": key})
+        await releaser
+
+        restored = await waiter.execute(text("SELECT current_setting('lock_timeout')"))
+        assert restored.scalar_one() == "200ms"
+        await waiter.rollback()

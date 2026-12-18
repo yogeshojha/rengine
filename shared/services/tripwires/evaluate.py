@@ -31,7 +31,7 @@ from shared.models.target import TargetOrganization
 from shared.models.tripwire import FiredRow, Tripwire, TripwireMark, TripwireRun
 from shared.services.asset_query import QueryScope, QuerySyntaxError
 from shared.services.asset_query.errors import NO_JIT, query_error_for
-from shared.services.locks import tripwire_check
+from shared.services.locks import tripwire_check, unbounded
 from shared.services.scan_deltas import TABLES
 from shared.services.scan_scope import census_only, covers, observed, ran_stages
 from shared.services.surface_query import for_dimension
@@ -357,10 +357,11 @@ def check(
 ) -> TripwireRun:
     """Evaluate, record the check and run the actions on what fired. Commits."""
     now = now or utc_now()
-    session.execute(
-        text("SELECT pg_advisory_xact_lock(:key)"),
-        {"key": tripwire_check(tripwire.id, scan.id)},
-    )
+    with unbounded(session):
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(:key)"),
+            {"key": tripwire_check(tripwire.id, scan.id)},
+        )
     session.execute(text(EVAL_TIMEOUT))
     session.execute(text(NO_JIT))
     marks = _marks(session, tripwire.id, scan.id)
@@ -416,10 +417,11 @@ def check(
 def _record_outcomes(
     session: Session, tripwire_id, scan_id, run_id, outcomes: list
 ) -> TripwireRun:
-    session.execute(
-        text("SELECT pg_advisory_xact_lock(:key)"),
-        {"key": tripwire_check(tripwire_id, scan_id)},
-    )
+    with unbounded(session):
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(:key)"),
+            {"key": tripwire_check(tripwire_id, scan_id)},
+        )
     run = session.execute(
         select(TripwireRun)
         .where(TripwireRun.id == run_id)

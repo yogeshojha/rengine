@@ -335,9 +335,10 @@ class ProxyService:
         return result
 
     async def _lock_defaults(self) -> None:
-        await self.session.execute(
-            text("SELECT pg_advisory_xact_lock(:k)"), {"k": locks.PROXY_DEFAULT}
-        )
+        async with locks.unbounded_async(self.session):
+            await self.session.execute(
+                text("SELECT pg_advisory_xact_lock(:k)"), {"k": locks.PROXY_DEFAULT}
+            )
 
     async def _unset_other_defaults(self, keep_id: UUID) -> None:
         await self.session.execute(
