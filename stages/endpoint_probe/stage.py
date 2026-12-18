@@ -127,7 +127,6 @@ class EndpointProbeStage(Stage):
             SurfaceDimension.ENDPOINTS.value, _write, rows=_WRITE_BATCH
         )
         canaries = self._canaries(selected)
-        self.session.commit()
         fingerprints: dict = {}
         with client.stream_probe([*canaries, *selected]) as stream:
             for record in stream.records:
@@ -322,7 +321,10 @@ class EndpointProbeStage(Stage):
         return [r.url for r in rows[:budget]]
 
     def _canaries(self, selected: list[str]) -> dict[str, uuid.UUID]:
-        """Three URLs no site has, per root the probe will touch, keyed to the root's web asset."""
+        """Three URLs no site has, per root the probe will touch, keyed to the root's web asset.
+
+        Ends the read transaction: the probe that follows can run for minutes.
+        """
         wanted: set[tuple[str, str, int]] = set()
         for url in selected:
             try:
@@ -334,16 +336,19 @@ class EndpointProbeStage(Stage):
             host = (parts.hostname or "").lower()
             if host:
                 wanted.add((scheme, host, port or SCHEME_PORTS.get(scheme, 0)))
-        if not wanted:
-            return {}
-        rows = self.session.execute(
-            select(
-                HttpAsset.id, HttpAsset.scheme, HttpAsset.host, HttpAsset.port
-            ).where(
-                HttpAsset.scan_id == self.ctx.scan_id,
-                HttpAsset.host.in_({h for _, h, _ in wanted}),
-            )
-        ).all()
+        rows = (
+            self.session.execute(
+                select(
+                    HttpAsset.id, HttpAsset.scheme, HttpAsset.host, HttpAsset.port
+                ).where(
+                    HttpAsset.scan_id == self.ctx.scan_id,
+                    HttpAsset.host.in_({h for _, h, _ in wanted}),
+                )
+            ).all()
+            if wanted
+            else []
+        )
+        self.session.commit()
         out: dict[str, uuid.UUID] = {}
         for asset_id, scheme, host, port in rows:
             key = (scheme, host.lower(), int(port or SCHEME_PORTS.get(scheme, 0)))

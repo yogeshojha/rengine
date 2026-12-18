@@ -4,7 +4,8 @@ from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi_pagination import add_pagination
-from sqlalchemy.exc import DBAPIError, TimeoutError as SATimeoutError
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as SATimeoutError
 
 from app.api import openapi
 from app.api.deps import access_key_gate

@@ -85,16 +85,17 @@ async def test_a_route_with_its_own_session_answers_503_on_a_timeout():
 async def test_pool_exhaustion_timeout_answers_503():
     app = FastAPI()
     app.add_exception_handler(SATimeoutError, timeout_handler)
+    exhausted = "QueuePool limit of size 10 overflow 20 reached"
 
     @app.get("/pool-timeout")
     async def pool_timeout(
         session: Annotated[AsyncSession, Depends(database.get_session)],
     ):
-        raise SATimeoutError("QueuePool limit of size 10 overflow 20 reached")
+        raise SATimeoutError(exhausted)
 
     @app.get("/own-pool-timeout")
     async def own_pool_timeout():
-        raise SATimeoutError("QueuePool limit of size 10 overflow 20 reached")
+        raise SATimeoutError(exhausted)
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
