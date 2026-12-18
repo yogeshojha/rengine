@@ -29,9 +29,10 @@ def check_admin_password() -> None:
 
 async def create_initial_admin() -> None:
     async with async_db_session() as session:
-        await session.execute(
-            text("SELECT pg_advisory_xact_lock(:k)"), {"k": locks.ADMIN_SEED}
-        )
+        async with locks.unbounded_async(session):
+            await session.execute(
+                text("SELECT pg_advisory_xact_lock(:k)"), {"k": locks.ADMIN_SEED}
+            )
         result = await session.execute(select(User).limit(1))
         if result.scalar_one_or_none() is not None:
             return

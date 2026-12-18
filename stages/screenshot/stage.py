@@ -88,6 +88,7 @@ class ScreenshotStage(Stage):
                 HttpAsset.status_code.isnot(None),
             )
         ).all()
+        self.session.commit()
         if not live:
             return StageResult(counts={"screenshots": 0})
 

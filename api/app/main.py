@@ -5,6 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi_pagination import add_pagination
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as SATimeoutError
 
 from app.api import openapi
 from app.api.deps import access_key_gate
@@ -66,6 +67,7 @@ if "*" in settings.CORS_ORIGINS:
 
 app.add_exception_handler(DBAPIError, data_exception_handler)
 app.add_exception_handler(TimeoutError, timeout_handler)
+app.add_exception_handler(SATimeoutError, timeout_handler)
 app.add_exception_handler(SecretDecryptionError, secret_decryption_handler)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 
