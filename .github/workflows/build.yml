@@ -65,7 +65,7 @@ jobs:
 
       - name: 🏷️ Extract labels for Docker
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: |
             ${{ env.DOCKERHUB_REPO }}
@@ -154,7 +154,7 @@ jobs:
 
       - name: 🏷️ Extract tags for Docker
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: |
             ${{ env.DOCKERHUB_REPO }}
