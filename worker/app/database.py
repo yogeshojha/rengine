@@ -10,7 +10,7 @@ CONNECT_TIMEOUT_SECONDS = 10
 
 
 def connect_args() -> dict:
-    """psycopg2 arguments that bound the connect, dead sockets and row-lock waits."""
+    """psycopg2 arguments that bound the connect and dead sockets, and row-lock waits when configured."""
     args: dict = {
         "application_name": f"{APP_NAME}-worker",
         "connect_timeout": CONNECT_TIMEOUT_SECONDS,
