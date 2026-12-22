@@ -47,6 +47,7 @@ Detailed documentation is available at [rengine.wiki](https://rengine.wiki).
 * [Updating](#updating)
 * [Upgrading from reNgine 2.x](#upgrading-from-rengine-2x)
 * [What's new in reNgine](https://github.com/yogeshojha/rengine/releases)
+* [Community Integrations](#community-integrations)
 * [Contributing](#contributing)
 * [reNgine Support](#rengine-support)
 * [Support and Sponsoring](#support-and-sponsoring)
@@ -70,7 +71,7 @@ Detailed documentation is available at [rengine.wiki](https://rengine.wiki).
 
 **Detections.** Beyond the vulnerability scan, reNgine reports exposed AI services and the models they list, origin servers that answer directly past a CDN, cloud storage buckets anyone can list or read, broken link hijacking, lookalike domains with a verdict for each, leaked employee and user logins from infostealer logs, subdomain takeover, zone transfer, hostname ownership, web hygiene and domain posture. Candidate targets, the domains a target links to through redirects, certificates, DNS records and leaked logins, are listed for review.
 
-**Continuous monitoring.** Scans run once, on an interval, daily at a fixed time or on a cron expression. Tripwires are saved queries that send a notification or start a focused scan when a run produces matching rows. What's new lists everything found since the last visit, grouped by run, and Compare runs shows the difference between any two scans of a target, including what changed in the configuration between them. Timeline views show every web asset, screenshot, service and finding across the last 10, 25 or 50 runs. Monitored targets are tested daily against checks newly added to the library. Notifications go to Slack, Discord, Telegram, Microsoft Teams, email, webhooks and Apprise URLs.
+**Continuous monitoring.** Scans run once, on an interval, daily at a fixed time or on a cron expression. Tripwires are saved queries that send a notification or start a focused scan when a run produces matching rows. What's new lists everything found since the last visit, grouped by run, and Compare runs shows the difference between any two scans of a target, including what changed in the configuration between them. Timeline views show every web asset, screenshot, service and finding across the last 10, 25 or 50 runs. Monitored targets are tested daily against checks newly added to the library. Notifications go to Slack, Telegram, Microsoft Teams, email, webhooks and Apprise URLs.
 
 **Bug bounty mode.** An instance runs in bug bounty mode or corporate mode. Bounty Hub syncs programs and scopes from HackerOne and Intigriti, imports the public program feed for Bugcrowd, Intigriti and YesWeHack, and lists the account's HackerOne reports and earnings. A program watch turns a program's scope into targets, a scan context and a schedule, then follows certificate transparency logs and probes each new in-scope name as its certificate appears.
 
@@ -146,7 +147,7 @@ Detailed documentation is available at [rengine.wiki](https://rengine.wiki).
   * Burp Suite connector: browsed traffic in, findings and requests out
   * Issue filing into Jira Cloud, Jira Data Center, GitHub and GitLab
   * OpenAI, Anthropic, Google and OpenAI-compatible AI providers
-  * Notifications on Slack, Discord, Telegram, Microsoft Teams, email, webhooks and Apprise URLs
+  * Notifications on Slack, Telegram, Microsoft Teams, email, webhooks and Apprise URLs
 * Reporting
   * PDF reports from configurable sections and themes
   * CSV, JSON and text exports
@@ -224,6 +225,12 @@ reNgine 3.0 is a complete rewrite, built from scratch. It is not backward compat
 
 reNgine 2.x and earlier receive no further fixes or security updates. Security fixes go to 3.0.x.
 
+## Community Integrations
+
+These projects are built and maintained by members of the reNgine community. Visit each project's repository for documentation, setup instructions and support.
+
+* [reNgine 3 Mobile](https://github.com/whiterabb17/rengine3-mobile) is a mobile companion for reNgine 3 by [@whiterabb17](https://github.com/whiterabb17).
+
 ## Contributing
 
 Contributions of all sizes are welcome: code, documentation, bug reports, feature proposals and interface work.
@@ -240,7 +247,6 @@ Development setup and commands are in [dev-README.md](dev-README.md). First-time
 Read the [documentation](https://rengine.wiki) before asking for help. Most questions are answered there.
 
 * Do not use GitHub issues for support requests.
-* Join the [community-maintained Discord](https://discord.gg/azv6fzhNCE). There is no guaranteed response time.
 * Open a GitHub issue for confirmed bugs and feature requests.
 
 ## Support and Sponsoring
