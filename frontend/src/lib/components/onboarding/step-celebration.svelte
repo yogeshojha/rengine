@@ -14,7 +14,7 @@
 	import CheckStatus from '$lib/components/settings/check-status.svelte';
 	import SettingRow from '$lib/components/settings/setting-row.svelte';
 	import SettingSection from '$lib/components/settings/setting-section.svelte';
-	import { toast } from 'svelte-sonner';
+
 	import { plural } from '$lib/utilities/strings';
 	import type { DatasetRead } from '$lib/types/dataset';
 	import type { StepProps } from '$lib/types/onboarding';
@@ -28,6 +28,7 @@
 	}
 
 	let finishing = $state(true);
+	let problem = $state('');
 	let pending = $state<DatasetRead[]>([]);
 
 	interface DoneItem {
@@ -64,7 +65,7 @@
 		if (s && s.channels > 0) {
 			items.push({ label: 'Notifications', value: `${plural(s.channels, 'channel')} added` });
 		}
-		items.push({ label: 'Project', value: 'Created' });
+		items.push({ label: 'Project', value: projectsStore.activeProject?.name ?? 'Created' });
 		return items;
 	});
 
@@ -117,30 +118,40 @@
 
 	$effect(() => {
 		setFooter({
-			onNext: launch,
-			nextLabel: 'Go to dashboard',
+			onNext: problem ? finish : launch,
+			nextLabel: problem ? 'Retry setup' : 'Go to dashboard',
 			nextLoading: finishing,
 			nextLoadingLabel: 'Completing setup'
 		});
 	});
 
-	$effect(() => {
-		(async () => {
-			try {
-				await onboardingApi.complete();
-			} catch (e) {
-				toast.error(e instanceof Error ? e.message : 'Setup not completed');
-			}
-			await Promise.allSettled([projectsStore.refresh(), onboardingStore.refresh()]);
-			finishing = false;
-		})();
+	onMount(() => {
+		void finish();
 	});
 
+	async function finish() {
+		finishing = true;
+		problem = '';
+		try {
+			const status = await onboardingApi.complete();
+			if (!status.completed) throw new Error('Setup has not finished.');
+			await Promise.all([projectsStore.refresh(), onboardingStore.refresh()]);
+			if (!onboardingStore.status?.completed || !projectsStore.hasFetched) {
+				throw new Error('Could not verify setup. Your project is saved.');
+			}
+		} catch (e) {
+			problem = e instanceof Error ? e.message : 'Setup not completed';
+		} finally {
+			finishing = false;
+		}
+	}
+
 	function launch() {
-		goto(ROUTES.dashboard);
+		if (!finishing && !problem) void goto(ROUTES.dashboard, { replaceState: true });
 	}
 </script>
 
+{#if problem}<p role="alert" class="text-sm text-destructive">{problem}</p>{/if}
 <Card.Root class="gap-0 overflow-hidden py-0">
 	<SettingSection title="Configured">
 		{#each done as item (item.label)}

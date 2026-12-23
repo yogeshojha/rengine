@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { projectsApi } from '$lib/api/projects';
+	import { projectsStore } from '$lib/stores/projects.svelte';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import SettingRow from '$lib/components/settings/setting-row.svelte';
@@ -24,13 +24,19 @@
 	});
 
 	async function handleNext() {
+		if (busy) return;
 		if (nameInvalid) {
 			toast.error('Project name is required');
 			return;
 		}
 		busy = true;
 		try {
-			await projectsApi.create({ name: projectName.trim() });
+			const project = await projectsStore.createProject(projectName.trim());
+			if (!project) {
+				toast.error(projectsStore.error ?? 'Project not created');
+				return;
+			}
+			projectsStore.setActiveProject(project);
 			next();
 		} catch (e) {
 			toast.error(e instanceof Error ? `Project not created. ${e.message}` : 'Project not created');

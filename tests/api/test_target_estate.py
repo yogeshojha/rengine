@@ -4,6 +4,7 @@ import uuid
 
 import pytest
 
+from app.services.dashboard_overview import DashboardOverviewService
 from app.services.target_estate import TargetEstateService, provider_of
 from shared.definitions.estate import EstateReason, EstateTriageState
 from shared.definitions.relations import TargetRelation
@@ -228,6 +229,11 @@ async def test_the_project_estate_merges_candidates_across_targets(estate, now):
 
     out = await TargetEstateService(estate.session).for_project(estate.project_id)
 
+    dashboard = await DashboardOverviewService(estate.session).discovery(
+        estate.project_id
+    )
+    assert dashboard.domains[0].domain == "shared.cy"
+    assert [s.observed_at for s in dashboard.domains[0].sources] == [now, now]
     assert out.targets_examined == 2
     assert [d.domain for d in out.domains] == ["shared.cy", "only.cy"]
     assert sorted(s.target_value for s in out.domains[0].sources) == [

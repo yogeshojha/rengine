@@ -2,6 +2,7 @@ import { browser } from '$app/environment';
 import { STORAGE_KEYS } from '$lib/config/storage-keys';
 import {
 	DASHBOARD_WIDGETS,
+	OVERVIEW_WIDGETS,
 	widgetAvailable,
 	widgetDefaultOn,
 	widgetSpec,
@@ -21,6 +22,8 @@ function key(mode: InstanceMode) {
 	return `${STORAGE_KEYS.dashboardWidgets}:${mode}`;
 }
 
+const onDashboard = (id: string) => OVERVIEW_WIDGETS.some((key) => key === id);
+
 function read(mode: InstanceMode): Stored {
 	if (!browser) return { hidden: [], shown: [] };
 	try {
@@ -28,8 +31,8 @@ function read(mode: InstanceMode): Stored {
 		if (!raw) return { hidden: [], shown: [] };
 		const parsed = JSON.parse(raw) as Partial<Stored>;
 		return {
-			hidden: Array.isArray(parsed.hidden) ? parsed.hidden : [],
-			shown: Array.isArray(parsed.shown) ? parsed.shown : []
+			hidden: Array.isArray(parsed.hidden) ? parsed.hidden.filter(onDashboard) : [],
+			shown: Array.isArray(parsed.shown) ? parsed.shown.filter(onDashboard) : []
 		};
 	} catch {
 		return { hidden: [], shown: [] };
@@ -67,10 +70,9 @@ function createDashboardLayout() {
 
 	return {
 		available(spec: DashboardWidgetSpec): boolean {
-			return widgetAvailable(
-				spec,
-				capabilitiesStore.capabilities,
-				auth.user?.effective_features ?? []
+			return (
+				onDashboard(spec.id) &&
+				widgetAvailable(spec, capabilitiesStore.capabilities, auth.user?.effective_features ?? [])
 			);
 		},
 		visible(id: string): boolean {
@@ -84,6 +86,7 @@ function createDashboardLayout() {
 			return widgetDefaultOn(spec, m);
 		},
 		hide(id: string) {
+			if (!onDashboard(id)) return;
 			const m = mode();
 			const sets = ensure(m);
 			sets.hidden.add(id);
@@ -91,6 +94,7 @@ function createDashboardLayout() {
 			persist(m);
 		},
 		show(id: string) {
+			if (!onDashboard(id)) return;
 			const m = mode();
 			const sets = ensure(m);
 			sets.hidden.delete(id);

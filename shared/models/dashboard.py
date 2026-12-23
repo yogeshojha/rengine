@@ -60,6 +60,7 @@ class ExpiringTarget(BaseModel):
 
 
 class DashboardSurfaceMetric(BaseModel):
+    covered_targets: int = 0
     key: str
     label: str
     value: int = 0
@@ -82,6 +83,8 @@ class DashboardFinding(BaseModel):
     host: str | None = None
     matched_at: str
     host_count: int = 1
+    finding_count: int = 1
+    latest_at: datetime | None = None
     is_kev: bool = False
     is_new: bool = False
     cve_ids: list[str] = Field(default_factory=list)
@@ -149,7 +152,15 @@ class DashboardCertSignal(BaseModel):
     query: str
 
 
+class CertificateDeadline(BaseModel):
+    target_id: uuid.UUID
+    name: str
+    expires_at: datetime
+
+
 class DashboardCerts(BaseModel):
+    deadlines: list[CertificateDeadline] = Field(default_factory=list)
+    deadlines_total: int = 0
     expired: DashboardCertSignal
     expiring: DashboardCertSignal
     buckets: list[DashboardCertBucket] = Field(default_factory=list)
@@ -179,7 +190,37 @@ class DashboardDay(BaseModel):
     findings: dict[str, int] = Field(default_factory=dict)
 
 
+class BriefingRun(BaseModel):
+    scan_id: uuid.UUID
+    target_id: uuid.UUID
+    at: datetime
+    count: int
+    reason: str | None = None
+
+
+class BriefingGroup(BaseModel):
+    count: int = 0
+    targets: int = 0
+    runs: int = 0
+    examples: list[BriefingRun] = Field(default_factory=list)
+
+
+class BriefingDay(BaseModel):
+    date: str
+    runs: int = 0
+    critical: BriefingGroup = Field(default_factory=BriefingGroup)
+    coverage: BriefingGroup = Field(default_factory=BriefingGroup)
+    web_assets: BriefingGroup = Field(default_factory=BriefingGroup)
+    critical_title: str | None = None
+    failed: int = 0
+    cancelled: int = 0
+    skipped: int = 0
+
+
 class DashboardTargetRow(BaseModel):
+    last_at: datetime | None = None
+    last_status: str | None = None
+    last_completed_id: uuid.UUID | None = None
     id: uuid.UUID
     value: str
     monitored: bool = False
@@ -193,6 +234,10 @@ class DashboardReadiness(BaseModel):
 
 
 class DashboardOverview(BaseModel):
+    runs_completed: int = 0
+    targets_assessed: int = 0
+    briefing: list[BriefingDay] = Field(default_factory=list)
+    expiring_total: int = 0
     generated_at: datetime
     window: str
     since: datetime
@@ -236,11 +281,13 @@ class DashboardWindowCounts(BaseModel):
 
 
 class DashboardDiscoverySource(BaseModel):
+    observed_at: datetime | None = None
     target_id: uuid.UUID
     target_value: str
 
 
 class DashboardDiscoveredDomain(BaseModel):
+    strength: int = 0
     domain: str
     signals: list[EstateSignal] = Field(default_factory=list)
     sources: list[DashboardDiscoverySource] = Field(default_factory=list)

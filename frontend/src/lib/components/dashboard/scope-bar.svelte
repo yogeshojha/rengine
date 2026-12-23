@@ -13,12 +13,14 @@
 
 	interface Props {
 		projectSlug: string;
+		allLabel?: string;
+		confirmSelection?: boolean;
 		scope: TargetScope;
 		known: { id: string; value: string }[];
 		onChange: (scope: TargetScope) => void;
 	}
 
-	let { projectSlug, scope, known, onChange }: Props = $props();
+	let { projectSlug, scope, known, onChange, allLabel, confirmSelection }: Props = $props();
 
 	const SEARCH_ROWS = 50;
 	const SEARCH_DEBOUNCE_MS = 200;
@@ -96,7 +98,7 @@
 				label: names.get(id) ?? id
 			}));
 			const rest = page.items
-				.filter((t) => !scope.targetIds?.includes(t.id))
+				.filter((t) => q || !scope.targetIds?.includes(t.id))
 				.map((t) => ({ id: t.id, label: t.target_value }));
 			targetItems = q ? rest : [...selected, ...rest];
 		} catch {
@@ -113,12 +115,13 @@
 
 <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Scope">
 	<ScopePicker
-		label="Target"
+		label={allLabel && !scope.targetIds?.length ? allLabel : 'Target'}
 		icon={Crosshair}
 		items={targetItems}
 		selected={scope.targetIds ?? []}
 		labelOf={(id) => names.get(id) ?? '…'}
 		multiple
+		{confirmSelection}
 		loading={targetsLoading}
 		placeholder="Search targets"
 		onSearch={searchTargets}

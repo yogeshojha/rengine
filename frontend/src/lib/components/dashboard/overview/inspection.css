@@ -1,0 +1,423 @@
+.asm.inspectDialog {
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr);
+	padding: 0;
+	gap: 0;
+	background: var(--card);
+	border: 1px solid var(--border);
+	border-radius: 14px;
+	overflow: hidden;
+	max-height: calc(100dvh - 32px);
+	.inspectHead {
+		border-bottom: 1px solid var(--line);
+		padding: 19px 48px 17px 22px;
+	}
+	.inspectHead [data-slot='dialog-title'] {
+		font-size: 19px;
+		line-height: 1.3;
+	}
+	.inspectHead .sub {
+		margin-top: 4px;
+	}
+	.inspectFoot {
+		padding: 14px 20px;
+		border-top: 1px solid var(--line);
+	}
+	.reviewScroll {
+		min-height: 0;
+		min-width: 0;
+		[data-slot='scroll-area-viewport'] {
+			overscroll-behavior: contain;
+		}
+	}
+	.reviewSplit {
+		display: grid;
+		grid-template-columns: minmax(290px, 36%) minmax(0, 1fr);
+		min-height: 0;
+		grid-template-rows: minmax(0, 1fr);
+	}
+	.reviewList,
+	.reviewDetail {
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		min-width: 0;
+	}
+	.reviewList {
+		border-right: 1px solid var(--line);
+		background: var(--bg);
+	}
+	.reviewFilters {
+		padding: 15px;
+		display: grid;
+		gap: 12px;
+		border-bottom: 1px solid var(--line);
+	}
+	.reviewFilters label {
+		background: var(--card);
+		border: 1px solid var(--border);
+		border-radius: 7px;
+		padding: 8px 10px;
+		color: var(--mut);
+		font-size: 13px;
+	}
+	.reviewFilters label:focus-within {
+		border-color: var(--blue);
+	}
+	.reviewFilters input {
+		outline: none;
+		min-width: 0;
+		width: 100%;
+		color: var(--ink);
+	}
+	.reviewFilters .wrap {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 5px;
+	}
+	.reviewFilters button {
+		font-size: 12px;
+		padding: 6px 8px;
+		border-radius: 6px;
+		border: 1px solid var(--border);
+		gap: 4px;
+		justify-content: space-between;
+		color: var(--mid);
+	}
+	.reviewFilters button span {
+		font-size: 11px;
+		font-weight: 650;
+	}
+	.reviewFilters button:hover,
+	.reviewItem:hover,
+	.reviewNumbers a:hover,
+	.reviewLevels a:hover,
+	.reviewFinding:hover {
+		background: var(--hover);
+		color: var(--blue);
+	}
+	.reviewFilters button[data-state='on'],
+	.reviewItem[aria-pressed='true'] {
+		color: var(--blue);
+		background: color-mix(in srgb, var(--blue) 11%, transparent);
+		border-color: color-mix(in srgb, var(--blue) 45%, transparent);
+	}
+	.reviewItem {
+		width: 100%;
+		padding: 13px 16px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 3px 8px;
+		border-bottom: 1px solid var(--line);
+	}
+	.reviewItem:focus-visible {
+		outline-offset: -3px;
+	}
+	.reviewItem[aria-pressed='true'] {
+		box-shadow: inset 3px 0 var(--blue);
+		border-color: var(--line);
+	}
+	.reviewItem .mono {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-weight: 550;
+		font-size: 13px;
+	}
+	.reviewItem .i {
+		grid-column: 2;
+		grid-row: 1/3;
+	}
+	.reviewDetail > .reviewScroll {
+		flex: 1;
+		padding: 22px 24px;
+	}
+	.reviewDetail h3 {
+		font-size: 19px;
+		overflow-wrap: anywhere;
+		margin-bottom: 5px;
+		outline: none;
+	}
+	.reviewNumbers {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+		margin: 20px 0 12px;
+	}
+	.reviewNumbers a {
+		display: block;
+		border: 1px solid var(--border);
+		border-radius: 9px;
+		padding: 12px 14px;
+	}
+	.reviewNumbers span {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		color: var(--mid);
+		font-size: 12px;
+	}
+	.reviewNumbers b {
+		font-size: 22px;
+		font-weight: 630;
+		letter-spacing: -0.04em;
+		overflow-wrap: anywhere;
+	}
+	.reviewLevels a,
+	.reviewFinding {
+		display: grid;
+		grid-template-columns: 75px minmax(0, 1fr) 38px 14px;
+		width: 100%;
+		padding: 7px 8px;
+		font-size: 13px;
+		border-radius: 6px;
+	}
+	.reviewLevels b {
+		text-align: right;
+	}
+	.reviewLevels svg,
+	.reviewFinding svg {
+		color: var(--mut);
+	}
+	.reviewTrack {
+		height: 6px;
+		border-radius: 4px;
+		background: var(--soft);
+		overflow: hidden;
+	}
+	.reviewTrack i {
+		display: block;
+		height: 100%;
+		min-width: 2px;
+		border-radius: inherit;
+	}
+	h4 {
+		font-size: 13px;
+		font-weight: 600;
+		margin: 17px 0 6px;
+		color: var(--mid);
+	}
+	.reviewFinding {
+		grid-template-columns: 8px minmax(0, 1fr) 14px;
+		padding-block: 9px;
+		overflow-wrap: anywhere;
+	}
+	.reviewLinks {
+		gap: 18px;
+		margin-top: 18px;
+	}
+	.reviewBack {
+		display: none;
+	}
+	@media (max-width: 740px) {
+		.reviewSplit {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.reviewSplit:not(.showDetail) .reviewDetail,
+		.showDetail .reviewList {
+			display: none;
+		}
+		.reviewBack {
+			display: flex;
+			align-self: start;
+			margin: 9px 16px 0;
+		}
+		.reviewDetail > .reviewScroll,
+		.inspectFoot {
+			padding: 12px 16px;
+		}
+		.reviewList {
+			border: none;
+		}
+		.reviewNumbers a {
+			padding: 10px;
+		}
+		.reviewLevels a {
+			grid-template-columns: 64px minmax(0, 1fr) 30px 14px;
+		}
+		.reviewLinks {
+			gap: 8px;
+		}
+		.inspectHead {
+			padding: 14px 44px 14px 16px;
+		}
+		.inspectFoot .btn {
+			flex: auto;
+		}
+	}
+}
+.asm.targetReview {
+	height: min(696px, calc(100dvh - 32px));
+}
+.asm .title .dashboardTools {
+	color: var(--mut);
+	font-size: 12px;
+	flex-wrap: nowrap;
+	gap: 0;
+}
+.asm .title .dashboardTools > button {
+	padding: 0 6px;
+}
+.asm .title .exportButton {
+	padding: 0;
+	width: 35px;
+}
+.asm .metricWrap.card {
+	display: flex;
+	flex-direction: column;
+}
+.asm .metricWrap.card:hover {
+	border-color: var(--mut);
+}
+.asm .metricWrap.card .metric {
+	flex: 1;
+	height: auto;
+	border-radius: 0;
+}
+.asm .metricWrap .metricAction {
+	border-top: 1px solid var(--line);
+	color: var(--blue);
+	width: 100%;
+	padding: 9px 18px;
+	font-size: 12px;
+	justify-content: space-between;
+	background: color-mix(in srgb, var(--soft) 32%, transparent);
+}
+.asm .metricWrap .metricAction:hover {
+	background: var(--hover);
+}
+.asm .metricWrap .metricAction:focus-visible,
+.asm .metricWrap .metric:focus-visible {
+	outline: 2px solid var(--blue);
+	outline-offset: -3px;
+}
+@media (max-width: 740px) {
+	.asm .metricWrap .metricAction {
+		padding: 9px 10px;
+		font-size: 11.5px;
+		gap: 2px;
+	}
+	.asm .title h1 {
+		font-size: 23px;
+	}
+	.asm .title .row:has(h1) {
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+}
+.asm.dayReview {
+	grid-template-rows: auto minmax(0, 1fr) auto;
+	.reviewScroll {
+		padding: 20px 22px 12px;
+	}
+	.dayNumbers {
+		margin-top: 10px;
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		gap: 8px;
+		margin-bottom: 20px;
+	}
+	.dayNumbers div {
+		padding: 12px;
+		background: var(--soft);
+		border-radius: 8px;
+	}
+	.dayNumbers strong {
+		display: block;
+		margin: 4px 0;
+		font-size: 24px;
+		font-weight: 620;
+		letter-spacing: -0.04em;
+	}
+	.toggle {
+		width: fit-content;
+		margin: 12px 0 16px;
+	}
+	.toggle button {
+		white-space: normal;
+	}
+	.dayEvidence {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto auto 16px;
+		gap: 14px;
+		align-items: center;
+		padding: 14px 4px;
+		border-top: 1px solid var(--line);
+		font-size: 12px;
+	}
+	.dayEvidence:first-of-type {
+		margin-top: 9px;
+	}
+	.dayEvidence strong {
+		overflow-wrap: anywhere;
+		font-weight: 550;
+	}
+	.dayEvidence .i {
+		color: var(--blue);
+	}
+	.dayEvidence:hover {
+		background: var(--hover);
+		color: var(--blue);
+	}
+	@media (max-width: 650px) {
+		.dayNumbers {
+			grid-template-columns: repeat(2, 1fr);
+		}
+		.dayEvidence {
+			grid-template-columns: 1fr auto;
+			gap: 5px;
+		}
+		.dayEvidence strong {
+			grid-column: 1/-1;
+		}
+		.dayEvidence .i {
+			display: none;
+		}
+		.reviewScroll {
+			padding: 14px;
+		}
+		.toggle {
+			gap: 4px;
+		}
+		.toggle button {
+			flex: auto;
+		}
+	}
+}
+@media (min-width: 1200px) and (max-width: 1370px) {
+	.asm .title .actions,
+	.asm .title [aria-label='Scope'] {
+		gap: 6px;
+	}
+	.asm .title .btn,
+	.asm .title [aria-label='Scope'] button[data-popover-trigger] {
+		padding-inline: 9px;
+		gap: 6px;
+	}
+}
+@media (max-width: 365px) {
+	.asm .title [aria-label='Scope'] button[data-popover-trigger] > svg:first-child {
+		display: none;
+	}
+	.asm .title [aria-label='Scope'] {
+		gap: 5px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.asm .reviewTrack i {
+		animation: overviewGrow 0.2s ease-out;
+		transform-origin: left;
+	}
+}
+
+@media (max-width: 365px) {
+	.asm .title .dashboardTools > button {
+		padding-inline: 3px;
+	}
+	.asm .title .row:has(h1) {
+		gap: 2px;
+	}
+	.asm .title h1 {
+		font-size: 22px;
+	}
+}

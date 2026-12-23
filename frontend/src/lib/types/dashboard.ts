@@ -12,42 +12,13 @@ export const windowDays = (w: DashboardWindow) =>
 // calendar-day buckets the sliding window touches
 export const bucketsSince = <T extends { date: string }>(days: T[], since: string): T[] =>
 	days.filter((d) => d.date >= since.slice(0, 10));
-export const DASHBOARD_SLICES = [
-	'tech',
-	'ipFacets',
-	'intel',
-	'changes',
-	'hosting',
-	'exposures',
-	'software',
-	'hygiene',
-	'ai',
-	'posture',
-	'shared',
-	'activity',
-	'programs',
-	'discovery',
-	'surfaceRisk',
-	'window'
-] as const;
+export const DASHBOARD_SLICES = ['window', 'ipFacets', 'surfaceRisk', 'discovery'] as const;
 export type DashboardSlice = (typeof DASHBOARD_SLICES)[number];
 
 export const DASHBOARD_SLICE_LABELS: Record<DashboardSlice, string> = {
-	tech: 'Technology',
-	ipFacets: 'Geography and networks',
-	intel: 'Exploitation',
-	changes: 'Exploitation changes',
-	hosting: 'Hosting',
-	exposures: 'Exposures',
-	software: 'Software CVEs',
-	hygiene: 'Web hygiene',
-	ai: 'AI services',
-	posture: 'Domain posture',
-	shared: 'Shared across targets',
-	activity: 'Activity',
-	programs: 'Programs',
-	discovery: 'Candidate targets',
-	surfaceRisk: 'Surface against risk',
+	ipFacets: 'IP geography',
+	discovery: 'Asset discovery inbox',
+	surfaceRisk: 'Targets by open findings',
 	window: 'Window totals'
 };
 
@@ -103,6 +74,7 @@ export interface ExpiringTarget {
 }
 
 export interface DashboardSurfaceMetric {
+	covered_targets: number;
 	key: string;
 	label: string;
 	value: number;
@@ -125,6 +97,8 @@ export interface DashboardFinding {
 	host: string | null;
 	matched_at: string;
 	host_count: number;
+	finding_count: number;
+	latest_at: string | null;
 	is_kev: boolean;
 	is_new: boolean;
 	cve_ids: string[];
@@ -193,6 +167,8 @@ export interface DashboardCertBucket {
 }
 
 export interface DashboardCerts {
+	deadlines: { target_id: string; name: string; expires_at: string }[];
+	deadlines_total: number;
 	expired: DashboardCertSignal;
 	expiring: DashboardCertSignal;
 	buckets: DashboardCertBucket[];
@@ -223,6 +199,9 @@ export interface DashboardDay {
 }
 
 export interface DashboardTargetRow {
+	last_at: string | null;
+	last_status: ScanStatus | null;
+	last_completed_id: string | null;
 	id: string;
 	value: string;
 	monitored: boolean;
@@ -235,7 +214,38 @@ export interface DashboardReadiness {
 	checks_total: number;
 }
 
+export interface BriefingRun {
+	scan_id: string;
+	target_id: string;
+	at: string;
+	count: number;
+	reason: 'failed' | 'cancelled' | 'skipped' | null;
+}
+
+export interface BriefingGroup {
+	count: number;
+	targets: number;
+	runs: number;
+	examples: BriefingRun[];
+}
+
+export interface BriefingDay {
+	date: string;
+	runs: number;
+	critical: BriefingGroup;
+	web_assets: BriefingGroup;
+	coverage: BriefingGroup;
+	critical_title: string | null;
+	failed: number;
+	cancelled: number;
+	skipped: number;
+}
+
 export interface DashboardOverview {
+	runs_completed: number;
+	targets_assessed: number;
+	briefing: BriefingDay[];
+	expiring_total: number;
 	generated_at: string;
 	window: DashboardWindow;
 	since: string;
@@ -311,11 +321,13 @@ export interface SurfaceRiskFilters {
 }
 
 export interface DashboardDiscoverySource {
+	observed_at: string | null;
 	target_id: string;
 	target_value: string;
 }
 
 export interface DashboardDiscoveredDomain {
+	strength: number;
 	domain: string;
 	signals: EstateSignal[];
 	sources: DashboardDiscoverySource[];
