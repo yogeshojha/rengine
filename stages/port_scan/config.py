@@ -77,7 +77,7 @@ class PortScanConfig(StageConfig):
     skip_private: bool = advanced(
         True,
         title="Skip private addresses",
-        description="Skip loopback, link-local and RFC1918 addresses. An address or netblock named as the target is scanned.",
+        description="Skip RFC1918 and other private addresses. An address or netblock named as the target is scanned.",
     )
     http_on_every_port: bool = advanced(
         False,
