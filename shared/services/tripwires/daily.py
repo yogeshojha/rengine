@@ -22,7 +22,7 @@ from shared.models.infostealer import InfostealerChange
 from shared.models.tag import TargetTag
 from shared.models.target import Target, TargetOrganization
 from shared.models.tripwire import FiredRow, Tripwire, TripwireRun
-from shared.services.locks import tripwire_check
+from shared.services.locks import tripwire_check, unbounded
 from shared.services.tripwires.evaluate import _record_outcomes, in_scope
 from shared.utils.datetime import utc_now
 from shared.utils.text import counted
@@ -211,10 +211,11 @@ def check_change(
 ) -> TripwireRun:
     """Record the check of one change and run the actions on what fired. Commits."""
     now = utc_now()
-    session.execute(
-        text("SELECT pg_advisory_xact_lock(:key)"),
-        {"key": tripwire_check(tripwire.id, change.id)},
-    )
+    with unbounded(session):
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(:key)"),
+            {"key": tripwire_check(tripwire.id, change.id)},
+        )
     held = session.execute(
         select(TripwireRun).where(
             TripwireRun.tripwire_id == tripwire.id, TripwireRun.event_id == change.id

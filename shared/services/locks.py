@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import zlib
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from typing import TYPE_CHECKING
 
 from sqlalchemy import Engine, text
 
 if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
+
+_READ_LOCK_TIMEOUT = text("SELECT current_setting('lock_timeout')")
+_SET_LOCK_TIMEOUT = text("SELECT set_config('lock_timeout', :value, true)")
 
 # bounty_platform() spans BOUNTY_SYNC .. BOUNTY_SYNC + 0xFFFF
 BOUNTY_SYNC = 0x624F0001
@@ -78,6 +82,29 @@ def issue_observe(target_id: object) -> int:
 def tripwire_check(tripwire_id: object, scan_id: object) -> int:
     """One lock per tripwire and scan."""
     return TRIPWIRE_CHECK + (zlib.crc32(f"{tripwire_id}:{scan_id}".encode()) & 0xFFFF)
+
+
+@contextmanager
+def unbounded(session: Session) -> Iterator[None]:
+    """Wait for an advisory lock however long its holder runs.
+
+    Connections carry a lock_timeout for row locks; a holder of these
+    serialization locks may be doing slow network I/O on purpose.
+    """
+    previous = session.execute(_READ_LOCK_TIMEOUT).scalar_one()
+    session.execute(_SET_LOCK_TIMEOUT, {"value": "0"})
+    # set_config(..., true) dies with the transaction, so a failed wait needs no restore
+    yield
+    session.execute(_SET_LOCK_TIMEOUT, {"value": previous})
+
+
+@asynccontextmanager
+async def unbounded_async(session: AsyncSession) -> AsyncIterator[None]:
+    """unbounded() for an AsyncSession."""
+    previous = (await session.execute(_READ_LOCK_TIMEOUT)).scalar_one()
+    await session.execute(_SET_LOCK_TIMEOUT, {"value": "0"})
+    yield
+    await session.execute(_SET_LOCK_TIMEOUT, {"value": previous})
 
 
 @contextmanager
