@@ -115,6 +115,17 @@ def test_a_target_with_no_url_says_so_rather_than_passing():
     assert "no URL to request" in result.warnings[0]
 
 
+@pytest.mark.parametrize(
+    "url", ["http://169.254.169.254/latest/meta-data/", "http://127.0.0.1:8000/"]
+)
+def test_an_out_of_bounds_url_target_is_not_requested(url):
+    stage = _stage([_answer(200)], target_value=url, target_type=TargetType.URL.value)
+    result = stage.run()
+
+    assert stage.sent == []
+    assert result.partial is True
+
+
 def test_the_second_scheme_is_tried_before_giving_up():
     result = _stage([None, _answer(200, b"a"), _answer(200, b"b")]).run()
     assert result.partial is False

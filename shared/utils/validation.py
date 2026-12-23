@@ -107,9 +107,12 @@ def _refusal(value: str, shown: str) -> str | None:
     """The reason, when the value has the right shape but is out of bounds."""
     if _ASN_SHAPE.match(value.upper()):
         return f"{shown} is out of range. An AS number runs from 1 to {MAX_ASN}."
+    in_url = bool(_SCHEME.match(value))
     try:
-        block = ipaddress.ip_network(value, strict=False)
+        block = ipaddress.ip_network(url_host(value) if in_url else value, strict=False)
     except ValueError:
+        return None
+    if in_url and _scannable_block(block):
         return None
     if block.prefixlen == 0:
         return f"{shown} covers every address. Enter a narrower range."
@@ -119,6 +122,11 @@ def _refusal(value: str, shown: str) -> str | None:
     )
 
 
+# cloud metadata services outside link-local space
+METADATA_ADDRESSES = ("100.100.100.200", "fd00:ec2::254")
+_METADATA = frozenset(ipaddress.ip_address(a) for a in METADATA_ADDRESSES)
+
+
 def _routable(address) -> bool:
     return not (
         address.is_unspecified
@@ -126,22 +134,26 @@ def _routable(address) -> bool:
         or address.is_link_local
         or address.is_multicast
         or address.is_reserved
+        or address in _METADATA
     )
 
 
-_UNROUTABLE = tuple(
-    ipaddress.ip_network(n)
-    for n in (
-        "0.0.0.0/8",
-        "127.0.0.0/8",
-        "169.254.0.0/16",
-        "224.0.0.0/4",
-        "240.0.0.0/4",
-        "::/128",
-        "::1/128",
-        "fe80::/10",
-        "ff00::/8",
-    )
+_UNROUTABLE_CIDRS = (
+    "0.0.0.0/8",
+    "127.0.0.0/8",
+    "169.254.0.0/16",
+    "224.0.0.0/4",
+    "240.0.0.0/4",
+    "::/128",
+    "::1/128",
+    "fe80::/10",
+    "ff00::/8",
+)
+_UNROUTABLE = tuple(ipaddress.ip_network(n) for n in _UNROUTABLE_CIDRS)
+
+UNSCANNABLE_NETWORKS: tuple[str, ...] = (
+    *_UNROUTABLE_CIDRS,
+    *(str(ipaddress.ip_network(a)) for a in METADATA_ADDRESSES),
 )
 
 
@@ -168,6 +180,9 @@ def _scannable(value: str, target_type: TargetType) -> bool:
         return _scannable_block(ipaddress.ip_network(value, strict=False))
     if target_type is TargetType.IP:
         return scannable_address(value)
+    if target_type is TargetType.URL:
+        host = url_host(value)
+        return not validate_ip(host) or scannable_address(host)
     return True
 
 

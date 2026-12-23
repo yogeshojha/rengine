@@ -289,6 +289,28 @@ def test_excluded_and_private_addresses_spend_no_address_budget():
     assert full == ["8.8.8.100", "8.8.8.101"]
 
 
+@pytest.mark.parametrize(
+    "ip", ["127.0.0.1", "169.254.169.254", "::1", "100.100.100.200", "fd00:ec2::254"]
+)
+@pytest.mark.parametrize("skip_private", [True, False])
+def test_an_unscannable_address_is_skipped_whatever_the_setting(ip, skip_private):
+    stage = _port_scan(
+        TargetType.URL.value,
+        f"http://{f'[{ip}]' if ':' in ip else ip}/",
+        SimpleNamespace(add=lambda _row: None),
+    )
+    cfg = SimpleNamespace(
+        max_addresses=10,
+        skip_private=skip_private,
+        cdn_policy=ScanPolicy.WEB.value,
+        scan_cloud=True,
+    )
+    plan, _over = stage._plan([_address(ip), _address("10.0.0.1")], cfg)
+    assert plan[ip].policy == ScanPolicy.SKIP.value
+    assert plan[ip].reason == ScanPolicyReason.PRIVATE.value
+    assert plan["10.0.0.1"].policy == ScanPolicy.FULL.value
+
+
 class _Naabu:
     def __init__(self, *, proxy_warning=None, **_kwargs):
         self.proxy_warning = proxy_warning
