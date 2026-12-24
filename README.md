@@ -23,8 +23,6 @@
 
 <p align="center">
   <a href=".github/screenshots/dashboard.png"><img src=".github/screenshots/dashboard.png" alt="reNgine dashboard showing the daily briefing, asset trends, findings awaiting review and IP geography" width="100%" /></a>
-  <br />
-  <em>Dashboard preview with 240 sample targets.</em>
 </p>
 
 <h4>reNgine 3.0 Sirius is released</h4>
