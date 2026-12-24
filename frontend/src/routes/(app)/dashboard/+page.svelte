@@ -14,6 +14,7 @@
 	import AddTargetModal from '$lib/components/modals/add-target-modal.svelte';
 	import { setupStage } from '$lib/components/dashboard/first-run/setup';
 	import { STORAGE_KEYS } from '$lib/config/storage-keys';
+	import ProgramUpdates from '$lib/components/dashboard/first-run/program-updates.svelte';
 	import FirstRunPanel from '$lib/components/dashboard/first-run/first-run-panel.svelte';
 	import Overview from '$lib/components/dashboard/overview/overview.svelte';
 	import DashboardSkeleton from '$lib/components/dashboard/dashboard-skeleton.svelte';
@@ -26,7 +27,6 @@
 	import { mayCreateProjects } from '$lib/config/users';
 	import { DASHBOARD_SLICE_LABELS } from '$lib/types/dashboard';
 
-	import { formatDateTime } from '$lib/utilities/dates';
 	const LIVE_REFRESH_MS = 30000;
 
 	let activeProject = $derived(projectsStore.activeProject);
@@ -190,6 +190,8 @@
 				onAdd={() => (addTargetOpen = true)}
 				onDashboard={openDashboard}
 			/>
+			<DashboardAsk {scope} />
+			<ProgramUpdates projectId={activeProject.id} {overview} />
 		{/key}
 	{:else if overview}
 		{#if notLoaded.length}
@@ -210,12 +212,6 @@
 					overview.runs_completed === overview.targets_assessed}
 				onScope={setScope}
 			/>
-			<footer class="dashboardFooter">
-				<span>Updated {formatDateTime(overview.generated_at)}</span>
-				<div class="dashboardTools">
-					<DashboardAsk {scope} />
-				</div>
-			</footer>
 		{/if}
 	{:else}
 		<DashboardSkeleton />

@@ -97,6 +97,7 @@ class DashboardActivityService:
         window: str,
         *,
         programs: bool,
+        include_program_updates: bool = True,
         targets: Targets = None,
     ) -> DashboardActivity:
         window, cutoff = _window(window)
@@ -108,7 +109,8 @@ class DashboardActivityService:
             events += await self._connectors(project_id, cutoff)
         if programs and targets is None:
             events += await self._watch_events(project_id, cutoff)
-            events += await self._bounty_events(cutoff)
+            if include_program_updates:
+                events += await self._bounty_events(cutoff)
         events.sort(key=lambda e: e.at, reverse=True)
         return DashboardActivity(window=window, events=events[:ACTIVITY_LIMIT])
 

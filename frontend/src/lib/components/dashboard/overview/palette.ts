@@ -1,3 +1,4 @@
+import { shortcuts, type Shortcut } from './shortcuts';
 import Sunrise from '@lucide/svelte/icons/sunrise';
 import ListChecks from '@lucide/svelte/icons/list-checks';
 import CircleCheck from '@lucide/svelte/icons/circle-check';
@@ -26,7 +27,7 @@ interface DashboardContext {
 	briefing: ReturnType<typeof useBriefing>;
 	queue: ReturnType<typeof useQueue>;
 	visible: (id: string) => boolean;
-	maximize: (key: 'board' | 'briefing' | 'monitoring') => void;
+	maximize: (key: 'board' | 'briefing' | 'monitoring' | Shortcut) => void;
 	review: (filter: 'gaps' | 'all') => void;
 	clear: () => void;
 	save: () => void;
@@ -90,6 +91,10 @@ export function dashboardCommands(ctx: DashboardContext): PaletteCommand[] {
 				() => store.setWindow(w.key),
 				'dashboard period ' + w.key
 			);
+	}
+	for (const { key, label, icon, keywords } of shortcuts) {
+		if (!overview.targets_total && key !== 'programs') continue;
+		if (visible(key)) add(key, label, icon, () => maximize(key), keywords, 0);
 	}
 	if (!overview.targets_total) return commands;
 	if (store.surfaceRisk)

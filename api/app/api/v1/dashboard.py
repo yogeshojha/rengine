@@ -109,11 +109,18 @@ async def dashboard_activity(
     spec: TargetFilterDep,
     project_id: ProjectId,
     window: Annotated[str, Query(description="Change window")] = DEFAULT_WINDOW,
+    include_program_updates: Annotated[
+        bool, Query(description="Include public program updates alongside project events")
+    ] = True,
 ):
     programs = Feature.BOUNTY_HUB in await held_features(request, session, current_user)
     targets = await resolve_targets(session, project_id, spec)
     return await DashboardActivityService(session).activity(
-        project_id, window, programs=programs, targets=targets
+        project_id,
+        window,
+        programs=programs,
+        targets=targets,
+        include_program_updates=include_program_updates,
     )
 
 

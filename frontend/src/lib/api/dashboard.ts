@@ -74,7 +74,7 @@ export const dashboardApi = {
 		scope: TargetScope = {}
 	): Promise<DashboardActivity> {
 		return api.get<DashboardActivity>(
-			`/dashboard/activity?${scoped(projectId, scope, { window })}`
+			`/dashboard/activity?${scoped(projectId, scope, { window, include_program_updates: 'false' })}`
 		);
 	},
 	async surfaceRisk(

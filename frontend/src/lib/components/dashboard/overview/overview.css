@@ -1635,18 +1635,11 @@
 	}
 }
 
-.dashboardFooter,
 .dashboardTools,
 .dashboardTools > button {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-}
-.dashboardFooter {
-	justify-content: space-between;
-	flex-wrap: wrap;
-	color: var(--mut);
-	font-size: 12px;
 }
 .dashboardTools {
 	flex-wrap: wrap;
@@ -1662,14 +1655,11 @@
 		color: var(--blue);
 		background: var(--soft);
 	}
-	> button.ask-composer {
-		width: auto;
-		font-size: 12px;
-		background: none;
-		border: none;
-	}
 }
 .asm {
+	.inventory,
+	.activity,
+	.programs,
 	.monitoring,
 	.remediation,
 	.deadlines,
