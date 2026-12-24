@@ -14,7 +14,6 @@ import type { PaletteCommand } from '$lib/config/command-palette';
 import { DASHBOARD_WINDOWS, type DashboardOverview } from '$lib/types/dashboard';
 import { freshness } from '$lib/utilities/dashboard-summary';
 import { formatDay } from '$lib/utilities/dates';
-import { topics } from '$lib/utilities/briefing';
 import { plural } from '$lib/utilities/strings';
 import { isScoped } from '$lib/utilities/surface-scope';
 import { dashboardStore as store } from '$lib/stores/dashboard.svelte';
@@ -113,12 +112,7 @@ export function dashboardCommands(ctx: DashboardContext): PaletteCommand[] {
 		plural(overview.targets_total, 'target')
 	);
 	if (visible('briefing') && briefing.days.length) {
-		const unread = briefing.days.map(
-			(d) => topics.filter((t) => d[t].count && !briefing.seen(t, d)).length
-		);
-		const index = unread.findLastIndex((n) => n > 0);
-		const latest = briefing.days.length - 1;
-		const day = index >= 0 ? index : latest;
+		const { index: day, unread } = briefing.next;
 		const date = briefing.days[day].date;
 		const when = date === new Date().toISOString().slice(0, 10) ? 'Today' : formatDay(date);
 		add(
@@ -131,8 +125,8 @@ export function dashboardCommands(ctx: DashboardContext): PaletteCommand[] {
 				maximize('briefing');
 			},
 			'morning unread daily news',
-			index >= 0 ? 90 : 0,
-			index >= 0 ? when + ' · ' + unread[day] + ' unread' : when
+			unread ? 90 : 0,
+			unread ? when + ' · ' + unread + ' unread' : when
 		);
 	}
 	if (visible('board')) {
@@ -144,14 +138,18 @@ export function dashboardCommands(ctx: DashboardContext): PaletteCommand[] {
 		const partial = queue.remaining ? ' · partial' : '';
 		add(
 			'queue',
-			available && queue.pending && queue.pending < queue.total
+			available && (queue.pending || queue.remaining) && queue.pending < queue.total
 				? 'Continue review'
 				: 'Review queue',
 			ListChecks,
 			() => openQueue('pending'),
 			'start continue review queue pending findings',
-			available && queue.pending ? 70 : 0,
-			available ? queue.pending + ' pending' + partial : undefined
+			available && (queue.pending || queue.remaining) ? 70 : 0,
+			available
+				? !queue.pending && queue.remaining
+					? plural(queue.remaining, 'group') + ' left to check'
+					: queue.pending + ' pending' + partial
+				: undefined
 		);
 		if (available && queue.total > queue.pending)
 			add(

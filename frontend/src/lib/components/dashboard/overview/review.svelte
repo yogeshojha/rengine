@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { dashboardStore } from '$lib/stores/dashboard.svelte';
 	import { toast } from 'svelte-sonner';
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
@@ -44,6 +45,20 @@
 	} = $props();
 	const routes = useScopedRoutes();
 	let selectedId = $state<DashboardFinding['id'] | null>(null);
+	let viewport = $state<HTMLElement | null>(null);
+	export function capture() {
+		return selected ? { id: selected.id, top: viewport?.scrollTop ?? 0 } : null;
+	}
+	export async function resume(state: NonNullable<ReturnType<typeof capture>>) {
+		if (!rows.some((f) => f.id === state.id)) {
+			toast.info('This group is no longer in the selected queue.');
+			return;
+		}
+		start(state.id);
+		await tick();
+		viewport?.scrollTo({ top: state.top });
+	}
+
 	let restoreFocus: ReturnType<typeof returnFocus> | undefined;
 	function start(id: string) {
 		restoreFocus = returnFocus();
@@ -85,6 +100,14 @@
 		else toast.error('Could not copy finding summary');
 	}
 	async function toggle(f: DashboardFinding, advance = false) {
+		if (advance && position === rows.length - 1 && queue.remaining) {
+			await queue.more();
+			if (selectedId !== f.id || queue.failed) return;
+			if (queue.pageError) {
+				toast.error('Could not load the next group. Your progress is unchanged.');
+				return;
+			}
+		}
 		const next = advance ? rows[position + 1]?.id : null;
 		if ((await queue.toggle(f)) && selectedId === f.id) selectedId = next ?? null;
 	}
@@ -100,26 +123,44 @@
 		>
 	</div>
 	<div class="row magtools wrap">
-		<Choices
-			label="Review status"
-			value={queue.tab}
-			onSelect={(v) => {
-				if (v === 'pending' || v === 'reviewed') queue.tab = v;
-			}}
-			items={statuses}
-		/>
+		{#if !queue.failed}<Choices
+				label="Review status"
+				value={queue.tab}
+				onSelect={(v) => {
+					if (v === 'pending' || v === 'reviewed') queue.tab = v;
+				}}
+				items={statuses}
+			/>{/if}
 		{@render expand()}
 	</div>
 </div>
 {#if queue.failed}
-	<div class="empty">
-		Could not load your review progress<Button
+	<div class="foot between" role="status">
+		Review progress unavailable. Showing all loaded groups.<Button
 			variant="link"
 			onclick={() => queue.refresh()}
 			disabled={queue.busy}>Retry</Button
 		>
 	</div>
-{:else if !queue.ready}
+{/if}
+{#if queue.pageError}
+	<div class="foot between" role="status">
+		{#if queue.pageError === 'changed'}
+			The queue changed.
+			<Button
+				variant="link"
+				disabled={dashboardStore.loading}
+				onclick={() => dashboardStore.refresh()}>Refresh dashboard</Button
+			>
+		{:else}
+			Could not load more groups.
+			<Button variant="link" disabled={queue.busy || queue.moreBusy} onclick={() => queue.refresh()}
+				>Retry</Button
+			>
+		{/if}
+	</div>
+{/if}
+{#if !queue.ready && !queue.failed}
 	<div class="p-5"><CellSkeleton shape="list" /></div>
 {:else if rows.length}
 	<div class="qhead">
@@ -144,30 +185,41 @@
 				</button>{/snippet}</Hint
 		>
 	{/each}
-{:else}
+{:else if queue.remaining}
+	{#if !queue.pageError}
+		<div class="empty" role="status">
+			{queue.moreBusy || queue.busy
+				? 'Checking remaining groups…'
+				: 'More groups are available to check.'}
+		</div>
+	{/if}
+{:else if !queue.failed && !queue.pageError}
 	<div class="empty">
 		<strong>{reviewed ? 'No reviewed groups' : 'No pending groups'}</strong>
 		<span class="sub"
-			>{queue.remaining
-				? 'Load the remaining groups to check the full queue.'
-				: reviewed
-					? 'Review progress is separate from finding status.'
-					: 'All open findings remain available.'}</span
+			>{reviewed
+				? 'Review progress is separate from finding status.'
+				: 'All open findings remain available.'}</span
 		>
 	</div>
 {/if}
-{#if queue.remaining && big}
+{#if queue.remaining && big && !queue.pageError && !queue.failed}
 	<Button
 		variant="link"
 		class="link"
-		disabled={queue.moreBusy || queue.busy || queue.failed}
+		disabled={queue.moreBusy || queue.busy}
 		onclick={() => queue.more()}
-		>{queue.moreBusy ? 'Loading…' : 'Load more · ' + queue.remaining + ' groups left'}</Button
+		>{queue.moreBusy
+			? 'Loading…'
+			: 'Load more · ' + plural(queue.remaining, 'group') + ' left'}</Button
 	>
 {/if}
 <div class="foot between wrap">
 	<span
-		>{#if queue.ready && !queue.failed}{plural(queue.pending, 'pending group')}
+		>{#if queue.ready && !queue.failed && (queue.pending || !queue.remaining)}{plural(
+				queue.pending,
+				'pending group'
+			)}
 			{queue.remaining ? 'loaded ' : ''} ·
 		{/if}{risk.total} open overall</span
 	>
@@ -212,7 +264,8 @@
 	>
 		{#if selected}
 			{@const f = selected}
-			{@const canAdvance = !reviewed && position + 1 < rows.length}
+			{@const canAdvance =
+				!reviewed && (position + 1 < rows.length || (queue.remaining > 0 && !queue.pageError))}
 			<Sheet.Header class="border-b px-5 py-5 pr-12">
 				{#if rows.length > 1}
 					<div class="flex items-center gap-2 text-xs text-muted-foreground">
@@ -236,7 +289,7 @@
 				<Sheet.Title aria-live="polite" class="wrap-anywhere">{f.name}</Sheet.Title
 				><Sheet.Description>{f.target_value} · {severityLabel(f.severity)}</Sheet.Description>
 			</Sheet.Header>
-			<ScrollArea class="min-h-0 flex-1">
+			<ScrollArea class="min-h-0 flex-1" bind:viewportRef={viewport}>
 				<dl
 					class="grid grid-cols-[auto_1fr] gap-x-5 gap-y-4 p-5 text-sm [&_dd]:wrap-anywhere [&_dt]:text-muted-foreground"
 				>
@@ -260,9 +313,11 @@
 					>
 				</div>
 				<p class="px-5 pb-5 text-xs text-muted-foreground">
-					{canEdit
-						? 'Your progress is private. Reviewing a group keeps its findings open.'
-						: 'You need triage access to save review progress.'}
+					{queue.failed
+						? 'Review progress unavailable. You can still view findings.'
+						: canEdit
+							? 'Your progress is private. Reviewing a group keeps its findings open.'
+							: 'You need triage access to save review progress.'}
 				</p>
 			</ScrollArea>
 			<div class="flex flex-wrap items-center justify-between gap-3 border-t p-5">
@@ -273,7 +328,7 @@
 						vuln_view: 'findings'
 					})}>View findings</Button
 				>
-				{#if canEdit}
+				{#if canEdit && !queue.failed}
 					<div class="flex flex-wrap items-center gap-2">
 						<Button
 							disabled={queue.busy || queue.failed || queue.moreBusy}

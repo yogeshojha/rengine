@@ -18,7 +18,7 @@
 	import { writeClipboard } from '$lib/utilities/clipboard';
 	import { formatDay } from '$lib/utilities/dates';
 	import { plural } from '$lib/utilities/strings';
-	import { label, story, topics } from '$lib/utilities/briefing';
+	import { label, story, storyId, topics } from '$lib/utilities/briefing';
 	import type { DashboardOverview } from '$lib/types/dashboard';
 	import type { useBriefing } from './overview/briefing.svelte';
 	import './overview/briefing.css';
@@ -281,7 +281,7 @@
 				{#if big}
 					<div class="brDetail">
 						<h3>Assessment evidence</h3>
-						{#key day.date + active + overview.generated_at}<Evidence
+						{#key storyId(day, active)}<Evidence
 								{group}
 								{names}
 								topic={active}

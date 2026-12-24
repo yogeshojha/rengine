@@ -4,12 +4,19 @@ import { DASHBOARD_WIDGETS, OVERVIEW_WIDGETS } from '$lib/config/dashboard-widge
 import { STORAGE_KEYS } from '$lib/config/storage-keys';
 
 vi.mock('$app/environment', () => ({ browser: true }));
-vi.mock('$lib/stores/auth.svelte', () => ({ auth: { user: null } }));
+const { auth, projectsStore } = vi.hoisted(() => ({
+	auth: { user: { id: 'owner' } },
+	projectsStore: { activeProject: { id: 'east' } }
+}));
+vi.mock('$lib/stores/auth.svelte', () => ({ auth }));
+vi.mock('$lib/stores/projects.svelte', () => ({ projectsStore }));
 vi.mock('$lib/stores/capabilities.svelte', () => ({
 	capabilitiesStore: { mode: 'corporate', capabilities: [] }
 }));
 
 afterEach(() => {
+	projectsStore.activeProject.id = 'east';
+	auth.user.id = 'owner';
 	vi.unstubAllGlobals();
 	vi.resetModules();
 });
@@ -42,11 +49,16 @@ describe('dashboard layout', () => {
 			]
 		]);
 		vi.stubGlobal('localStorage', {
-			getItem: (k: string) => storage.get(k),
+			getItem: (k: string) => storage.get(k) ?? null,
+			removeItem: (k: string) => storage.delete(k),
 			setItem: (k: string, v: string) => storage.set(k, v)
 		});
 		const { dashboardLayout } = await import('./dashboard-layout.svelte');
 		expect(dashboardLayout.visible('monitoring')).toBe(false);
+		expect(storage.has(key)).toBe(false);
+		projectsStore.activeProject.id = 'west';
+		expect(dashboardLayout.visible('monitoring')).toBe(true);
+		projectsStore.activeProject.id = 'east';
 		expect(dashboardLayout.visible('inventory')).toBe(false);
 		expect(dashboardLayout.hiddenWidgets.map((w) => w.id)).toEqual(['monitoring']);
 		dashboardLayout.show('monitoring');
@@ -66,4 +78,28 @@ it('restores the saved widget selection without reviving obsolete cells', async 
 	dashboardLayout.apply({ ...layout, shown: ['activity'] });
 	expect(dashboardLayout.visible('geo')).toBe(false);
 	expect(dashboardLayout.snapshot()).toEqual(layout);
+});
+
+it('keeps saved views and resets isolated by user and project after reload', async () => {
+	const storage = new Map<string, string>();
+	vi.stubGlobal('localStorage', {
+		getItem: (key: string) => storage.get(key) ?? null,
+		setItem: (key: string, value: string) => storage.set(key, value)
+	});
+	const { dashboardLayout } = await import('./dashboard-layout.svelte');
+	dashboardLayout.apply({ hidden: ['board'], shown: [] });
+	projectsStore.activeProject.id = 'west';
+	expect(dashboardLayout.visible('board')).toBe(true);
+	dashboardLayout.hide('geo');
+	projectsStore.activeProject.id = 'east';
+	expect(dashboardLayout.visible('geo')).toBe(true);
+	auth.user.id = 'reader';
+	expect(dashboardLayout.visible('board')).toBe(true);
+	dashboardLayout.reset();
+	auth.user.id = 'owner';
+	vi.resetModules();
+	const { dashboardLayout: restored } = await import('./dashboard-layout.svelte');
+	expect(restored.visible('board')).toBe(false);
+	projectsStore.activeProject.id = 'west';
+	expect(restored.snapshot().hidden).toEqual(['geo']);
 });

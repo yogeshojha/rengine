@@ -1,7 +1,8 @@
 import { toast } from 'svelte-sonner';
 import { auth } from '$lib/stores/auth.svelte';
 import type { DashboardOverview } from '$lib/types/dashboard';
-import { storyId, topics, type Topic } from '$lib/utilities/briefing';
+import { untrack } from 'svelte';
+import { nextBriefing, storyId, topics, type Topic } from '$lib/utilities/briefing';
 import { visitKey } from '$lib/utilities/dashboard-summary';
 import { useScopedRoutes } from '../scope-links';
 
@@ -16,25 +17,12 @@ export function useBriefing(overview: () => DashboardOverview, project: () => st
 	let pick = $state<Topic | null>(null);
 	let folded = $state<boolean | null>(null);
 	const days = $derived(overview().briefing ?? []);
-	const index = $derived(days.findIndex((d) => d.date === date));
+	const next = $derived(nextBriefing(days, read));
+	const index = $derived(date ? days.findIndex((d) => d.date === date) : next.index);
 	const position = $derived(index < 0 ? days.length - 1 : index);
 	const day = $derived(days[position]);
 	const items = $derived(day ? topics.filter((t) => day[t].count > 0) : []);
 	const seen = (topic: Topic, entry = day) => read.includes(storyId(entry, topic));
-	let visitScope: string | null = null;
-	$effect(() => {
-		const stamp = overview().generated_at;
-		if (!key || !days.length) return;
-		try {
-			if (visitScope !== key) {
-				visitScope = key;
-				previous = localStorage.getItem(key + ':visit');
-			}
-			localStorage.setItem(key + ':visit', stamp);
-		} catch {
-			previous = null;
-		}
-	});
 	const unread = $derived(items.filter((t) => !seen(t)));
 	const active = $derived(pick && items.includes(pick) ? pick : (unread[0] ?? items[0]));
 	const revision = $derived(items.map((t) => storyId(day, t)).join('|'));
@@ -42,10 +30,15 @@ export function useBriefing(overview: () => DashboardOverview, project: () => st
 	$effect(() => {
 		date = pick = null;
 		read = [];
+		previous = null;
 		if (!key) return;
 		try {
+			// Track an arrival once. Refreshing in the background is still the same visit.
+			previous = localStorage.getItem(key + ':visit');
 			const saved = JSON.parse(localStorage.getItem(key) ?? '[]');
 			if (Array.isArray(saved)) read = saved.filter((v) => typeof v === 'string');
+			const snapshot = untrack(overview);
+			if (snapshot.briefing?.length) localStorage.setItem(key + ':visit', snapshot.generated_at);
 		} catch {
 			/* Storage can be disabled. */
 		}
@@ -58,11 +51,13 @@ export function useBriefing(overview: () => DashboardOverview, project: () => st
 
 	function select(index: number, topic?: Topic) {
 		if (!days[index]) return;
-		date = index === days.length - 1 ? null : days[index].date;
+		date = days[index].date;
 		pick = topic ?? null;
 		folded = null;
 	}
 	function toggleRead() {
+		// Stay on the current story when completing a day, even if an older one is unread.
+		date = day.date;
 		const id = storyId(day, active);
 		const undo = seen(active);
 		const valid = days.flatMap((d) => topics.map((t) => storyId(d, t)));
@@ -81,6 +76,9 @@ export function useBriefing(overview: () => DashboardOverview, project: () => st
 		return done;
 	}
 	return {
+		get next() {
+			return next;
+		},
 		get previous() {
 			return previous;
 		},
@@ -109,6 +107,7 @@ export function useBriefing(overview: () => DashboardOverview, project: () => st
 			folded = value;
 		},
 		choose(topic: Topic) {
+			date = day.date;
 			pick = topic;
 		},
 		seen,

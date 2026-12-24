@@ -8,10 +8,11 @@ import {
 	widgetSpec,
 	type DashboardWidgetSpec
 } from '$lib/config/dashboard-widgets';
-import { coerceInstanceMode, INSTANCE_MODES, InstanceMode } from '$lib/config/capabilities';
+import { coerceInstanceMode, type InstanceMode } from '$lib/config/capabilities';
 import { capabilitiesStore } from '$lib/stores/capabilities.svelte';
 import { auth } from '$lib/stores/auth.svelte';
-import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+import { projectsStore } from '$lib/stores/projects.svelte';
+import { SvelteSet } from 'svelte/reactivity';
 
 export interface Stored {
 	hidden: string[];
@@ -19,15 +20,27 @@ export interface Stored {
 }
 
 function key(mode: InstanceMode) {
-	return `${STORAGE_KEYS.dashboardWidgets}:${mode}`;
+	const user = auth.user?.id;
+	const project = projectsStore.activeProject?.id;
+	if (!user || !project) return null;
+	return [STORAGE_KEYS.dashboardWidgets, mode, user, project].join(':');
 }
 
 const onDashboard = (id: string) => OVERVIEW_WIDGETS.some((key) => key === id);
 
-function read(mode: InstanceMode): Stored {
-	if (!browser) return { hidden: [], shown: [] };
+function read(id: string | null, mode: InstanceMode): Stored {
+	if (!browser || !id) return { hidden: [], shown: [] };
 	try {
-		const raw = localStorage.getItem(key(mode));
+		let raw = localStorage.getItem(id);
+		// Give an existing browser layout to the first project opened after the upgrade.
+		if (raw === null) {
+			const legacy = [STORAGE_KEYS.dashboardWidgets, mode].join(':');
+			raw = localStorage.getItem(legacy);
+			if (raw) {
+				localStorage.setItem(id, raw);
+				localStorage.removeItem(legacy);
+			}
+		}
 		if (!raw) return { hidden: [], shown: [] };
 		const parsed = JSON.parse(raw) as Partial<Stored>;
 		return {
@@ -39,31 +52,31 @@ function read(mode: InstanceMode): Stored {
 	}
 }
 
-function write(mode: InstanceMode, value: Stored) {
-	if (!browser) return;
+function write(id: string | null, value: Stored) {
+	if (!browser || !id) return;
 	try {
-		localStorage.setItem(key(mode), JSON.stringify(value));
+		localStorage.setItem(id, JSON.stringify(value));
 	} catch {
 		// storage unavailable
 	}
 }
 
 function createDashboardLayout() {
-	const hidden = new SvelteMap<InstanceMode, SvelteSet<string>>();
-	const shown = new SvelteMap<InstanceMode, SvelteSet<string>>();
-	for (const m of INSTANCE_MODES.map((spec) => spec.value)) {
-		const stored = read(m);
-		hidden.set(m, new SvelteSet(stored.hidden));
-		shown.set(m, new SvelteSet(stored.shown));
-	}
+	const layouts: Record<string, { hidden: SvelteSet<string>; shown: SvelteSet<string> }> = {};
 
 	function ensure(mode: InstanceMode) {
-		return { hidden: hidden.get(mode)!, shown: shown.get(mode)! };
+		const id = key(mode);
+		const cached = layouts[id ?? mode];
+		if (cached) return cached;
+		const stored = read(id, mode);
+		const sets = { hidden: new SvelteSet(stored.hidden), shown: new SvelteSet(stored.shown) };
+		layouts[id ?? mode] = sets;
+		return sets;
 	}
 
 	function persist(mode: InstanceMode) {
 		const sets = ensure(mode);
-		write(mode, { hidden: [...sets.hidden], shown: [...sets.shown] });
+		write(key(mode), { hidden: [...sets.hidden], shown: [...sets.shown] });
 	}
 
 	const mode = () => coerceInstanceMode(capabilitiesStore.mode);

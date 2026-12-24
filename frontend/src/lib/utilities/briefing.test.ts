@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BriefingDay } from '$lib/types/dashboard';
-import { describeRun, evidenceLink, story, storyId } from './briefing';
+import { describeRun, evidenceLink, nextBriefing, topics, story, storyId } from './briefing';
 
 const run = {
 	at: '2026-12-21T05:10:00Z',
@@ -22,6 +22,26 @@ const day: BriefingDay = {
 };
 
 describe('daily briefing', () => {
+	it('resumes the latest unfinished day and returns to today when caught up', () => {
+		const later = { ...day, date: '2026-12-22' };
+		const quiet = {
+			...day,
+			date: '2026-12-23',
+			critical: { ...day.critical, count: 0 },
+			coverage: { ...day.coverage, count: 0 },
+			web_assets: { ...day.web_assets, count: 0 }
+		};
+		const days = [day, later, quiet];
+		const read = topics.map((t) => storyId(later, t));
+		expect(nextBriefing(days, read.slice(0, 2))).toEqual({ index: 1, unread: 1 });
+		expect(nextBriefing(days, read)).toEqual({ index: 0, unread: 3 });
+		read.push(...topics.map((t) => storyId(day, t)));
+		expect(nextBriefing(days, read)).toEqual({ index: 2, unread: 0 });
+		expect(nextBriefing([...days, { ...quiet, critical: day.critical }], read)).toEqual({
+			index: 3,
+			unread: 1
+		});
+	});
 	it('uses the server totals even when only one example is available', () => {
 		expect(story(day, 'web_assets', new Map()).title).toBe('90 new web assets across 23 targets');
 		const text = story(day, 'coverage', new Map());

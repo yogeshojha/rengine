@@ -165,12 +165,16 @@
 		remediation: chartView()
 	});
 	let review = $state<ReturnType<typeof TargetReview>>();
+	let boards = $state<{ card?: ReturnType<typeof Review>; expanded?: ReturnType<typeof Review> }>(
+		{}
+	);
 	let day = $state<string | null>(null);
 	let coverage = $state('all');
 	let restoreFocus: ReturnType<typeof returnFocus> | undefined;
 	let restoreDay: ReturnType<typeof returnFocus> | undefined;
 	const maximize = (k: Key) => {
 		if (!open) restoreFocus = returnFocus();
+		if (k === 'briefing') briefing.select(briefing.position, briefing.active);
 		selected = k;
 		open = true;
 	};
@@ -194,8 +198,9 @@
 	function step(n: number) {
 		if (!selected || !keys.length) return;
 		const index = keys.indexOf(selected);
-		selected =
-			keys[index < 0 ? (n > 0 ? 0 : keys.length - 1) : (index + n + keys.length) % keys.length];
+		maximize(
+			keys[index < 0 ? (n > 0 ? 0 : keys.length - 1) : (index + n + keys.length) % keys.length]
+		);
 	}
 	function navigate(e: KeyboardEvent) {
 		if (
@@ -259,6 +264,8 @@
 			briefDate: briefing.day?.date,
 			topic: briefing.active,
 			tab: queue.tab,
+			queueDepth: queue.total,
+			finding: (open && selected === 'board' ? boards.expanded : boards.card)?.capture(),
 			period: overview.window
 		};
 	}
@@ -269,17 +276,24 @@
 		healthFilter = state.healthFilter;
 		coverage = state.coverage;
 		targetView = state.targetView;
+		await tick();
 		queue.tab = state.tab === 'reviewed' ? 'reviewed' : 'pending';
 		briefing.select(
 			briefing.days.findIndex((d) => d.date === state.briefDate),
 			state.topic
 		);
 		if (state.widget && keys.includes(state.widget)) maximize(state.widget);
+		if (state.widget === 'board' || state.finding || state.queueDepth > overview.risk.queue.length)
+			await queue.restore(state.queueDepth);
 		await tick();
 		viewport()?.scrollTo({ top: state.top });
 		dialog?.querySelector('[data-slot=scroll-area-viewport]')?.scrollTo({ top: state.widgetTop });
 		preferred = state.preferred;
 		day = state.day;
+		if (state.finding) {
+			const board = state.widget === 'board' ? boards.expanded : boards.card;
+			await board?.resume(state.finding);
+		}
 		if (state.target) review?.resume(state.target);
 	}
 </script>
@@ -343,6 +357,7 @@
 	<Card.Root class={['card block gap-0 py-0 shadow-none', k, big && 'big']} data-widget={k}>
 		{#if k === 'board'}
 			<Review
+				bind:this={boards[big ? 'expanded' : 'card']}
 				risk={overview.risk}
 				inspect={(id) => review?.show(id)}
 				{big}

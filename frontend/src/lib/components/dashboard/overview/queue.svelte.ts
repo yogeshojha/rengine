@@ -1,105 +1,98 @@
-import { SvelteSet } from 'svelte/reactivity';
 import { untrack } from 'svelte';
 import { toast } from 'svelte-sonner';
 import { dashboardApi } from '$lib/api/dashboard';
 import { auth } from '$lib/stores/auth.svelte';
 import type { DashboardFinding, DashboardRisk, ReviewMark } from '$lib/types/dashboard';
 import { useScopedRoutes } from '../scope-links';
-import { currentReview, needsReview } from './report';
+import { currentReview } from './report';
+import { visitKey } from '$lib/utilities/dashboard-summary';
+import { loadQueuePages } from './queue-pages';
 
 export function useQueue(project: () => string, risk: () => DashboardRisk) {
 	const routes = useScopedRoutes();
 	let tab = $state<'pending' | 'reviewed'>('pending');
-	let extra = $state.raw<DashboardFinding[]>([]);
+	let groups = $state.raw<DashboardFinding[]>([]);
 	let marks = $state.raw<Record<string, ReviewMark> | null>(null);
 	let loading = $state(false);
 	let moreBusy = $state(false);
 	let saving = $state(false);
 	let failed = $state(false);
+	let pageError = $state<'offline' | 'changed' | null>(null);
 	let request = 0;
 	let generation = 0;
-	const groups = $derived([...risk().queue, ...extra].filter(needsReview));
+	let deferred = false;
+	let task = Promise.resolve();
+	const identity = $derived(visitKey(auth.user?.id ?? '', project(), routes.scope));
 	const marked = (f: DashboardFinding) => currentReview(f, marks?.[f.id]);
 	const pending = $derived(groups.filter((f) => !marked(f)));
-	const rows = $derived(tab === 'reviewed' ? groups.filter(marked) : pending);
+	const rows = $derived(failed ? groups : tab === 'reviewed' ? groups.filter(marked) : pending);
 	const remaining = $derived(Math.max(0, risk().review_groups - groups.length));
 
 	$effect(() => {
-		void risk().queue;
-		void project();
-		void auth.user?.id;
+		void identity;
 		generation++;
-		extra = [];
+		groups = [];
 		marks = null;
-		moreBusy = false;
-		saving = false;
+		tab = 'pending';
+		failed = saving = deferred = false;
+		pageError = null;
+		const check = () => {
+			if (!document.hidden && !saving && !loading && !moreBusy) void refresh();
+		};
+		window.addEventListener('focus', check);
 		return () => {
+			window.removeEventListener('focus', check);
 			generation++;
 			request++;
 		};
 	});
 	$effect(() => {
-		void groups;
-		untrack(() => void refresh());
-		const check = () => {
-			if (!document.hidden && !saving && !moreBusy) void refresh();
-		};
-
-		window.addEventListener('focus', check);
-		return () => {
-			window.removeEventListener('focus', check);
-			request++;
-		};
+		void risk();
+		void identity;
+		untrack(() => {
+			if (saving) deferred = true;
+			else void refresh();
+		});
 	});
 
-	async function refresh() {
+	async function load(depth: number, append = false) {
 		const id = ++request;
-		const list = groups;
-		const pid = project();
-		loading = true;
-		try {
-			const entries: ReviewMark[] = [];
-			for (let i = 0; i < list.length; i += 40) {
-				entries.push(
-					...(await dashboardApi.reviews(
-						pid,
-						list.slice(i, i + 40).map((f) => f.id)
-					))
-				);
-				if (id !== request) return;
-			}
-			marks = Object.fromEntries(entries.map((e) => [e.finding_id, e]));
-			failed = false;
-		} catch {
-			if (id === request) failed = true;
-		} finally {
-			if (id === request) loading = false;
-		}
+		loading = !append;
+		moreBusy = append;
+		const result = await loadQueuePages({
+			project: project(),
+			scope: routes.scope,
+			risk: risk(),
+			depth,
+			current: () => id === request,
+			append: append && marks ? { groups, marks } : undefined
+		});
+		if (!result || id !== request) return;
+		loading = moreBusy = false;
+		pageError = result.pageError;
+		failed = !result.marks;
+		// Never replace a deep investigation with a partial refresh on a network error.
+		if ((failed || pageError) && groups.length > result.groups.length) return;
+		groups = result.groups;
+		marks = result.marks;
 	}
-	async function more() {
-		if (moreBusy || !remaining) return;
+
+	function refresh() {
+		return (task = load(groups.length + (pageError === 'offline' ? 1 : 0)));
+	}
+	function more() {
+		if (loading || saving || moreBusy || failed || !remaining) return task;
+		return (task = load(groups.length + 1, true));
+	}
+	async function restore(depth: number) {
 		const current = generation;
-		moreBusy = true;
-		try {
-			const page = await dashboardApi.queue(project(), routes.scope, groups.length);
-			if (current !== generation) return;
-			const ids = new SvelteSet(groups.map((f) => f.id));
-			const next = page.queue.filter(needsReview);
-			if (
-				!next.length ||
-				next.some((f) => ids.has(f.id)) ||
-				page.review_groups !== risk().review_groups
-			) {
-				toast.error('The queue changed. Refresh the dashboard to continue.');
-				return;
-			}
-			extra = [...extra, ...next];
-		} catch {
-			toast.error('Could not load more groups. Try again.');
-		} finally {
-			if (current === generation) moreBusy = false;
-		}
+		do {
+			await task;
+			if (current !== generation || failed || pageError) return;
+			if (!loading && !moreBusy && groups.length < depth && remaining) task = load(depth, true);
+		} while (loading || moreBusy);
 	}
+
 	async function change(f: DashboardFinding, reviewed: boolean) {
 		if (saving || failed || loading || moreBusy || !marks) return false;
 		const current = generation;
@@ -124,7 +117,13 @@ export function useQueue(project: () => string, risk: () => DashboardRisk) {
 			}
 			return false;
 		} finally {
-			if (current === generation) saving = false;
+			if (current === generation) {
+				saving = false;
+				if (deferred) {
+					deferred = false;
+					void refresh();
+				} else if (!pending.length && remaining && !pageError) void more();
+			}
 		}
 	}
 
@@ -136,7 +135,8 @@ export function useQueue(project: () => string, risk: () => DashboardRisk) {
 		toast.success(previous ? 'Moved to pending' : 'Marked reviewed', {
 			action: {
 				label: 'Undo',
-				onClick: () => {
+				onClick: async () => {
+					await task;
 					if (generation !== current || marks?.[f.id]?.id !== version) return;
 					void change(f, previous);
 				}
@@ -148,6 +148,9 @@ export function useQueue(project: () => string, risk: () => DashboardRisk) {
 	return {
 		get ready() {
 			return marks !== null;
+		},
+		get pageError() {
+			return pageError;
 		},
 		get tab() {
 			return tab;
@@ -176,6 +179,7 @@ export function useQueue(project: () => string, risk: () => DashboardRisk) {
 		get moreBusy() {
 			return moreBusy;
 		},
+		restore,
 		more,
 		toggle,
 		refresh

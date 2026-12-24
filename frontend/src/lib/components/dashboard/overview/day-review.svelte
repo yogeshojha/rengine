@@ -10,7 +10,7 @@
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { SurfaceDimension as Dim } from '$lib/config/surface';
-	import { label, topics, type Topic } from '$lib/utilities/briefing';
+	import { label, storyId, topics, type Topic } from '$lib/utilities/briefing';
 	import { formatDay } from '$lib/utilities/dates';
 	import { plural } from '$lib/utilities/strings';
 	import { writeClipboard } from '$lib/utilities/clipboard';
@@ -132,7 +132,7 @@
 						wrap
 						items={available.map((id) => ({ id, label: label(id, briefing?.[id].count ?? 0) }))}
 					/>
-					{#key day.date + active + overview.generated_at}<Evidence
+					{#key storyId(briefing, active)}<Evidence
 							{group}
 							{names}
 							topic={active}

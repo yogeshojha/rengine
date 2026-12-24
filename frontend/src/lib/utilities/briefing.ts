@@ -5,6 +5,16 @@ import { plural } from './strings';
 export const topics = ['critical', 'coverage', 'web_assets'] as const;
 export type Topic = (typeof topics)[number];
 
+export function nextBriefing(days: BriefingDay[], read: readonly string[]) {
+	const seen = new Set(read);
+	for (let index = days.length - 1; index >= 0; index--) {
+		const day = days[index];
+		const unread = topics.filter((t) => day[t].count && !seen.has(storyId(day, t)));
+		if (unread.length) return { index, unread: unread.length };
+	}
+	return { index: days.length - 1, unread: 0 };
+}
+
 export function storyId(day: BriefingDay, topic: Topic) {
 	const group = day[topic];
 	// Only a revision marker is saved. Names, scan IDs and finding text stay out of storage.

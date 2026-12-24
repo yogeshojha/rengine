@@ -35,8 +35,10 @@
 	let failed = $state(false);
 	let retry = $state(0);
 	let selected = $state<Topic | null>(null);
+	// Keep an open comparison on the time range the user selected.
+	let comparison = $state.raw<ReturnType<typeof visitRange>>(null);
 	const range = $derived(
-		visitRange(briefing.previous, briefing.days[0].date, overview.generated_at)
+		open ? comparison : visitRange(briefing.previous, briefing.days[0].date, overview.generated_at)
 	);
 	const weeks = $derived(previousWeeks(briefing.days));
 	const items = $derived(topics.filter((t) => since?.[t].count));
@@ -69,6 +71,7 @@
 	});
 	function show(next: 'visit' | 'history') {
 		selected = null;
+		comparison = range;
 		mode = next;
 		open = true;
 	}
