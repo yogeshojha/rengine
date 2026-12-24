@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { SvelteSet } from 'svelte/reactivity';
+	import { Input } from '$lib/components/ui/input';
+	import ResultsPagination from '../table/results-pagination.svelte';
 	import { plural, pluralWord } from '$lib/utilities/strings';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
@@ -32,8 +35,19 @@
 	let mode = $state<'outcomes' | 'coverage' | 'items'>('outcomes');
 	let title = $state('');
 	let list = $state.raw<FindingLifespan[]>([]);
-	let selected = $state<string[]>([]);
-	let query = $derived(selected.map((host) => exactToken('host', host)).join(' or '));
+	const selected = new SvelteSet<string>();
+	const HOST_PAGE_SIZE = 25;
+	let page = $state(0);
+	let search = $state('');
+	let term = $derived(search.trim().toLowerCase());
+	let matches = $derived(
+		term ? dropped.filter((d) => d.host.toLowerCase().includes(term)) : dropped
+	);
+	let current = $derived(
+		Math.min(page, Math.max(0, Math.ceil(matches.length / HOST_PAGE_SIZE) - 1))
+	);
+	let start = $derived(current * HOST_PAGE_SIZE);
+	let query = $derived([...selected].map((host) => exactToken('host', host)).join(' or '));
 	let outcomesList = $derived(
 		flow
 			? [
@@ -233,12 +247,31 @@
 					</div>
 				{/each}
 				{#if dropped.length}
-					<h3 class="mt-6 text-sm font-semibold">Reported hosts · {dropped.length}</h3>
-					{#each dropped as d (d.host)}
+					<h3 class="mt-6 text-sm font-semibold">
+						{#if dropped.length < vulns.targets_dropped}
+							Sample of {formatCount(dropped.length)} of {formatCount(vulns.targets_dropped)} dropped
+							hosts
+						{:else}
+							Reported hosts · {formatCount(dropped.length)}
+						{/if}
+					</h3>
+					{#if dropped.length > HOST_PAGE_SIZE}
+						<Input
+							class="mt-3 h-8"
+							type="search"
+							aria-label="Filter reported hosts"
+							placeholder="Filter reported hosts"
+							bind:value={search}
+							oninput={() => (page = 0)}
+						/>
+					{/if}
+					{#each matches.slice(start, start + HOST_PAGE_SIZE) as d (d.host)}
 						<label class="flex cursor-pointer items-center gap-3 border-b py-3">
 							<input
 								type="checkbox"
-								bind:group={selected}
+								checked={selected.has(d.host)}
+								onchange={(e) =>
+									e.currentTarget.checked ? selected.add(d.host) : selected.delete(d.host)}
 								value={d.host}
 								class="size-4 shrink-0 accent-primary"
 							/>
@@ -248,6 +281,7 @@
 								></span
 							>
 						</label>
+					{:else}<p class="py-4 text-sm text-muted-foreground">No matching hosts</p>
 					{/each}
 					{#if query.length > MAX_QUERY_LENGTH}<p class="mt-2 text-sm text-warning">
 							Select fewer hosts to fit the search limit.
@@ -255,11 +289,24 @@
 				{/if}
 			{/if}
 		</div>
+		{#if mode === 'coverage' && matches.length > HOST_PAGE_SIZE}
+			<ResultsPagination
+				noun="host"
+				page={current}
+				pageSize={HOST_PAGE_SIZE}
+				total={matches.length}
+				onPage={(n) => (page = n)}
+			/>
+		{/if}
 		<Sheet.Footer class="flex-row flex-wrap justify-end border-t">
 			{#if mode === 'coverage'}
-				{#if dropped.length}<Button
-						disabled={!selected.length || query.length > MAX_QUERY_LENGTH}
-						onclick={() => hosts(query)}>Review {selected.length} selected <ArrowRight /></Button
+				{#if dropped.length}
+					{#if selected.size}<Button variant="ghost" onclick={() => selected.clear()}
+							>Clear selection</Button
+						>{/if}
+					<Button
+						disabled={!selected.size || query.length > MAX_QUERY_LENGTH}
+						onclick={() => hosts(query)}>Review {selected.size} selected <ArrowRight /></Button
 					>
 				{:else}<Button
 						onclick={() => {

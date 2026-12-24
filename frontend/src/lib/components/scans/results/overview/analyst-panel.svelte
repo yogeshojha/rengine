@@ -44,6 +44,7 @@
 		WINDOW,
 		completePair,
 		gaps,
+		previewScope,
 		priorityOrder,
 		reviewRow,
 		scanHistory,
@@ -106,7 +107,8 @@
 	let runs = $derived(scanHistory(history, scan));
 	let previous = $derived(scan.is_first_scan || scan.staged === false ? undefined : runs.at(-2));
 	let baseline = $derived(scan.is_first_scan === true || timeline?.scans.length === 1);
-	let capped = $derived(!!timeline && timeline.total > timeline.items.length);
+	let large = $derived((vulns?.total ?? scan.vulnerabilities_found) > PREVIEW_LIMIT);
+	let capped = $derived(large || (!!timeline && timeline.total > timeline.items.length));
 	let confirmed = $derived(
 		comparison?.dimensions.find((d) => d.dimension === SurfaceDimension.VULNERABILITIES)?.verdict
 			.confirmed
@@ -117,7 +119,7 @@
 			confirmed !== false &&
 			(!previous || (comparison && previous.id === timeline?.scans.at(-2)?.id))
 	);
-	let flow = $derived(comparable ? transitions(timeline, scan.id, vulns?.total) : null);
+	let flow = $derived(comparable && !capped ? transitions(timeline, scan.id, vulns?.total) : null);
 	let dropped = $derived(gaps(vulns));
 	let critical = $derived(vulns?.by_severity.find((s) => s.severity === 'critical')?.count ?? 0);
 	let currentChecks = $derived(
@@ -150,7 +152,9 @@
 	let headline = $derived(
 		critical
 			? plural(critical, 'critical finding', 'critical findings')
-			: vulns?.headline ||
+			: vulns?.total && !vulns.ran
+				? plural(vulns.total, 'finding')
+				: vulns?.headline ||
 					(scan.is_first_scan
 						? 'Baseline scan'
 						: plural(counts.assets, 'web asset', 'web assets') + ' recorded')
@@ -168,6 +172,10 @@
 					.filter(Boolean)
 					.join(' · ');
 		}
+		if (critical && vulns?.kev_count)
+			return plural(vulns.kev_count, 'finding') + ' linked to CISA KEV across all severities.';
+		if (vulns?.total && !vulns.ran)
+			return plural(vulns.affected_hosts, 'affected host') + ' · Check coverage unavailable';
 		return vulns?.headline_detail || (baseline ? 'First completed scan for this target.' : null);
 	});
 
@@ -210,39 +218,58 @@
 		loading = true;
 		failed = false;
 		const base = compileVulnQuery(emptyVulnQuery(), FindingSort.SEVERITY, 1, 0, PREVIEW_LIMIT);
-		async function load() {
-			const result = await vulnerabilitiesApi
-				.timeline(pid, id, {
-					...base,
-					mode: FindingTimelineMode.LIFESPANS,
-					window: WINDOW,
-					flag: null
-				})
+
+		const preview = expected > PREVIEW_LIMIT;
+		async function currentPage() {
+			const current = await vulnerabilitiesApi
+				.search(pid, id, { ...base, sort: 'risk', order: 'desc' })
 				.catch(() => null);
+			if (stale) return;
+			fallback = current?.items.filter((f) => f.scan_id === id) ?? [];
+			failed = !current || !!current.error;
+		}
+		async function load() {
+			// Large runs exceed the timeline's fingerprint limit. Show the ranked
+			// findings first, then fetch just their history across the same window.
+			let scope;
+			if (preview) {
+				await currentPage();
+				if (stale) return;
+				loading = false;
+				if (!fallback.length) return;
+				scope = previewScope(fallback);
+			}
+			const filter = {
+				...base,
+				mode: FindingTimelineMode.LIFESPANS,
+				window: WINDOW,
+				flag: null,
+				ids: scope?.ids
+			};
+			const result = await vulnerabilitiesApi.timeline(pid, id, filter).catch(() => null);
 			if (stale) return;
 			const ok = result && !result.error && result.scans.at(-1)?.id === id;
 			timeline = ok ? result : null;
-			const found = ok
-				? result.items.filter(
-						(l) => visible(l) && l.finding.scan_id === id && PRESENT_STATES.includes(l.state)
-					).length
-				: 0;
-			if (found < expected) {
-				const current = await vulnerabilitiesApi
-					.search(pid, id, { ...base, sort: 'risk', order: 'desc' })
-					.catch(() => null);
+			if (!preview) {
+				const found = ok
+					? result.items.filter(
+							(l) => visible(l) && l.finding.scan_id === id && PRESENT_STATES.includes(l.state)
+						).length
+					: 0;
+				if (found < expected) await currentPage();
+				else {
+					fallback = [];
+					failed = !ok;
+				}
 				if (stale) return;
-				fallback = current?.items.filter((f) => f.scan_id === id) ?? [];
-				failed = !current || !!current.error;
-			} else {
-				fallback = [];
-				failed = !ok;
+				loading = false;
 			}
-			loading = false;
 			if (ok && completePair(result.scans, id) && expected > 0) {
+				// A spread count must include every host for each displayed check.
 				const byCheck = await vulnerabilitiesApi
 					.timeline(pid, id, {
 						...base,
+						templates: scope?.templates ?? [],
 						sort: CheckSort.HOSTS,
 						order: 'desc',
 						mode: FindingTimelineMode.CHECKS,
@@ -331,12 +358,12 @@
 			{#if flow}<Button variant="ghost" size="sm" onclick={() => followUp?.outcomes()}
 					>Check fixes</Button
 				>{/if}
-			{#if dropped.length}<Button
+			{#if vulns?.targets_dropped}<Button
 					variant="ghost"
 					size="sm"
 					class="text-warning"
 					onclick={() => followUp?.coverage()}
-					><TriangleAlert />{plural(dropped.length, 'host', 'hosts')} missed checks</Button
+					><TriangleAlert />{plural(vulns.targets_dropped, 'host', 'hosts')} missed checks</Button
 				>{/if}
 		</div>
 	</div>
@@ -455,7 +482,7 @@
 	{growing}
 	{scan}
 	{onTab}
-	checksLimited={!!checks && checks.total > checks.checks.length}
+	checksLimited={large || (!!checks && checks.total > checks.checks.length)}
 />
 {#if !loading && !failed && rows.length && rows.length === vulns?.total}
 	<FindingEvidence

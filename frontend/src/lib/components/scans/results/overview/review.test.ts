@@ -11,6 +11,8 @@ import type { ScanVulnerabilities, VulnerabilityRead } from '$lib/utilities/vuln
 import {
 	completePair,
 	gaps,
+	previewScope,
+	PREVIEW_LIMIT,
 	isPriority,
 	priorityOrder,
 	reviewRow,
@@ -179,5 +181,22 @@ describe('coverage and comparison', () => {
 				current
 			)
 		).toEqual([first, second, current]);
+	});
+});
+
+describe('large scan preview', () => {
+	it('bounds history to the result page and deduplicates checks without limiting their hosts', () => {
+		const rows = Array.from({ length: 10000 }, (_, i) => ({
+			...finding,
+			id: String(i),
+			template_id: 'example-' + (i % 3)
+		}));
+		const scope = previewScope(rows);
+		expect(scope.ids).toEqual(rows.slice(0, PREVIEW_LIMIT).map((r) => r.id));
+		expect(scope.templates).toEqual(['example-0', 'example-1', 'example-2']);
+	});
+	it('keeps a sampled page from being treated as a full retest', () => {
+		const sample = Array.from({ length: PREVIEW_LIMIT }, () => life(State.OPEN, State.OPEN));
+		expect(transitions(result(...sample), 'current', 9741)).toBeNull();
 	});
 });

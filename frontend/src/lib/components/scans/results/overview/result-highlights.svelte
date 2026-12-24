@@ -19,7 +19,7 @@
 	import { interestApi } from '$lib/api/interest';
 	import { notesApi } from '$lib/api/notes';
 	import { cloudStorageApi } from '$lib/api/cloud-storage';
-	import { subdomainsApi } from '$lib/api/subdomains';
+
 	import type { MobileAppsReport } from '$lib/types/mobile-apps';
 	import type { ScanRead } from '$lib/types/scan';
 	import type { ScanComparison } from '$lib/types/compare';
@@ -203,31 +203,15 @@
 					})
 			]);
 			if (stale) return;
-			await Promise.all([
-				scan.subdomains_found >= 2 &&
-					tile('Correlation', async () => {
-						const s = await subdomainsApi.correlationGraph(pid, id);
-						return {
-							tab: CORRELATION_TAB,
-							count: s.shared_hosts,
-							unit: pluralWord(s.shared_hosts, 'linked host') + (s.truncated ? ' · partial' : ''),
-							facts: s.kinds
-								.filter((k) => k.hosts > 0)
-								.sort((a, b) => b.hosts - a.hosts)
-								.slice(0, 3)
-								.map((k) => [k.label, k.hosts])
-						};
-					}),
-				tile('Run notes', async () => {
-					const data = await notesApi.list(pid, { scan_id: id, page: 1, size: 3 });
-					return {
-						tab: NOTES_TAB,
-						count: data.total,
-						unit: pluralWord(data.total, 'note'),
-						facts: data.items.map((n) => [n.title || n.asset_label || 'Scan note', n.author ?? ''])
-					};
-				})
-			]);
+			await tile('Run notes', async () => {
+				const data = await notesApi.list(pid, { scan_id: id, page: 1, size: 3 });
+				return {
+					tab: NOTES_TAB,
+					count: data.total,
+					unit: pluralWord(data.total, 'note'),
+					facts: data.items.map((n) => [n.title || n.asset_label || 'Scan note', n.author ?? ''])
+				};
+			});
 			if (!stale) loading = false;
 		}
 		void load();
@@ -256,9 +240,25 @@
 		'Correlation',
 		'Run notes'
 	];
-	let ordered = $derived(
-		[...cards].sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label))
-	);
+	// Insights already ranks the largest shared infrastructure groups.
+	// Only the Correlation tab needs to load the full graph.
+	let ordered = $derived.by(() => {
+		const results = [...cards];
+		if (visible && scan.subdomains_found >= 2 && insights) {
+			const groups = insights.clusters;
+			const top = groups
+				.filter((g, i) => groups.findIndex((other) => other.kind === g.kind) === i)
+				.slice(0, 3);
+			results.push({
+				tab: CORRELATION_TAB,
+				label: 'Correlation',
+				count: groups[0]?.count ?? 0,
+				unit: 'hosts in largest group',
+				facts: top.map((g) => [g.reason, g.count])
+			});
+		}
+		return results.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
+	});
 </script>
 
 <section bind:this={container} class="grid gap-3" aria-label="Other scan results">

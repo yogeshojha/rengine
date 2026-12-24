@@ -169,6 +169,11 @@ export function scanHistory(history: ScanRead[], scan: ScanRead) {
 		.slice(-12);
 }
 
+export function previewScope(rows: VulnerabilityRead[]) {
+	const page = rows.slice(0, PREVIEW_LIMIT);
+	return { ids: page.map((r) => r.id), templates: [...new Set(page.map((r) => r.template_id))] };
+}
+
 export function gaps(v: ScanVulnerabilities | null) {
 	const missed = new Map<string, Set<string>>();
 	for (const group of v?.coverage ?? [])
