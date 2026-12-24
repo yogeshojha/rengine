@@ -1,5 +1,6 @@
 import type { BriefingDay, BriefingRun } from '$lib/types/dashboard';
 import { ROUTES } from '$lib/config/routes';
+import { formatCount } from './numbers';
 import { plural } from './strings';
 
 export const topics = ['critical', 'coverage', 'web_assets'] as const;
@@ -38,53 +39,58 @@ export function label(topic: Topic, count: number) {
 	);
 }
 
+const reasonList = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+
+function coverageSummary({ failed, cancelled, skipped }: BriefingDay) {
+	const reasons: string[] = [];
+	const subject = (n: number) => (reasons.length ? formatCount(n) : plural(n, 'assessment'));
+	if (failed) reasons.push(subject(failed) + ' failed');
+	if (cancelled)
+		reasons.push(subject(cancelled) + (cancelled === 1 ? ' was' : ' were') + ' cancelled');
+	if (skipped) reasons.push(subject(skipped) + ' skipped vulnerability checks');
+	return reasonList.format(reasons);
+}
+
+export function quietBriefing(runs: number, when: 'today' | 'on this day' | 'during this period') {
+	if (!runs) return 'No assessments completed ' + when + '.';
+	return (
+		'No new critical findings, coverage gaps or web assets in ' + plural(runs, 'assessment') + '.'
+	);
+}
+
 export function story(day: BriefingDay, topic: Topic, names: Map<string, string>) {
 	const { count, targets, examples } = day[topic];
 	const scope = plural(targets, 'target');
+	if (topic === 'coverage') {
+		return {
+			title: scope + (targets === 1 ? ' has' : ' have') + ' incomplete assessment coverage',
+			body: coverageSummary(day) + '. Review affected targets to restore coverage.'
+		};
+	}
+
 	const hosts = [...new Set(examples.map((e) => names.get(e.target_id)).filter(Boolean))];
 	const where =
 		targets <= 2 && hosts.length === targets && hosts.join().length < 65
 			? hosts.join(' and ')
 			: scope;
-	if (topic === 'coverage') {
-		const reasons = [
-			day.failed && day.failed + ' failed',
-			day.cancelled && day.cancelled + ' cancelled',
-			day.skipped && day.skipped + ' with vulnerability checks skipped'
-		].filter(Boolean);
-		return {
-			title: 'Incomplete coverage for ' + scope,
-			body: reasons.join(' · ') + '. Check the run history before relying on these results.'
-		};
-	}
+	const location = targets === 1 ? ' on ' : ' across ';
 	if (topic === 'web_assets') {
+		const assets = count === 1 ? 'New web asset' : plural(count, 'new web asset');
 		return {
-			title:
-				count === 1
-					? 'New web asset on ' + where
-					: plural(count, 'new web asset') + ' across ' + scope,
-			body:
-				count === 1
-					? 'Check who owns this asset and whether it should be publicly accessible.'
-					: 'Confirm who owns these assets and whether each one should be publicly accessible.'
+			title: assets + ' discovered' + location + (targets === 1 ? where : scope),
+			body: 'Verify asset ownership and intended public exposure.'
 		};
 	}
+
 	const title = day.critical_title?.trim();
-	if (title && title.length <= 85)
-		return {
-			title,
-			body:
-				plural(count, 'critical finding') +
-				(targets === 1 ? ' on ' : ' across ') +
-				where +
-				'. Review the affected hosts and confirm impact.'
-		};
+	const findings = plural(count, 'critical finding') + location;
+	const action = 'Validate exposure and assess business impact.';
+	if (title && title.length <= 85) {
+		return { title, body: findings + where + '. ' + action };
+	}
 	return {
-		title: plural(count, 'critical finding') + (targets === 1 ? ' on ' : ' across ') + scope,
-		body:
-			where === scope
-				? 'Review the affected hosts and confirm impact.'
-				: 'First seen on ' + where + '. Review the affected hosts and confirm impact.'
+		title: findings + scope,
+		body: where === scope ? action : 'First observed on ' + where + '. ' + action
 	};
 }
 
@@ -100,8 +106,8 @@ export function evidenceLink(topic: Topic, run: BriefingRun) {
 export function describeRun(topic: Topic, run: BriefingRun) {
 	if (run.reason)
 		return {
-			failed: 'Scan failed',
-			cancelled: 'Scan cancelled',
+			failed: 'Assessment failed',
+			cancelled: 'Assessment cancelled',
 			skipped: 'Vulnerability checks skipped'
 		}[run.reason];
 	return label(topic, run.count);

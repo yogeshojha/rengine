@@ -61,7 +61,7 @@
 	<span class="sub" aria-live="polite"
 		>{current.examples.length < current.runs ? current.examples.length + ' of ' : ''}{plural(
 			current.runs,
-			'run'
+			'assessment'
 		)} · {plural(current.targets, 'target')}</span
 	>
 	{#if !loaded && group.runs > group.examples.length}<Button

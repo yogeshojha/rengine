@@ -3,6 +3,7 @@
 	import History from '@lucide/svelte/icons/history';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { Button } from '$lib/components/ui/button';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { dashboardApi } from '$lib/api/dashboard';
@@ -10,7 +11,7 @@
 	import type { BriefingDay, DashboardOverview } from '$lib/types/dashboard';
 	import { formatDay } from '$lib/utilities/dates';
 	import { plural } from '$lib/utilities/strings';
-	import { label, topics, type Topic } from '$lib/utilities/briefing';
+	import { label, quietBriefing, topics, type Topic } from '$lib/utilities/briefing';
 	import { useScopedRoutes } from '../scope-links';
 	import type { useBriefing } from './briefing.svelte';
 	import { previousWeeks, visitRange } from './changes';
@@ -146,15 +147,13 @@
 					{#if failed}<p role="alert">
 							Could not load changes. <Button variant="link" onclick={() => retry++}>Retry</Button>
 						</p>
-					{:else if !since}<p role="status" class="sub">Checking completed activity…</p>
-					{:else if !since.runs}<p class="my-4 text-sm">
-							No assessments finished during this period.
-						</p>
+					{:else if !since}<Skeleton
+							role="status"
+							aria-label="Loading assessment history"
+							class="my-4 h-4 w-48 max-w-full"
+						/>
 					{:else if !active}<p class="my-4 text-sm">
-							No new critical findings, coverage gaps or web assets across {plural(
-								since.runs,
-								'assessment'
-							)}.
+							{quietBriefing(since.runs, 'during this period')}
 						</p>
 					{:else}
 						<Choices
@@ -188,7 +187,7 @@
 								<strong>{w.runs ? w.counts[i] : 'No activity'}</strong>
 							{/each}
 						{/each}
-						<span>Assessments finished</span><strong>{weeks.prior.runs}</strong><strong
+						<span>Total assessments</span><strong>{weeks.prior.runs}</strong><strong
 							>{weeks.recent.runs}</strong
 						>
 					</div>
@@ -200,7 +199,7 @@
 						<strong>{formatDay(d.date)}</strong>
 						<span
 							>{available.map((t) => label(t, d[t].count)).join(' · ') ||
-								(d.runs ? 'No briefing changes' : 'No assessments finished')}</span
+								(d.runs ? 'No briefing changes' : 'No assessments completed')}</span
 						>
 						<span class="sub">{unread ? unread + ' unread' : available.length ? 'Read' : ''}</span>
 						<ChevronRight class="i sm" />

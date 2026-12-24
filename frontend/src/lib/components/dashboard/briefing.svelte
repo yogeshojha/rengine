@@ -17,8 +17,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { writeClipboard } from '$lib/utilities/clipboard';
 	import { formatDay } from '$lib/utilities/dates';
-	import { plural } from '$lib/utilities/strings';
-	import { label, story, storyId, topics } from '$lib/utilities/briefing';
+	import { label, quietBriefing, story, storyId, topics } from '$lib/utilities/briefing';
 	import type { DashboardOverview } from '$lib/types/dashboard';
 	import type { useBriefing } from './overview/briefing.svelte';
 	import './overview/briefing.css';
@@ -131,9 +130,8 @@
 		{#if !active}
 			<div class="brQuiet row">
 				{#if overview.runs_completed > 0 && overview.runs_completed === overview.targets_assessed && latest}
-					First assessment complete. Changes appear after the next assessment.
-				{:else if !day.runs}No scans finished {latest ? 'today' : 'on this day'}{:else}No new
-					critical findings, coverage gaps or web assets in {plural(day.runs, 'scan')}{/if}
+					Baseline established. Subsequent assessments will highlight changes.
+				{:else}{quietBriefing(day.runs, latest ? 'today' : 'on this day')}{/if}
 				{#if previous >= 0}<Button
 						variant="link"
 						size="sm"
@@ -202,8 +200,8 @@
 					</button>
 				{/each}
 				{#if big}<p class="brMore">
-						Days follow scan completion in UTC. New findings and assets require an earlier
-						assessment of the same target. Read progress stays in this browser.
+						Daily totals use assessment completion times in UTC. New findings and assets require a
+						previous assessment of the same target. Read progress stays in this browser.
 					</p>{/if}
 			</div>
 			<div class="brBody" style:--tone={meta[active].tone}>
@@ -288,11 +286,13 @@
 								{...dayRange(day.date, overview.generated_at)}
 							/>{/key}
 						<p class="small mut">
-							{#if active === 'critical'}Scan links show all critical findings, including those seen
-								before {formatDay(day.date)}.{:else if active === 'web_assets'}Scan links show all
-								web assets, including those seen before {formatDay(day.date)}.{:else}Each gap
-								represents one failed or cancelled scan, or a completed scan that skipped
-								vulnerability checks.{/if}
+							{#if active === 'coverage'}Each gap represents one assessment that failed, was
+								cancelled or skipped vulnerability checks.
+							{:else}Linked results show all {active === 'critical'
+									? 'critical findings'
+									: 'web assets'} from the assessment, including those first observed before {formatDay(
+									day.date
+								)}.{/if}
 						</p>
 					</div>
 				{/if}
@@ -301,7 +301,7 @@
 	{:else if big}
 		<div class="brWeek">
 			<h3>Activity by day</h3>
-			<p class="sub">Scans are grouped by completion date in UTC.</p>
+			<p class="sub">Assessments are grouped by completion date in UTC.</p>
 			<div class="brWeekRow">
 				<span>Date</span><span>Scans</span><span>Critical</span><span>Gaps</span><span>Assets</span>
 			</div>
@@ -324,6 +324,6 @@
 {:else}
 	<div class="brTop">
 		<h2>Daily briefing</h2>
-		<span class="sub">Daily history unavailable</span>
+		<span class="sub">Assessment history unavailable</span>
 	</div>
 {/if}

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { BriefingDay } from '$lib/types/dashboard';
-import { describeRun, evidenceLink, nextBriefing, topics, story, storyId } from './briefing';
+import {
+	describeRun,
+	evidenceLink,
+	nextBriefing,
+	quietBriefing,
+	topics,
+	story,
+	storyId
+} from './briefing';
 
 const run = {
 	at: '2026-12-21T05:10:00Z',
@@ -43,19 +51,62 @@ describe('daily briefing', () => {
 		});
 	});
 	it('uses the server totals even when only one example is available', () => {
-		expect(story(day, 'web_assets', new Map()).title).toBe('90 new web assets across 23 targets');
-		const text = story(day, 'coverage', new Map());
-		expect(text.title).toContain('4 targets');
-		expect(text.body).toContain('3 failed');
-		expect(text.body).toContain('1 cancelled');
+		expect(story(day, 'web_assets', new Map())).toEqual({
+			title: '90 new web assets discovered across 23 targets',
+			body: 'Verify asset ownership and intended public exposure.'
+		});
+		expect(story(day, 'coverage', new Map())).toEqual({
+			title: '4 targets have incomplete assessment coverage',
+			body: '3 assessments failed, 1 was cancelled and 1 skipped vulnerability checks. Review affected targets to restore coverage.'
+		});
+	});
+	it.each([
+		[1, 0, 0, '1 assessment failed'],
+		[0, 1, 0, '1 assessment was cancelled'],
+		[0, 2, 0, '2 assessments were cancelled'],
+		[0, 0, 1, '1 assessment skipped vulnerability checks'],
+		[3, 0, 2, '3 assessments failed and 2 skipped vulnerability checks']
+	] as const)(
+		'describes coverage gaps for one target (%i failed, %i cancelled, %i skipped)',
+		(failed, cancelled, skipped, summary) => {
+			const count = failed + cancelled + skipped;
+			const coverage = { ...day.coverage, count, runs: count, targets: 1 };
+			const text = story({ ...day, coverage, failed, cancelled, skipped }, 'coverage', new Map());
+			expect(text.title).toBe('1 target has incomplete assessment coverage');
+			expect(text.body).toBe(summary + '. Review affected targets to restore coverage.');
+		}
+	);
+	it('names the target for a single new asset', () => {
+		const web_assets = { count: 1, targets: 1, runs: 1, examples: [{ ...run, count: 1 }] };
+		const names = new Map([['target-1', 'example.test']]);
+		expect(story({ ...day, web_assets }, 'web_assets', names).title).toBe(
+			'New web asset discovered on example.test'
+		);
+	});
+	it('distinguishes missing assessments from completed assessments with no changes', () => {
+		expect(quietBriefing(0, 'today')).toBe('No assessments completed today.');
+		expect(quietBriefing(0, 'on this day')).toBe('No assessments completed on this day.');
+		expect(quietBriefing(0, 'during this period')).toBe(
+			'No assessments completed during this period.'
+		);
+		expect(quietBriefing(1, 'today')).toBe(
+			'No new critical findings, coverage gaps or web assets in 1 assessment.'
+		);
 	});
 	it('only attributes a shared title and complete target list', () => {
 		const names = new Map([['target-1', 'example.test']]);
 		expect(story(day, 'critical', names).title).toBe(day.critical_title);
-		expect(story(day, 'critical', names).body).toContain('example.test');
+		expect(story(day, 'critical', names).body).toBe(
+			'4 critical findings on example.test. Validate exposure and assess business impact.'
+		);
 		const mixed = { ...day, critical_title: null, critical: { ...day.critical, targets: 2 } };
 		expect(story(mixed, 'critical', names).title).toBe('4 critical findings across 2 targets');
-		expect(story(mixed, 'critical', names).body).not.toContain('example.test');
+		expect(story(mixed, 'critical', names).body).toBe(
+			'Validate exposure and assess business impact.'
+		);
+		expect(story({ ...day, critical_title: null }, 'critical', names).body).toBe(
+			'First observed on example.test. Validate exposure and assess business impact.'
+		);
 	});
 	it('invalidates read progress by date, topic and changed totals without storing evidence', () => {
 		const id = storyId(day, 'critical');

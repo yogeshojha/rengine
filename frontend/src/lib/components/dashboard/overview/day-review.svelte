@@ -10,7 +10,7 @@
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { SurfaceDimension as Dim } from '$lib/config/surface';
-	import { label, storyId, topics, type Topic } from '$lib/utilities/briefing';
+	import { label, quietBriefing, storyId, topics, type Topic } from '$lib/utilities/briefing';
 	import { formatDay } from '$lib/utilities/dates';
 	import { plural } from '$lib/utilities/strings';
 	import { writeClipboard } from '$lib/utilities/clipboard';
@@ -140,11 +140,9 @@
 						/>{/key}
 				{:else}
 					<div class="empty">
-						{!briefing
-							? 'No evidence summary for this date'
-							: briefing.runs
-								? 'No new critical findings, web assets or coverage gaps in runs ending this day.'
-								: 'No scans finished on this day.'}
+						{briefing
+							? quietBriefing(briefing.runs, 'on this day')
+							: 'Assessment history unavailable for this date.'}
 						{#if previous && !briefing?.runs}<Button
 								variant="link"
 								size="sm"
