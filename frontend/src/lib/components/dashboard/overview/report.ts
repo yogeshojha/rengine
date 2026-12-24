@@ -6,6 +6,7 @@ import { csvCell } from '$lib/utilities/csv';
 import { downloadBlob } from '$lib/utilities/download';
 import type {
 	DashboardFinding,
+	ReviewEvent,
 	DashboardOverview,
 	DashboardSurfaceRisk,
 	DashboardDay
@@ -21,6 +22,22 @@ export const tones: Record<string, string> = {
 	[Severity.INFO]: 'var(--sky)',
 	[Severity.UNKNOWN]: 'var(--mut)'
 };
+
+export function currentReview(
+	f: Pick<DashboardFinding, 'id' | 'finding_count' | 'host_count' | 'latest_at' | 'discovered_at'>,
+	event?: Pick<
+		ReviewEvent,
+		'finding_id' | 'reviewed' | 'finding_count' | 'host_count' | 'latest_at'
+	>
+) {
+	return (
+		!!event?.reviewed &&
+		event.finding_id === f.id &&
+		event.finding_count === f.finding_count &&
+		event.host_count === f.host_count &&
+		event.latest_at === (f.latest_at ?? f.discovered_at)
+	);
+}
 
 export function needsReview(finding: DashboardFinding) {
 	return (

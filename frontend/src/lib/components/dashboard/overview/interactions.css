@@ -1,0 +1,220 @@
+.asm {
+	.titleTools,
+	.board .cap {
+		flex-wrap: wrap;
+	}
+	.reviewMode {
+		padding: 0 20px 12px;
+		gap: 8px;
+	}
+	.qrow .reviewTitle strong {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		line-height: 1.3;
+	}
+	.qrow {
+		padding-block: 9px;
+	}
+	.qrow:focus-visible {
+		outline-offset: -3px;
+	}
+	.board .foot,
+	.board .foot .row {
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.board .cap {
+		gap: 10px;
+	}
+	.coverageSummary {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 12px;
+	}
+	.coverageSummary button {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		justify-content: flex-start;
+		gap: 2px;
+		font-size: 12px;
+	}
+	.coverageSummary button + button {
+		border-left: 1px solid var(--line);
+		padding-left: 14px;
+	}
+	.coverageSummary .sub {
+		margin: 0;
+	}
+	.metric .value.unknown {
+		font-size: 16px;
+	}
+	.metric .spark {
+		cursor: crosshair;
+	}
+	.title .reviewButton .targetWord {
+		margin-left: -4px;
+	}
+	.mag:is(:focus-visible, :hover),
+	.card:focus-within .mag {
+		color: var(--blue);
+		border-color: var(--border);
+		background: var(--soft);
+	}
+	.brActions button:first-child {
+		font-weight: 600;
+	}
+	.brTop .historyButton {
+		font-size: 12px;
+		min-height: 30px;
+		color: var(--mid);
+	}
+	.brTop .historyButton:hover {
+		color: var(--blue);
+	}
+	.brTools .historyButton span {
+		white-space: nowrap;
+	}
+	@container (max-width:640px) {
+		.brTools .historyButton span {
+			display: none;
+		}
+		.brTools .historyButton {
+			width: 32px;
+		}
+	}
+	@media (max-width: 740px) {
+		.titleTools {
+			width: 100%;
+			justify-content: space-between;
+		}
+		.title .actions {
+			width: 100%;
+		}
+		.title .reviewButton .targetWord {
+			display: none;
+		}
+		.title .actions .reviewButton {
+			margin-left: auto;
+		}
+		.title .dashboardTools > button {
+			padding: 0 6px;
+		}
+		.title .sublabel {
+			font-size: 11px;
+		}
+		.reviewMode {
+			padding-inline: 15px;
+		}
+		.brActions {
+			flex-wrap: wrap;
+		}
+		.dayEvidence,
+		.qrow,
+		.legend,
+		.detailRow,
+		.reviewItem,
+		.riskrow {
+			min-height: 44px;
+		}
+		.btn,
+		.toggle button,
+		.metricAction,
+		.brActions button,
+		.brItem {
+			min-height: 38px;
+		}
+		.mag,
+		.ico {
+			position: relative;
+		}
+		.mag::after,
+		.ico::after {
+			content: '';
+			position: absolute;
+			inset: -5px;
+		}
+		.title .btn {
+			height: 38px;
+		}
+		.board .magtools {
+			flex-wrap: wrap;
+		}
+	}
+	@media (max-width: 500px) {
+		.titleTools .dashboardTools > button:not([aria-label]) {
+			font-size: 0;
+			gap: 0;
+		}
+		.title .dashboardTools {
+			gap: 0;
+		}
+		.title .btn {
+			font-size: 12px;
+			gap: 4px;
+			padding-inline: 8px;
+		}
+		.title .btn .i {
+			width: 14px;
+			height: 14px;
+		}
+	}
+	@media (max-width: 365px) {
+		.title .actions .btn {
+			padding-inline: 6px;
+		}
+		.title .actions .period .i,
+		.title .actions .reviewButton .i {
+			display: none;
+		}
+		.title .actions .btn {
+			font-size: 11px;
+		}
+		.title .dashboardTools > button {
+			padding-inline: 4px;
+		}
+		.title .titleTools {
+			gap: 3px;
+		}
+		.brTop .brProgress {
+			display: none;
+		}
+	}
+}
+
+.asm .scopeSummary {
+	margin: -10px 0 18px;
+}
+.asm .scopeSummary button {
+	max-width: 100%;
+	padding-inline: 10px;
+	font-size: 12px;
+}
+.asm .dashboardTools .exportButton {
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	border: none;
+	background: transparent;
+}
+.asm .dashboardTools > button[aria-label='Views'] {
+	background: transparent;
+	border: none;
+	box-shadow: none;
+}
+.asm .titleTools .dashboardTools button:hover {
+	background: var(--soft);
+}
+@media (max-width: 500px) {
+	.asm .titleTools .dashboardTools .customizeTrigger {
+		font-size: 0;
+		gap: 0;
+	}
+	.asm .dashboardTools button {
+		min-width: 32px;
+		min-height: 36px;
+	}
+}

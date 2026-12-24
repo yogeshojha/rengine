@@ -16,7 +16,7 @@
 <Popover.Root bind:open>
 	<Popover.Trigger>
 		{#snippet child({ props })}
-			<button {...props}>
+			<button {...props} aria-label="Customize" class="customizeTrigger">
 				<SlidersHorizontal class="size-4" />
 				Customize
 			</button>

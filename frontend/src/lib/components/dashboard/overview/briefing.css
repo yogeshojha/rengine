@@ -338,30 +338,6 @@
 	.brDetail > p {
 		margin-top: 12px;
 	}
-	.brEvidence {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
-		color: var(--mid);
-		gap: 14px;
-		padding: 11px 0;
-		border-top: 1px solid var(--line);
-		font-size: 13px;
-	}
-	.brEvidence span:first-child {
-		min-width: 0;
-		overflow-wrap: anywhere;
-	}
-	.brEvidence strong {
-		color: var(--ink);
-	}
-	.brEvidence span:nth-child(2) {
-		font-size: 12px;
-		text-align: right;
-	}
-	.brEvidence:hover,
-	.brEvidence:hover strong {
-		color: var(--blue);
-	}
 	@media (prefers-reduced-motion: no-preference) {
 		.brProgress circle {
 			transition: stroke-dashoffset 0.35s;
@@ -474,16 +450,6 @@
 		.brStory h3,
 		&.big .brStory h3 {
 			font-size: 17px;
-		}
-		.brEvidence {
-			gap: 6px;
-			grid-template-columns: 1fr auto;
-		}
-		.brEvidence span:nth-child(2) {
-			text-align: left;
-		}
-		.brEvidence .i {
-			grid-area: 1 / 2 / 3;
 		}
 	}
 	@container (max-width:360px) {

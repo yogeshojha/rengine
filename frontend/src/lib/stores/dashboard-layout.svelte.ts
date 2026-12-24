@@ -13,7 +13,7 @@ import { capabilitiesStore } from '$lib/stores/capabilities.svelte';
 import { auth } from '$lib/stores/auth.svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
-interface Stored {
+export interface Stored {
 	hidden: string[];
 	shown: string[];
 }
@@ -100,6 +100,19 @@ function createDashboardLayout() {
 			sets.hidden.delete(id);
 			const spec = widgetSpec(id);
 			if (spec && !widgetDefaultOn(spec, m)) sets.shown.add(id);
+			persist(m);
+		},
+		snapshot(): Stored {
+			const sets = ensure(mode());
+			return { hidden: [...sets.hidden].sort(), shown: [...sets.shown].sort() };
+		},
+		apply(value: Stored) {
+			const m = mode();
+			const sets = ensure(m);
+			sets.hidden.clear();
+			sets.shown.clear();
+			for (const id of value.hidden.filter(onDashboard)) sets.hidden.add(id);
+			for (const id of value.shown.filter(onDashboard)) sets.shown.add(id);
 			persist(m);
 		},
 		reset() {

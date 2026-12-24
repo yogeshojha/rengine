@@ -110,6 +110,8 @@ class DashboardRisk(BaseModel):
     by_severity: list[SeverityCount] = Field(default_factory=list)
     evidence: list[DashboardEvidenceCell] = Field(default_factory=list)
     tiers: dict[str, int] = Field(default_factory=dict)
+    review_groups: int = 0
+    review_findings: int = 0
     queue: list[DashboardFinding] = Field(default_factory=list)
 
 

@@ -10,6 +10,7 @@ export function useBriefing(overview: () => DashboardOverview, project: () => st
 	const key = $derived(
 		auth.user ? visitKey(auth.user.id, project(), routes.scope) + ':briefing' : null
 	);
+	let previous = $state<string | null>(null);
 	let read = $state<string[]>([]);
 	let date = $state<string | null>(null);
 	let pick = $state<Topic | null>(null);
@@ -19,7 +20,21 @@ export function useBriefing(overview: () => DashboardOverview, project: () => st
 	const position = $derived(index < 0 ? days.length - 1 : index);
 	const day = $derived(days[position]);
 	const items = $derived(day ? topics.filter((t) => day[t].count > 0) : []);
-	const seen = (topic: Topic) => read.includes(storyId(day, topic));
+	const seen = (topic: Topic, entry = day) => read.includes(storyId(entry, topic));
+	let visitScope: string | null = null;
+	$effect(() => {
+		const stamp = overview().generated_at;
+		if (!key || !days.length) return;
+		try {
+			if (visitScope !== key) {
+				visitScope = key;
+				previous = localStorage.getItem(key + ':visit');
+			}
+			localStorage.setItem(key + ':visit', stamp);
+		} catch {
+			previous = null;
+		}
+	});
 	const unread = $derived(items.filter((t) => !seen(t)));
 	const active = $derived(pick && items.includes(pick) ? pick : (unread[0] ?? items[0]));
 	const revision = $derived(items.map((t) => storyId(day, t)).join('|'));
@@ -66,6 +81,9 @@ export function useBriefing(overview: () => DashboardOverview, project: () => st
 		return done;
 	}
 	return {
+		get previous() {
+			return previous;
+		},
 		get days() {
 			return days;
 		},

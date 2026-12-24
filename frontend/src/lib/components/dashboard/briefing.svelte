@@ -18,10 +18,13 @@
 	import { writeClipboard } from '$lib/utilities/clipboard';
 	import { formatDay } from '$lib/utilities/dates';
 	import { plural } from '$lib/utilities/strings';
-	import { describeRun, evidenceLink, label, story, topics } from '$lib/utilities/briefing';
+	import { label, story, topics } from '$lib/utilities/briefing';
 	import type { DashboardOverview } from '$lib/types/dashboard';
 	import type { useBriefing } from './overview/briefing.svelte';
 	import './overview/briefing.css';
+	import Evidence from './overview/evidence.svelte';
+	import ChangeHistory from './overview/change-history.svelte';
+	import { dayRange } from './overview/changes';
 
 	let {
 		briefing: b,
@@ -57,6 +60,11 @@
 		b.days
 			.slice(0, b.position)
 			.findLastIndex((d) => d.critical.count || d.coverage.count || d.web_assets.count)
+	);
+	const previousTopic = $derived(
+		previous < 0
+			? undefined
+			: topics.find((t) => b.days[previous][t].count && !b.seen(t, b.days[previous]))
 	);
 	const time = (stamp: string) => new Date(stamp).toISOString().slice(11, 16) + ' UTC';
 	function move(e: KeyboardEvent) {
@@ -130,12 +138,15 @@
 						variant="link"
 						size="sm"
 						class="link"
-						onclick={() => b.select(previous)}
-						>View {formatDay(b.days[previous].date)}<ArrowRight class="i sm" /></Button
+						onclick={() => b.select(previous, previousTopic)}
+						>{previousTopic
+							? 'Review ' + label(previousTopic, b.days[previous][previousTopic].count) + ' · '
+							: 'View '}{formatDay(b.days[previous].date)}<ArrowRight class="i sm" /></Button
 					>{/if}
 			</div>
 		{/if}
 		<div class="row brTools">
+			{#if !big}<ChangeHistory briefing={b} {overview} {names} {maximize} />{/if}
 			{#if active}
 				<span class="row brProgress" aria-live="polite">
 					<svg viewBox="0 0 20 20" aria-hidden="true"
@@ -215,7 +226,12 @@
 							>
 						{:else}
 							<Button variant="link" size="sm" class="link" onclick={maximize}
-								>Review evidence <ArrowRight class="i sm" /></Button
+								>{active === 'critical'
+									? 'Review critical findings'
+									: active === 'coverage'
+										? 'Review coverage gaps'
+										: 'Review new assets'}
+								<ArrowRight class="i sm" /></Button
 							>
 						{/if}
 						<button
@@ -264,25 +280,13 @@
 				</div>
 				{#if big}
 					<div class="brDetail">
-						<div class="between wrap">
-							<h3>Scan evidence</h3>
-							<span class="sub"
-								>{group.runs > group.examples.length
-									? 'Latest ' + group.examples.length + ' of '
-									: ''}{plural(group.runs, 'scan')}</span
-							>
-						</div>
-						{#each group.examples as run (run.scan_id)}
-							<a href={evidenceLink(active, run)} class="brEvidence">
-								<span
-									><strong class="mono">{names.get(run.target_id) ?? 'Scan'}</strong><time
-										class="sub"
-										datetime={run.at}>{time(run.at)}</time
-									></span
-								>
-								<span>{describeRun(active, run)}</span><ArrowRight class="i sm" />
-							</a>
-						{/each}
+						<h3>Assessment evidence</h3>
+						{#key day.date + active + overview.generated_at}<Evidence
+								{group}
+								{names}
+								topic={active}
+								{...dayRange(day.date, overview.generated_at)}
+							/>{/key}
 						<p class="small mut">
 							{#if active === 'critical'}Scan links show all critical findings, including those seen
 								before {formatDay(day.date)}.{:else if active === 'web_assets'}Scan links show all

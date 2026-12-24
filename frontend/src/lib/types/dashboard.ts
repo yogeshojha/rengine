@@ -111,6 +111,8 @@ export interface DashboardFinding {
 }
 
 export interface DashboardRisk {
+	review_groups: number;
+	review_findings: number;
 	total: number;
 	actionable: number;
 	kev: number;
@@ -419,4 +421,20 @@ export interface DashboardPrograms {
 	events_daily: DashboardDayKinds[];
 	watches: DashboardWatches;
 	browsing: DashboardBrowsing;
+}
+
+export type ReviewAction = 'claim' | 'release' | 'review' | 'reopen';
+export interface ReviewEvent {
+	revision: number;
+	id: string;
+	finding_id: string;
+	actor: string | null;
+	owner: string | null;
+	owner_id: string | null;
+	action: ReviewAction;
+	reviewed: boolean;
+	finding_count: number;
+	host_count: number;
+	latest_at: string;
+	created_at: string;
 }

@@ -91,10 +91,16 @@
 						: ' You can save the inventory before your first assessment.')
 				);
 			case 'inventory':
+				if (!may(Feature.SCANS))
+					return 'Your inventory is saved. A team member with assessment access can continue setup.';
+				if (ready === false)
+					return 'The worker is offline. Your inventory is safe. Once a worker is online, choose the first assessment from your inventory. Nothing starts automatically.';
+				if (!ready)
+					return 'Worker availability is unconfirmed. Check system readiness before continuing. No assessment is queued.';
 				return (
-					'The first assessment will establish a baseline for ' +
+					'Open your inventory to choose the first assessment for ' +
 					scope +
-					'. Coverage is unknown until results arrive.'
+					'. Nothing starts automatically.'
 				);
 			case 'running':
 				return 'Your inventory will update as results arrive. You can leave this page and come back at any time.';
@@ -209,8 +215,22 @@
 							>Open dashboard <ArrowRight class="i sm" /></Button
 						>
 					{:else if saved}
-						<Button variant="default" class="btn primary" href={ROUTES.targets}
-							>View inventory <ArrowRight class="i sm" /></Button
+						{#if may(Feature.SCANS) && !ready}
+							<Button
+								variant="default"
+								class="btn primary"
+								disabled={store.loading}
+								onclick={() => store.refresh()}
+								><RefreshCw class="i sm" />{store.loading ? 'Checking…' : 'Check readiness'}</Button
+							>
+						{/if}
+						<Button
+							variant={may(Feature.SCANS) && !ready ? 'link' : 'default'}
+							class={may(Feature.SCANS) && !ready ? 'link' : 'btn primary'}
+							href={ROUTES.targets}
+						>
+							{ready && may(Feature.SCANS) ? 'Continue to inventory' : 'View inventory'}
+							<ArrowRight class="i sm" /></Button
 						>
 						{#if canAdd}<Button variant="link" size="sm" class="link" onclick={onAdd}
 								><Plus class="i sm" />Add target</Button

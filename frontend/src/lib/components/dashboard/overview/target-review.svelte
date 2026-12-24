@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { returnFocus } from './focus';
+	import { freshness } from '$lib/utilities/dashboard-summary';
 	import { tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
@@ -64,7 +66,17 @@
 	const hasCounts = $derived(rows.some((t) => t.findings !== null));
 	const unavailable = $derived(loading ? 'Loading…' : 'Unavailable');
 
+	let restoreFocus: ReturnType<typeof returnFocus> | undefined;
+	export function capture() {
+		return open ? { filter, query, picked, detail } : null;
+	}
+	export function resume(state: NonNullable<ReturnType<typeof capture>>) {
+		show(state.picked, state.filter);
+		query = state.query;
+		detail = state.detail;
+	}
 	export function show(id: string | null = null, group: ReviewFilter = 'all') {
+		restoreFocus = returnFocus();
 		query = '';
 		filter = group;
 		picked = id;
@@ -132,6 +144,7 @@
 		size="xl"
 		class="asm inspectDialog targetReview"
 		onkeydown={navigate}
+		onCloseAutoFocus={(e) => restoreFocus?.(e)}
 		onOpenAutoFocus={async (e) => {
 			e.preventDefault();
 			await tick();
@@ -226,7 +239,7 @@
 				</ScrollArea>
 			</div>
 			{#if current}
-				{@const t = current}
+				{@const t = current}{@const state = freshness(t, Date.parse(overview.generated_at))}
 				<div class="reviewDetail">
 					<Button variant="link" size="sm" class="link reviewBack" onclick={backToList}
 						><ArrowLeft class="i sm" />Target list</Button
@@ -244,6 +257,14 @@
 									>{t.monitored ? 'Scheduled' : 'Unscheduled'}</span
 								>
 							</div>
+
+							{#if state !== 'completed'}<p class="text-sm text-warning">
+									{state === 'stale'
+										? 'Last assessment is older than ' + STALE_DAYS + ' days.'
+										: state === 'never'
+											? 'No assessment has established coverage.'
+											: 'The latest assessment is incomplete.'} Coverage is unconfirmed.
+								</p>{/if}
 							<div class="reviewNumbers">
 								<a href={findings()}
 									><span>Open findings <ChevronRight class="i sm" /></span><b

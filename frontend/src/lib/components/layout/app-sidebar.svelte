@@ -19,7 +19,6 @@
 	import { useSidebar } from '$lib/components/ui/sidebar/index.js';
 	import { page } from '$app/state';
 	import { PRODUCT_NAME } from '$lib/constants';
-	import { ROUTES } from '$lib/config/routes';
 
 	let {
 		ref = $bindable(null),
@@ -65,9 +64,7 @@
 
 <Sidebar.Root bind:ref {collapsible} variant="inset" {...restProps}>
 	<Sidebar.Header>
-		{#if pathname === ROUTES.dashboard}
-			<div class="dashboard-brand hidden"><span aria-hidden="true">r</span>{PRODUCT_NAME}</div>
-		{/if}
+		<div class="dashboard-brand hidden"><span aria-hidden="true">r</span>{PRODUCT_NAME}</div>
 		<ProjectSwitcher />
 	</Sidebar.Header>
 	<Sidebar.Content class="overflow-hidden">

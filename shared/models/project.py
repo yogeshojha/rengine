@@ -28,14 +28,17 @@ class Project(ProjectBase, table=True):
     created_by: uuid.UUID = Field(foreign_key="users.id")
 
 
-class ProjectCreate(ProjectBase):
-    description: str | None = Field(default=None, max_length=MAX_DESCRIPTION)
-    label: str | None = Field(default=None, max_length=MAX_LABEL)
-
+class ProjectRename(ProjectBase):
     _validate_name = field_validator("name")(partial(clean_name, max_len=50))
 
 
+class ProjectCreate(ProjectRename):
+    description: str | None = Field(default=None, max_length=MAX_DESCRIPTION)
+    label: str | None = Field(default=None, max_length=MAX_LABEL)
+
+
 class ProjectRead(ProjectBase):
+    target_count: int
     id: uuid.UUID
     slug: str
     description: str | None = None

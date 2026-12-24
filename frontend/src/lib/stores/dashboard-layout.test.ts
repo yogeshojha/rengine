@@ -56,3 +56,14 @@ describe('dashboard layout', () => {
 		expect(dashboardLayout.visible('software')).toBe(false);
 	});
 });
+
+it('restores the saved widget selection without reviving obsolete cells', async () => {
+	const { dashboardLayout } = await import('./dashboard-layout.svelte');
+	dashboardLayout.hide('geo');
+	const layout = dashboardLayout.snapshot();
+	dashboardLayout.reset();
+	expect(dashboardLayout.visible('geo')).toBe(true);
+	dashboardLayout.apply({ ...layout, shown: ['activity'] });
+	expect(dashboardLayout.visible('geo')).toBe(false);
+	expect(dashboardLayout.snapshot()).toEqual(layout);
+});

@@ -1,5 +1,10 @@
 import { api } from './client';
 import type {
+	BriefingDay,
+	DashboardFinding,
+	DashboardRisk,
+	ReviewAction,
+	ReviewEvent,
 	DashboardActivity,
 	DashboardDiscovery,
 	DashboardOverview,
@@ -16,6 +21,40 @@ const scoped = (projectId: string, scope: TargetScope, extra: Record<string, str
 	appendTargetScope(new URLSearchParams({ project_id: projectId, ...extra }), scope).toString();
 
 export const dashboardApi = {
+	evidence(projectId: string, scope: TargetScope, start: string, end: string, offset = 0) {
+		return api.get<BriefingDay>(
+			`/dashboard/evidence?${scoped(projectId, scope, { start, end, offset: String(offset) })}`
+		);
+	},
+	queue(projectId: string, scope: TargetScope, offset: number) {
+		return api.get<DashboardRisk>(
+			`/dashboard/queue?${scoped(projectId, scope, { offset: String(offset) })}`
+		);
+	},
+	reviews(projectId: string, ids: string[]) {
+		const params = new URLSearchParams({ project_id: projectId });
+		for (const id of ids) params.append('finding_id', id);
+		return api.get<ReviewEvent[]>(`/dashboard/reviews?${params}`);
+	},
+	reviewHistory(projectId: string, id: string, before: number) {
+		return api.get<ReviewEvent[]>(
+			`/dashboard/reviews/${id}?project_id=${projectId}&before=${before}`
+		);
+	},
+	changeReview(
+		projectId: string,
+		f: DashboardFinding,
+		action: ReviewAction,
+		previous: string | null
+	) {
+		return api.post<ReviewEvent>(`/dashboard/reviews/${f.id}?project_id=${projectId}`, {
+			action,
+			previous,
+			host_count: f.host_count,
+			finding_count: f.finding_count,
+			latest_at: f.latest_at ?? f.discovered_at
+		});
+	},
 	async overview(
 		projectId: string,
 		window: DashboardWindow,

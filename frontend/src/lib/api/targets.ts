@@ -29,6 +29,17 @@ import type { ProjectEstate, TargetEstate } from '$lib/types/estate';
 import type { PaginatedResponse, TargetCounts } from '$lib/types/pagination';
 import type { SignalFilter, SortDir, SortKey, TargetSummary } from '$lib/utilities/target-signals';
 
+export const TARGET_INVENTORY_CHANGED = 'targets:inventory-changed';
+
+function inventoryChanged() {
+	if (typeof window !== 'undefined') window.dispatchEvent(new Event(TARGET_INVENTORY_CHANGED));
+}
+
+function afterImport(result: TargetBulkCreateResponse) {
+	if (result.imported) inventoryChanged();
+	return result;
+}
+
 interface ListTargetsParams {
 	project_slug?: string;
 	search?: string;
@@ -184,7 +195,9 @@ export const targetsApi = {
 	},
 
 	async create(data: TargetCreate): Promise<Target> {
-		return api.post<Target>('/targets', data);
+		const target = await api.post<Target>('/targets', data);
+		inventoryChanged();
+		return target;
 	},
 
 	async update(targetId: string, data: TargetUpdate): Promise<Target> {
@@ -192,7 +205,8 @@ export const targetsApi = {
 	},
 
 	async delete(targetId: string): Promise<void> {
-		return api.delete(`/targets/${encodeURIComponent(targetId)}`);
+		await api.delete(`/targets/${encodeURIComponent(targetId)}`);
+		inventoryChanged();
 	},
 
 	async validate(data: TargetValidationRequest): Promise<TargetValidationResponse> {
@@ -207,11 +221,11 @@ export const targetsApi = {
 	},
 
 	async bulkCreate(data: TargetBulkCreateRequest): Promise<TargetBulkCreateResponse> {
-		return api.post<TargetBulkCreateResponse>('/targets/bulk', data);
+		return api.post<TargetBulkCreateResponse>('/targets/bulk', data).then(afterImport);
 	},
 
 	async importJson(data: TargetImportRequest): Promise<TargetBulkCreateResponse> {
-		return api.post<TargetBulkCreateResponse>('/targets/import/json', data);
+		return api.post<TargetBulkCreateResponse>('/targets/import/json', data).then(afterImport);
 	},
 
 	async importCsv(
@@ -224,10 +238,12 @@ export const targetsApi = {
 		formData.append('file', file);
 		for (const name of organizationNames) formData.append('organization_names', name);
 		for (const name of tagNames) formData.append('tag_names', name);
-		return api.upload<TargetBulkCreateResponse>(
-			`/targets/import/csv?project_slug=${encodeURIComponent(projectSlug)}`,
-			formData
-		);
+		return api
+			.upload<TargetBulkCreateResponse>(
+				`/targets/import/csv?project_slug=${encodeURIComponent(projectSlug)}`,
+				formData
+			)
+			.then(afterImport);
 	},
 
 	async getDns(targetId: string): Promise<TargetDnsDetailResponse> {

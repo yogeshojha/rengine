@@ -1,15 +1,21 @@
 <script lang="ts">
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+	import * as Popover from '$lib/components/ui/popover';
+	import { Button } from '$lib/components/ui/button';
+	import { plural } from '$lib/utilities/strings';
+	import ProjectPicker from './project-picker.svelte';
+	import ManageProjects from './manage-projects.svelte';
+	import { rememberProject } from './project-groups';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
-	import { useSidebar } from '$lib/components/ui/sidebar/index.js';
+
 	import ChevronsUpDownIcon from '@lucide/svelte/icons/chevrons-up-down';
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import CheckIcon from '@lucide/svelte/icons/check';
+	import Settings from '@lucide/svelte/icons/settings-2';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import FolderLock from '@lucide/svelte/icons/folder-lock';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { mayCreateProjects, NO_PROJECT_ACCESS } from '$lib/config/users';
+	import type { Project } from '$lib/types/project';
 	import { projectsStore } from '$lib/stores/projects.svelte';
 	import { capabilitiesStore } from '$lib/stores/capabilities.svelte';
 	import { coerceInstanceMode, MODE_LABELS } from '$lib/config/capabilities';
@@ -19,10 +25,9 @@
 	import { goto } from '$app/navigation';
 	import { projectSwitchRedirect } from '$lib/config/routes';
 
-	const sidebar = useSidebar();
+	const sidebar = Sidebar.useSidebar();
 
-	let activeProject = $derived(projectsStore.activeProject);
-	let projects = $derived(projectsStore.projects);
+	const activeProject = $derived(projectsStore.activeProject);
 	let isLoading = $derived(projectsStore.isLoading);
 	let loadFailed = $derived(!!projectsStore.loadError && !projectsStore.hasFetched);
 	let modeLabel = $derived(MODE_LABELS[coerceInstanceMode(capabilitiesStore.mode)]);
@@ -30,8 +35,24 @@
 	let canCreate = $derived(mayCreateProjects(auth.user));
 
 	let showAddModal = $state(false);
+	let showManage = $state(false);
+	let open = $state(false);
+	let picker = $state<ReturnType<typeof ProjectPicker>>();
+	let recent = $state<string[]>([]);
+	const count = $derived(activeProject ? plural(activeProject.target_count, 'target') : '');
+	$effect(() => {
+		const user = auth.user?.id;
+		const id = activeProject?.id;
+		recent = user && id ? rememberProject(user, id) : [];
+	});
+	function toggle(next: boolean) {
+		open = next;
+		if (next) void projectsStore.reconcile();
+	}
 
-	function handleProjectSelect(project: (typeof projects)[0]) {
+	function handleProjectSelect(project: Project) {
+		open = false;
+		if (sidebar.isMobile) sidebar.setOpenMobile(false);
 		if (project.id === activeProject?.id) return;
 		const redirect = projectSwitchRedirect(page.url.pathname, project.slug);
 		if (redirect) void goto(redirect);
@@ -40,6 +61,8 @@
 </script>
 
 <AddProjectModal bind:open={showAddModal} />
+
+{#if auth.user?.is_superuser}<ManageProjects bind:open={showManage} />{/if}
 
 <Sidebar.Menu>
 	<Sidebar.MenuItem>
@@ -91,61 +114,81 @@
 				</div>
 			</Sidebar.MenuButton>
 		{:else}
-			<DropdownMenu.Root>
-				<DropdownMenu.Trigger>
+			<Popover.Root {open} onOpenChange={toggle}>
+				<Popover.Trigger>
 					{#snippet child({ props })}
 						<Sidebar.MenuButton
 							{...props}
 							size="lg"
-							class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+							aria-label={'Switch project, ' + activeProject.name + ', ' + count}
+							title={activeProject.name + ' · ' + count}
+							class="gap-[9px] data-[state=open]:bg-accent"
 						>
 							<div
-								class="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg"
+								class="bg-primary/12 text-primary grid size-[30px] shrink-0 place-items-center rounded-lg group-data-[collapsible=icon]:size-8"
 							>
-								<ProjectIcon project={activeProject} class="size-4" />
+								<ProjectIcon project={activeProject} class="size-4 text-primary" />
 							</div>
-							<div class="grid flex-1 text-start text-sm leading-tight">
-								<span class="truncate font-medium">
-									{activeProject.name}
-								</span>
-								<span class="truncate text-2xs text-muted-foreground">{modeLabel}</span>
+							<div
+								class="grid min-w-0 flex-1 gap-0.5 text-start leading-[1.2] group-data-[collapsible=icon]:hidden"
+							>
+								<span class="truncate text-sm font-semibold tracking-[-0.01em]"
+									>{activeProject.name}</span
+								>
+								<span class="truncate text-xs font-normal text-muted-foreground">{count}</span>
 							</div>
-							<ChevronsUpDownIcon class="ms-auto size-4 text-muted-foreground" />
+							<ChevronsUpDownIcon
+								class="ms-auto size-4 text-muted-foreground group-data-[collapsible=icon]:hidden"
+							/>
 						</Sidebar.MenuButton>
 					{/snippet}
-				</DropdownMenu.Trigger>
-				<DropdownMenu.Content
-					class="w-(--bits-dropdown-menu-anchor-width) min-w-56 rounded-lg"
+				</Popover.Trigger>
+				<Popover.Content
 					align="start"
 					side={sidebar.isMobile ? 'bottom' : 'right'}
-					sideOffset={4}
+					sideOffset={6}
+					collisionPadding={10}
+					onOpenAutoFocus={(event) => {
+						event.preventDefault();
+						picker?.focus();
+					}}
+					aria-label="Switch project"
+					class="flex max-h-(--bits-popover-content-available-height) w-[min(302px,calc(100vw-20px))] flex-col overflow-hidden rounded-xl p-0 shadow-lg"
 				>
-					<DropdownMenu.Label class="text-muted-foreground text-xs">Projects</DropdownMenu.Label>
-
-					{#each projects as project (project.id)}
-						<DropdownMenu.Item onSelect={() => handleProjectSelect(project)} class="gap-2 p-2">
-							<div class="flex size-6 items-center justify-center rounded-md border">
-								<ProjectIcon {project} class="size-4" />
-							</div>
-							<span class="flex-1 truncate">{project.name}</span>
-							{#if project.id === activeProject?.id}
-								<CheckIcon class="size-4 text-muted-foreground" />
-							{/if}
-						</DropdownMenu.Item>
-					{/each}
-
-					{#if canCreate}
-						<DropdownMenu.Separator />
-
-						<DropdownMenu.Item class="gap-2 p-2" onSelect={() => (showAddModal = true)}>
-							<div class="flex size-6 items-center justify-center rounded-md border bg-transparent">
-								<PlusIcon class="size-4" />
-							</div>
-							<span class="text-muted-foreground font-medium">Create project</span>
-						</DropdownMenu.Item>
-					{/if}
-				</DropdownMenu.Content>
-			</DropdownMenu.Root>
+					<ProjectPicker bind:this={picker} {recent} onselect={handleProjectSelect} />
+					<div class="shrink-0 border-t p-1">
+						{#if canCreate}
+							<Button
+								size="sm"
+								variant="ghost"
+								class="w-full justify-start gap-2.5 text-sm max-md:h-11"
+								onclick={() => {
+									open = false;
+									showAddModal = true;
+								}}
+							>
+								<PlusIcon />Create project</Button
+							>
+						{/if}
+						{#if auth.user?.is_superuser}
+							<Button
+								size="sm"
+								variant="ghost"
+								class="w-full justify-start gap-2.5 text-sm max-md:h-11"
+								onclick={() => {
+									open = false;
+									showManage = true;
+								}}
+							>
+								<Settings />Manage projects</Button
+							>
+						{/if}
+						<div class="flex justify-between px-3 py-2 text-xs text-muted-foreground">
+							<span>Instance mode</span><span>{modeLabel}</span>
+						</div>
+					</div>
+				</Popover.Content>
+			</Popover.Root>
 		{/if}
 	</Sidebar.MenuItem>
 </Sidebar.Menu>

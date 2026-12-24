@@ -11,6 +11,7 @@ from shared.models.connector import (
     ConnectorCandidate,
     ConnectorHost,
 )
+from shared.models.dashboard_review import DashboardReview
 from shared.models.dns import DnsLookup, DnsRecord
 from shared.models.domain_posture import DomainPosture
 from shared.models.endpoint import Endpoint, EndpointCoverage
@@ -124,6 +125,7 @@ __all__ = [
     "ConnectorHost",
     "CveRecord",
     "CveRecordRange",
+    "DashboardReview",
     "DnsLookup",
     "DnsRecord",
     "DomainPosture",

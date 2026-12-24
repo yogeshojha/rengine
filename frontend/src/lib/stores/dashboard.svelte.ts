@@ -16,6 +16,8 @@ import {
 	type DashboardWindowCounts
 } from '$lib/types/dashboard';
 
+const REFRESH_ON_RETURN_MS = 60_000;
+
 function createDashboardStore() {
 	let projectId = $state<string | undefined>(undefined);
 	let overview = $state<DashboardOverview | null>(null);
@@ -62,6 +64,12 @@ function createDashboardStore() {
 		} catch (e) {
 			if (mySeq !== seq) return;
 			error = e instanceof Error ? e.message : 'Dashboard not loaded';
+			if (overview && overview.window !== win) {
+				changeWindow = overview.window;
+				void loadWindow(pid, changeWindow, sc, ++seq);
+				loading = extrasLoading = false;
+				return;
+			}
 		}
 		if (mySeq !== seq) return;
 		if (!overview || (!isScoped(sc) && !overview.runs_completed)) {
@@ -214,7 +222,14 @@ function createDashboardStore() {
 					resetData();
 					scope = next;
 					void load();
-				} else if (!loading && (!fetchedAt || !overview?.runs_completed)) void load();
+				} else if (
+					!loading &&
+					(!fetchedAt ||
+						!overview?.runs_completed ||
+						Date.now() - fetchedAt >= REFRESH_ON_RETURN_MS ||
+						error)
+				)
+					void load();
 				return;
 			}
 			projectId = pid;

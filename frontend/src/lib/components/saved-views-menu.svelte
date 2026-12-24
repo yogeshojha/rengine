@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import Hint from '$lib/components/hint.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { STORAGE_KEYS } from '$lib/config/storage-keys';
@@ -16,17 +17,26 @@
 
 	interface Props {
 		currentQuery: string;
+		storageKey?: string;
+		description?: string;
+		placeholder?: string;
 		onApply: (query: string) => void;
 	}
 
-	let { currentQuery, onApply }: Props = $props();
+	let {
+		currentQuery,
+		onApply,
+		storageKey = STORAGE_KEYS.targetViews,
+		description,
+		placeholder = 'Responding web assets'
+	}: Props = $props();
 
 	interface SavedView {
 		name: string;
 		query: string;
 	}
 
-	const KEY = STORAGE_KEYS.targetViews;
+	const key = () => storageKey;
 
 	let views = $state<SavedView[]>(load());
 	let saveOpen = $state(false);
@@ -41,22 +51,34 @@
 	function load(): SavedView[] {
 		if (!browser) return [];
 		try {
-			return JSON.parse(localStorage.getItem(KEY) ?? '[]');
+			const values: unknown = JSON.parse(localStorage.getItem(key()) ?? '[]');
+			return Array.isArray(values)
+				? values.filter((v) => typeof v?.name === 'string' && typeof v.query === 'string')
+				: [];
 		} catch {
 			return [];
 		}
 	}
 
-	function persist() {
-		if (browser) localStorage.setItem(KEY, JSON.stringify(views));
+	function persist(next: SavedView[]) {
+		try {
+			localStorage.setItem(key(), JSON.stringify(next));
+			views = next;
+			return true;
+		} catch {
+			toast.error('Could not save views in this browser');
+			return false;
+		}
 	}
 
 	function confirmSave(e: Event) {
 		e.preventDefault();
 		if (!canSave) return;
 		const overwrite = isOverwrite;
-		views = [...views.filter((v) => v.name !== trimmed), { name: trimmed, query: currentQuery }];
-		persist();
+		if (
+			!persist([...views.filter((v) => v.name !== trimmed), { name: trimmed, query: currentQuery }])
+		)
+			return;
 		saveOpen = false;
 		toast.success(overwrite ? `View "${trimmed}" updated` : `View "${trimmed}" saved`);
 	}
@@ -64,8 +86,7 @@
 	function confirmDelete() {
 		if (!pendingDelete) return;
 		const name = pendingDelete.name;
-		views = views.filter((v) => v !== pendingDelete);
-		persist();
+		if (!persist(views.filter((v) => v !== pendingDelete))) return;
 		pendingDelete = null;
 		toast.success(`View "${name}" deleted`);
 	}
@@ -92,43 +113,47 @@
 		{#if views.length > 0}
 			<DropdownMenu.Separator />
 			<DropdownMenu.Label>Saved</DropdownMenu.Label>
-			{#each views as view (view.name)}
-				{@const active = view.query === currentQuery}
-				<DropdownMenu.Item
-					onSelect={() => onApply(view.query)}
-					aria-current={active ? 'true' : undefined}
-				>
-					<Check class={active ? 'opacity-100' : 'opacity-0'} />
-					<Hint text={view.name}>
-						{#snippet child(props)}
-							<span {...props} class="min-w-0 truncate {active ? 'font-medium' : ''}"
-								>{view.name}</span
-							>
-						{/snippet}
-					</Hint>
-				</DropdownMenu.Item>
-			{/each}
+			<ScrollArea class="min-h-0 [&>[data-slot=scroll-area-viewport]]:max-h-[45vh]">
+				{#each views as view (view.name)}
+					{@const active = view.query === currentQuery}
+					<DropdownMenu.Item
+						onSelect={() => onApply(view.query)}
+						aria-current={active ? 'true' : undefined}
+					>
+						<Check class={active ? 'opacity-100' : 'opacity-0'} />
+						<Hint text={view.name}>
+							{#snippet child(props)}
+								<span {...props} class="min-w-0 truncate {active ? 'font-medium' : ''}"
+									>{view.name}</span
+								>
+							{/snippet}
+						</Hint>
+					</DropdownMenu.Item>
+				{/each}</ScrollArea
+			>
 			<DropdownMenu.Separator />
 			<DropdownMenu.Sub>
 				<DropdownMenu.SubTrigger class="gap-2">
 					<Trash2 class="size-4 text-muted-foreground" />
 					Delete a view
 				</DropdownMenu.SubTrigger>
-				<DropdownMenu.SubContent class="w-56">
-					{#each views as view (view.name)}
-						<DropdownMenu.Item
-							variant="destructive"
-							onSelect={() => (pendingDelete = view)}
-							aria-label="Delete view {view.name}"
-						>
-							<Hint text={view.name}>
-								{#snippet child(props)}
-									<span {...props} class="min-w-0 truncate">{view.name}</span>
-								{/snippet}
-							</Hint>
-						</DropdownMenu.Item>
-					{/each}
-				</DropdownMenu.SubContent>
+				<DropdownMenu.SubContent class="w-56"
+					><ScrollArea class="[&>[data-slot=scroll-area-viewport]]:max-h-[45vh]">
+						{#each views as view (view.name)}
+							<DropdownMenu.Item
+								variant="destructive"
+								onSelect={() => (pendingDelete = view)}
+								aria-label="Delete view {view.name}"
+							>
+								<Hint text={view.name}>
+									{#snippet child(props)}
+										<span {...props} class="min-w-0 truncate">{view.name}</span>
+									{/snippet}
+								</Hint>
+							</DropdownMenu.Item>
+						{/each}
+					</ScrollArea></DropdownMenu.SubContent
+				>
 			</DropdownMenu.Sub>
 		{/if}
 	</DropdownMenu.Content>
@@ -150,18 +175,19 @@
 	<Dialog.Content size="sm" class="gap-0 p-0">
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Save view</Dialog.Title>
-		</Dialog.Header>
+			{#if description}<Dialog.Description>{description}</Dialog.Description>{/if}</Dialog.Header
+		>
 		<form onsubmit={confirmSave}>
 			<div class="px-6 py-5">
 				<FormField label="View name">
 					{#snippet children({ id })}
-						<Input {id} bind:value={newName} placeholder="Responding web assets" autofocus />
+						<Input {id} bind:value={newName} {placeholder} maxlength={80} autofocus />
 					{/snippet}
 				</FormField>
 			</div>
 			<Dialog.Footer class="border-t px-6 py-4">
 				<Button type="button" variant="outline" onclick={() => (saveOpen = false)}>Cancel</Button>
-				<Button type="submit" disabled={!canSave}>Save</Button>
+				<Button type="submit" disabled={!canSave}>{isOverwrite ? 'Update view' : 'Save'}</Button>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

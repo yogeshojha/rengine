@@ -10,9 +10,14 @@
 	import { Button } from '$lib/components/ui/button';
 	import { writeClipboard } from '$lib/utilities/clipboard';
 	import { ROUTES } from '$lib/config/routes';
-	import { STORAGE_KEYS } from '$lib/config/storage-keys';
+	import { Feature } from '$lib/config/features';
+	import { may } from '$lib/utilities/features';
+	import type { useQueue } from './queue.svelte';
+	import { returnFocus } from './focus';
+	import ReviewHistory from './review-history.svelte';
+	import Hint from '$lib/components/hint.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { severityLabel, Severity } from '$lib/config/vulnerabilities';
+	import { severityLabel } from '$lib/config/vulnerabilities';
 	import { evidenceLabel } from '$lib/config/evidence';
 	import { SurfaceDimension as Dim } from '$lib/config/surface';
 	import { relativeTime, formatDateTime } from '$lib/utilities/dates';
@@ -21,7 +26,7 @@
 	import type { DashboardFinding, DashboardRisk } from '$lib/types/dashboard';
 	import Choices from './choices.svelte';
 	import { useScopedRoutes } from '../scope-links';
-	import { tones, needsReview } from './report';
+	import { tones } from './report';
 
 	let {
 		risk,
@@ -30,8 +35,7 @@
 		inspect,
 		big = false,
 		expand,
-		reviewed = $bindable(false),
-		checked = $bindable([])
+		queue
 	}: {
 		risk: DashboardRisk;
 		projectId: string;
@@ -39,60 +43,39 @@
 		inspect: (id: string) => void;
 		big?: boolean;
 		expand: Snippet;
-		reviewed?: boolean;
-		checked?: string[];
+		queue: ReturnType<typeof useQueue>;
 	} = $props();
 	const routes = useScopedRoutes();
 	let selectedId = $state<DashboardFinding['id'] | null>(null);
-	let key = $derived(
-		auth.user ? STORAGE_KEYS.dashboardReviewed + ':' + auth.user.id + ':' + projectId : null
-	);
-	$effect(() => {
-		if (big || !key) return;
-		try {
-			const stored = JSON.parse(localStorage.getItem(key) ?? '[]');
-			checked = Array.isArray(stored) ? stored.filter((id) => typeof id === 'string') : [];
-		} catch {
-			checked = [];
-		}
-	});
-	const signature = (f: DashboardFinding) =>
-		[f.id, f.finding_count, f.host_count, f.latest_at].join(':');
-	const marked = (f: DashboardFinding) => checked.includes(signature(f));
-	let groups = $derived(
-		risk.queue
-			.filter(needsReview)
-			.sort(
-				(a, b) =>
-					Number(b.severity === Severity.CRITICAL) - Number(a.severity === Severity.CRITICAL) ||
-					b.host_count - a.host_count ||
-					Date.parse(b.latest_at ?? b.discovered_at) - Date.parse(a.latest_at ?? a.discovered_at)
-			)
-	);
-	let rows = $derived(groups.filter((f) => marked(f) === reviewed));
+	let restoreFocus: ReturnType<typeof returnFocus> | undefined;
+	function start(id: string) {
+		restoreFocus = returnFocus();
+		selectedId = id;
+	}
+	let rows = $derived(queue.rows);
+	const reviewed = $derived(queue.tab === 'reviewed');
+	const canEdit = $derived(may(Feature.TRIAGE));
+	const marked = (f: DashboardFinding) => queue.marked(f);
+	const ownedByOther = (f: DashboardFinding) =>
+		!!queue.events[f.id]?.owner_id && queue.events[f.id]?.owner_id !== auth.user?.id;
+	const statuses = $derived([
+		{ id: 'pending', label: 'Pending' },
+		...(!queue.personal ? [{ id: 'mine', label: 'Mine' }] : []),
+		{ id: 'reviewed', label: 'Reviewed' }
+	] as const);
 	let position = $derived(rows.findIndex((f) => f.id === selectedId));
 	let selected = $derived(rows[position]);
 	function move(by: number) {
 		if (rows[position + by]) selectedId = rows[position + by].id;
 	}
 	function navigate(event: KeyboardEvent) {
-		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+			return;
 		if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
 		event.stopPropagation();
 		event.preventDefault();
 		move(event.key === 'ArrowLeft' ? -1 : 1);
 	}
-	const sum = (items: DashboardFinding[]) => items.reduce((n, f) => n + f.finding_count, 0);
-	let pending = $derived(sum(groups.filter((f) => !marked(f))));
-	let priority = $derived(
-		groups.some((f) => f.severity !== Severity.CRITICAL && f.severity !== Severity.HIGH)
-	);
-	let capped = $derived(
-		risk.by_severity
-			.filter((s) => s.severity === Severity.CRITICAL || s.severity === Severity.HIGH)
-			.reduce((n, s) => n + s.count, 0) >
-			sum(groups.filter((f) => f.severity === Severity.CRITICAL || f.severity === Severity.HIGH))
-	);
 	async function copySummary(f: DashboardFinding) {
 		const text = [
 			severityLabel(f.severity) + ' · ' + f.name,
@@ -108,27 +91,33 @@
 		if (await writeClipboard(text.join('\n'))) toast.success('Finding summary copied');
 		else toast.error('Could not copy finding summary');
 	}
-	function toggle(f: DashboardFinding, advance = false) {
+	async function toggle(f: DashboardFinding, advance = false) {
 		const next = advance ? rows[position + 1]?.id : null;
-		const id = signature(f),
-			undo = marked(f);
-		checked = undo ? checked.filter((x) => x !== id) : [...checked, id].slice(-1000);
-		selectedId = next ?? null;
-		if (key)
-			try {
-				localStorage.setItem(key, JSON.stringify(checked));
-			} catch {
-				toast.error('Review saved for this session only');
-				return;
-			}
-		toast.success(undo ? 'Moved to pending' : 'Marked as reviewed', {
-			action: {
-				label: 'Undo',
-				onClick: () => {
-					if (marked(f) !== undo) toggle(f);
+		const undo = marked(f);
+		const personal = queue.personal;
+		if (personal) queue.markPrivate(f);
+		else if (!(await queue.change(f, undo ? 'reopen' : 'review'))) return;
+		if (selectedId === f.id) selectedId = next ?? null;
+		const version = queue.events[f.id]?.id;
+		toast.success(
+			(undo ? 'Moved to pending' : 'Marked reviewed') +
+				(personal ? ' in this browser' : ' for the team'),
+			{
+				action: {
+					label: 'Undo',
+					onClick: () => {
+						if (
+							personal !== queue.personal ||
+							marked(f) === undo ||
+							(!personal && version !== queue.events[f.id]?.id)
+						)
+							return;
+						if (personal) queue.markPrivate(f);
+						else void queue.change(f, undo ? 'review' : 'reopen');
+					}
 				}
 			}
-		});
+		);
 	}
 </script>
 
@@ -136,62 +125,110 @@
 	<div>
 		<h2><button onclick={maximize}>Review queue</button></h2>
 		<span class="sub"
-			>{capped ? 'Showing ' : ''}{plural(sum(rows), 'finding')} in {plural(rows.length, 'group')} · {priority
-				? 'Priority findings'
-				: 'Critical and high'}</span
+			>{queue.remaining
+				? queue.total + ' of ' + risk.review_groups + ' groups'
+				: plural(queue.total, 'group')} · {plural(risk.review_findings, 'priority finding')}</span
 		>
 	</div>
-	<div class="row magtools">
+	<div class="row magtools wrap">
 		<Choices
 			label="Review status"
-			value={reviewed ? 'reviewed' : 'pending'}
-			onSelect={(v) => (reviewed = v === 'reviewed')}
-			items={[
-				{ id: 'pending', label: 'Pending' },
-				{ id: 'reviewed', label: 'Reviewed' }
-			]}
+			value={queue.tab}
+			onSelect={(v) => {
+				if (v === 'pending' || v === 'mine' || v === 'reviewed') queue.tab = v;
+			}}
+			items={statuses}
 		/>
 		{@render expand()}
 	</div>
 </div>
-{#if rows.length}
+<div class="reviewMode between wrap">
+	<Choices
+		label="Review scope"
+		value={queue.personal ? 'private' : 'team'}
+		items={[
+			{ id: 'team', label: 'Team' },
+			{ id: 'private', label: 'Personal' }
+		]}
+		onSelect={(v) => queue.setPersonal(v === 'private')}
+	/>
+	<span class="sub"
+		>{queue.personal
+			? 'Private to this browser'
+			: queue.busy
+				? 'Updating team activity…'
+				: 'Shared with this project'}</span
+	>
+</div>
+{#if !queue.personal && queue.failed}
+	<div class="empty">
+		Team activity unavailable<Button variant="link" onclick={() => queue.refresh()}>Retry</Button>
+	</div>
+{:else if rows.length}
 	<div class="qhead">
 		<span>Severity</span><span>Finding / Target</span><span>Affected</span><span>Detected</span>
 	</div>
 	{#each rows.slice(0, big ? rows.length : 5) as f (f.id)}
-		<button class="qrow" onclick={() => (selectedId = f.id)}>
-			<span class="badge" style:color={tones[f.severity]}
-				><i class="dot"></i>{severityLabel(f.severity)}</span
-			>
-			<span class="reviewTitle"
-				><strong>{f.name}</strong><span class="mono"
-					>{f.target_value}{#if big}
-						· {evidenceLabel(f.evidence) || 'Observed'}{/if}</span
-				></span
-			>
-			<span class="mid">{plural(f.host_count, 'asset')}</span><time
-				datetime={f.latest_at ?? f.discovered_at}
-				>{relativeTime(f.latest_at ?? f.discovered_at)}</time
-			><ChevronRight class="i sm" />
-		</button>
+		<Hint text={f.name}
+			>{#snippet child(props)}<button {...props} class="qrow" onclick={() => start(f.id)}>
+					<span class="badge" style:color={tones[f.severity]}
+						><i class="dot"></i>{severityLabel(f.severity)}</span
+					>
+					<span class="reviewTitle"
+						><strong>{f.name}</strong><span class="mono"
+							>{f.target_value}{#if !queue.personal && queue.events[f.id]}
+								· {queue.events[f.id].owner ??
+									(reviewed
+										? 'Reviewed by ' + (queue.events[f.id].actor ?? 'former member')
+										: 'Unassigned')}{/if}{#if big}
+								· {evidenceLabel(f.evidence) || 'Observed'}{/if}</span
+						></span
+					>
+					<span class="mid">{plural(f.host_count, 'asset')}</span><time
+						datetime={f.latest_at ?? f.discovered_at}
+						>{relativeTime(f.latest_at ?? f.discovered_at)}</time
+					><ChevronRight class="i sm" />
+				</button>{/snippet}</Hint
+		>
 	{/each}
 {:else}
 	<div class="empty">
-		<strong>{reviewed ? 'No reviewed groups' : 'No pending groups'}</strong><span class="sub"
+		<strong
 			>{reviewed
-				? 'Reviews are saved in this browser.'
-				: 'Open findings remain available below.'}</span
+				? 'No reviewed groups'
+				: queue.tab === 'mine'
+					? 'No groups assigned to you'
+					: 'No pending groups'}</strong
+		>
+		<span class="sub"
+			>{queue.remaining
+				? 'Load the remaining groups to check the full queue.'
+				: reviewed
+					? 'Review progress is separate from finding status.'
+					: 'All open findings remain available.'}</span
 		>
 	</div>
 {/if}
+{#if queue.remaining && big}
+	<Button
+		variant="link"
+		class="link"
+		disabled={queue.moreBusy || (!queue.personal && queue.busy)}
+		onclick={() => queue.more()}
+		>{queue.moreBusy ? 'Loading…' : 'Load more · ' + queue.remaining + ' groups left'}</Button
+	>
+{/if}
 <div class="foot between wrap">
-	<span>{pending} pending · {risk.total} open overall</span>
+	<span
+		>{plural(queue.pending, 'pending group')}
+		{queue.remaining ? 'loaded' : ''} · {risk.total} open overall</span
+	>
 	<div class="row wrap">
-		{#if !reviewed && rows.length}<Button
+		{#if !reviewed && rows.length && (queue.personal || !queue.failed)}<Button
 				variant="link"
 				size="sm"
 				class="link"
-				onclick={() => (selectedId = rows[0].id)}>Start review</Button
+				onclick={() => start(rows[0].id)}>Start review</Button
 			>{/if}
 		{#if big}<Button
 				variant="link"
@@ -199,8 +236,16 @@
 				class="link"
 				href={routes.rows(Dim.VULNERABILITIES, '')}>All findings <ArrowRight /></Button
 			>
-		{:else}<Button variant="link" size="sm" class="link" onclick={maximize}
-				>Open queue <ArrowRight /></Button
+		{:else}<Button
+				variant="link"
+				size="sm"
+				class="link"
+				onclick={() => {
+					maximize();
+					if (queue.remaining && !queue.moreBusy) void queue.more();
+				}}
+				>{queue.remaining ? 'All ' + risk.review_groups + ' groups' : 'Open queue'}
+				<ArrowRight /></Button
 			>{/if}
 	</div>
 </div>
@@ -210,7 +255,12 @@
 		if (!v) selectedId = null;
 	}}
 >
-	<Sheet.Content onkeydown={navigate} size="md" class="flex flex-col gap-0 p-0">
+	<Sheet.Content
+		onCloseAutoFocus={(e) => restoreFocus?.(e)}
+		onkeydown={navigate}
+		size="md"
+		class="flex flex-col gap-0 p-0"
+	>
 		{#if selected}
 			{@const f = selected}
 			{@const canAdvance = !marked(f) && position + 1 < rows.length}
@@ -261,8 +311,30 @@
 					>
 				</div>
 				<p class="px-5 text-xs text-muted-foreground">
-					Review marks are private to this browser. Finding status stays unchanged.
+					{queue.personal
+						? 'Personal marks stay in this browser.'
+						: 'Team reviews are visible to project members.'} Reviewing a group leaves finding status
+					unchanged.
 				</p>
+				{#if !queue.personal}
+					{@const event = queue.events[f.id]}
+					<div class="flex flex-wrap gap-2 items-center p-5 text-xs">
+						{#if !reviewed}
+							<span>{event?.owner ? 'Assigned to ' + event.owner : 'Unassigned'}</span>
+							{#if canEdit && (!ownedByOther(f) || auth.user?.is_superuser)}
+								<Button
+									variant="outline"
+									size="sm"
+									disabled={queue.busy || queue.failed}
+									onclick={() => queue.change(f, event?.owner_id ? 'release' : 'claim')}
+									>{event?.owner_id ? 'Release' : 'Assign to me'}</Button
+								>
+							{/if}
+						{/if}
+						{#if !canEdit}<span>Team review requires triage access.</span>{/if}
+					</div>
+					{#if event}{#key event.id}<ReviewHistory {projectId} {event} />{/key}{/if}
+				{/if}
 			</ScrollArea>
 			<div class="flex flex-wrap items-center justify-between gap-3 border-t p-5">
 				<Button
@@ -273,12 +345,23 @@
 					})}>View findings</Button
 				>
 				<div class="flex flex-wrap items-center gap-2">
-					<Button variant={canAdvance ? 'ghost' : 'default'} onclick={() => toggle(f)}
-						>{marked(f) ? 'Move to pending' : 'Mark reviewed'}</Button
-					>
-					{#if canAdvance}<Button onclick={() => toggle(f, true)}
-							>Mark &amp; next <ArrowRight /></Button
-						>{/if}
+					{#if queue.personal || (canEdit && !ownedByOther(f))}<Button
+							disabled={!queue.personal && (queue.busy || queue.failed)}
+							variant={canAdvance ? 'ghost' : 'default'}
+							onclick={() => toggle(f)}
+							>{marked(f)
+								? 'Move to pending'
+								: queue.personal
+									? 'Mark reviewed'
+									: canAdvance
+										? 'Review & close'
+										: 'Review for team'}</Button
+						>
+						{#if canAdvance}<Button
+								disabled={!queue.personal && (queue.busy || queue.failed)}
+								onclick={() => toggle(f, true)}
+								>{queue.personal ? 'Mark & next' : 'Review for team & next'} <ArrowRight /></Button
+							>{/if}{/if}
 				</div>
 			</div>
 		{/if}

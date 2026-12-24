@@ -1,5 +1,9 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
+	import Freshness from './freshness.svelte';
+	import SavedViews from './saved-views.svelte';
+	import { returnFocus } from './focus';
+	import { isScoped } from '$lib/utilities/surface-scope';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -32,13 +36,16 @@
 	import type { Topic } from '$lib/utilities/briefing';
 	import { OVERVIEW_ROWS } from '$lib/config/dashboard-widgets';
 	import Choices from './choices.svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import ScopeBar from '../scope-bar.svelte';
+	import Filters from './filters.svelte';
 	import { useScopedRoutes } from '../scope-links';
 	import DayReview from './day-review.svelte';
 	import TargetReview from './target-review.svelte';
 	import CustomizePopover from '../customize-popover.svelte';
 	import Metrics, { dimensions, metricKeys, metricLabels, type MetricKey } from './metrics.svelte';
 	import Review from './review.svelte';
+	import { useQueue } from './queue.svelte';
 	import Targets from './targets.svelte';
 	import { defaultView } from './target-view';
 	import Geography from './geography.svelte';
@@ -52,8 +59,10 @@
 	import Discovery from '../discovery-cell.svelte';
 	import Remediation from '../remediation-cell.svelte';
 	import { useRemediation } from './remediation.svelte';
+
 	import './shell.css';
 	import './overview.css';
+	import './interactions.css';
 	import './inspection.css';
 
 	let {
@@ -70,6 +79,7 @@
 		onScope: (s: TargetScope) => void;
 	} = $props();
 	const routes = useScopedRoutes();
+	const narrow = new MediaQuery('(max-width: 740px)');
 	const show = (k: string) => {
 		if (!dashboardLayout.visible(k)) return false;
 		if (!baseline) return true;
@@ -139,8 +149,10 @@
 	let restore = $state<HTMLButtonElement | null>(null);
 	let paused = $state(false);
 	let world = { lon: -44, lat: 29 };
-	let reviewed = $state(false);
-	let checked = $state<string[]>([]);
+	const queue = useQueue(
+		() => projectId,
+		() => overview.risk
+	);
 	let dimension = $state<Dim>(W);
 	let charts = $state<Record<string, ReturnType<typeof chartView>>>({
 		fresh: chartView(),
@@ -153,7 +165,10 @@
 	let review = $state<ReturnType<typeof TargetReview>>();
 	let day = $state<string | null>(null);
 	let coverage = $state('all');
+	let restoreFocus: ReturnType<typeof returnFocus> | undefined;
+	let restoreDay: ReturnType<typeof returnFocus> | undefined;
 	const maximize = (k: Key) => {
+		if (!open) restoreFocus = returnFocus();
 		selected = k;
 		open = true;
 	};
@@ -166,6 +181,10 @@
 	function navigate(e: KeyboardEvent) {
 		if (
 			!open ||
+			e.altKey ||
+			e.metaKey ||
+			e.ctrlKey ||
+			e.shiftKey ||
 			day ||
 			e.defaultPrevented ||
 			!(e.target instanceof Element) ||
@@ -198,14 +217,69 @@
 		key === 'changes' ? dimension : key in dimensions ? dimensions[key as MetricKey] : null;
 	let preferred = $state<Topic | null>(null);
 	function details(d: DashboardDay, dim?: Dim) {
+		restoreDay = returnFocus();
 		preferred = dim === W ? 'web_assets' : dim === V ? 'critical' : dim ? null : 'coverage';
 		day = d.date;
 	}
 	const itemLabel = (key: Dim) => (key === V ? 'findings' : key === W ? 'web assets' : 'endpoints');
+	let root = $state<HTMLElement>();
+	const viewport = () => root?.closest<HTMLElement>('[data-slot=scroll-area-viewport]');
+	export function capture() {
+		return {
+			projectId,
+			top: viewport()?.scrollTop ?? 0,
+			widget: open ? selected : null,
+			widgetTop: dialog?.querySelector('[data-slot=scroll-area-viewport]')?.scrollTop ?? 0,
+			dimension,
+			healthFilter,
+			coverage,
+			targetView: $state.snapshot(targetView),
+			target: review?.capture(),
+			day,
+			preferred,
+			briefDate: briefing.day?.date,
+			topic: briefing.active,
+			personal: queue.personal,
+			tab: queue.tab,
+			period: overview.window
+		};
+	}
+	export async function resume(state: ReturnType<typeof capture>) {
+		if (state.projectId !== projectId) return;
+		store.setWindow(state.period);
+		dimension = state.dimension;
+		healthFilter = state.healthFilter;
+		coverage = state.coverage;
+		targetView = state.targetView;
+		queue.setPersonal(state.personal);
+		queue.tab = state.tab;
+		briefing.select(
+			briefing.days.findIndex((d) => d.date === state.briefDate),
+			state.topic
+		);
+		if (state.widget && keys.includes(state.widget)) maximize(state.widget);
+		await tick();
+		viewport()?.scrollTo({ top: state.top });
+		dialog?.querySelector('[data-slot=scroll-area-viewport]')?.scrollTo({ top: state.widgetTop });
+		preferred = state.preferred;
+		day = state.day;
+		if (state.target) review?.resume(state.target);
+	}
 </script>
 
 <svelte:window onkeydown={navigate} />
 
+{#snippet download()}<Hint text="Export target summary as CSV"
+		>{#snippet child(props)}<Button
+				{...props}
+				variant="outline"
+				class="btn exportButton"
+				aria-label="Export"
+				disabled={!store.surfaceRisk || !n}
+				onclick={() => exportReport(overview, rows)}><Download class="i" /></Button
+			>{/snippet}</Hint
+	>
+{/snippet}
 {#snippet period()}
 	<Select.Root
 		type="single"
@@ -226,12 +300,15 @@
 	</Select.Root>
 {/snippet}
 {#snippet zoom(k: Key, big = false)}
-	{#if !big}<Button
-			variant="ghost"
-			size="icon-sm"
-			class="ico mag"
-			aria-label={'Maximize ' + labels[k]}
-			onclick={() => maximize(k)}><Maximize2 class="i sm" /></Button
+	{#if !big}<Hint text={'Expand ' + labels[k]}
+			>{#snippet child(props)}<Button
+					{...props}
+					variant="ghost"
+					size="icon-sm"
+					class="ico mag"
+					aria-label={'Maximize ' + labels[k]}
+					onclick={() => maximize(k)}><Maximize2 class="i sm" /></Button
+				>{/snippet}</Hint
 		>{/if}
 {/snippet}
 {#snippet widget(k: Key, big: boolean)}
@@ -255,8 +332,7 @@
 				{big}
 				{expand}
 				maximize={() => maximize(k)}
-				bind:reviewed
-				bind:checked
+				{queue}
 			/>
 		{:else if k === 'geo'}
 			<Geography
@@ -386,7 +462,7 @@
 						href={routes.rows(dim, fresh(dim)?.query ?? '')}
 						>View {itemLabel(dim)} <ArrowRight /></Button
 					>
-				{:else}<span class="scrubHelp">Click a day for evidence</span><Button
+				{:else}<span class="scrubHelp">Select a day · UTC</span><Button
 						variant="link"
 						size="sm"
 						class="link"
@@ -397,10 +473,10 @@
 	</Card.Root>
 {/snippet}
 
-<div class="asm">
+<div class="asm" bind:this={root}>
 	<div class="title between wrap">
 		<div>
-			<div class="row">
+			<div class="row titleTools">
 				<h1>Attack surface</h1>
 				<div class="dashboardTools">
 					<Hint text="Refresh"
@@ -414,39 +490,44 @@
 								><RefreshCw class="size-3.5 {store.loading ? 'animate-spin' : ''}" /></Button
 							>{/snippet}</Hint
 					>
-					<CustomizePopover />
+					{#if narrow.current}{@render download()}{/if}<CustomizePopover /><SavedViews
+						{projectId}
+						{onScope}
+					/>
 				</div>
 			</div>
-			<span class="sublabel">{date}<span class="slash">/</span>{plural(n, 'target')} in scope</span>
+			<span class="sublabel"
+				><Freshness at={overview.generated_at} /><span class="slash">/</span>{plural(n, 'target')} in
+				scope{isScoped(store.scope) ? ' · Filtered' : ''}</span
+			>
 		</div>
 		<div class="actions">
-			<ScopeBar
+			<Filters
+				narrow={narrow.current}
 				{projectSlug}
-				allLabel="All targets"
-				confirmSelection
 				scope={store.scope}
 				known={overview.targets}
 				onChange={onScope}
 			/>
 			{@render period()}
-			<Hint text="Export target summary as CSV"
-				>{#snippet child(props)}<Button
-						{...props}
-						variant="outline"
-						class="btn exportButton"
-						aria-label="Export"
-						disabled={!store.surfaceRisk || !n}
-						onclick={() => exportReport(overview, rows)}><Download class="i" /></Button
-					>{/snippet}</Hint
-			>
+			{#if !narrow.current}{@render download()}{/if}
 			{#if n}<Button
 					variant="default"
-					class="btn primary"
+					class="btn primary reviewButton"
 					onclick={() => review?.show()}
-					aria-haspopup="dialog"><ListChecks class="i" />Review targets</Button
+					aria-haspopup="dialog"
+					aria-label="Review targets"
+					><ListChecks class="i" />Review<span class="targetWord">targets</span></Button
 				>{/if}
 		</div>
 	</div>
+	{#if narrow.current && isScoped(store.scope)}<ScopeBar
+			summaryOnly
+			{projectSlug}
+			scope={store.scope}
+			known={overview.targets}
+			onChange={onScope}
+		/>{/if}
 	{#if !n}
 		<div class="card empty">
 			<h2>No matching targets</h2>
@@ -495,6 +576,7 @@
 		size="full"
 		class="asm focusView"
 		bind:ref={dialog}
+		onCloseAutoFocus={(e) => restoreFocus?.(e)}
 		showCloseButton={false}
 		onOpenAutoFocus={(event) => {
 			event.preventDefault();
@@ -564,4 +646,4 @@
 		onScope({ targetIds: [id] });
 	}}
 />
-<DayReview {overview} {preferred} bind:date={day} />
+<DayReview onReturn={(e) => restoreDay?.(e)} {overview} {preferred} bind:date={day} />

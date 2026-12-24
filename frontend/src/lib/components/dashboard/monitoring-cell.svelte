@@ -59,9 +59,17 @@
 
 {@render heading('Latest run per target · ' + STALE_DAYS + ' days')}
 <div class="healthBody">
-	<div class="row">
-		<b class="healthPercent">{percentLabel((100 * bands[0].n) / count)}</b>
-		<span class="sub">{bands[0].n} of {count} completed</span>
+	<div class="coverageSummary">
+		<button onclick={() => inspect('completed')}>
+			<span>Recent coverage</span>
+			<b class="healthPercent">{percentLabel((100 * bands[0].n) / count)}</b>
+			<span class="sub">{bands[0].n} of {count} completed</span>
+		</button>
+		<button onclick={() => inspect('unscheduled')}>
+			<span>Scheduled</span>
+			<b class="healthPercent">{percentLabel((100 * overview.targets_monitored) / count)}</b>
+			<span class="sub">{overview.targets_monitored} of {count} targets</span>
+		</button>
 	</div>
 	<div class="stack">
 		{#each bands.filter((g) => g.n) as g (g.id)}<i class={g.fill} style:flex={g.n}></i>{/each}
@@ -118,7 +126,14 @@
 		<a class="detailRow" href={ROUTES.scansForTarget(t.id)}>
 			<span
 				><strong class="mono">{t.value}</strong><span class="sub"
-					>{t.monitored ? 'Scheduled' : 'Unscheduled'}</span
+					>{(t.monitored ? 'Scheduled' : 'Unscheduled') +
+						(t.group === 'stale'
+							? ' · Over ' + STALE_DAYS + ' days old'
+							: t.group === 'never'
+								? ' · No baseline'
+								: t.group === 'incomplete'
+									? ' · Coverage unconfirmed'
+									: '')}</span
 				></span
 			>
 			<time class="mut">{t.last_at ? relativeTime(t.last_at) : 'Never'}</time>

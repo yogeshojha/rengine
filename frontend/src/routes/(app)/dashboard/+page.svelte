@@ -1,13 +1,10 @@
 <script lang="ts">
-	import { Feature } from '$lib/config/features';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { routeLabels } from '$lib/config/routes';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
-	import Plus from '@lucide/svelte/icons/plus';
-	import Play from '@lucide/svelte/icons/play';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { Button } from '$lib/components/ui/button';
 	import EmptyState from '$lib/components/empty-state.svelte';
@@ -15,7 +12,6 @@
 	import { dashboardStore } from '$lib/stores/dashboard.svelte';
 	import { liveScans } from '$lib/stores/live-scans.svelte';
 	import AddTargetModal from '$lib/components/modals/add-target-modal.svelte';
-	import LaunchDialog from '$lib/components/scans/launch/launch-dialog.svelte';
 	import { setupStage } from '$lib/components/dashboard/first-run/setup';
 	import { STORAGE_KEYS } from '$lib/config/storage-keys';
 	import FirstRunPanel from '$lib/components/dashboard/first-run/first-run-panel.svelte';
@@ -30,18 +26,35 @@
 	import { mayCreateProjects } from '$lib/config/users';
 	import { DASHBOARD_SLICE_LABELS } from '$lib/types/dashboard';
 
-	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
-	import Ellipsis from '@lucide/svelte/icons/ellipsis';
-	import { may } from '$lib/utilities/features';
 	import { formatDateTime } from '$lib/utilities/dates';
 	const LIVE_REFRESH_MS = 30000;
 
 	let activeProject = $derived(projectsStore.activeProject);
 	let overview = $derived(dashboardStore.overview);
 
+	let panel = $state<ReturnType<typeof Overview>>();
+	type DashboardSnapshot = {
+		user?: string;
+		state?: ReturnType<ReturnType<typeof Overview>['capture']>;
+	};
+	let pending = $state.raw<DashboardSnapshot | null>(null);
+	export const snapshot = {
+		capture: (): DashboardSnapshot => ({ user: auth.user?.id, state: panel?.capture() }),
+		restore: (data: DashboardSnapshot) => {
+			pending = data;
+		}
+	};
+	$effect(() => {
+		if (!panel || !pending || !auth.user) return;
+		const data = pending;
+		pending = null;
+		const component = panel;
+		if (data.user === auth.user.id && data.state) {
+			const state = data.state;
+			untrack(() => void component.resume(state));
+		}
+	});
 	let addTargetOpen = $state(false);
-	let launchOpen = $state(false);
-	let launchTargetIds = $state<string[] | undefined>(undefined);
 	let urlScope = $derived(scopeFromParams(page.url.searchParams));
 	let scope = $derived(dashboardStore.scope);
 	let scoped = $derived(isScoped(scope));
@@ -139,11 +152,6 @@
 			document.removeEventListener('visibilitychange', check);
 		};
 	});
-
-	function scanTargets(ids?: string[]) {
-		launchTargetIds = ids;
-		launchOpen = true;
-	}
 </script>
 
 <svelte:head><title>{pageTitle(routeLabels.dashboard)}</title></svelte:head>
@@ -194,6 +202,7 @@
 
 		{#if activeProject}
 			<Overview
+				bind:this={panel}
 				{overview}
 				projectId={activeProject.id}
 				projectSlug={activeProject.slug}
@@ -205,28 +214,6 @@
 				<span>Updated {formatDateTime(overview.generated_at)}</span>
 				<div class="dashboardTools">
 					<DashboardAsk {scope} />
-					{#if may(Feature.TARGETS) || may(Feature.SCANS)}
-						<DropdownMenu.Root>
-							<DropdownMenu.Trigger aria-label="Dashboard actions"
-								><Ellipsis class="size-4" /></DropdownMenu.Trigger
-							>
-							<DropdownMenu.Content align="end">
-								{#if may(Feature.TARGETS)}
-									<DropdownMenu.Item onclick={() => (addTargetOpen = true)}
-										><Plus class="size-4" />Add target</DropdownMenu.Item
-									>
-								{/if}
-								{#if may(Feature.SCANS)}
-									<DropdownMenu.Item
-										disabled={!overview.targets_total}
-										onclick={() =>
-											scanTargets(scoped ? overview?.targets.map((t) => t.id) : undefined)}
-										><Play class="size-4" />Start scan</DropdownMenu.Item
-									>
-								{/if}
-							</DropdownMenu.Content>
-						</DropdownMenu.Root>
-					{/if}
 				</div>
 			</footer>
 		{/if}
@@ -236,4 +223,3 @@
 </div>
 
 <AddTargetModal bind:open={addTargetOpen} />
-<LaunchDialog bind:open={launchOpen} targetIds={launchTargetIds} />

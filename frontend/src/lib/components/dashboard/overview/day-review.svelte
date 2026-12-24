@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { toast } from 'svelte-sonner';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import { toast } from 'svelte-sonner';
+	import Evidence from './evidence.svelte';
+	import { dayRange } from './changes';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Copy from '@lucide/svelte/icons/copy';
@@ -8,7 +10,7 @@
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { SurfaceDimension as Dim } from '$lib/config/surface';
-	import { describeRun, evidenceLink, label, topics, type Topic } from '$lib/utilities/briefing';
+	import { label, topics, type Topic } from '$lib/utilities/briefing';
 	import { formatDay } from '$lib/utilities/dates';
 	import { plural } from '$lib/utilities/strings';
 	import { writeClipboard } from '$lib/utilities/clipboard';
@@ -17,9 +19,15 @@
 
 	let {
 		overview,
+		onReturn,
 		preferred,
 		date = $bindable(null)
-	}: { overview: DashboardOverview; preferred: Topic | null; date: string | null } = $props();
+	}: {
+		onReturn: (e: Event) => void;
+		overview: DashboardOverview;
+		preferred: Topic | null;
+		date: string | null;
+	} = $props();
 	let picked = $state<Topic | null>(null);
 	const index = $derived(overview.daily.findIndex((d) => d.date === date));
 	const day = $derived(overview.daily[index]);
@@ -71,9 +79,9 @@
 	async function copy() {
 		const text = [
 			date + ' UTC · ' + plural(overview.targets_total, 'target') + ' in scope',
-			'Scans started on this date',
+			'Assessments ending on this date',
 			...stats.map((s) => s.title + ' ' + s.value + ' · ' + s.note),
-			...available.map((t) => label(t, briefing?.[t].count ?? 0) + ' in scans ending on this date')
+			...available.map((t) => label(t, briefing?.[t].count ?? 0) + '')
 		];
 		if (await writeClipboard(text.join('\n'))) toast.success('Daily summary copied');
 		else toast.error('Could not copy daily summary');
@@ -89,7 +97,12 @@
 		}
 	}}
 >
-	<Dialog.Content size="lg" class="asm inspectDialog dayReview" onkeydown={navigate}>
+	<Dialog.Content
+		size="lg"
+		onCloseAutoFocus={onReturn}
+		class="asm inspectDialog dayReview"
+		onkeydown={navigate}
+	>
 		{#if day}
 			<div class="inspectHead">
 				<Dialog.Title aria-live="polite"
@@ -100,7 +113,7 @@
 				>
 			</div>
 			<ScrollArea class="reviewScroll">
-				<h3>Scans started on this day</h3>
+				<h3>Assessments ending on this day</h3>
 				<div class="dayNumbers">
 					{#each stats as stat (stat.title)}
 						<div>
@@ -111,7 +124,7 @@
 					{/each}
 				</div>
 				{#if briefing && group}
-					<h3>Evidence from scans ending this day</h3>
+					<h3>Evidence</h3>
 					<Choices
 						label="Evidence type"
 						value={active}
@@ -119,21 +132,12 @@
 						wrap
 						items={available.map((id) => ({ id, label: label(id, briefing?.[id].count ?? 0) }))}
 					/>
-					<div class="sub" aria-live="polite">
-						{group.runs > group.examples.length
-							? 'Latest ' + group.examples.length + ' of '
-							: ''}{plural(group.runs, 'run')} · {plural(group.targets, 'target')}
-					</div>
-					{#each group.examples as run (run.scan_id)}
-						<a class="dayEvidence" href={evidenceLink(active, run)}>
-							<strong class="mono">{names.get(run.target_id) ?? 'Assessment'}</strong>
-							<span>{describeRun(active, run)}</span>
-							<time class="sub" datetime={run.at}
-								>{new Date(run.at).toISOString().slice(11, 16)} UTC</time
-							>
-							<ArrowRight class="i sm" />
-						</a>
-					{/each}
+					{#key day.date + active + overview.generated_at}<Evidence
+							{group}
+							{names}
+							topic={active}
+							{...dayRange(day.date, overview.generated_at)}
+						/>{/key}
 				{:else}
 					<div class="empty">
 						{!briefing

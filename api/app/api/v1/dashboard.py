@@ -1,32 +1,41 @@
+from datetime import UTC, timedelta
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import AwareDatetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.access import Access, ProjectId
 from app.api.capability import BountyHub, require_capability
 from app.api.deps import CurrentUser
 from app.api.features import held_features
+from app.api.result_gates import Triage
 from app.api.scope import TargetFilterDep
 from app.core.database import get_session
 from app.services.dashboard_activity import DashboardActivityService
 from app.services.dashboard_overview import DashboardOverviewService
+from app.services.dashboard_review import reviews, update_review
 from app.services.dashboard_surface_risk import SurfaceRiskService
 from app.services.dashboard_window import DashboardWindowService
 from app.services.readiness import ReadinessService
 from app.services.target_scope import resolve_targets
-from shared.definitions.dashboard import DEFAULT_WINDOW
+from shared.definitions.dashboard import DEFAULT_WINDOW, SERIES_DAYS
 from shared.definitions.features import Feature
 from shared.definitions.mode_features import CAP_BOUNTY_PROGRAMS
 from shared.models.dashboard import (
+    BriefingDay,
     DashboardActivity,
     DashboardDiscovery,
     DashboardOverview,
     DashboardPrograms,
     DashboardReadiness,
+    DashboardRisk,
     DashboardSurfaceRisk,
     DashboardWindowCounts,
 )
+from shared.models.dashboard_review import ReviewChange, ReviewEvent
+from shared.utils.datetime import utc_now
 
 router = APIRouter(
     prefix="/dashboard",
@@ -119,3 +128,70 @@ async def dashboard_programs(
 ):
     await require_capability(session, CAP_BOUNTY_PROGRAMS)
     return await DashboardActivityService(session).programs(project_id, window, access)
+
+
+@router.get("/evidence")
+async def dashboard_evidence(
+    _current_user: CurrentUser,
+    service: Annotated[DashboardOverviewService, Depends(get_overview_service)],
+    spec: TargetFilterDep,
+    project_id: ProjectId,
+    start: AwareDatetime,
+    end: AwareDatetime,
+    offset: Annotated[int, Query(ge=0, le=2_000_000)] = 0,
+) -> BriefingDay:
+    start, end = start.astimezone(UTC), end.astimezone(UTC)
+    now = utc_now()
+    if (
+        start > end
+        or end > now
+        or start.date() < now.date() - timedelta(days=SERIES_DAYS)
+    ):
+        raise HTTPException(422, "Choose a period in the dashboard history.")
+    targets = await resolve_targets(service.session, project_id, spec)
+    return await service.evidence(project_id, targets, start, end, offset)
+
+
+@router.get("/queue")
+async def dashboard_queue(
+    _current_user: CurrentUser,
+    service: Annotated[DashboardOverviewService, Depends(get_overview_service)],
+    spec: TargetFilterDep,
+    project_id: ProjectId,
+    offset: Annotated[int, Query(ge=0, le=2_000_000)],
+) -> DashboardRisk:
+    targets = await resolve_targets(service.session, project_id, spec)
+    return await service.review_page(project_id, targets, offset)
+
+
+@router.get("/reviews")
+async def dashboard_reviews(
+    _current_user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    project_id: ProjectId,
+    finding_id: Annotated[list[UUID], Query(min_length=1, max_length=40)],
+) -> list[ReviewEvent]:
+    return await reviews(session, project_id, finding_id)
+
+
+@router.get("/reviews/{finding_id}")
+async def dashboard_review_history(
+    _current_user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    project_id: ProjectId,
+    finding_id: UUID,
+    before: Annotated[int | None, Query(ge=1, le=2_147_483_647)] = None,
+) -> list[ReviewEvent]:
+    return await reviews(session, project_id, [finding_id], history=True, before=before)
+
+
+@router.post("/reviews/{finding_id}")
+async def dashboard_review_change(
+    current_user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    project_id: ProjectId,
+    finding_id: UUID,
+    change: ReviewChange,
+    _triage: Triage,
+) -> ReviewEvent:
+    return await update_review(session, project_id, finding_id, current_user, change)

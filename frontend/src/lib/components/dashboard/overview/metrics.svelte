@@ -24,6 +24,7 @@
 	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
 	import Waypoints from '@lucide/svelte/icons/waypoints';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import Hint from '$lib/components/hint.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import { ROUTES } from '$lib/config/routes';
@@ -66,6 +67,7 @@
 	const V = Dim.VULNERABILITIES,
 		W = Dim.WEB_ASSETS,
 		E = Dim.ENDPOINTS;
+	const measured = (key: Dim) => !!overview.surface.find((s) => s.key === key)?.covered_targets;
 	const inventory = (key: Dim) => overview.surface.find((s) => s.key === key)?.value ?? 0;
 	let n = $derived(overview.targets_total);
 	let scheduled = $derived(overview.targets_monitored);
@@ -99,6 +101,16 @@
 			value: formatCount(scheduled)
 		}
 	]);
+	const help = $derived({
+		fresh:
+			'Open findings first seen in the last ' +
+			days +
+			' days. The trend includes findings that have since closed.',
+		web: 'Current web assets. The trend counts new observations from completed assessments, including assets later retired.',
+		paths: 'Current endpoints. Select a point to see the assessment day in UTC.',
+		scheduled:
+			'Targets with an active schedule. A recent assessment does not imply an active schedule.'
+	});
 	const graphId = $props.id();
 	let preview = $state<{ key: MetricKey; index: number } | null>(null);
 
@@ -162,98 +174,112 @@
 		{#each cards as m (m.key)}
 			{@const Icon = m.icon}
 			{@const dim = m.dim}
-			{@const graph = dim && daily.length ? spark(daily.map((d) => d.new[dim] ?? 0)) : null}
+			{@const graph =
+				dim && measured(dim) && daily.length ? spark(daily.map((d) => d.new[dim] ?? 0)) : null}
 			{@const cursor = preview?.key === m.key ? preview.index : -1}
 			{@const point = graph?.points[cursor]}
 			{@const fill = graphId + m.key}
 			<Card.Root class="metricWrap card gap-0 py-0 shadow-none">
-				<button
-					class="metric"
-					onpointerdown={(e) => dim && scrub(e, m.key)}
-					onpointermove={(e) => dim && scrub(e, m.key)}
-					onpointerleave={() => (preview = null)}
-					onkeydown={(e) => dim && previewDay(e, m.key)}
-					onblur={() => (preview = null)}
-					onclick={(event) => {
-						// A tap can leave the sparkline before the browser dispatches click.
-						const index = event.detail ? sparkIndex(event) : cursor;
-						preview = null;
-						if (dim && daily[index]) {
-							onDay(m.key, daily[index], dim);
-							return;
-						}
-						maximize(m.key);
-					}}
-				>
-					<span class="name row"><Icon class="i" />{metricLabels[m.key]}</span>
-					<span class="value"
-						>{m.value ?? (loading ? '…' : 'N/A')}{#if !dim}<em> / {n}</em>{/if}</span
-					>
-					<span class="sub" aria-live="polite">
-						{#if dim && point}{formatDay(daily[cursor].date)} ·
-							<span class={m.color}>{formatCount(daily[cursor].new[dim] ?? 0)} new</span>
-						{:else if !dim}<span class:hi={scheduled < n} class:mint={scheduled === n}
-								>{scheduled === n ? 'All scheduled' : n - scheduled + ' unscheduled'}</span
-							>
-						{:else if !totals}{loading ? 'Loading…' : 'Counts unavailable'}
-						{:else if dim === V}<span class="crit">{totals.findings.critical ?? 0} critical</span>
-							in {days} days
-						{:else}<span class={m.color}
-								>+{cappedCount(fresh(dim)?.count ?? 0, fresh(dim)?.capped)} new</span
-							>{dim === W
-								? ' · ' + (overview.retired_in_window[W] ?? 0) + ' retired'
-								: ' in ' + days + ' days'}{/if}
-					</span>
-					{#if graph}
-						{@const path = graph.path}
-						<svg
-							viewBox="0 0 100 44"
-							preserveAspectRatio="none"
-							aria-hidden="true"
-							class={'spark ' + m.color}
+				<Hint text={help[m.key]}
+					>{#snippet child(props)}<button
+							{...props}
+							class="metric"
+							onpointerdown={(e) => dim && scrub(e, m.key)}
+							onpointermove={(e) => dim && scrub(e, m.key)}
+							onpointerleave={() => (preview = null)}
+							onkeydown={(e) => dim && previewDay(e, m.key)}
+							onblur={() => (preview = null)}
+							onclick={(event) => {
+								// A tap can leave the sparkline before the browser dispatches click.
+								const index = event.detail ? sparkIndex(event) : cursor;
+								preview = null;
+								if (dim && daily[index]) {
+									onDay(m.key, daily[index], dim);
+									return;
+								}
+								maximize(m.key);
+							}}
 						>
-							<defs
-								><linearGradient id={fill} x1="0" x2="0" y1="0" y2="1"
-									><stop stop-color="currentColor" stop-opacity=".24" /><stop
-										offset="1"
-										stop-color="currentColor"
-										stop-opacity="0"
-									/></linearGradient
-								></defs
+							<span class="name row"><Icon class="i" />{metricLabels[m.key]}</span>
+							<span
+								class="value"
+								class:unknown={(!!dim && !measured(dim)) || (!loading && m.value === null)}
+								>{dim && !measured(dim)
+									? 'Not assessed'
+									: (m.value ?? (loading ? '…' : 'Unavailable'))}{#if !dim}<em>
+										/ {n}</em
+									>{/if}</span
 							>
-							<path d={path + 'L98 44H2Z'} fill={'url(#' + fill + ')'} /><path
-								d={path}
-								stroke="currentColor"
-								fill="none"
-								stroke-linecap="round"
-								stroke-width="1.8"
-								vector-effect="non-scaling-stroke"
-							/>
-							{#if point}
-								<path
-									d={'M' + point[0] + ' 0V44'}
-									stroke="currentColor"
-									opacity=".45"
-									vector-effect="non-scaling-stroke"
-								/>
-								<circle
-									cx={point[0]}
-									cy={point[1]}
-									r="3.5"
-									fill="currentColor"
-									stroke="var(--card)"
-									vector-effect="non-scaling-stroke"
-								/>
+							<span class="sub" aria-live="polite">
+								{#if dim && !measured(dim)}Coverage unknown{:else if dim && point}{formatDay(
+										daily[cursor].date
+									)} ·
+									<span class={m.color}>{formatCount(daily[cursor].new[dim] ?? 0)} new</span>
+								{:else if !dim}<span class:hi={scheduled < n} class:mint={scheduled === n}
+										>{scheduled === n ? 'All scheduled' : n - scheduled + ' unscheduled'}</span
+									>
+								{:else if !totals}{loading ? 'Loading…' : 'Counts unavailable'}
+								{:else if dim === V}<span class="crit"
+										>{totals.findings.critical ?? 0} critical</span
+									>
+									in {days} days
+								{:else}<span class={m.color}
+										>+{cappedCount(fresh(dim)?.count ?? 0, fresh(dim)?.capped)} new</span
+									>{dim === W
+										? ' · ' + (overview.retired_in_window[W] ?? 0) + ' retired'
+										: ' in ' + days + ' days'}{/if}
+							</span>
+							{#if graph}
+								{@const path = graph.path}
+								<svg
+									viewBox="0 0 100 44"
+									preserveAspectRatio="none"
+									aria-hidden="true"
+									class={'spark ' + m.color}
+								>
+									<defs
+										><linearGradient id={fill} x1="0" x2="0" y1="0" y2="1"
+											><stop stop-color="currentColor" stop-opacity=".24" /><stop
+												offset="1"
+												stop-color="currentColor"
+												stop-opacity="0"
+											/></linearGradient
+										></defs
+									>
+									<path d={path + 'L98 44H2Z'} fill={'url(#' + fill + ')'} /><path
+										d={path}
+										stroke="currentColor"
+										fill="none"
+										stroke-linecap="round"
+										stroke-width="1.8"
+										vector-effect="non-scaling-stroke"
+									/>
+									{#if point}
+										<path
+											d={'M' + point[0] + ' 0V44'}
+											stroke="currentColor"
+											opacity=".45"
+											vector-effect="non-scaling-stroke"
+										/>
+										<circle
+											cx={point[0]}
+											cy={point[1]}
+											r="3.5"
+											fill="currentColor"
+											stroke="var(--card)"
+											vector-effect="non-scaling-stroke"
+										/>
+									{/if}
+								</svg>
+							{:else if !dim}
+								<span class="spark strip" aria-hidden="true"
+									>{#each Array(Math.min(n, 25)) as _, i (i)}<i
+											class:on={i < Math.round((scheduled / n) * Math.min(n, 25))}
+										></i>{/each}</span
+								>
 							{/if}
-						</svg>
-					{:else if !dim}
-						<span class="spark strip" aria-hidden="true"
-							>{#each Array(Math.min(n, 25)) as _, i (i)}<i
-									class:on={i < Math.round((scheduled / n) * Math.min(n, 25))}
-								></i>{/each}</span
-						>
-					{/if}
-				</button>
+						</button>{/snippet}</Hint
+				>
 				{@render zoom(m.key)}
 				{#if dim}
 					<Button

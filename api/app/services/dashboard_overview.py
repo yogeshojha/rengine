@@ -130,6 +130,10 @@ def _started(scan: Scan) -> datetime:
     return scan.started_at or scan.created_at
 
 
+def _reported(scan: Scan) -> datetime:
+    return scan.completed_at or _started(scan)
+
+
 def vuln_scope(
     cover: dict[UUID, UUID], scans: dict[UUID, Scan], follow_ups: list
 ) -> list[UUID]:
@@ -198,7 +202,7 @@ class DashboardOverviewService:
             project_id,
             window,
             now.date().isoformat(),
-            "dashboard-briefing-v5",
+            "dashboard-briefing-v7",
             sorted(map(str, scoped)) if scoped is not None else None,
             runs_total,
             completed,
@@ -292,7 +296,7 @@ class DashboardOverviewService:
         out.first_run = scoped is None and not targets and not runs_total
         out.targets_scanned = sum(1 for t in targets if runs_by_target.get(t.id))
 
-        in_window = [s for s in scans.values() if _started(s) >= cutoff]
+        in_window = [s for s in scans.values() if _reported(s) >= cutoff]
         out.runs_in_window = len(in_window)
         out.outcomes_in_window = dict(Counter(s.status for s in in_window))
         out.failed_in_window = out.outcomes_in_window.get(_FAILED, 0)
@@ -348,7 +352,7 @@ class DashboardOverviewService:
                     id=target.id,
                     value=target.target_value,
                     monitored=target.id in monitored,
-                    last_at=_started(runs[0]) if runs else None,
+                    last_at=_reported(runs[0]) if runs else None,
                     last_status=runs[0].status if runs else None,
                     last_completed_id=next(
                         (r.id for r in runs if r.status == ScanStatus.COMPLETED.value),
@@ -357,43 +361,51 @@ class DashboardOverviewService:
                 )
             )
 
-        self._briefing(
-            out, scans, series_cutoff, severity_firsts, firsts[WEB], skipped, titles
+        out.briefing = self._briefing(
+            now, scans, series_cutoff, severity_firsts, firsts[WEB], skipped, titles
         )
         return out
 
     @staticmethod
     def _briefing(
-        out: DashboardOverview,
+        as_of: datetime,
         scans: dict[UUID, Scan],
         series_cutoff: datetime,
         severity_firsts: dict[UUID, dict[str, int]],
         web_firsts: dict[UUID, int],
         skipped: set[UUID],
         titles: dict[UUID, str],
-    ) -> None:
+        *,
+        offset: int = 0,
+        size: int = _BRIEFING_EXAMPLES,
+        combine: bool = False,
+    ) -> list[BriefingDay]:
         # Aggregate every completion before capping the examples for each day.
         days = {}
-        for offset in range((out.generated_at.date() - series_cutoff.date()).days + 1):
-            key = (series_cutoff.date() + timedelta(days=offset)).isoformat()
+        for index in range((as_of.date() - series_cutoff.date()).days + 1):
+            key = (series_cutoff.date() + timedelta(days=index)).isoformat()
             days[key] = BriefingDay(date=key)
         targets: dict[tuple[str, str], set[UUID]] = defaultdict(set)
         terminal = (ScanStatus.COMPLETED.value, _FAILED, ScanStatus.CANCELLED.value)
         runs = sorted(
             (s for s in scans.values() if s.status in terminal),
-            key=lambda s: (s.completed_at or _started(s), s.id),
+            key=lambda s: (_reported(s), s.id),
             reverse=True,
         )
         for run in runs:
-            at = run.completed_at or _started(run)
+            at = _reported(run)
             if at < series_cutoff:
                 continue
             complete = run.status == ScanStatus.COMPLETED.value
             critical = severity_firsts.get(run.id, {}).get(Severity.CRITICAL.value, 0)
             assets = web_firsts.get(run.id, 0)
-            if at > out.generated_at:
+            if at > as_of:
                 continue
-            day = days[at.astimezone(UTC).date().isoformat()]
+            day = days[
+                series_cutoff.date().isoformat()
+                if combine
+                else at.astimezone(UTC).date().isoformat()
+            ]
             day.runs += 1
             reason = None
             if run.status == _FAILED:
@@ -423,7 +435,7 @@ class DashboardOverviewService:
                 group.targets = len(seen)
                 group.count += count
                 group.runs += 1
-                if len(group.examples) < _BRIEFING_EXAMPLES:
+                if offset < group.runs <= offset + size:
                     group.examples.append(
                         BriefingRun(
                             scan_id=run.id,
@@ -433,7 +445,71 @@ class DashboardOverviewService:
                             reason=reason if category == "coverage" else None,
                         )
                     )
-        out.briefing = list(days.values())
+        return list(days.values())
+
+    async def evidence(
+        self,
+        project_id: UUID,
+        scoped: Targets,
+        start: datetime,
+        end: datetime,
+        offset: int,
+    ) -> BriefingDay:
+        """Rebuild the requested slice with the same baseline and UTC boundaries as the overview."""
+        await self.session.execute(text(NO_JIT))
+        scans = await self._recent_scans(project_id, scoped)
+        counts = await self._counts(scans, dimensions=(WEB, VULNS))
+        baselines = self._baselines(counts, scans)
+        selected = {sid: s for sid, s in scans.items() if start <= _reported(s) <= end}
+        _, skipped = await self._ran(list(selected))
+        firsts, severity, titles = await self._first_seen(selected, baselines)
+        return self._briefing(
+            end,
+            selected,
+            start,
+            severity,
+            firsts[WEB],
+            skipped,
+            titles,
+            offset=offset,
+            size=25,
+            combine=True,
+        )[0]
+
+    async def _recent_scans(
+        self, project_id: UUID, scoped: Targets
+    ) -> dict[UUID, Scan]:
+        cutoff = datetime.combine(
+            utc_now().date() - timedelta(days=SERIES_DAYS), time.min, tzinfo=UTC
+        )
+        statuses, *_ = await self._run_statuses(project_id, cutoff, scoped)
+        runs = await self._runs(list(statuses))
+        return {s.id: s for group in runs.values() for s in group}
+
+    async def review_page(
+        self,
+        project_id: UUID,
+        scoped: Targets,
+        offset: int,
+        *,
+        template: str | None = None,
+    ) -> DashboardRisk:
+        scans = await self._recent_scans(project_id, scoped)
+        runs = defaultdict(list)
+        for scan in scans.values():
+            runs[scan.target_id].append(scan)
+        counts = await self._counts(scans, dimensions=(VULNS,))
+        covered = self._covered(runs, counts, {}, await self._vuln_covered(list(scans)))
+        latest = {tid: ids[0] for tid, ids in covered[VULNS].items() if ids}
+        follow_ups = await SurfaceScopeService(self.session).follow_up_runs(
+            project_id, latest
+        )
+        return await self._queue(
+            vuln_scope(latest, scans, follow_ups),
+            self._baselines(counts, scans),
+            offset,
+            template=template,
+        )
 
     async def discovery(self, project_id: UUID) -> DashboardDiscovery:
         """Registrable domains the estate names that are not targets."""
@@ -487,8 +563,8 @@ class DashboardOverviewService:
             runs = runs_by_target.get(t.id)
             if not runs:
                 out.targets_never_scanned += 1
-            elif _started(runs[0]) < stale_before:
-                out.stale.append(_stale_row(t, _started(runs[0])))
+            elif _reported(runs[0]) < stale_before:
+                out.stale.append(_stale_row(t, _reported(runs[0])))
         out.stale.sort(key=lambda x: x.last_scanned_at or now)
         out.targets_stale = len(out.stale)
         out.stale = out.stale[:ITEMS_CAP]
@@ -594,7 +670,9 @@ class DashboardOverviewService:
             by_target[scan.target_id].append(scan)
         return by_target
 
-    async def _counts(self, scans: dict[UUID, Scan]) -> Counts:
+    async def _counts(
+        self, scans: dict[UUID, Scan], *, dimensions: tuple[str, ...] | None = None
+    ) -> Counts:
         """Rows per scan and when its first row landed, per dimension."""
         out: Counts = {key: {} for key in _TABLES}
         scan_ids = list(scans)
@@ -602,6 +680,8 @@ class DashboardOverviewService:
             return out
         live = [sid for sid in scan_ids if scans[sid].status in SCAN_OPEN_STATUSES]
         for key, model in _TABLES.items():
+            if dimensions and key not in dimensions:
+                continue
             if key in scan_deltas.FIRST_SEEN:
                 out[key] = await stored_deltas.row_counts(
                     self.session, key, scan_ids, live
@@ -867,13 +947,27 @@ class DashboardOverviewService:
         risk.tiers = {
             tier: int(n or 0) for tier, n in zip(TIER_ORDER, tiers, strict=True)
         }
-        risk.queue = await self._queue(risk_ids, baselines)
+        page = await self._queue(risk_ids, baselines)
+        risk.queue = page.queue
+        risk.review_groups = page.review_groups
+        risk.review_findings = page.review_findings
         return risk
 
     async def _queue(
-        self, risk_ids: list[UUID], baselines: dict[str, set[UUID]]
-    ) -> list[DashboardFinding]:
+        self,
+        risk_ids: list[UUID],
+        baselines: dict[str, set[UUID]],
+        offset: int = 0,
+        *,
+        template: str | None = None,
+    ) -> DashboardRisk:
+        if not risk_ids:
+            return DashboardRisk()
+        eligible = or_(_act(), Vulnerability.severity == Severity.HIGH.value)
+        sample = Vulnerability.id.cast(Text)
         live_rows = Vulnerability.scan_id.in_(risk_ids)
+        if template is not None:
+            live_rows = and_(live_rows, Vulnerability.template_id == template)
         suppressed = vuln_suppressed(risk_ids)
         spread = (
             select(
@@ -887,7 +981,14 @@ class DashboardOverviewService:
                 func.count().label("findings"),
                 func.max(Vulnerability.discovered_at).label("latest"),
                 func.min(_severity_rank()).label("rank"),
-                func.min(Vulnerability.id.cast(Text)).label("sample"),
+                func.bool_or(eligible).label("priority"),
+                func.coalesce(
+                    func.min(sample).filter(
+                        Vulnerability.severity == Severity.CRITICAL.value
+                    ),
+                    func.min(sample).filter(eligible),
+                    func.min(sample),
+                ).label("sample"),
                 func.count()
                 .filter(Vulnerability.replayed_from_id.isnot(None))
                 .label("replays"),
@@ -905,24 +1006,29 @@ class DashboardOverviewService:
                 spread.c.findings,
                 spread.c.latest,
                 _tier(),
+                func.count().filter(spread.c.priority).over(),
+                func.sum(spread.c.findings).filter(spread.c.priority).over(),
             )
             .join(
                 spread, Vulnerability.id == cast(spread.c.sample, Vulnerability.id.type)
             )
             .join(Target, Target.id == Vulnerability.target_id)
             .order_by(
+                spread.c.priority.desc(),
                 spread.c.rank.asc(),
                 Vulnerability.is_kev.desc(),
                 Vulnerability.epss_score.desc().nulls_last(),
                 Vulnerability.cvss_score.desc().nulls_last(),
                 spread.c.hosts.desc(),
                 Vulnerability.discovered_at.desc(),
+                Vulnerability.id,
             )
+            .offset(offset)
             .limit(QUEUE_LIMIT)
         )
         items = list(rows.all())
         if not items:
-            return []
+            return DashboardRisk()
         seen_ids = {
             row[0]
             for row in (
@@ -935,7 +1041,7 @@ class DashboardOverviewService:
             ).all()
         }
         out = []
-        for row, hosts, target_value, replays, findings, latest, tier in items:
+        for row, hosts, target_value, replays, findings, latest, tier, _, _ in items:
             out.append(
                 DashboardFinding(
                     id=row.id,
@@ -961,7 +1067,11 @@ class DashboardOverviewService:
                     replays=int(replays or 0),
                 )
             )
-        return out
+        return DashboardRisk(
+            queue=out,
+            review_groups=items[0][-2],
+            review_findings=int(items[0][-1] or 0),
+        )
 
     async def _exposure(
         self, service_ids: list[UUID], scans: dict[UUID, Scan], names: dict[UUID, str]
@@ -1167,7 +1277,7 @@ class DashboardOverviewService:
                 runs=len(runs),
                 last_scan_id=last.id,
                 last_status=last.status,
-                last_at=_started(last),
+                last_at=_reported(last),
             )
             for key in SURFACE_ORDER:
                 total = sum(
@@ -1223,7 +1333,7 @@ class DashboardOverviewService:
                 extra = follow_up_counts.get(tid, []) if key == VULNS else []
                 timeline = sorted(
                     (
-                        (_started(scans[sid]), counts[key].get(sid, (0, None))[0])
+                        (_reported(scans[sid]), counts[key].get(sid, (0, None))[0])
                         for sid in ids
                     ),
                     key=lambda x: x[0],
@@ -1245,14 +1355,16 @@ class DashboardOverviewService:
                             c for when, c in extra if picked < when < end
                         )
         for s in scans.values():
-            key = _started(s).date().isoformat()
+            key = _reported(s).astimezone(UTC).date().isoformat()
             day = days.get(key)
-            if day is None:
+            if day is None or s.status in SCAN_OPEN_STATUSES:
                 continue
             day.runs += 1
             if s.status == _FAILED:
                 day.failed += 1
             day.outcomes[s.status] = day.outcomes.get(s.status, 0) + 1
+            if s.status != ScanStatus.COMPLETED.value:
+                continue
             for dim in SURFACE_ORDER:
                 if s.id in baselines[dim]:
                     day.new[dim] += firsts[dim].get(s.id, 0)
@@ -1294,7 +1406,7 @@ class DashboardOverviewService:
                     if (
                         scan is None
                         or scan.status != ScanStatus.COMPLETED.value
-                        or _started(scan) < series_cutoff
+                        or _reported(scan) < series_cutoff
                     ):
                         continue
                     pairs.append((newer, older))
