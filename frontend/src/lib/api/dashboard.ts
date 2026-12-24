@@ -3,8 +3,7 @@ import type {
 	BriefingDay,
 	DashboardFinding,
 	DashboardRisk,
-	ReviewAction,
-	ReviewEvent,
+	ReviewMark,
 	DashboardActivity,
 	DashboardDiscovery,
 	DashboardOverview,
@@ -34,21 +33,11 @@ export const dashboardApi = {
 	reviews(projectId: string, ids: string[]) {
 		const params = new URLSearchParams({ project_id: projectId });
 		for (const id of ids) params.append('finding_id', id);
-		return api.get<ReviewEvent[]>(`/dashboard/reviews?${params}`);
+		return api.get<ReviewMark[]>(`/dashboard/reviews?${params}`);
 	},
-	reviewHistory(projectId: string, id: string, before: number) {
-		return api.get<ReviewEvent[]>(
-			`/dashboard/reviews/${id}?project_id=${projectId}&before=${before}`
-		);
-	},
-	changeReview(
-		projectId: string,
-		f: DashboardFinding,
-		action: ReviewAction,
-		previous: string | null
-	) {
-		return api.post<ReviewEvent>(`/dashboard/reviews/${f.id}?project_id=${projectId}`, {
-			action,
+	changeReview(projectId: string, f: DashboardFinding, reviewed: boolean, previous: string | null) {
+		return api.post<ReviewMark | null>(`/dashboard/reviews/${f.id}?project_id=${projectId}`, {
+			reviewed,
 			previous,
 			host_count: f.host_count,
 			finding_count: f.finding_count,

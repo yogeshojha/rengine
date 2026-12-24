@@ -1,6 +1,5 @@
 import Sunrise from '@lucide/svelte/icons/sunrise';
 import ListChecks from '@lucide/svelte/icons/list-checks';
-import UserRoundCheck from '@lucide/svelte/icons/user-round-check';
 import CircleCheck from '@lucide/svelte/icons/circle-check';
 import CircleAlert from '@lucide/svelte/icons/circle-alert';
 import Activity from '@lucide/svelte/icons/activity';
@@ -137,32 +136,21 @@ export function dashboardCommands(ctx: DashboardContext): PaletteCommand[] {
 		);
 	}
 	if (visible('board')) {
-		const statusReady = !queue.busy && !queue.failed;
-		const available = queue.personal || statusReady;
-		const openQueue = (tab: 'mine' | 'pending' | 'reviewed') => {
-			if (tab === 'mine') queue.setPersonal(false);
+		const available = queue.ready && !queue.failed;
+		const openQueue = (tab: 'pending' | 'reviewed') => {
 			queue.tab = tab;
 			maximize('board');
 		};
 		const partial = queue.remaining ? ' · partial' : '';
-		const mine = queue.mine;
-		if (!queue.personal && statusReady && mine)
-			add(
-				'mine',
-				'My review queue',
-				UserRoundCheck,
-				() => openQueue('mine'),
-				'my work assigned to me',
-				98,
-				mine + ' assigned' + partial
-			);
 		add(
 			'queue',
-			queue.personal ? 'Personal review queue' : 'Team review queue',
+			available && queue.pending && queue.pending < queue.total
+				? 'Continue review'
+				: 'Review queue',
 			ListChecks,
 			() => openQueue('pending'),
-			'start continue review pending findings',
-			available && queue.pending && !mine ? 70 : 0,
+			'start continue review queue pending findings',
+			available && queue.pending ? 70 : 0,
 			available ? queue.pending + ' pending' + partial : undefined
 		);
 		if (available && queue.total > queue.pending)
@@ -171,7 +159,7 @@ export function dashboardCommands(ctx: DashboardContext): PaletteCommand[] {
 				'Reviewed groups',
 				CircleCheck,
 				() => openQueue('reviewed'),
-				'recently reviewed history',
+				'recently reviewed groups',
 				0,
 				queue.total - queue.pending + ' reviewed' + partial
 			);

@@ -258,7 +258,6 @@
 			preferred,
 			briefDate: briefing.day?.date,
 			topic: briefing.active,
-			personal: queue.personal,
 			tab: queue.tab,
 			period: overview.window
 		};
@@ -270,8 +269,7 @@
 		healthFilter = state.healthFilter;
 		coverage = state.coverage;
 		targetView = state.targetView;
-		queue.setPersonal(state.personal);
-		queue.tab = state.tab;
+		queue.tab = state.tab === 'reviewed' ? 'reviewed' : 'pending';
 		briefing.select(
 			briefing.days.findIndex((d) => d.date === state.briefDate),
 			state.topic
@@ -347,7 +345,6 @@
 			<Review
 				risk={overview.risk}
 				inspect={(id) => review?.show(id)}
-				{projectId}
 				{big}
 				{expand}
 				maximize={() => maximize(k)}

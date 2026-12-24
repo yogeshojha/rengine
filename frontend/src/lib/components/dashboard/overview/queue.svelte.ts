@@ -3,29 +3,15 @@ import { untrack } from 'svelte';
 import { toast } from 'svelte-sonner';
 import { dashboardApi } from '$lib/api/dashboard';
 import { auth } from '$lib/stores/auth.svelte';
-import { STORAGE_KEYS } from '$lib/config/storage-keys';
-import type {
-	DashboardFinding,
-	DashboardRisk,
-	ReviewAction,
-	ReviewEvent
-} from '$lib/types/dashboard';
+import type { DashboardFinding, DashboardRisk, ReviewMark } from '$lib/types/dashboard';
 import { useScopedRoutes } from '../scope-links';
 import { currentReview, needsReview } from './report';
 
-const signature = (f: DashboardFinding) =>
-	[f.id, f.finding_count, f.host_count, f.latest_at].join(':');
-
 export function useQueue(project: () => string, risk: () => DashboardRisk) {
 	const routes = useScopedRoutes();
-	const key = $derived(
-		auth.user ? [STORAGE_KEYS.dashboardReviewed, auth.user.id, project()].join(':') : null
-	);
-	let personal = $state(false);
-	let tab = $state<'pending' | 'mine' | 'reviewed'>('pending');
-	let checked = $state<string[]>([]);
+	let tab = $state<'pending' | 'reviewed'>('pending');
 	let extra = $state.raw<DashboardFinding[]>([]);
-	let events = $state.raw<Record<string, ReviewEvent>>({});
+	let marks = $state.raw<Record<string, ReviewMark> | null>(null);
 	let loading = $state(false);
 	let moreBusy = $state(false);
 	let saving = $state(false);
@@ -33,31 +19,18 @@ export function useQueue(project: () => string, risk: () => DashboardRisk) {
 	let request = 0;
 	let generation = 0;
 	const groups = $derived([...risk().queue, ...extra].filter(needsReview));
-	const marked = (f: DashboardFinding) =>
-		personal ? checked.includes(signature(f)) : currentReview(f, events[f.id]);
+	const marked = (f: DashboardFinding) => currentReview(f, marks?.[f.id]);
 	const pending = $derived(groups.filter((f) => !marked(f)));
-	const mine = $derived(pending.filter((f) => events[f.id]?.owner_id === auth.user?.id));
-	const rows = $derived(
-		tab === 'reviewed' ? groups.filter(marked) : tab === 'mine' ? mine : pending
-	);
+	const rows = $derived(tab === 'reviewed' ? groups.filter(marked) : pending);
 	const remaining = $derived(Math.max(0, risk().review_groups - groups.length));
 
 	$effect(() => {
-		checked = [];
-		if (!key) return;
-		try {
-			const stored = JSON.parse(localStorage.getItem(key) ?? '[]');
-			if (Array.isArray(stored)) checked = stored.filter((id) => typeof id === 'string');
-		} catch {
-			/* Private browsing may block storage. */
-		}
-	});
-	$effect(() => {
 		void risk().queue;
 		void project();
+		void auth.user?.id;
 		generation++;
 		extra = [];
-		events = {};
+		marks = null;
 		moreBusy = false;
 		saving = false;
 		return () => {
@@ -66,16 +39,14 @@ export function useQueue(project: () => string, risk: () => DashboardRisk) {
 		};
 	});
 	$effect(() => {
-		if (personal) return;
 		void groups;
 		untrack(() => void refresh());
 		const check = () => {
 			if (!document.hidden && !saving && !moreBusy) void refresh();
 		};
-		const timer = setInterval(check, 30000);
+
 		window.addEventListener('focus', check);
 		return () => {
-			clearInterval(timer);
 			window.removeEventListener('focus', check);
 			request++;
 		};
@@ -87,7 +58,7 @@ export function useQueue(project: () => string, risk: () => DashboardRisk) {
 		const pid = project();
 		loading = true;
 		try {
-			const entries: ReviewEvent[] = [];
+			const entries: ReviewMark[] = [];
 			for (let i = 0; i < list.length; i += 40) {
 				entries.push(
 					...(await dashboardApi.reviews(
@@ -97,7 +68,7 @@ export function useQueue(project: () => string, risk: () => DashboardRisk) {
 				);
 				if (id !== request) return;
 			}
-			events = Object.fromEntries(entries.map((e) => [e.finding_id, e]));
+			marks = Object.fromEntries(entries.map((e) => [e.finding_id, e]));
 			failed = false;
 		} catch {
 			if (id === request) failed = true;
@@ -129,23 +100,26 @@ export function useQueue(project: () => string, risk: () => DashboardRisk) {
 			if (current === generation) moreBusy = false;
 		}
 	}
-	async function change(f: DashboardFinding, action: ReviewAction) {
-		if (saving || failed || loading) return false;
+	async function change(f: DashboardFinding, reviewed: boolean) {
+		if (saving || failed || loading || moreBusy || !marks) return false;
 		const current = generation;
 		saving = true;
 		try {
 			const result = await dashboardApi.changeReview(
 				project(),
 				f,
-				action,
-				events[f.id]?.id ?? null
+				reviewed,
+				marks[f.id]?.id ?? null
 			);
 			if (current !== generation) return false;
-			events = { ...events, [f.id]: result };
+			const updated = { ...marks };
+			if (result) updated[f.id] = result;
+			else delete updated[f.id];
+			marks = updated;
 			return true;
 		} catch (e) {
 			if (current === generation) {
-				toast.error(e instanceof Error ? e.message : 'Could not update the review.');
+				toast.error(e instanceof Error ? e.message : 'Could not save your review.');
 				await refresh();
 			}
 			return false;
@@ -153,42 +127,39 @@ export function useQueue(project: () => string, risk: () => DashboardRisk) {
 			if (current === generation) saving = false;
 		}
 	}
-	function markPrivate(f: DashboardFinding) {
-		const id = signature(f);
-		checked = marked(f) ? checked.filter((x) => x !== id) : [...checked, id].slice(-1000);
-		if (key)
-			try {
-				localStorage.setItem(key, JSON.stringify(checked));
-			} catch {
-				toast.warning('Saved for this session only');
+
+	async function toggle(f: DashboardFinding) {
+		const previous = marked(f);
+		if (!(await change(f, !previous))) return false;
+		const current = generation;
+		const version = marks?.[f.id]?.id;
+		toast.success(previous ? 'Moved to pending' : 'Marked reviewed', {
+			action: {
+				label: 'Undo',
+				onClick: () => {
+					if (generation !== current || marks?.[f.id]?.id !== version) return;
+					void change(f, previous);
+				}
 			}
+		});
+		return true;
 	}
-	function setPersonal(value: boolean) {
-		personal = value;
-		tab = 'pending';
-	}
+
 	return {
-		get personal() {
-			return personal;
+		get ready() {
+			return marks !== null;
 		},
-		setPersonal,
 		get tab() {
 			return tab;
 		},
 		set tab(value) {
 			tab = value;
 		},
-		get events() {
-			return events;
-		},
 		get rows() {
 			return rows;
 		},
 		get remaining() {
 			return remaining;
-		},
-		get mine() {
-			return personal ? 0 : mine.length;
 		},
 		get pending() {
 			return pending.length;
@@ -206,9 +177,7 @@ export function useQueue(project: () => string, risk: () => DashboardRisk) {
 			return moreBusy;
 		},
 		more,
-		change,
-		marked,
-		markPrivate,
+		toggle,
 		refresh
 	};
 }

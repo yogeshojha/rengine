@@ -6,7 +6,7 @@ import { csvCell } from '$lib/utilities/csv';
 import { downloadBlob } from '$lib/utilities/download';
 import type {
 	DashboardFinding,
-	ReviewEvent,
+	ReviewMark,
 	DashboardOverview,
 	DashboardSurfaceRisk,
 	DashboardDay
@@ -25,17 +25,13 @@ export const tones: Record<string, string> = {
 
 export function currentReview(
 	f: Pick<DashboardFinding, 'id' | 'finding_count' | 'host_count' | 'latest_at' | 'discovered_at'>,
-	event?: Pick<
-		ReviewEvent,
-		'finding_id' | 'reviewed' | 'finding_count' | 'host_count' | 'latest_at'
-	>
+	mark?: ReviewMark
 ) {
 	return (
-		!!event?.reviewed &&
-		event.finding_id === f.id &&
-		event.finding_count === f.finding_count &&
-		event.host_count === f.host_count &&
-		event.latest_at === (f.latest_at ?? f.discovered_at)
+		mark?.finding_id === f.id &&
+		mark.finding_count === f.finding_count &&
+		mark.host_count === f.host_count &&
+		mark.latest_at === (f.latest_at ?? f.discovered_at)
 	);
 }
 

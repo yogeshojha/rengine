@@ -3,10 +3,6 @@
 	.board .cap {
 		flex-wrap: wrap;
 	}
-	.reviewMode {
-		padding: 0 20px 12px;
-		gap: 8px;
-	}
 	.qrow .reviewTitle strong {
 		display: -webkit-box;
 		-webkit-box-orient: vertical;
@@ -105,9 +101,6 @@
 		}
 		.title .sublabel {
 			font-size: 11px;
-		}
-		.reviewMode {
-			padding-inline: 15px;
 		}
 		.brActions {
 			flex-wrap: wrap;

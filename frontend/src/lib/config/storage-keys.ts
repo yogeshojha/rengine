@@ -55,7 +55,6 @@ export const STORAGE_KEYS = {
 	bountyConnectDismissed: 'rengine:bountyhub:connectDismissed',
 	dashboardWidgets: 'rengine:dashboard:widgets',
 	dashboardViews: 'rengine:dashboard:views',
-	dashboardReviewed: 'rengine:dashboard:reviewed',
 	dashboardBaseline: 'rengine:dashboard:baseline',
 	dashboardVisit: 'rengine:dashboard:visit',
 	sidebarHidden: 'rengine:sidebar:hidden',

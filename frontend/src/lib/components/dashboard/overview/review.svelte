@@ -5,6 +5,7 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Copy from '@lucide/svelte/icons/copy';
+	import CellSkeleton from '$lib/components/skeleton/cell-skeleton.svelte';
 	import * as Sheet from '$lib/components/ui/sheet';
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import { Button } from '$lib/components/ui/button';
@@ -14,9 +15,7 @@
 	import { may } from '$lib/utilities/features';
 	import type { useQueue } from './queue.svelte';
 	import { returnFocus } from './focus';
-	import ReviewHistory from './review-history.svelte';
 	import Hint from '$lib/components/hint.svelte';
-	import { auth } from '$lib/stores/auth.svelte';
 	import { severityLabel } from '$lib/config/vulnerabilities';
 	import { evidenceLabel } from '$lib/config/evidence';
 	import { SurfaceDimension as Dim } from '$lib/config/surface';
@@ -30,7 +29,6 @@
 
 	let {
 		risk,
-		projectId,
 		maximize,
 		inspect,
 		big = false,
@@ -38,7 +36,6 @@
 		queue
 	}: {
 		risk: DashboardRisk;
-		projectId: string;
 		maximize: () => void;
 		inspect: (id: string) => void;
 		big?: boolean;
@@ -55,14 +52,10 @@
 	let rows = $derived(queue.rows);
 	const reviewed = $derived(queue.tab === 'reviewed');
 	const canEdit = $derived(may(Feature.TRIAGE));
-	const marked = (f: DashboardFinding) => queue.marked(f);
-	const ownedByOther = (f: DashboardFinding) =>
-		!!queue.events[f.id]?.owner_id && queue.events[f.id]?.owner_id !== auth.user?.id;
-	const statuses = $derived([
+	const statuses = [
 		{ id: 'pending', label: 'Pending' },
-		...(!queue.personal ? [{ id: 'mine', label: 'Mine' }] : []),
 		{ id: 'reviewed', label: 'Reviewed' }
-	] as const);
+	] as const;
 	let position = $derived(rows.findIndex((f) => f.id === selectedId));
 	let selected = $derived(rows[position]);
 	function move(by: number) {
@@ -93,31 +86,7 @@
 	}
 	async function toggle(f: DashboardFinding, advance = false) {
 		const next = advance ? rows[position + 1]?.id : null;
-		const undo = marked(f);
-		const personal = queue.personal;
-		if (personal) queue.markPrivate(f);
-		else if (!(await queue.change(f, undo ? 'reopen' : 'review'))) return;
-		if (selectedId === f.id) selectedId = next ?? null;
-		const version = queue.events[f.id]?.id;
-		toast.success(
-			(undo ? 'Moved to pending' : 'Marked reviewed') +
-				(personal ? ' in this browser' : ' for the team'),
-			{
-				action: {
-					label: 'Undo',
-					onClick: () => {
-						if (
-							personal !== queue.personal ||
-							marked(f) === undo ||
-							(!personal && version !== queue.events[f.id]?.id)
-						)
-							return;
-						if (personal) queue.markPrivate(f);
-						else void queue.change(f, undo ? 'review' : 'reopen');
-					}
-				}
-			}
-		);
+		if ((await queue.toggle(f)) && selectedId === f.id) selectedId = next ?? null;
 	}
 </script>
 
@@ -135,35 +104,23 @@
 			label="Review status"
 			value={queue.tab}
 			onSelect={(v) => {
-				if (v === 'pending' || v === 'mine' || v === 'reviewed') queue.tab = v;
+				if (v === 'pending' || v === 'reviewed') queue.tab = v;
 			}}
 			items={statuses}
 		/>
 		{@render expand()}
 	</div>
 </div>
-<div class="reviewMode between wrap">
-	<Choices
-		label="Review scope"
-		value={queue.personal ? 'private' : 'team'}
-		items={[
-			{ id: 'team', label: 'Team' },
-			{ id: 'private', label: 'Personal' }
-		]}
-		onSelect={(v) => queue.setPersonal(v === 'private')}
-	/>
-	<span class="sub"
-		>{queue.personal
-			? 'Private to this browser'
-			: queue.busy
-				? 'Updating team activity…'
-				: 'Shared with this project'}</span
-	>
-</div>
-{#if !queue.personal && queue.failed}
+{#if queue.failed}
 	<div class="empty">
-		Team activity unavailable<Button variant="link" onclick={() => queue.refresh()}>Retry</Button>
+		Could not load your review progress<Button
+			variant="link"
+			onclick={() => queue.refresh()}
+			disabled={queue.busy}>Retry</Button
+		>
 	</div>
+{:else if !queue.ready}
+	<div class="p-5"><CellSkeleton shape="list" /></div>
 {:else if rows.length}
 	<div class="qhead">
 		<span>Severity</span><span>Finding / Target</span><span>Affected</span><span>Detected</span>
@@ -176,11 +133,7 @@
 					>
 					<span class="reviewTitle"
 						><strong>{f.name}</strong><span class="mono"
-							>{f.target_value}{#if !queue.personal && queue.events[f.id]}
-								· {queue.events[f.id].owner ??
-									(reviewed
-										? 'Reviewed by ' + (queue.events[f.id].actor ?? 'former member')
-										: 'Unassigned')}{/if}{#if big}
+							>{f.target_value}{#if big}
 								· {evidenceLabel(f.evidence) || 'Observed'}{/if}</span
 						></span
 					>
@@ -193,13 +146,7 @@
 	{/each}
 {:else}
 	<div class="empty">
-		<strong
-			>{reviewed
-				? 'No reviewed groups'
-				: queue.tab === 'mine'
-					? 'No groups assigned to you'
-					: 'No pending groups'}</strong
-		>
+		<strong>{reviewed ? 'No reviewed groups' : 'No pending groups'}</strong>
 		<span class="sub"
 			>{queue.remaining
 				? 'Load the remaining groups to check the full queue.'
@@ -213,22 +160,24 @@
 	<Button
 		variant="link"
 		class="link"
-		disabled={queue.moreBusy || (!queue.personal && queue.busy)}
+		disabled={queue.moreBusy || queue.busy || queue.failed}
 		onclick={() => queue.more()}
 		>{queue.moreBusy ? 'Loading…' : 'Load more · ' + queue.remaining + ' groups left'}</Button
 	>
 {/if}
 <div class="foot between wrap">
 	<span
-		>{plural(queue.pending, 'pending group')}
-		{queue.remaining ? 'loaded' : ''} · {risk.total} open overall</span
+		>{#if queue.ready && !queue.failed}{plural(queue.pending, 'pending group')}
+			{queue.remaining ? 'loaded ' : ''} ·
+		{/if}{risk.total} open overall</span
 	>
 	<div class="row wrap">
-		{#if !reviewed && rows.length && (queue.personal || !queue.failed)}<Button
+		{#if !reviewed && rows.length && queue.ready && !queue.failed}<Button
 				variant="link"
 				size="sm"
 				class="link"
-				onclick={() => start(rows[0].id)}>Start review</Button
+				onclick={() => start(rows[0].id)}
+				>{queue.pending < queue.total ? 'Continue review' : 'Start review'}</Button
 			>{/if}
 		{#if big}<Button
 				variant="link"
@@ -263,7 +212,7 @@
 	>
 		{#if selected}
 			{@const f = selected}
-			{@const canAdvance = !marked(f) && position + 1 < rows.length}
+			{@const canAdvance = !reviewed && position + 1 < rows.length}
 			<Sheet.Header class="border-b px-5 py-5 pr-12">
 				{#if rows.length > 1}
 					<div class="flex items-center gap-2 text-xs text-muted-foreground">
@@ -310,31 +259,11 @@
 						><Copy />Copy summary</Button
 					>
 				</div>
-				<p class="px-5 text-xs text-muted-foreground">
-					{queue.personal
-						? 'Personal marks stay in this browser.'
-						: 'Team reviews are visible to project members.'} Reviewing a group leaves finding status
-					unchanged.
+				<p class="px-5 pb-5 text-xs text-muted-foreground">
+					{canEdit
+						? 'Your progress is private. Reviewing a group keeps its findings open.'
+						: 'You need triage access to save review progress.'}
 				</p>
-				{#if !queue.personal}
-					{@const event = queue.events[f.id]}
-					<div class="flex flex-wrap gap-2 items-center p-5 text-xs">
-						{#if !reviewed}
-							<span>{event?.owner ? 'Assigned to ' + event.owner : 'Unassigned'}</span>
-							{#if canEdit && (!ownedByOther(f) || auth.user?.is_superuser)}
-								<Button
-									variant="outline"
-									size="sm"
-									disabled={queue.busy || queue.failed}
-									onclick={() => queue.change(f, event?.owner_id ? 'release' : 'claim')}
-									>{event?.owner_id ? 'Release' : 'Assign to me'}</Button
-								>
-							{/if}
-						{/if}
-						{#if !canEdit}<span>Team review requires triage access.</span>{/if}
-					</div>
-					{#if event}{#key event.id}<ReviewHistory {projectId} {event} />{/key}{/if}
-				{/if}
 			</ScrollArea>
 			<div class="flex flex-wrap items-center justify-between gap-3 border-t p-5">
 				<Button
@@ -344,25 +273,23 @@
 						vuln_view: 'findings'
 					})}>View findings</Button
 				>
-				<div class="flex flex-wrap items-center gap-2">
-					{#if queue.personal || (canEdit && !ownedByOther(f))}<Button
-							disabled={!queue.personal && (queue.busy || queue.failed)}
+				{#if canEdit}
+					<div class="flex flex-wrap items-center gap-2">
+						<Button
+							disabled={queue.busy || queue.failed || queue.moreBusy}
 							variant={canAdvance ? 'ghost' : 'default'}
 							onclick={() => toggle(f)}
-							>{marked(f)
-								? 'Move to pending'
-								: queue.personal
-									? 'Mark reviewed'
-									: canAdvance
-										? 'Review & close'
-										: 'Review for team'}</Button
 						>
-						{#if canAdvance}<Button
-								disabled={!queue.personal && (queue.busy || queue.failed)}
-								onclick={() => toggle(f, true)}
-								>{queue.personal ? 'Mark & next' : 'Review for team & next'} <ArrowRight /></Button
-							>{/if}{/if}
-				</div>
+							{reviewed ? 'Move to pending' : 'Mark reviewed'}
+						</Button>
+						{#if canAdvance}
+							<Button
+								disabled={queue.busy || queue.failed || queue.moreBusy}
+								onclick={() => toggle(f, true)}>Review & next <ArrowRight /></Button
+							>
+						{/if}
+					</div>
+				{/if}
 			</div>
 		{/if}
 	</Sheet.Content>

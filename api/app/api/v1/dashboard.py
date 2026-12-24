@@ -34,7 +34,7 @@ from shared.models.dashboard import (
     DashboardSurfaceRisk,
     DashboardWindowCounts,
 )
-from shared.models.dashboard_review import ReviewChange, ReviewEvent
+from shared.models.dashboard_review import ReviewChange, ReviewMark
 from shared.utils.datetime import utc_now
 
 router = APIRouter(
@@ -166,23 +166,12 @@ async def dashboard_queue(
 
 @router.get("/reviews")
 async def dashboard_reviews(
-    _current_user: CurrentUser,
+    current_user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
     project_id: ProjectId,
     finding_id: Annotated[list[UUID], Query(min_length=1, max_length=40)],
-) -> list[ReviewEvent]:
-    return await reviews(session, project_id, finding_id)
-
-
-@router.get("/reviews/{finding_id}")
-async def dashboard_review_history(
-    _current_user: CurrentUser,
-    session: Annotated[AsyncSession, Depends(get_session)],
-    project_id: ProjectId,
-    finding_id: UUID,
-    before: Annotated[int | None, Query(ge=1, le=2_147_483_647)] = None,
-) -> list[ReviewEvent]:
-    return await reviews(session, project_id, [finding_id], history=True, before=before)
+) -> list[ReviewMark]:
+    return await reviews(session, project_id, current_user.id, finding_id)
 
 
 @router.post("/reviews/{finding_id}")
@@ -193,5 +182,5 @@ async def dashboard_review_change(
     finding_id: UUID,
     change: ReviewChange,
     _triage: Triage,
-) -> ReviewEvent:
-    return await update_review(session, project_id, finding_id, current_user, change)
+) -> ReviewMark | None:
+    return await update_review(session, project_id, current_user.id, finding_id, change)

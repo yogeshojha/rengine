@@ -223,7 +223,6 @@ GET /dashboard/discovery
 GET /dashboard/evidence
 GET /dashboard/queue
 GET /dashboard/reviews
-GET /dashboard/reviews/{finding_id}
 GET /dashboard/overview
 GET /dashboard/programs
 GET /dashboard/readiness
