@@ -26,6 +26,7 @@ from shared.services.port_inventory import ServiceObservation
 from shared.services.scope_filter import ip_excluded
 from shared.utils.net import is_registry_routable
 from shared.utils.text import counted
+from shared.utils.validation import scannable_address
 from stages.base import ALL_TARGETS, Stage, StageResult
 from stages.port_scan.config import PORT_THRESHOLD, PortScanConfig
 from tools.naabu.client import NaabuClient, NaabuError, NaabuOptions, port_args
@@ -287,7 +288,7 @@ class PortScanStage(Stage):
     ) -> Decision:
         if excluded and ip_excluded(row.ip, excluded):
             return Decision(ScanPolicy.SKIP.value, ScanPolicyReason.SCOPE.value)
-        if skip_private and _is_private(row.ip):
+        if not scannable_address(row.ip) or (skip_private and _is_private(row.ip)):
             return Decision(ScanPolicy.SKIP.value, ScanPolicyReason.PRIVATE.value)
         if row.is_alive is False:
             return Decision(ScanPolicy.SKIP.value, ScanPolicyReason.UNREACHABLE.value)

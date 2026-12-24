@@ -4,6 +4,7 @@ import contextlib
 from collections.abc import Iterator
 
 from shared.definitions.constants import HTTPX_RESPONSE_CAP
+from shared.utils.validation import UNSCANNABLE_NETWORKS
 from tools.runner import CLIToolRunner, StreamOutcome, ToolNotFoundError
 from tools.runner.models import CommandRecorder
 
@@ -41,6 +42,10 @@ HEADER_FLAG = "-header"
 
 # without this httpx retries the other scheme when the named one fails
 NO_FALLBACK_FLAG = "-no-fallback-scheme"
+
+# refused at dial time
+DENY_FLAG = "-deny"
+_DENY_ARGS = [DENY_FLAG, ",".join(UNSCANNABLE_NETWORKS)]
 
 _IDLE_FLOOR = 300
 _IDLE_TIMEOUT_FACTOR = 6
@@ -136,7 +141,7 @@ class HttpxClient:
         if not targets:
             yield StreamOutcome(records=iter(()), return_code=0)
             return
-        args = list(_ENRICH_FLAGS)
+        args = [*_ENRICH_FLAGS, *_DENY_ARGS]
         if self.follow_redirects:
             args.append("-follow-redirects")
         if self.rate_limit:
@@ -172,6 +177,7 @@ class HttpxClient:
             "-system-chrome",
             "-exclude-screenshot-bytes",
             "-no-color",
+            *_DENY_ARGS,
         ]
         if self.store_dir:
             args += ["-store-response-dir", self.store_dir]
