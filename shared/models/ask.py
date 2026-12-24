@@ -449,11 +449,13 @@ class EstateStarterRead(BaseModel):
     query: str
     count: int
     capped: bool = False
+    covered: int | None = None
     cause: StarterCause | None = None
 
 
 class EstateStarters(BaseModel):
     filtered: bool
+    targets: int
     scope_values: list[str] = []
     starters: list[EstateStarterRead] = []
     example: str | None = None

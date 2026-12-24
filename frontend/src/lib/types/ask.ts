@@ -343,11 +343,13 @@ export interface EstateStarter {
 	query: string;
 	count: number;
 	capped: boolean;
+	covered: number | null;
 	cause: StarterCause | null;
 }
 
 export interface EstateStarters {
 	filtered: boolean;
+	targets: number;
 	scope_values: string[];
 	starters: EstateStarter[];
 	example: string | null;

@@ -1,9 +1,22 @@
 import { getContext, setContext } from 'svelte';
 import { formatDateTime } from '$lib/utilities/dates';
+import { scopeFromParams, scopeToParams } from '$lib/utilities/dashboard-scope';
+import type { TargetScope } from '$lib/utilities/surface-scope';
 import type { EstateScopeRead } from '$lib/types/ask';
 
 const KEY = Symbol('ask-link-scan');
 const VALUES = Symbol('ask-link-values');
+
+/** Only filters belong in the landing URL. Never replay a question or thread. */
+export function askScopeParams(scope: TargetScope, scanId: string | null): URLSearchParams {
+	const params = scopeToParams(new URLSearchParams(), scope);
+	if (scanId) params.set('scan', scanId);
+	return params;
+}
+
+export function readAskScope(params: URLSearchParams) {
+	return { scope: scopeFromParams(params), scanId: params.get('scan') || null };
+}
 
 /** The scan a thread reads alone, for every link its blocks open. */
 export function setLinkScan(get: () => string | null): void {
