@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.0.2
+
+
+### Security
+- A URL target on a loopback, link-local, multicast, reserved or cloud metadata address is refused, as an IP target is. A standard user could add `http://169.254.169.254/` or `http://127.0.0.1:8000/` as a target, scan it and read the stored response. GHSA-87j9-r54x-mc9q, reported by @ucsurf.
+- httpx refuses the same address space when it connects. This covers a target saved before this release, a name that resolves there and a redirect from another host. Port scan and the session check skip it too. Private RFC1918 networks stay scannable.
+- Flower is published on `127.0.0.1` only, whatever `BIND_ADDR` holds. Its `/metrics` and `/healthcheck` pages answer without the password. GHSA-w3pm-g9x8-92wj, reported by @Cbdlll.
+- Flower does not start without `FLOWER_PASSWORD`. It used to fall back to `admin:admin`.
+
+
+
 ## v3.0.1
 
 ### Software CVEs
