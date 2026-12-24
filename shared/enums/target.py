@@ -18,6 +18,7 @@ class EnrichmentKind(StrEnum):
     DNS = "dns"
     BGP = "bgp"
     INFOSTEALER = "infostealer"
+    MOBILE_APPS = "mobile_apps"
 
 
 ENRICHMENT_FAILED = "The lookup did not complete. Check the worker log."

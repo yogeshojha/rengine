@@ -7,6 +7,7 @@ from shared.definitions.constants import (
     SCAN_CONTROL_QUEUE,
 )
 from shared.definitions.infostealer import LOOKUP_BATCH
+from shared.definitions.mobile_apps import LOOKUP_BATCH as MOBILE_APPS_BATCH
 from shared.logging import get_logger
 
 logger = get_logger(__name__)
@@ -54,6 +55,27 @@ def dispatch_infostealer_lookups(target_ids: list[str]) -> None:
             kwargs={"target_ids": target_ids[start : start + LOOKUP_BATCH]},
             queue=DEFAULT_QUEUE,
         )
+
+
+def dispatch_mobile_app_lookups(target_ids: list[str]) -> None:
+    if not target_ids:
+        return
+    logger.info("Dispatching mobile app lookups for %d targets", len(target_ids))
+    client = get_celery_client()
+    for start in range(0, len(target_ids), MOBILE_APPS_BATCH):
+        client.send_task(
+            "app.tasks.mobile_apps.perform_mobile_app_lookups",
+            kwargs={"target_ids": target_ids[start : start + MOBILE_APPS_BATCH]},
+            queue=DEFAULT_QUEUE,
+        )
+
+
+def dispatch_mobile_app_follow_up(target_id: str, scan_id: str) -> None:
+    get_celery_client().send_task(
+        "app.tasks.mobile_apps.follow_up",
+        kwargs={"target_id": target_id, "scan_id": scan_id},
+        queue=DEFAULT_QUEUE,
+    )
 
 
 def dispatch_daily_tripwires() -> None:

@@ -359,6 +359,7 @@ GET /targets/{target_id}/detail
 GET /targets/{target_id}/dns
 GET /targets/{target_id}/estate
 GET /targets/{target_id}/infostealer
+GET /targets/{target_id}/mobile-apps
 GET /targets/{target_id}/programs
 GET /targets/{target_id}/relations
 GET /targets/{target_id}/seeds
@@ -492,6 +493,7 @@ PATCH /targets/{target_id}
 POST /targets/{target_id}/bgp/refresh
 POST /targets/{target_id}/dns/refresh
 POST /targets/{target_id}/infostealer/refresh
+POST /targets/{target_id}/mobile-apps/refresh
 PUT /targets/{target_id}/seeds
 DELETE /targets/{target_id}/seeds/{seed_id}
 POST /targets/{target_id}/whois/refresh

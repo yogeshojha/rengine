@@ -148,6 +148,11 @@ export interface ComparableRun {
 	reason: string;
 }
 
+export interface MobileAppsBetween {
+	added: number;
+	removed: number;
+}
+
 export interface ScanComparison {
 	target_id: string;
 	target_value: string;
@@ -165,6 +170,7 @@ export interface ScanComparison {
 	changes_total: number;
 	live: boolean;
 	suggestion: ComparableRun | null;
+	mobile_apps: MobileAppsBetween | null;
 	generated_at: string;
 }
 

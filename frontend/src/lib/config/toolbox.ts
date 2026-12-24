@@ -9,6 +9,7 @@ import GitFork from '@lucide/svelte/icons/git-fork';
 import Globe from '@lucide/svelte/icons/globe';
 import ShieldAlert from '@lucide/svelte/icons/shield-alert';
 import Building2 from '@lucide/svelte/icons/building-2';
+import Smartphone from '@lucide/svelte/icons/smartphone';
 import type { IconComponent } from './icons';
 import type { RunStatus, Tone } from '$lib/types/toolbox';
 
@@ -19,7 +20,8 @@ export const TOOL_ICONS: Record<string, IconComponent> = {
 	'git-fork': GitFork,
 	globe: Globe,
 	'shield-alert': ShieldAlert,
-	'building-2': Building2
+	'building-2': Building2,
+	smartphone: Smartphone
 };
 
 export const TOOLBOX_ICON = ToolCase;

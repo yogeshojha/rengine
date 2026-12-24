@@ -73,6 +73,7 @@ from shared.services.asset_query import (
 from shared.services.asset_query.lead_cache import bump_sync
 from shared.services.celery_dispatch import (
     dispatch_dns_lookups,
+    dispatch_mobile_app_lookups,
     dispatch_ripestat_enrichment,
     dispatch_scan_run,
     dispatch_whois_lookups,
@@ -866,6 +867,7 @@ def _enrich(created: list[Target]) -> None:
         if domains:
             dispatch_dns_lookups(domains)
         dispatch_ripestat_enrichment(ids)
+        dispatch_mobile_app_lookups(ids)
     except Exception:
         logger.warning("target enrichment not queued", exc_info=True)
 

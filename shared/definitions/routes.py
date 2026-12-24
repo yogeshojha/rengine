@@ -17,6 +17,10 @@ class ScanTab(StrEnum):
     INTERESTING = "interesting"
 
 
+class TargetTab(StrEnum):
+    MOBILE_APPS = "mobile-apps"
+
+
 class BountyHubTab(StrEnum):
     UPDATES = "updates"
 
@@ -32,8 +36,8 @@ def scan(scan_id: str, tab: str | None = None) -> str:
     return f"/scans/{scan_id}" + _query({"tab": tab} if tab else None)
 
 
-def target(target_id: str) -> str:
-    return f"/targets/{target_id}"
+def target(target_id: str, tab: str | None = None) -> str:
+    return f"/targets/{target_id}" + _query({"tab": tab} if tab else None)
 
 
 def surface(tab: str, params: dict[str, str] | None = None) -> str:
