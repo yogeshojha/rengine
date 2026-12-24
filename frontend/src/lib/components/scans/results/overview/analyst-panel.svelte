@@ -35,7 +35,7 @@
 	import { targetAssetNoun } from '$lib/types/target';
 	import ScanTrendSparkline from '../../scan-trend-sparkline.svelte';
 	import HistoryPopover from './history-popover.svelte';
-	import GeoPanel from './geo-panel.svelte';
+	import GeographyCard from './geography-card.svelte';
 	import ReviewQueue from './review-queue.svelte';
 	import FollowUp from './follow-up.svelte';
 	import FindingFlow from './finding-flow.svelte';
@@ -410,26 +410,12 @@
 		{onTab}
 	/>
 	{#if geography.length}
-		<Card.Root class="gap-1 py-0">
-			<div class="px-5 pt-4">
-				<h3 class="font-semibold">IP geography</h3>
-				<p class="text-xs text-muted-foreground">
-					{plural(geoTotal, 'IP address', 'IP addresses')} · {plural(
-						geography.length,
-						'country',
-						'countries'
-					)}
-				</p>
-			</div>
-			<GeoPanel
-				{geography}
-				total={geoTotal}
-				unfinished={false}
-				{ready}
-				class="grow gap-2 pt-0"
-				onPick={(code) => onTab('ips', code ? 'country:' + code : '')}
-			/>
-		</Card.Root>
+		<GeographyCard
+			{geography}
+			total={geoTotal}
+			{ready}
+			onPick={(code) => onTab('ips', code ? 'country:' + code : '')}
+		/>
 	{/if}
 </div>
 <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">

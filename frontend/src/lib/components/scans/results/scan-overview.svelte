@@ -265,7 +265,7 @@
 		{#if !scan.is_first_scan && scan.http_assets_found}
 			<VisualChanges {scan} {projectId} {onFilter} />
 		{/if}
-	{:else}
+	{:else if active}
 		<HeroPanel
 			{scan}
 			{previous}

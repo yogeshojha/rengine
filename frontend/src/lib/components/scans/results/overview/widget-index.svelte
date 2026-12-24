@@ -4,7 +4,7 @@
 	import * as Sheet from '$lib/components/ui/sheet';
 	import { Button } from '$lib/components/ui/button';
 
-	let { onBrowse }: { onBrowse: () => void } = $props();
+	let { onBrowse, scope = 'scan' }: { onBrowse?: () => void; scope?: 'scan' | 'target' } = $props();
 	let anchor: HTMLElement;
 	let open = $state(false);
 	let widgets = $state.raw<{ name: string; node: HTMLElement }[]>([]);
@@ -13,7 +13,7 @@
 	// Use the headings of mounted panels so optional and delayed widgets stay in sync.
 	$effect(() => {
 		if (!open) return;
-		const root = anchor.closest('[data-scan-overview]');
+		const root = anchor.closest('[data-scan-overview],[data-target-overview]');
 		if (!root) return;
 		function collect() {
 			const nodes = root!.querySelectorAll<HTMLElement>('[data-widget], h2, h3');
@@ -21,7 +21,13 @@
 				.filter(
 					(node) => node.getClientRects().length && !node.parentElement?.closest('[data-widget]')
 				)
-				.map((node) => ({ name: node.dataset.widget ?? node.innerText.trim(), node }))
+				.map((node) => ({
+					name:
+						node.querySelector('h2')?.innerText.trim() ||
+						node.dataset.widget ||
+						node.innerText.trim(),
+					node
+				}))
 				.filter(({ name }) => name);
 		}
 		collect();
@@ -47,7 +53,7 @@
 		variant="ghost"
 		class="h-7 gap-1.5 px-2 text-xs text-muted-foreground"
 		onclick={() => {
-			onBrowse();
+			onBrowse?.();
 			open = true;
 		}}><LayoutGrid />All widgets</Button
 	>
@@ -56,10 +62,10 @@
 	<Sheet.Content size="md" class="gap-0" onCloseAutoFocus={jump}>
 		<Sheet.Header class="border-b">
 			<Sheet.Title>All widgets</Sheet.Title>
-			<Sheet.Description>Jump to a section of this scan.</Sheet.Description>
+			<Sheet.Description>Jump to a section of this {scope}.</Sheet.Description>
 		</Sheet.Header>
 		<nav
-			aria-label="Scan widgets"
+			aria-label={scope === 'scan' ? 'Scan widgets' : 'Target widgets'}
 			class="grid min-h-0 auto-rows-min gap-2 overflow-y-auto p-4 sm:grid-cols-2"
 		>
 			{#each widgets as item (item.node)}
