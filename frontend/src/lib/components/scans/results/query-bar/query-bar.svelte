@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { auth } from '$lib/stores/auth.svelte';
+	import { projectsStore } from '$lib/stores/projects.svelte';
+	import { recent, historyKey } from '$lib/stores/recent.svelte';
 	import { formatCount } from '$lib/utilities/numbers';
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
@@ -80,7 +83,10 @@
 	let caret = $state(0);
 	let anchor = $state<HTMLElement | null>(null);
 	let overlay = $state<HTMLElement | null>(null);
-	let recents = $state<string[]>(readRecents());
+	const storageKey = $derived(
+		historyKey(recentsKey, auth.user?.id, projectsStore.activeProject?.id)
+	);
+	let recents = $derived(recent.queries(storageKey));
 
 	$effect(() => {
 		const el = anchor;
@@ -147,25 +153,10 @@
 		highlight = -1;
 	});
 
-	function readRecents(): string[] {
-		try {
-			const raw = localStorage.getItem(recentsKey);
-			const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-			return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
-		} catch {
-			return [];
-		}
-	}
-
 	function writeRecents(next: string[]) {
 		recents = next;
-		try {
-			localStorage.setItem(recentsKey, JSON.stringify(next));
-		} catch {
-			// localStorage unavailable
-		}
+		recent.write(storageKey, next);
 	}
-
 	export function remember(query: string) {
 		const trimmed = query.trim();
 		if (!trimmed) return;

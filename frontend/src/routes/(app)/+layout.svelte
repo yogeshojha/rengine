@@ -10,6 +10,7 @@
 	import { sseStore } from '$lib/stores/sse.svelte';
 	import { liveScans } from '$lib/stores/live-scans.svelte';
 	import { onMount, untrack } from 'svelte';
+	import { providePalette } from '$lib/components/layout/palette/context.svelte';
 	import AppSidebar from '$lib/components/layout/app-sidebar.svelte';
 	import TopBar from '$lib/components/layout/top-bar.svelte';
 	import NotificationToasts from '$lib/components/notifications/notification-toasts.svelte';
@@ -44,6 +45,7 @@
 	import { navTrail, useSidebarNav } from '$lib/components/layout/sidebar-nav.svelte';
 
 	let { children } = $props();
+	providePalette();
 
 	let sidebarOpen = $state(true);
 	let addingProject = $state(false);

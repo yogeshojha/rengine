@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
+	import { registerCommands } from '$lib/components/layout/palette/context.svelte';
+	import { dashboardCommands } from './palette';
 	import Freshness from './freshness.svelte';
 	import SavedViews from './saved-views.svelte';
 	import { returnFocus } from './focus';
@@ -172,6 +174,23 @@
 		selected = k;
 		open = true;
 	};
+	let customize = $state<ReturnType<typeof CustomizePopover>>();
+	let viewsMenu = $state<ReturnType<typeof SavedViews>>();
+	registerCommands(() =>
+		dashboardCommands({
+			overview,
+			briefing,
+			queue,
+			visible: show,
+			maximize,
+			review: (filter) => review?.show(null, filter),
+			clear: () => onScope({}),
+			save: () => viewsMenu?.save(),
+			customize: () => customize?.show(),
+			reset: () => customize?.reset(),
+			download: () => exportReport(overview, rows)
+		})
+	);
 	function step(n: number) {
 		if (!selected || !keys.length) return;
 		const index = keys.indexOf(selected);
@@ -490,10 +509,9 @@
 								><RefreshCw class="size-3.5 {store.loading ? 'animate-spin' : ''}" /></Button
 							>{/snippet}</Hint
 					>
-					{#if narrow.current}{@render download()}{/if}<CustomizePopover /><SavedViews
-						{projectId}
-						{onScope}
-					/>
+					{#if narrow.current}{@render download()}{/if}<CustomizePopover
+						bind:this={customize}
+					/><SavedViews bind:this={viewsMenu} {projectId} {onScope} />
 				</div>
 			</div>
 			<span class="sublabel"

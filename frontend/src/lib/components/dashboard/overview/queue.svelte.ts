@@ -36,12 +36,9 @@ export function useQueue(project: () => string, risk: () => DashboardRisk) {
 	const marked = (f: DashboardFinding) =>
 		personal ? checked.includes(signature(f)) : currentReview(f, events[f.id]);
 	const pending = $derived(groups.filter((f) => !marked(f)));
+	const mine = $derived(pending.filter((f) => events[f.id]?.owner_id === auth.user?.id));
 	const rows = $derived(
-		tab === 'reviewed'
-			? groups.filter(marked)
-			: tab === 'mine'
-				? pending.filter((f) => events[f.id]?.owner_id === auth.user?.id)
-				: pending
+		tab === 'reviewed' ? groups.filter(marked) : tab === 'mine' ? mine : pending
 	);
 	const remaining = $derived(Math.max(0, risk().review_groups - groups.length));
 
@@ -189,6 +186,9 @@ export function useQueue(project: () => string, risk: () => DashboardRisk) {
 		},
 		get remaining() {
 			return remaining;
+		},
+		get mine() {
+			return personal ? 0 : mine.length;
 		},
 		get pending() {
 			return pending.length;

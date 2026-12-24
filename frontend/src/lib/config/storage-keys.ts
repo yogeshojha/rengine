@@ -60,6 +60,7 @@ export const STORAGE_KEYS = {
 	dashboardVisit: 'rengine:dashboard:visit',
 	sidebarHidden: 'rengine:sidebar:hidden',
 	scanTabs: 'rengine:scan:tabs',
+	palettePreferences: 'rengine:palette:preferences',
 	paletteRecents: 'rengine:palette:recents',
 	scansShowMedium: 'rengine:scans:showMedium',
 	scansColumns: 'rengine:scans:columns',

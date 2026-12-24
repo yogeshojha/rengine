@@ -12,7 +12,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Check from '@lucide/svelte/icons/check';
-	import { browser } from '$app/environment';
+	import { readViews, type SavedView } from '$lib/utilities/saved-views';
 	import { toast } from 'svelte-sonner';
 
 	interface Props {
@@ -31,14 +31,9 @@
 		placeholder = 'Responding web assets'
 	}: Props = $props();
 
-	interface SavedView {
-		name: string;
-		query: string;
-	}
-
 	const key = () => storageKey;
 
-	let views = $state<SavedView[]>(load());
+	let views = $state<SavedView[]>(readViews(key()));
 	let saveOpen = $state(false);
 	let newName = $state('');
 	let pendingDelete = $state<SavedView | null>(null);
@@ -48,18 +43,9 @@
 	let canSave = $derived(trimmed.length > 0);
 	let isOverwrite = $derived(canSave && views.some((v) => v.name === trimmed));
 
-	function load(): SavedView[] {
-		if (!browser) return [];
-		try {
-			const values: unknown = JSON.parse(localStorage.getItem(key()) ?? '[]');
-			return Array.isArray(values)
-				? values.filter((v) => typeof v?.name === 'string' && typeof v.query === 'string')
-				: [];
-		} catch {
-			return [];
-		}
+	export function save() {
+		saveOpen = true;
 	}
-
 	function persist(next: SavedView[]) {
 		try {
 			localStorage.setItem(key(), JSON.stringify(next));

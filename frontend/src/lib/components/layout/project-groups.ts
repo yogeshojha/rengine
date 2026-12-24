@@ -3,7 +3,7 @@ import { STORAGE_KEYS } from '$lib/config/storage-keys';
 
 const RECENT_LIMIT = 2;
 
-export function rememberProject(userId: string, projectId: string): string[] {
+export function recentProjectIds(userId: string): string[] {
 	const key = STORAGE_KEYS.recentProjects + ':' + userId;
 	let previous: string[] = [];
 	try {
@@ -12,7 +12,11 @@ export function rememberProject(userId: string, projectId: string): string[] {
 	} catch {
 		// The active project is still available when browser storage is disabled.
 	}
-	const recent = [...new Set([projectId, ...previous])].slice(0, RECENT_LIMIT);
+	return previous.slice(0, RECENT_LIMIT);
+}
+export function rememberProject(userId: string, projectId: string): string[] {
+	const key = STORAGE_KEYS.recentProjects + ':' + userId;
+	const recent = [...new Set([projectId, ...recentProjectIds(userId)])].slice(0, RECENT_LIMIT);
 	try {
 		localStorage.setItem(key, JSON.stringify(recent));
 	} catch {

@@ -33,6 +33,8 @@
 	import { vulnerabilitiesApi } from '$lib/api/vulnerabilities';
 	import { interestApi } from '$lib/api/interest';
 	import { usersApi } from '$lib/api/users';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { recent } from '$lib/stores/recent.svelte';
 	import { breadcrumbStore } from '$lib/stores/breadcrumbs.svelte';
 	import { projectsStore } from '$lib/stores/projects.svelte';
 	import { targetsStore } from '$lib/stores/targets.svelte';
@@ -439,6 +441,12 @@
 			if (id !== targetId) return;
 			target = fresh;
 			breadcrumbStore.set(id, fresh.target_value);
+			if (auth.user)
+				recent.record(auth.user.id, fresh.project_id, {
+					kind: 'target',
+					id,
+					label: fresh.target_value
+				});
 		} catch (e) {
 			if (id === targetId && !target) {
 				if (e instanceof ApiError && e.status === 404) missing = true;

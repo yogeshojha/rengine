@@ -10,6 +10,12 @@
 
 	let open = $state(false);
 	let confirming = $state(false);
+	export function show() {
+		open = true;
+	}
+	export function reset() {
+		confirming = true;
+	}
 	const widgets = OVERVIEW_WIDGETS.map((id) => widgetSpec(id)!);
 </script>
 

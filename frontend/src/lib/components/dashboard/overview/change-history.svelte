@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { registerCommands } from '$lib/components/layout/palette/context.svelte';
 	import History from '@lucide/svelte/icons/history';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { Button } from '$lib/components/ui/button';
@@ -66,6 +67,36 @@
 			cancelled = true;
 		};
 	});
+	function show(next: 'visit' | 'history') {
+		selected = null;
+		mode = next;
+		open = true;
+	}
+	registerCommands(() => [
+		{
+			id: 'dashboard:history',
+			label: 'Change history',
+			keywords: 'daily changes dates compare weeks',
+			icon: History,
+			group: 'page',
+			suggest: 0,
+			run: () => show('history')
+		},
+		...(range && range.start !== range.end
+			? [
+					{
+						id: 'dashboard:visit',
+						label: 'Since last visit',
+						keywords: 'changes since last time',
+						icon: History,
+						group: 'page' as const,
+						suggest: 45,
+						hint: timestamp(range.start),
+						run: () => show('visit')
+					}
+				]
+			: [])
+	]);
 	function pick(i: number) {
 		briefing.select(i);
 		open = false;
@@ -78,11 +109,8 @@
 	variant="ghost"
 	class="link historyButton"
 	aria-label="Change history"
-	onclick={() => {
-		selected = null;
-		mode = range ? 'visit' : 'history';
-		open = true;
-	}}><History class="i sm" /><span>{range ? 'Since last visit' : 'History'}</span></Button
+	onclick={() => show(range ? 'visit' : 'history')}
+	><History class="i sm" /><span>{range ? 'Since last visit' : 'History'}</span></Button
 >
 <Dialog.Root bind:open>
 	<Dialog.Content size="lg" class="asm inspectDialog dayReview">

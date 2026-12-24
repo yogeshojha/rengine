@@ -1,4 +1,26 @@
 <script lang="ts">
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
+	import { dashboardStore } from '$lib/stores/dashboard.svelte';
+	import { isScoped } from '$lib/utilities/surface-scope';
+	import CommandRow from './palette/command-row.svelte';
+	import Keyboard from '@lucide/svelte/icons/keyboard';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import Shortcuts from './palette/shortcuts.svelte';
+	import { parseInput } from './palette/modes';
+	import { recentProjectIds } from './project-groups';
+	import { usePageCommands } from './palette/context.svelte';
+	import { savedCommands } from './palette/views';
+	import {
+		homeGroups,
+		personalizable,
+		preferenceKey,
+		preferences,
+		rankCommands,
+		remember,
+		savePreferences,
+		togglePin
+	} from './palette/personal';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as Command from '$lib/components/ui/command/index.js';
 	import { Kbd } from '$lib/components/ui/kbd/index.js';
@@ -12,7 +34,7 @@
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { setMode, resetMode } from 'mode-watcher';
 	import { toast } from 'svelte-sonner';
 
@@ -22,7 +44,7 @@
 	import {
 		buildCommands,
 		GROUP_LABELS,
-		matchCommand,
+		type PaletteCommand,
 		PALETTE_GROUPS
 	} from '$lib/config/command-palette';
 	import {
@@ -71,7 +93,7 @@
 
 	const MAX_COMMANDS = 6;
 	const MAX_QUERY_DIMENSIONS = 3;
-	const MAX_RECENTS = 5;
+	const MAX_RECENTS = 3;
 
 	let commandOpen = $state(false);
 	let askReady = $state(false);
@@ -88,9 +110,62 @@
 
 	const activeProject = $derived(projectsStore.activeProject);
 	const projectId = $derived(activeProject?.id ?? '');
+	const scopedCount = $derived(
+		page.url.pathname === ROUTES.dashboard && isScoped(dashboardStore.scope)
+			? dashboardStore.overview?.targets_total
+			: undefined
+	);
 
-	const commandMode = $derived(raw.trimStart().startsWith(COMMAND_PREFIX));
-	const term = $derived((commandMode ? raw.trimStart().slice(COMMAND_PREFIX.length) : raw).trim());
+	const userId = $derived(auth.user?.id ?? '');
+	const key = $derived(preferenceKey(userId, projectId));
+	const pageCommands = usePageCommands();
+	let prefs = $state(preferences(null));
+	let selected = $state('');
+	let input = $state<HTMLInputElement | null>(null);
+	let resetOpen = $state(false);
+	const { mode, term } = $derived(parseInput(raw));
+	const commandMode = $derived(!!mode);
+	const help = $derived(mode?.prefix === '?');
+
+	$effect(() => {
+		prefs = preferences(key);
+		commandOpen = false;
+		resetOpen = false;
+	});
+
+	async function showMode(prefix: string) {
+		raw = prefix;
+		await tick();
+		input?.focus();
+		input?.setSelectionRange(raw.length, raw.length);
+	}
+
+	function pin(command: PaletteCommand) {
+		const next = togglePin(prefs, command.id);
+		if (!next) {
+			toast.info('Three pins per project. Unpin one or use Reset suggestions.');
+			return;
+		}
+		prefs = next;
+		if (!savePreferences(key, next)) toast.warning('Pins are available for this session only');
+		input?.focus();
+	}
+
+	function choose(command: PaletteCommand) {
+		if (command.id === 'palette:help') return command.run();
+		const next = remember(prefs, command);
+		if (next !== prefs) {
+			prefs = next;
+			savePreferences(key, next);
+		}
+		run(command.run);
+	}
+
+	function resetPreferences() {
+		prefs = { pins: [], history: [] };
+		if (!savePreferences(key, prefs)) toast.warning('Could not clear browser preferences');
+		resetOpen = false;
+	}
 
 	const scope = $derived.by<PaletteScope>(() => {
 		const path = page.url.pathname;
@@ -128,37 +203,30 @@
 	});
 
 	$effect(() => {
-		const { kind, label, scanId, targetId } = scope;
-		const pid = projectId;
-		if (!pid || !label || kind === 'project') return;
-		const id = scanId ?? targetId;
-		if (!id) return;
-		untrack(() =>
-			recent.record({ kind: kind === 'scan' ? 'scan' : 'target', id, label, projectId: pid })
-		);
-	});
-
-	$effect(() => {
 		if (!commandOpen) return;
-		untrack(() => {
-			void loadAllSchemas();
-			if (!may(Feature.AI)) {
-				askReady = false;
-				return;
-			}
-			void estateApi
-				.status()
-				.then((s) => (askReady = s.available))
-				.catch(() => (askReady = false));
-		});
+		untrack(() => void loadAllSchemas());
+		askReady = false;
+		if (!may(Feature.AI)) return;
+		let stale = false;
+		void estateApi
+			.status()
+			.then((status) => {
+				if (!stale) askReady = status.available;
+			})
+			.catch(() => {
+				/* Ask is optional. */
+			});
+		return () => {
+			stale = true;
+		};
 	});
 
 	$effect(() => {
-		const value = commandMode ? '' : term;
+		const value = commandMode || !commandOpen ? '' : term;
+		searchResults = [];
+		validType = null;
+		validValue = null;
 		if (value.length < 2) {
-			searchResults = [];
-			validType = null;
-			validValue = null;
 			searching = false;
 			return;
 		}
@@ -195,15 +263,18 @@
 	$effect(() => {
 		if (!commandOpen) {
 			raw = '';
-			searchResults = [];
-			validType = null;
-			validValue = null;
+			selected = '';
 		}
 	});
 
 	$effect(() => {
 		const handleKeydown = (e: KeyboardEvent) => {
-			if (e.shiftKey) return;
+			if (e.shiftKey || e.isComposing) return;
+			if (commandOpen && e.altKey && e.code === 'KeyP') {
+				e.preventDefault();
+				if (!e.repeat && pinnable) pin(pinnable);
+				return;
+			}
 			if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
 				e.preventDefault();
 				commandOpen = !commandOpen;
@@ -271,12 +342,14 @@
 		}
 	}
 
-	const commands = $derived(
+	const base = $derived(
 		buildCommands({
 			scope,
 			liveScans: liveScans.open,
 			projects: projectsStore.projects,
 			activeProjectId: projectId,
+			pathname: page.url.pathname,
+			recentProjects: commandOpen ? recentProjectIds(userId) : [],
 			has: (capability) => capabilitiesStore.has(capability),
 			may,
 			isAdmin: auth.user?.is_superuser ?? false,
@@ -295,7 +368,41 @@
 		})
 	);
 
-	const matched = $derived(commands.filter((c) => matchCommand(c, term)));
+	const views = $derived(commandOpen ? savedCommands(userId, projectId) : []);
+	const commands = $derived.by<PaletteCommand[]>(() => {
+		if (!commandOpen) return [];
+		const extras: PaletteCommand[] = [
+			{
+				id: 'palette:help',
+				label: 'Keyboard shortcuts',
+				keywords: 'help hotkeys commands',
+				icon: Keyboard,
+				group: 'instance',
+				hint: '?',
+				run: () => showMode('?')
+			}
+		];
+		if (prefs.pins.length || prefs.history.length)
+			extras.push({
+				id: 'palette:reset',
+				label: 'Reset suggestions',
+				keywords: 'clear pins preferences history',
+				icon: RotateCcw,
+				group: 'instance',
+				run: () => (resetOpen = true)
+			});
+		return [...pageCommands(), ...views, ...base, ...extras];
+	});
+	const pinnable = $derived(
+		key ? commands.find((c) => c.id === selected && personalizable(c)) : undefined
+	);
+	const matched = $derived(
+		rankCommands(
+			commands.filter((c) => !mode?.group || mode.group === c.group),
+			term,
+			prefs
+		)
+	);
 
 	const grouped = $derived(
 		PALETTE_GROUPS.map((group) => ({
@@ -319,16 +426,30 @@
 		return assetLookups(validValue ?? term, validType);
 	});
 
-	const visits = $derived(projectId ? recent.opened(projectId).slice(0, MAX_RECENTS) : []);
-	const searches = $derived(commandOpen ? recent.searches() : []);
-
-	const runnable = $derived(!!validValue && (may(Feature.SCANS) || may(Feature.TOOLBOX)));
-
-	const showRecents = $derived(!commandMode && !term);
-	const starters = $derived(
-		showRecents ? matched.filter((c) => c.group === 'run' || c.group === 'create') : []
+	const visits = $derived(
+		commandOpen
+			? recent
+					.opened(userId, projectId)
+					.filter((v) => v.id !== scope.targetId && v.id !== scope.scanId)
+					.slice(0, MAX_RECENTS)
+			: []
 	);
+	const searches = $derived(
+		commandOpen ? recent.searches(userId, projectId).slice(0, MAX_RECENTS) : []
+	);
+	const runnable = $derived(!!validValue && (may(Feature.SCANS) || may(Feature.TOOLBOX)));
+	const showRecents = $derived(!commandMode && !term);
+	const home = $derived(homeGroups(commands, prefs));
 </script>
+
+{#snippet commandRow(command: PaletteCommand)}
+	<CommandRow
+		{command}
+		pinned={prefs.pins.includes(command.id)}
+		onChoose={choose}
+		onPin={key && personalizable(command) ? pin : undefined}
+	/>
+{/snippet}
 
 <Button
 	variant="ghost"
@@ -353,16 +474,35 @@
 
 <Command.Dialog
 	bind:open={commandOpen}
+	bind:value={selected}
 	title="Search"
 	description="Assets, searches and commands"
 	shouldFilter={false}
-	class="sm:max-w-xl"
+	class="sm:max-w-xl [&_[data-command-item]]:cursor-pointer [&_[data-command-item]]:py-2!"
 >
 	<Command.Input
+		bind:ref={input}
 		bind:value={raw}
-		placeholder="Search a value, run a query, or type {COMMAND_PREFIX} for commands"
+		placeholder="Search assets, queries or commands…"
 	/>
-	<Command.List class="max-h-96">
+	{#if activeProject}
+		<div
+			class="flex items-center gap-2 border-b bg-muted/30 px-4 py-2 text-xs text-muted-foreground"
+		>
+			<FolderOpen class="size-3.5 shrink-0" />
+			<span class="truncate font-medium text-foreground">{activeProject.name}</span>
+			{#if scopedCount !== undefined}
+				<span class="shrink-0">{plural(scopedCount, 'target')} in scope</span>
+			{:else if scope.kind === 'project'}<span class="shrink-0"
+					>{plural(activeProject.target_count, 'target')}</span
+				>
+			{:else}<span class="truncate">/ {scope.label}</span>{/if}
+			{#if mode && !mode.group && !term}<span class="ms-auto truncate text-foreground"
+					>{mode.label}</span
+				>{/if}
+		</div>
+	{/if}
+	<Command.List class="max-h-[min(28rem,60dvh)]">
 		{#if searching && !commandMode && term.length >= 2 && !searchResults.length && !validValue}
 			<div class="flex flex-col gap-2 p-2" aria-busy="true">
 				{#each Array(3) as _, i (i)}
@@ -375,6 +515,16 @@
 		{/if}
 
 		{#if showRecents}
+			{#if home.pins.length}
+				<Command.Group heading="Pinned">
+					{#each home.pins as command (command.id)}{@render commandRow(command)}{/each}
+				</Command.Group>
+			{/if}
+			{#if home.suggested.length}
+				<Command.Group heading="Suggested">
+					{#each home.suggested as command (command.id)}{@render commandRow(command)}{/each}
+				</Command.Group>
+			{/if}
 			{#if visits.length}
 				<Command.Group heading="Recent">
 					{#each visits as visit (visit.kind + visit.id)}
@@ -411,16 +561,10 @@
 					{/each}
 				</Command.Group>
 			{/if}
-			{#if starters.length}
-				<Command.Group heading="Commands">
-					{#each starters as command (command.id)}
-						<Command.Item value={command.id} onSelect={() => run(command.run)}>
-							<command.icon class="h-4 w-4 shrink-0" />
-							<span class="truncate">{command.label}</span>
-							{#if command.hint}
-								<Command.Shortcut class="truncate">{command.hint}</Command.Shortcut>
-							{/if}
-						</Command.Item>
+			{#if home.quick.length}
+				<Command.Group heading="Quick actions">
+					{#each home.quick as command (command.id)}
+						{@render commandRow(command)}
 					{/each}
 				</Command.Group>
 			{/if}
@@ -536,60 +680,91 @@
 			{#if matched.length}
 				<Command.Group heading="Commands">
 					{#each matched.slice(0, MAX_COMMANDS) as command (command.id)}
-						<Command.Item value={command.id} onSelect={() => run(command.run)}>
-							<command.icon class="h-4 w-4 shrink-0" />
-							<span class="truncate">{command.label}</span>
-							{#if command.hint}
-								<Command.Shortcut class="truncate">{command.hint}</Command.Shortcut>
-							{/if}
-						</Command.Item>
+						{@render commandRow(command)}
 					{/each}
+					{#if matched.length > MAX_COMMANDS}
+						<Command.Item value="mode:all" onSelect={() => showMode(COMMAND_PREFIX + ' ' + term)}>
+							<ArrowRight class="size-4!" />Show all {matched.length} commands
+						</Command.Item>
+					{/if}
 				</Command.Group>
 			{/if}
 
-			{#if !searching && !searchResults.length && !lookups.length && !queryMatches.length && !matched.length && !runnable}
+			{#if !searching && !searchResults.length && !lookups.length && !queryMatches.length && !matched.length && !runnable && !(askReady && isQuestion(term))}
 				<div class="py-6 text-center text-sm text-muted-foreground">Nothing matches</div>
 			{/if}
 		{/if}
 
-		{#if commandMode}
-			{#each grouped as entry (entry.group)}
-				<Command.Group heading={GROUP_LABELS[entry.group]}>
-					{#each entry.items as command (command.id)}
-						<Command.Item value={command.id} onSelect={() => run(command.run)}>
-							<command.icon class="h-4 w-4 shrink-0" />
-							<span class="truncate">{command.label}</span>
-							{#if command.hint}
-								<Command.Shortcut class="truncate">{command.hint}</Command.Shortcut>
-							{/if}
-						</Command.Item>
-					{/each}
+		{#if help}
+			<Shortcuts select={showMode} {term} />
+		{:else if commandMode}
+			{#if term && matched.length}
+				<Command.Group heading={mode?.label}>
+					{#each matched as command (command.id)}{@render commandRow(command)}{/each}
 				</Command.Group>
-			{/each}
+			{:else}
+				{#each grouped as entry (entry.group)}
+					<Command.Group heading={GROUP_LABELS[entry.group]}>
+						{#each entry.items as command (command.id)}
+							{@render commandRow(command)}
+						{/each}
+					</Command.Group>
+				{/each}
+			{/if}
 			{#if !grouped.length}
-				<div class="py-6 text-center text-sm text-muted-foreground">No command matches</div>
+				<div class="py-6 text-center text-sm text-muted-foreground">
+					{mode?.prefix === '#' && !views.length
+						? 'Save a view on the dashboard to find it here.'
+						: mode?.prefix === '@' && !term
+							? 'No other projects'
+							: 'No matches found'}
+				</div>
 			{/if}
 		{/if}
 	</Command.List>
 
 	<div
-		class="flex items-center gap-3 border-t px-3 py-2 text-2xs text-muted-foreground"
+		class="flex items-center gap-1 border-t px-2 py-1.5 text-muted-foreground"
 		data-palette-legend
 	>
-		<span class="flex items-center gap-1">
-			<Kbd>{COMMAND_PREFIX}</Kbd>
-			Commands
-		</span>
-		<span class="flex items-center gap-1">
-			<Kbd>↵</Kbd>
-			Open
-		</span>
-		<span class="ml-auto flex items-center gap-1">
-			<Kbd>{IS_MAC ? '⌘⇧K' : 'Ctrl+Shift+K'}</Kbd>
-			Toolbox
-		</span>
+		<Button
+			variant="ghost"
+			size="sm"
+			class="h-7 gap-1.5 px-2 text-xs"
+			onclick={() => showMode(commandMode ? '' : COMMAND_PREFIX)}
+		>
+			<Kbd>{commandMode ? '⌫' : COMMAND_PREFIX}</Kbd>{commandMode ? 'Search' : 'Commands'}
+		</Button>
+		<Button
+			variant="ghost"
+			size="sm"
+			class="h-7 gap-1.5 px-2 text-xs"
+			onclick={() => showMode(help ? '' : '?')}
+		>
+			<Kbd>?</Kbd>Shortcuts
+		</Button>
+		<div class="ms-auto flex items-center gap-3 pe-1 text-xs">
+			{#if pinnable}
+				<span class="hidden items-center gap-1.5 sm:inline-flex"
+					><Kbd>{IS_MAC ? '⌥P' : 'Alt+P'}</Kbd>{prefs.pins.includes(pinnable.id)
+						? 'Unpin'
+						: 'Pin'}</span
+				>
+			{/if}
+			{#if selected}<span class="hidden items-center gap-1.5 sm:inline-flex"><Kbd>↵</Kbd>Open</span
+				>{/if}
+		</div>
 	</div>
 </Command.Dialog>
+
+<ConfirmDialog
+	open={resetOpen}
+	title="Reset suggestions?"
+	description="Remove pins and learned command preferences for {activeProject?.name} in this browser. Saved views and recent searches will stay."
+	confirmLabel="Reset suggestions"
+	onConfirm={resetPreferences}
+	onOpenChange={(o) => (resetOpen = o)}
+/>
 
 <ConfirmDialog
 	open={!!cancelTarget}

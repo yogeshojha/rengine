@@ -2,6 +2,7 @@
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { Separator } from '$lib/components/ui/separator/index.js';
 	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index.js';
+	import { registerCommands } from './palette/context.svelte';
 	import Activity from '@lucide/svelte/icons/activity';
 	import { Button } from '$lib/components/ui/button';
 	import Hint from '$lib/components/hint.svelte';
@@ -37,6 +38,23 @@
 		scanValue = value;
 		launchOpen = true;
 	};
+
+	registerCommands(() =>
+		activityFeed.open
+			? []
+			: [
+					{
+						id: 'workspace:activity',
+						group: 'instance',
+						icon: Activity,
+						label: 'Open activity',
+						keywords: 'log timeline recent failures',
+						hint: activityFeed.failure ? 'New failure' : undefined,
+						suggest: activityFeed.failure ? 60 : 0,
+						run: () => activityFeed.setOpen(true)
+					}
+				]
+	);
 
 	const handleToolbox = (value: string) => toolbox.open({ value });
 </script>
