@@ -6,21 +6,15 @@ on:
       - master
       - release/*
     paths:
-      - '**'
-      - '!**/*.md'
-      - '!LICENSE'
-      - '!Makefile'
-      - '!install.sh'
-      - '!docker-compose*.yml'
-      - '!.env.example'
-      - '!.pre-commit-config.yaml'
-      - '!.vscode/**'
-      - '!clients/**'
-      - '!deploy/**'
-      - '!scripts/**'
-      - '!tests/**'
-      - '!.github/**'
-      - '.github/workflows/build-pr.yml'
+      - '*/Dockerfile'
+      - '*/pyproject.toml'
+      - '*/uv.lock'
+      - frontend/package.json
+      - frontend/package-lock.json
+      - api/entrypoint.sh
+      - worker/chrome.sh
+      - .dockerignore
+      - .github/workflows/build-pr.yml
 
 permissions:
   contents: read
