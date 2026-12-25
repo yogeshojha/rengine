@@ -221,6 +221,7 @@
 	let refreshing = $state<Record<string, boolean>>({});
 	let pollTimer: ReturnType<typeof setInterval> | null = null;
 	let tabsHeight = $state(0);
+	let tabsEl = $state<HTMLElement | null>(null);
 	let headerEl = $state<HTMLElement | null>(null);
 	let condensed = $state(false);
 	let now = $state(Date.now());
@@ -402,7 +403,7 @@
 
 	$effect(() => {
 		const fromUrl = resolveTab(page.url.searchParams.get('tab'));
-		if (fromUrl !== untrack(() => activeTab)) activeTab = fromUrl;
+		untrack(() => activateTab(fromUrl));
 	});
 
 	$effect(() => {
@@ -415,9 +416,16 @@
 			setTab('overview');
 	});
 
+	function activateTab(tab: TabKey) {
+		if (tab === activeTab) return;
+		// The sticky tabs share a scroll container. Start the next panel below the tab bar.
+		if (condensed) tabsEl?.scrollIntoView({ block: 'start' });
+		activeTab = tab;
+	}
+
 	function setTab(value: string) {
 		if (!value) return;
-		activeTab = value as TabKey;
+		activateTab(value as TabKey);
 		if (!browser) return;
 		const params = new SvelteURLSearchParams(untrack(() => page.url.searchParams));
 		if (value === 'overview') params.delete('tab');
@@ -1186,7 +1194,12 @@
 			<LoadNotice sections={loadIssues} busy={summaryLoading} onRetry={retryLoads} />
 		{/if}
 
-		<Tabs.Root value={activeTab} onValueChange={setTab} style="--target-tabs-h: {tabsHeight}px">
+		<Tabs.Root
+			bind:ref={tabsEl}
+			value={activeTab}
+			onValueChange={setTab}
+			style="--target-tabs-h: {tabsHeight}px"
+		>
 			<div
 				bind:clientHeight={tabsHeight}
 				class="sticky top-0 z-30 -mx-6 border-b border-border bg-background/95 px-6 backdrop-blur supports-[backdrop-filter]:bg-background/80"

@@ -1,10 +1,12 @@
 <script lang="ts">
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import History from '@lucide/svelte/icons/history';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
 	import BuildBadge from './build-badge.svelte';
 	import Hint from '$lib/components/hint.svelte';
 	import PlatformIcon from '$lib/components/icons/platform-icon.svelte';
+	import ResultsPagination from '$lib/components/scans/results/table/results-pagination.svelte';
 	import SectionHead from '$lib/components/section-head.svelte';
 	import { PLATFORM } from '$lib/config/mobile-apps';
 	import { ROUTES } from '$lib/config/routes';
@@ -18,6 +20,16 @@
 	}
 
 	let { report }: Props = $props();
+
+	const INLINE_LIMIT = 5;
+	const PAGE_SIZE = 10;
+	let expanded = $state<string | null>(null);
+	let page = $state(0);
+
+	function toggle(id: string) {
+		expanded = expanded === id ? null : id;
+		page = 0;
+	}
 </script>
 
 {#snippet row(app: ChangedApp, added: boolean)}
@@ -64,6 +76,8 @@
 	</div>
 	<ul aria-label="Changes" class="border-t">
 		{#each report.changes as change (change.id)}
+			{@const total = change.added.length + change.removed.length}
+			{@const open = expanded === change.id}
 			<li
 				class="grid grid-cols-1 gap-x-4 gap-y-2 border-b px-4 py-3 last:border-b-0 sm:grid-cols-[7.5rem_minmax(0,1fr)]"
 			>
@@ -88,20 +102,42 @@
 					{/if}
 				</div>
 				<div class="flex min-w-0 flex-col gap-2">
-					<span class="text-sm">
-						<span class="text-muted-foreground">Apps</span>
-						<span class="tabular-nums">
-							{formatCount(change.apps_from)} to {formatCount(change.apps_to)}
-						</span>
-					</span>
-					<ul class="flex flex-col gap-1">
-						{#each change.added as app (`+${app.platform}|${app.identifier}`)}
-							{@render row(app, true)}
-						{/each}
-						{#each change.removed as app (`-${app.platform}|${app.identifier}`)}
-							{@render row(app, false)}
-						{/each}
-					</ul>
+					<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+						<span class="tabular-nums"
+							>Apps {formatCount(change.apps_from)} to {formatCount(change.apps_to)}</span
+						>
+						{#if total > INLINE_LIMIT}
+							<button
+								type="button"
+								class="flex min-h-7 items-center gap-1.5 rounded-sm text-xs font-medium text-primary hover:underline"
+								aria-expanded={open}
+								onclick={() => toggle(change.id)}
+							>
+								Recorded {formatCount(change.added.length)} added · {formatCount(
+									change.removed.length
+								)} removed
+								<ChevronDown class="size-3.5 {open ? 'rotate-180' : ''}" />
+							</button>
+						{/if}
+					</div>
+					{#if total <= INLINE_LIMIT || open}
+						{@const start = open ? page * PAGE_SIZE : 0}
+						{@const entries = [...change.added, ...change.removed]}
+						<ul class="flex flex-col gap-1">
+							{#each entries.slice(start, start + PAGE_SIZE) as app, i (app)}
+								{@render row(app, start + i < change.added.length)}
+							{/each}
+						</ul>
+						{#if total > PAGE_SIZE}
+							<ResultsPagination
+								noun="change"
+								{total}
+								{page}
+								pageSize={PAGE_SIZE}
+								onPage={(value) => (page = value)}
+							/>
+						{/if}
+					{/if}
 				</div>
 			</li>
 		{/each}
