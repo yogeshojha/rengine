@@ -5,6 +5,22 @@ on:
     branches:
       - master
       - release/*
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!LICENSE'
+      - '!Makefile'
+      - '!install.sh'
+      - '!docker-compose*.yml'
+      - '!.env.example'
+      - '!.pre-commit-config.yaml'
+      - '!.vscode/**'
+      - '!clients/**'
+      - '!deploy/**'
+      - '!scripts/**'
+      - '!tests/**'
+      - '!.github/**'
+      - '.github/workflows/build-pr.yml'
 
 permissions:
   contents: read
