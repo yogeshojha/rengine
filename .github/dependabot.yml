@@ -4,3 +4,22 @@ updates:
     directory: /
     schedule:
       interval: weekly
+
+  - package-ecosystem: uv
+    directories:
+      - /api
+      - /worker
+    schedule:
+      interval: weekly
+    groups:
+      python:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    groups:
+      frontend:
+        patterns: ["*"]
+        update-types: [minor, patch]

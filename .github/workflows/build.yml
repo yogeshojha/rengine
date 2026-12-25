@@ -182,10 +182,20 @@ jobs:
       - name: 🔎 Inspect the image
         run: docker buildx imagetools inspect "$DOCKERHUB_REPO:${{ steps.meta.outputs.version }}"
 
+  smoke:
+    name: 🚦 Install
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    uses: ./.github/workflows/smoke.yml
+    with:
+      tag: ${{ github.ref_type == 'tag' && github.ref_name || 'edge' }}
+    permissions:
+      contents: read
+
   release:
     name: 📝 Draft the release
-    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.publish.result == 'success' }}
-    needs: publish
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.smoke.result == 'success' }}
+    needs: smoke
     runs-on: ubuntu-24.04
     permissions:
       contents: write
