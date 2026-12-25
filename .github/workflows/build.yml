@@ -45,7 +45,7 @@ jobs:
       GHCR_REPO: ghcr.io/yogeshojha/rengine-${{ matrix.image }}
     steps:
       - name: 📥 Checkout the git repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: 🛠️ Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -204,7 +204,7 @@ jobs:
       TAG: ${{ github.ref_name }}
     steps:
       - name: 📥 Checkout the git repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 

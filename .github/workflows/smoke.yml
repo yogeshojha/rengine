@@ -31,7 +31,7 @@ jobs:
       RENGINE_HOME: /home/runner/rengine
     steps:
       - name: 📥 Checkout the git repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: 🔑 Generate an administrator password
         run: echo "RENGINE_ADMIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
