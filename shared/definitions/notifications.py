@@ -6,6 +6,8 @@ from datetime import datetime
 
 from shared.definitions import routes
 from shared.definitions.bounty_programs import BountyEvent, event_spec
+from shared.definitions.mobile_apps import BUILD_LABELS, PLATFORM_LABELS, Build
+from shared.definitions.mobile_apps import SAMPLE_APPS as MOBILE_SAMPLE_APPS
 from shared.definitions.routes import BountyHubTab, ScanTab
 from shared.definitions.stage_counts import HTTP_SERVICE_NOUN
 from shared.definitions.stage_counts import noun as _noun
@@ -581,6 +583,53 @@ def new_checks_result(result: NewChecksResult) -> dict | None:
             )
         ),
         "metadata": _scan_meta(result.scan_id, ScanTab.VULNERABILITIES.value),
+    }
+
+
+@dataclass(frozen=True)
+class AddedApp:
+    identifier: str
+    platform: str
+    build: str
+
+
+@dataclass
+class MobileAppsAdded:
+    target_id: str
+    target: str
+    total: int
+    apps: Sequence[AddedApp] = ()
+    scan_id: str | None = None
+
+
+def mobile_apps_added(result: MobileAppsAdded) -> dict | None:
+    """One message per lookup that found apps a target did not declare before."""
+    if result.total <= 0:
+        return None
+    shown = list(result.apps)[:MOBILE_SAMPLE_APPS]
+    marked = any(app.build != Build.PRODUCTION.value for app in result.apps)
+    lines = [
+        " · ".join(
+            (
+                app.identifier,
+                PLATFORM_LABELS.get(app.platform, app.platform),
+                BUILD_LABELS.get(app.build, app.build),
+            )
+        )
+        for app in shown
+    ]
+    return {
+        "type": NotificationType.TARGET,
+        "severity": NotificationSeverity.WARNING
+        if marked
+        else NotificationSeverity.INFO,
+        "title": f"{_count(result.total, 'new mobile app', 'new mobile apps')} on {result.target}",
+        "message": "\n".join((*lines, *_more(result.total, len(shown)))),
+        "metadata": {
+            "target_id": result.target_id,
+            "url": routes.target(result.target_id, routes.TargetTab.MOBILE_APPS.value),
+            **({"scan_id": result.scan_id} if result.scan_id else {}),
+        },
     }
 
 

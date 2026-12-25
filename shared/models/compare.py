@@ -4,6 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from shared.definitions.compare import DEFAULT_RANK, Comparability, Tone
+from shared.models.mobile_app import MobileAppsBetween
 
 
 class RunSide(BaseModel):
@@ -139,6 +140,7 @@ class ScanComparison(BaseModel):
     changes_total: int = 0
     live: bool = False
     suggestion: "ComparableRun | None" = None
+    mobile_apps: MobileAppsBetween | None = None
     generated_at: datetime
 
 

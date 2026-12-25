@@ -22,6 +22,7 @@ import type {
 } from '$lib/types/target-detail';
 import type { TargetSummaryRead } from '$lib/types/target-summary';
 import type { InfostealerReport } from '$lib/types/infostealer';
+import type { MobileAppsReport } from '$lib/types/mobile-apps';
 import type { TargetAssetFilter, TargetAssetPage } from '$lib/types/target-asset';
 import type { TargetPrograms, TargetRelations } from '$lib/types/relations';
 import type { ProjectEstate, TargetEstate } from '$lib/types/estate';
@@ -263,6 +264,16 @@ export const targetsApi = {
 		return api.get<InfostealerReport>(
 			`/targets/${encodeURIComponent(targetId)}/infostealer${query}`
 		);
+	},
+
+	async refreshMobileApps(targetId: string): Promise<EnrichmentRefreshResponse> {
+		return api.post<EnrichmentRefreshResponse>(
+			`/targets/${encodeURIComponent(targetId)}/mobile-apps/refresh`
+		);
+	},
+
+	async getMobileApps(targetId: string): Promise<MobileAppsReport> {
+		return api.get<MobileAppsReport>(`/targets/${encodeURIComponent(targetId)}/mobile-apps`);
 	},
 
 	async getDetail(targetId: string): Promise<TargetDetailRead> {

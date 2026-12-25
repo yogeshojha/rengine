@@ -71,7 +71,7 @@
 		value={active}
 		onValueChange={(v) => v && onSelect(v)}
 		aria-label="Result dimension"
-		class="-mt-px -ml-px grid w-[calc(100%+1px)] grid-cols-2 gap-0 @xl:grid-cols-[repeat(var(--tiles-half),minmax(0,1fr))] rounded-none @6xl:grid-cols-[repeat(var(--tiles),minmax(0,1fr))]"
+		class="-mt-px -ml-px grid w-[calc(100%+1px)] grid-cols-2 items-stretch gap-0 @xl:grid-cols-[repeat(var(--tiles-half),minmax(0,1fr))] rounded-none @6xl:grid-cols-[repeat(var(--tiles),minmax(0,1fr))]"
 	>
 		{@render card(
 			COMPARE_TAB_ALL,

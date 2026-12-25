@@ -210,6 +210,18 @@
 				/>
 			</SettingRow>
 			<SettingRow
+				label="Mobile app lookups"
+				help="Sends the hostnames of each domain target to Apple and Google"
+				for="instance-mobile-apps"
+			>
+				<Switch
+					id="instance-mobile-apps"
+					checked={settings.mobile_app_lookups}
+					disabled={locked}
+					onCheckedChange={(v) => save({ mobile_app_lookups: v }, 'Mobile app lookups')}
+				/>
+			</SettingRow>
+			<SettingRow
 				label="Record source IP"
 				help="Checked through {SOURCE_IP_SERVICE} at the start and end of each scan"
 				for="instance-source-ip"

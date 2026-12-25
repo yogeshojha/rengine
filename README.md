@@ -114,6 +114,7 @@ Detailed documentation is available at [rengine.wiki](https://rengine.wiki).
   * Broken link hijacking
   * Lookalike domains with a verdict for each
   * Infostealer infections from Hudson Rock
+  * Mobile apps declared by a target's hosts, from Apple and Google
   * Hostname ownership checks
 * Attack surface management
   * Seven result dimensions across targets and per scan

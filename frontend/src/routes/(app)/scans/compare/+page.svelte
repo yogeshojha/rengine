@@ -18,6 +18,7 @@
 	import CompareUnavailable from '$lib/components/scans/compare/compare-unavailable.svelte';
 	import RunHeader from '$lib/components/scans/compare/run-header.svelte';
 	import VerdictBanner from '$lib/components/scans/compare/verdict-banner.svelte';
+	import MobileAppsStrip from '$lib/components/scans/compare/mobile-apps-strip.svelte';
 	import DimensionStrip from '$lib/components/scans/compare/dimension-strip.svelte';
 	import VerbFilter from '$lib/components/scans/compare/verb-filter.svelte';
 	import ChangeDiff from '$lib/components/scans/compare/change-diff.svelte';
@@ -492,6 +493,10 @@
 			</div>
 
 			<VerdictBanner {comparison} />
+
+			{#if comparison.mobile_apps && comparison.mobile_apps.added + comparison.mobile_apps.removed > 0}
+				<MobileAppsStrip targetId={comparison.target_id} apps={comparison.mobile_apps} />
+			{/if}
 
 			<DimensionStrip
 				dimensions={comparison.dimensions}

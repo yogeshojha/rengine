@@ -38,13 +38,15 @@
 	import { targetsStore } from '$lib/stores/targets.svelte';
 	import { scansStore } from '$lib/stores/scans.svelte';
 	import { liveScans } from '$lib/stores/live-scans.svelte';
-	import { bgpApplies, dnsApplies, infostealerApplies } from '$lib/types/target';
+	import { bgpApplies, dnsApplies, infostealerApplies, mobileAppsApplies } from '$lib/types/target';
 	import { ENRICHMENT_LABELS, type EnrichmentKind, type Target } from '$lib/types/target';
 	import { DnsRecordType } from '$lib/types/dns';
 	import { TaskStatus } from '$lib/types/task-status';
 	import type { TargetDetailRead } from '$lib/types/target-detail';
 	import type { TargetSummaryRead } from '$lib/types/target-summary';
 	import type { InfostealerReport } from '$lib/types/infostealer';
+	import type { MobileAppsReport } from '$lib/types/mobile-apps';
+	import { MOBILE_APPS_LABEL, MOBILE_APPS_TAB } from '$lib/config/mobile-apps';
 	import type { ScanRead, ScanStatus } from '$lib/types/scan';
 	import type { HostingComposition } from '$lib/types/hosting';
 	import type { InterestPage } from '$lib/types/interest';
@@ -117,6 +119,9 @@
 	import BgpTab from '$lib/components/targets/target-detail/bgp/bgp-tab.svelte';
 	import InfostealerTab from '$lib/components/targets/target-detail/infostealer/infostealer-tab.svelte';
 	import InfostealerCell from '$lib/components/targets/target-detail/overview/infostealer-cell.svelte';
+	import MobileAppsTab from '$lib/components/targets/target-detail/mobile-apps/mobile-apps-tab.svelte';
+	import MobileAppsCell from '$lib/components/targets/target-detail/overview/mobile-apps-cell.svelte';
+	import Smartphone from '@lucide/svelte/icons/smartphone';
 	import { ROUTES, routeLabels } from '$lib/config/routes';
 	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import type { IconComponent } from '$lib/config/icons';
@@ -132,6 +137,7 @@
 		'whois',
 		'bgp',
 		'infostealer',
+		MOBILE_APPS_TAB,
 		CLOUD_STORAGE_TAB,
 		'notes'
 	] as const;
@@ -146,6 +152,7 @@
 		whois: { label: 'WHOIS', icon: FileText },
 		bgp: { label: 'BGP', icon: Router },
 		infostealer: { label: 'Infostealers', icon: KeyRound },
+		[MOBILE_APPS_TAB]: { label: MOBILE_APPS_LABEL, icon: Smartphone },
 		[CLOUD_STORAGE_TAB]: { label: CLOUD_STORAGE_TAB_LABEL, icon: CLOUD_STORAGE_TAB_ICON },
 		notes: { label: 'Notes', icon: StickyNote }
 	};
@@ -198,6 +205,8 @@
 	let software = $state<{ facets: SoftwareFacets; coverage: SoftwareCoverage } | null>(null);
 	let stealer = $state<InfostealerReport | null>(null);
 	let stealerLoading = $state(false);
+	let apps = $state<MobileAppsReport | null>(null);
+	let appsLoading = $state(false);
 	let extrasLoading = $state(false);
 	const notLoaded = new SvelteSet<string>();
 
@@ -218,6 +227,7 @@
 	let showDns = $derived(!!target && dnsApplies(target.target_type));
 	let showBgp = $derived(!!target && bgpApplies(target.target_type));
 	let showStealer = $derived(!!target && infostealerApplies(target.target_type));
+	let showApps = $derived(!!target && mobileAppsApplies(target.target_type));
 	let detailFailed = $derived(!detail && !!detailError && !detailLoading);
 	let summaryFailed = $derived(!summary && !!summaryError && !summaryLoading);
 	let whoisStatus = $derived(detail?.whois_status ?? target?.whois_status ?? TaskStatus.PENDING);
@@ -227,6 +237,10 @@
 		detail?.infostealer_status ?? target?.infostealer_status ?? TaskStatus.SKIPPED
 	);
 	let stealerTotal = $derived(detail?.infostealer?.total ?? 0);
+	let appsStatus = $derived(
+		detail?.mobile_apps_status ?? target?.mobile_apps_status ?? TaskStatus.SKIPPED
+	);
+	let appsTotal = $derived(detail?.mobile_apps?.total ?? 0);
 	let intel = $derived(target ? buildTargetIntel(target, detail) : { rail: [], checks: [] });
 	let latest = $derived(summary?.latest_scan ?? null);
 	let live = $derived(!!latest && isLiveStatus(latest.status as ScanStatus));
@@ -247,6 +261,7 @@
 		dns: detail?.dns ? dnsRecords : undefined,
 		bgp: detail?.bgp?.announced_prefixes.length || undefined,
 		infostealer: stealerTotal ? detail?.infostealer?.host_count : undefined,
+		[MOBILE_APPS_TAB]: appsTotal || undefined,
 		[CLOUD_STORAGE_TAB]: cloud?.total || undefined,
 		notes: notesTotal ?? undefined
 	});
@@ -276,6 +291,8 @@
 						showStealer &&
 						(detailLoading || detailFailed || stealerTotal > 0 || inFlight(stealerStatus))
 					);
+				case MOBILE_APPS_TAB:
+					return showApps && (detailFailed || appsTotal > 0 || inFlight(appsStatus));
 				case CLOUD_STORAGE_TAB:
 					return (
 						(cloud?.total ?? 0) > 0 || (showDns && !cloudSettled && activeTab === CLOUD_STORAGE_TAB)
@@ -336,6 +353,7 @@
 			showPostureZones && 'domain-posture',
 			showLookalikes && 'lookalikes',
 			showStealer && (stealer?.total ?? 0) > 0 && 'infostealer',
+			showApps && (apps?.total ?? 0) > 0 && 'mobile-apps',
 			showSoftware && 'software',
 			showCerts && 'certs',
 			showExposures && 'exposures'
@@ -725,6 +743,25 @@
 		if (stealerFor === key) stealerLoading = false;
 	}
 
+	let appsFor: string | null = null;
+	async function fetchApps() {
+		if (!appsTotal) {
+			apps = null;
+			appsFor = null;
+			return;
+		}
+		const key = `${detail?.mobile_apps?.checked_at}`;
+		if (appsFor === key) return;
+		appsFor = key;
+		appsLoading = true;
+		await settle(
+			MOBILE_APPS_LABEL,
+			queued(() => targetsApi.getMobileApps(targetId)),
+			(r) => (apps = r)
+		);
+		if (appsFor === key) appsLoading = false;
+	}
+
 	function pickHosting(query: string) {
 		if (!webScanId) return;
 		goto(ROUTES.scanTab(webScanId, WEB.tab, { [WEB.queryParam]: query }));
@@ -735,6 +772,7 @@
 		if (showDns && inFlight(dnsStatus)) return true;
 		if (showBgp && inFlight(bgpStatus)) return true;
 		if (showStealer && inFlight(stealerStatus)) return true;
+		if (showApps && inFlight(appsStatus)) return true;
 		return false;
 	}
 
@@ -871,6 +909,10 @@
 		if (!summaryLoading && !detailLoading) untrack(fetchStealer);
 	});
 	$effect(() => {
+		void [detail?.mobile_apps?.checked_at, appsTotal];
+		if (!detailLoading) untrack(fetchApps);
+	});
+	$effect(() => {
 		const scanId = ipsScanId;
 		if (scanId) untrack(() => fetchGeography(scanId));
 	});
@@ -962,6 +1004,7 @@
 		if (showDns) requests.push(targetsApi.refreshDns(target.id));
 		if (showBgp) requests.push(targetsApi.refreshBgp(target.id));
 		if (showStealer) requests.push(targetsApi.refreshInfostealer(target.id));
+		if (showApps) requests.push(targetsApi.refreshMobileApps(target.id));
 		const results = await Promise.allSettled(requests);
 		const failed = results.filter((r) => r.status === 'rejected').length;
 		if (failed === results.length) toast.error('Enrichment refresh not started');
@@ -977,7 +1020,8 @@
 			dns: targetsApi.refreshDns,
 			whois: targetsApi.refreshWhois,
 			bgp: targetsApi.refreshBgp,
-			infostealer: targetsApi.refreshInfostealer
+			infostealer: targetsApi.refreshInfostealer,
+			mobile_apps: targetsApi.refreshMobileApps
 		}[kind];
 		const label = ENRICHMENT_LABELS[kind];
 		refreshing = { ...refreshing, [kind]: true };
@@ -1020,6 +1064,7 @@
 			['dns_status', target.dns_status],
 			['bgp_status', target.bgp_status],
 			['infostealer_status', target.infostealer_status],
+			['mobile_apps_status', target.mobile_apps_status],
 			['organizations', target.organizations.map((o) => o.name).join('; ')],
 			['tags', target.tags.map((t) => t.name).join('; ')],
 			['scans', String(summary?.scans_total ?? 0)],
@@ -1220,6 +1265,8 @@
 									/>
 								{:else if key === 'infostealer' && stealer}
 									<InfostealerCell targetId={target.id} report={stealer} class={cls} />
+								{:else if key === 'mobile-apps' && apps}
+									<MobileAppsCell targetId={target.id} report={apps} class={cls} />
 								{:else if key === 'software'}
 									<SoftwareCell {software} scanId={softwareScanId} class={cls} />
 								{:else if key === 'certs' && certBuckets}
@@ -1344,6 +1391,21 @@
 						unloaded={detailFailed ? detailError : null}
 						refreshing={!!refreshing.infostealer}
 						onRefresh={() => refreshOne('infostealer')}
+					/>
+				</Tabs.Content>
+			{/if}
+
+			{#if showApps}
+				<Tabs.Content value={MOBILE_APPS_TAB} class="mt-4">
+					<MobileAppsTab
+						target={target.target_value}
+						report={apps}
+						status={appsStatus}
+						error={detail?.mobile_apps_error ?? target.mobile_apps_error}
+						loading={detailLoading || (appsLoading && !apps)}
+						unloaded={detailFailed ? detailError : null}
+						refreshing={!!refreshing.mobile_apps}
+						onRefresh={() => refreshOne('mobile_apps')}
 					/>
 				</Tabs.Content>
 			{/if}

@@ -12,6 +12,9 @@ from shared.definitions.constants import (
     MAX_TARGETS_IMPORT,
 )
 from shared.definitions.infostealer import MAX_ERROR_LENGTH
+from shared.definitions.mobile_apps import (
+    MAX_ERROR_LENGTH as MOBILE_APPS_ERROR_LENGTH,
+)
 from shared.definitions.rescan import MAX_RUN_ASSETS
 from shared.enums.target import TargetType
 from shared.enums.task_status import TaskStatus
@@ -132,6 +135,11 @@ class Target(TargetBase, table=True):
     infostealer_status: TaskStatus = Field(default=TaskStatus.PENDING, index=True)
     infostealer_error: str | None = Field(default=None, max_length=MAX_ERROR_LENGTH)
 
+    mobile_apps_status: TaskStatus = Field(default=TaskStatus.PENDING, index=True)
+    mobile_apps_error: str | None = Field(
+        default=None, max_length=MOBILE_APPS_ERROR_LENGTH
+    )
+
     organizations: list["Organization"] = Relationship(
         link_model=TargetOrganization,
         sa_relationship_kwargs={"lazy": "selectin"},
@@ -225,6 +233,8 @@ class TargetRead(TargetBase):
     dns: DnsLookupSummary | None = None
     infostealer_status: TaskStatus = TaskStatus.PENDING
     infostealer_error: str | None = None
+    mobile_apps_status: TaskStatus = TaskStatus.PENDING
+    mobile_apps_error: str | None = None
     organizations: list[OrganizationSummary] = Field(default_factory=list)
     tags: list[TagSummary] = Field(default_factory=list)
     seed_scans: bool = True

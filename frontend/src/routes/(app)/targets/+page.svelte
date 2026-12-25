@@ -159,7 +159,12 @@
 		{
 			label: string;
 			refresh: (id: string) => Promise<unknown>;
-			status: 'whois_status' | 'dns_status' | 'bgp_status' | 'infostealer_status';
+			status:
+				| 'whois_status'
+				| 'dns_status'
+				| 'bgp_status'
+				| 'infostealer_status'
+				| 'mobile_apps_status';
 		}
 	> = {
 		whois: {
@@ -173,6 +178,11 @@
 			label: ENRICHMENT_LABELS.infostealer,
 			refresh: targetsApi.refreshInfostealer,
 			status: 'infostealer_status'
+		},
+		mobile_apps: {
+			label: ENRICHMENT_LABELS.mobile_apps,
+			refresh: targetsApi.refreshMobileApps,
+			status: 'mobile_apps_status'
 		}
 	};
 	let enrichConfirmKind = $state<EnrichmentKind>('whois');

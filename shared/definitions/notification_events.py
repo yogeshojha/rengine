@@ -50,6 +50,11 @@ CHANNEL_EVENTS: tuple[ChannelEvent, ...] = (
         "Saved query matches and rescan results",
     ),
     ChannelEvent(
+        NotificationType.TARGET.value,
+        "Mobile apps",
+        "Apps added to a target",
+    ),
+    ChannelEvent(
         NotificationType.SYSTEM.value,
         "Reports and exports",
         "Reports and exports that did not complete",
