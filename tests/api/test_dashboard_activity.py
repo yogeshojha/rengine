@@ -44,7 +44,9 @@ async def test_the_window_cuts_the_rail(estate, now):
     assert out.events == []
 
 
-async def test_public_program_updates_can_be_separated_before_timeline_limit(estate, now):
+async def test_public_program_updates_can_be_separated_before_timeline_limit(
+    estate, now
+):
     await estate.scan("example.com", "recent", at=now - timedelta(hours=1))
     program = BountyProgram(
         platform="hackerone",

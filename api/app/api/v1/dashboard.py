@@ -110,7 +110,8 @@ async def dashboard_activity(
     project_id: ProjectId,
     window: Annotated[str, Query(description="Change window")] = DEFAULT_WINDOW,
     include_program_updates: Annotated[
-        bool, Query(description="Include public program updates alongside project events")
+        bool,
+        Query(description="Include public program updates alongside project events"),
     ] = True,
 ):
     programs = Feature.BOUNTY_HUB in await held_features(request, session, current_user)
