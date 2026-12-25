@@ -122,24 +122,20 @@
 							size="lg"
 							aria-label={'Switch project, ' + activeProject.name + ', ' + count}
 							title={activeProject.name + ' · ' + count}
-							class="gap-[9px] data-[state=open]:bg-accent"
+							class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
 						>
 							<div
-								class="bg-primary/12 text-primary grid size-[30px] shrink-0 place-items-center rounded-lg group-data-[collapsible=icon]:size-8"
+								class="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg"
 							>
-								<ProjectIcon project={activeProject} class="size-4 text-primary" />
+								<ProjectIcon project={activeProject} class="size-4" />
 							</div>
-							<div
-								class="grid min-w-0 flex-1 gap-0.5 text-start leading-[1.2] group-data-[collapsible=icon]:hidden"
-							>
-								<span class="truncate text-sm font-semibold tracking-[-0.01em]"
-									>{activeProject.name}</span
-								>
-								<span class="truncate text-xs font-normal text-muted-foreground">{count}</span>
+							<div class="grid flex-1 text-start text-sm leading-tight">
+								<span class="truncate font-medium">
+									{activeProject.name}
+								</span>
+								<span class="truncate text-2xs text-muted-foreground">{count}</span>
 							</div>
-							<ChevronsUpDownIcon
-								class="ms-auto size-4 text-muted-foreground group-data-[collapsible=icon]:hidden"
-							/>
+							<ChevronsUpDownIcon class="ms-auto size-4 text-muted-foreground" />
 						</Sidebar.MenuButton>
 					{/snippet}
 				</Popover.Trigger>
