@@ -229,7 +229,7 @@
 		width: 62%;
 		height: 105px;
 		mask-image:
-			linear-gradient(to right, transparent, black 42%), linear-gradient(black 65%, transparent);
+			linear-gradient(to right, transparent, black 42%), linear-gradient(black 52%, transparent 88%);
 		mask-composite: intersect;
 	}
 	.compact .node {

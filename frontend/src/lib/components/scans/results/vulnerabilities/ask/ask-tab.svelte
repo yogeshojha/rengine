@@ -519,7 +519,7 @@
 	>
 		{#if empty}
 			<div
-				class="relative isolate -mx-4 flex min-h-22 items-center overflow-hidden bg-linear-to-br from-primary/10 to-transparent px-4 sm:-mx-5 sm:px-5"
+				class="relative isolate -mx-4 flex min-h-22 items-center overflow-hidden bg-linear-to-b from-primary/10 to-transparent to-95% px-4 sm:-mx-5 sm:px-5"
 			>
 				<AskWaves compact />
 				<div class="pointer-events-none relative">
