@@ -9,6 +9,7 @@
 	import { STORAGE_KEYS } from '$lib/config/storage-keys';
 	import { readStored, writeStored } from '$lib/utilities/storage';
 
+	let { compact = false }: { compact?: boolean } = $props();
 	let surface: HTMLDivElement;
 	let paused = $derived(
 		prefersReducedMotion.current || readStored(STORAGE_KEYS.askWavesPaused) === '1'
@@ -103,6 +104,7 @@
 <div
 	bind:this={surface}
 	class="surface pointer-events-none absolute -z-10 text-primary"
+	class:compact
 	class:still={paused || !visible || visibility !== 'visible'}
 	aria-hidden="true"
 >
@@ -129,7 +131,9 @@
 			{...props}
 			variant="ghost"
 			size="icon-sm"
-			class="absolute -top-8 right-0 text-muted-foreground sm:top-0"
+			class={compact
+				? 'absolute top-1 right-1 size-7 text-muted-foreground'
+				: 'absolute -top-8 right-0 text-muted-foreground sm:top-0'}
 			aria-label={label}
 			onclick={toggleWaves}
 		>
@@ -218,5 +222,17 @@
 		.node {
 			box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 15%, transparent);
 		}
+	}
+	.surface.compact {
+		top: -12px;
+		right: -7%;
+		width: 62%;
+		height: 105px;
+		mask-image:
+			linear-gradient(to right, transparent, black 42%), linear-gradient(black 65%, transparent);
+		mask-composite: intersect;
+	}
+	.compact .node {
+		box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 14%, transparent);
 	}
 </style>

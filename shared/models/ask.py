@@ -44,6 +44,7 @@ class Citation(BaseModel):
     field: str | None = None
     lines: list[int] = []
     pivot: str | None = None
+    scan_id: uuid.UUID | None = None
 
 
 class TraceStep(BaseModel):

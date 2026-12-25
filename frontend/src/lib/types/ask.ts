@@ -23,6 +23,7 @@ export interface AskFact {
 }
 
 export interface AskCitation {
+	scan_id?: string | null;
 	n: number;
 	kind: CitationKindValue;
 	label: string;
@@ -116,6 +117,10 @@ export interface AskSubject {
 	projectId: string;
 	label: string;
 	briefId?: string;
+	findingCount?: number;
+	highestSeverity?: string | null;
+	findingSeverities?: Record<string, number>;
+	fixedIn?: string | null;
 	request?: string | null;
 	response?: string | null;
 	state?: string | null;

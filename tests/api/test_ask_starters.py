@@ -88,6 +88,27 @@ def test_a_plain_web_asset_gets_the_general_questions():
     ]
 
 
+def test_incomplete_evidence_prioritizes_review():
+    waf = AssetContext.model_construct(waf="Cloudflare", status_code=200)
+    assert _asks(asset=waf, response=None) == [
+        "Why is the verdict uncertain?",
+        "What evidence is available?",
+        "What should I include in a review note?",
+    ]
+    assert _asks(response=None, matcher_name=None, extracted_results=[])[0] == (
+        "What evidence is missing?"
+    )
+
+
+def test_login_with_findings_leads_with_review():
+    assets = _bundle(title="Sign in", findings={"high": 1})
+    assert for_asset(assets) == [
+        "Which finding should I review first?",
+        "What evidence identifies this as a login page?",
+        "What changed since the last scan?",
+    ]
+
+
 def test_never_more_than_the_cap_and_never_twice():
     for asks in (
         _asks(host_count=9),

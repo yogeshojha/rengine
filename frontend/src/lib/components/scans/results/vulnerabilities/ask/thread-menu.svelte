@@ -23,9 +23,9 @@
 <DropdownMenu.Root>
 	<DropdownMenu.Trigger>
 		{#snippet child({ props })}
-			<Button {...props} variant="ghost" size="sm" class="h-7 max-w-56 gap-1.5 px-2 text-xs">
+			<Button {...props} variant="ghost" size="sm" class="h-7 max-w-full gap-1.5 px-2 text-xs">
 				<History />
-				<span class="truncate">{active?.title ?? 'New thread'}</span>
+				<span class="truncate">{active?.title || 'History'}</span>
 				{#if threads.length > 1}
 					<span class="text-2xs text-muted-foreground tabular-nums">{threads.length}</span>
 				{/if}
@@ -33,7 +33,11 @@
 			</Button>
 		{/snippet}
 	</DropdownMenu.Trigger>
-	<DropdownMenu.Content align="start" class="w-72" onCloseAutoFocus={(e) => e.preventDefault()}>
+	<DropdownMenu.Content
+		align="start"
+		class="w-72 max-w-[calc(100vw-2rem)]"
+		onCloseAutoFocus={(e) => e.preventDefault()}
+	>
 		{#if threads.length}
 			<DropdownMenu.Group>
 				{#each threads as thread (thread.id)}
