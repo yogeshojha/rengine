@@ -7,7 +7,9 @@
 	import Square from '@lucide/svelte/icons/square';
 	import X from '@lucide/svelte/icons/x';
 	import { Button } from '$lib/components/ui/button';
-	import { Toggle } from '$lib/components/ui/toggle';
+	import Zap from '@lucide/svelte/icons/zap';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import * as InputGroup from '$lib/components/ui/input-group';
 	import Hint from '$lib/components/hint.svelte';
 	import { ABOUT_SEPARATOR, BLOCK_ID, MAX_QUESTION_CHARS } from '$lib/config/ask';
@@ -91,7 +93,8 @@
 <InputGroup.Root
 	class={cn(
 		'rounded-2xl bg-card/95 shadow-sm backdrop-blur transition-[translate,box-shadow] duration-200 ease-out has-[textarea:focus-visible]:border-ring has-[textarea:focus]:shadow-md motion-safe:has-[textarea:focus]:-translate-y-0.5 dark:bg-card/95',
-		hero && 'shadow-lg shadow-primary/5 has-[textarea:focus]:shadow-xl'
+		hero &&
+			'border-primary/40 shadow-lg shadow-primary/5 has-[[data-slot=input-group-control]:focus-visible]:ring-primary/10 has-[[data-slot=input-group-control]:focus-visible]:border-primary/65'
 	)}
 >
 	<InputGroup.Textarea
@@ -103,9 +106,18 @@
 		{disabled}
 		onkeydown={onKey}
 		aria-label="Question"
-		class={cn('max-h-48 resize-none', hero ? 'min-h-16 px-4 pt-4 text-base' : 'min-h-10 text-sm')}
+		class={cn(
+			'max-h-48 resize-none',
+			hero ? 'min-h-20 px-4 pt-4 text-base md:px-5 md:text-base' : 'min-h-10 text-sm'
+		)}
 	/>
-	<InputGroup.Addon align="block-end" class="flex-wrap gap-2 px-3 pb-2.5">
+	<InputGroup.Addon
+		align="block-end"
+		class={cn(
+			'flex-wrap gap-2 px-3 pb-2.5',
+			hero && 'sm:px-4 sm:pb-3.5 @max-2xl/ask:grid @max-2xl/ask:grid-cols-[minmax(0,1fr)_auto]'
+		)}
+	>
 		{@render leading?.()}
 		{#if about}
 			<span
@@ -131,48 +143,73 @@
 				{/if}
 			</span>
 		{/if}
-		<Hint text="Checks one more fact and writes follow-ups. Uses more AI tokens.">
-			{#snippet child(props)}
-				<Toggle
-					{...props}
-					size="sm"
-					pressed={intelligent}
-					onPressedChange={onIntelligent}
-					{disabled}
-					class="gap-1.5 border border-transparent px-2 text-muted-foreground aria-pressed:bg-primary/10 data-[state=on]:border-primary/30 data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
-				>
-					<Brain class="size-3.5" />
-					Intelligent
-				</Toggle>
-			{/snippet}
-		</Hint>
-		<span class="ml-auto"></span>
-		{#if busy}
-			<Hint text="Discards the answer">
-				{#snippet child(props)}
-					<InputGroup.Button
-						{...props}
-						size="icon-sm"
-						variant="outline"
-						class="rounded-full"
-						onclick={() => onStop?.()}
-						aria-label="Stop"
+		<div class="ml-auto flex items-center gap-2">
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>
+					{#snippet child({ props })}
+						<Button
+							{...props}
+							disabled={disabled || busy}
+							variant="ghost"
+							size="sm"
+							class={cn('text-xs text-muted-foreground', intelligent && 'text-primary')}
+						>
+							{#if intelligent}<Brain class="hidden size-3.5 sm:block" /> Cross-check{:else}<Zap
+									class="hidden size-3.5 sm:block"
+								/> Quick answer{/if}
+							<ChevronDown class="size-3.5" />
+						</Button>
+					{/snippet}
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content align="end" class="w-64">
+					<DropdownMenu.RadioGroup
+						value={intelligent ? 'check' : 'quick'}
+						onValueChange={(value) => onIntelligent(value === 'check')}
 					>
-						<Square class="size-3" />
-					</InputGroup.Button>
-				{/snippet}
-			</Hint>
-		{:else}
-			<InputGroup.Button
-				size="icon-sm"
-				variant="default"
-				class="rounded-full"
-				disabled={!ready}
-				onclick={send}
-				aria-label="Ask"
-			>
-				<ArrowUp />
-			</InputGroup.Button>
-		{/if}
+						<DropdownMenu.RadioItem value="quick">
+							<span
+								>Quick answer<span class="block text-xs text-muted-foreground"
+									>Answer from recorded results.</span
+								></span
+							>
+						</DropdownMenu.RadioItem>
+						<DropdownMenu.RadioItem value="check">
+							<span
+								>Cross-check<span class="block text-xs text-muted-foreground"
+									>Check one more fact and suggest follow-ups. Uses more AI tokens.</span
+								></span
+							>
+						</DropdownMenu.RadioItem>
+					</DropdownMenu.RadioGroup>
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
+			{#if busy}
+				<Hint text="Discards the answer">
+					{#snippet child(props)}
+						<InputGroup.Button
+							{...props}
+							size="icon-sm"
+							variant="outline"
+							class="rounded-full"
+							onclick={() => onStop?.()}
+							aria-label="Stop"
+						>
+							<Square class="size-3" />
+						</InputGroup.Button>
+					{/snippet}
+				</Hint>
+			{:else}
+				<InputGroup.Button
+					size="icon-sm"
+					variant="default"
+					class="rounded-full"
+					disabled={!ready}
+					onclick={send}
+					aria-label="Ask"
+				>
+					<ArrowUp />
+				</InputGroup.Button>
+			{/if}
+		</div>
 	</InputGroup.Addon>
 </InputGroup.Root>

@@ -19,7 +19,14 @@
 	import FollowUps from './follow-ups.svelte';
 	import HistorySheet from './history-sheet.svelte';
 	import AskOff from './ask-off.svelte';
-	import { scopeCount, scopeLabel, setLinkScan, setLinkValues } from './link-scope';
+	import {
+		askScopeParams,
+		readAskScope,
+		scopeCount,
+		scopeLabel,
+		setLinkScan,
+		setLinkValues
+	} from './link-scope';
 	import { applyFrame, draftText, newDraft, type Draft } from './thread-frames';
 	import { estateApi } from '$lib/api/ask';
 	import { ApiError, LONG_REQUEST_TIMEOUT_MS, NO_RESPONSE } from '$lib/api/client';
@@ -31,7 +38,6 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { projectsStore } from '$lib/stores/projects.svelte';
 	import { readStored, writeStored } from '$lib/utilities/storage';
-	import { scopeFromParams } from '$lib/utilities/dashboard-scope';
 	import { morph } from '$lib/utilities/view-transition';
 	import type { TargetScope } from '$lib/utilities/surface-scope';
 	import type {
@@ -52,13 +58,15 @@
 
 	let project = $derived(projectsStore.activeProject);
 	let projectId = $derived(project?.id ?? '');
-	let projectSlug = $derived(project?.slug ?? '');
+	// URL handlers wait for the first project. Switching projects must not replay the previous URL.
+	let projectReady = $derived(!!projectId);
 	let admin = $derived(auth.user?.is_superuser ?? false);
 
 	let status = $state<EstateStatus | null>(null);
 	let statusError = $state<string | null>(null);
 	let starters = $state<EstateStarters | null>(null);
 	let startersLoading = $state(false);
+	let startersFailed = $state(false);
 	let threads = $state<EstateThread[]>([]);
 	let threadsLoading = $state(false);
 	let scope = $state<TargetScope>({});
@@ -88,6 +96,13 @@
 	let prefill = $state('');
 	let composer = $state<EstateComposer | null>(null);
 	let scanId = $state<string | null>(null);
+	let landingHref = $derived(ROUTES.ask({ scope: askScopeParams(scope, scanId) }));
+
+	function changeScope(next: TargetScope, scan: string | null = null) {
+		scope = next;
+		scanId = scan;
+		void goto(landingHref, STAY);
+	}
 
 	setLinkScan(() => thread?.scope.scan_id ?? null);
 	setLinkValues(() => (thread?.scope.filtered ? thread.scope.links : null));
@@ -143,14 +158,16 @@
 		const id = projectId;
 		if (!id || id === loadedProject) return;
 		untrack(() => {
-			if ((thread && thread.project_id !== id) || opening) void goto(ROUTES.ask());
-			if (creating) cancel();
+			if (loadedProject) {
+				reset();
+				changeScope({});
+			} else {
+				({ scope, scanId } = readAskScope(page.url.searchParams));
+			}
 			loadedProject = id;
 			threads = [];
 			error = '';
 			prefill = '';
-			scope = {};
-			scanId = null;
 			void loadThreads(id);
 		});
 	});
@@ -165,7 +182,7 @@
 
 	$effect(() => {
 		const id = urlThread;
-		if (!projectId) return;
+		if (!projectReady) return;
 		untrack(() => {
 			if (id && id !== (opening ?? thread?.id)) void open(id);
 			else if (!id && (thread || notFound || draft || opening || loadingThread)) reset();
@@ -174,13 +191,13 @@
 
 	$effect(() => {
 		const q = urlQuestion;
-		if (!q || !available || !projectId) return;
+		if (!q || !available || !projectReady) return;
 		untrack(() => {
-			const asked = scopeFromParams(page.url.searchParams);
-			void goto(ROUTES.ask(), STAY).then(() => {
+			const home = projectId;
+			({ scope, scanId } = readAskScope(page.url.searchParams));
+			void goto(landingHref, STAY).then(() => {
+				if (home !== projectId) return;
 				reset();
-				scope = asked;
-				scanId = null;
 				void send(q);
 			});
 		});
@@ -203,12 +220,14 @@
 
 	async function loadStarters(id: string, s: TargetScope, scan: string | null) {
 		const mine = ++startersGeneration;
+		starters = null;
 		startersLoading = true;
+		startersFailed = false;
 		try {
 			const found = await estateApi.starters(id, s, scan);
 			if (mine === startersGeneration) starters = found;
 		} catch {
-			if (mine === startersGeneration) starters = null;
+			if (mine === startersGeneration) startersFailed = true;
 		} finally {
 			if (mine === startersGeneration) startersLoading = false;
 		}
@@ -340,6 +359,7 @@
 
 	function cancel() {
 		generation += 1;
+		creating = false;
 		controller?.abort();
 		controller = null;
 		if (timer) clearTimeout(timer);
@@ -363,27 +383,33 @@
 		prefill = '';
 		const mine = ++generation;
 		const asked = about;
+		const question = { text, about: asked?.id ?? null, intelligent, pinned };
 		lastAsk = { text, about: asked, pinned };
 		let settled = false;
 		try {
 			const begin = () => {
-				draft = newDraft(text, asked?.id ?? null, intelligent);
+				draft = newDraft(text, question.about, question.intelligent);
 				focused = null;
 			};
 			let id: string;
 			if (!thread) {
 				creating = true;
 				const home = projectId;
-				const created = await estateApi.create(home, scopeBody()).finally(() => (creating = false));
-				if (mine !== generation || home !== projectId) {
+				const current = () => mine === generation && home === projectId;
+				const created = await estateApi.create(home, scopeBody());
+				id = created.id;
+				if (current()) {
+					await morph(() => {
+						if (!current()) return;
+						thread = created;
+						creating = false;
+						begin();
+					});
+				}
+				if (!current()) {
 					void estateApi.remove(created.id).catch(() => {});
 					return;
 				}
-				id = created.id;
-				await morph(() => {
-					thread = created;
-					begin();
-				});
 				void goto(ROUTES.ask({ thread: id }), STAY);
 			} else {
 				id = thread.id;
@@ -398,7 +424,7 @@
 			timer = setTimeout(() => own.abort(), LONG_REQUEST_TIMEOUT_MS);
 			await estateApi.ask(
 				id,
-				{ text, about: asked?.id ?? null, intelligent, pinned },
+				question,
 				(frame) => {
 					if (mine !== generation) return;
 					if (frame.event === StreamEvent.DONE || frame.event === StreamEvent.ERROR) settled = true;
@@ -413,6 +439,7 @@
 			if (!thread) prefill = text;
 		} finally {
 			if (mine === generation) {
+				creating = false;
 				if (timer) clearTimeout(timer);
 				timer = null;
 				controller = null;
@@ -467,7 +494,7 @@
 		}
 		void estateApi.remove(id).catch(() => {});
 		carry = text;
-		void goto(ROUTES.ask(), STAY);
+		void goto(landingHref, STAY);
 	}
 
 	function retry() {
@@ -530,12 +557,12 @@
 		threadsGeneration += 1;
 		threadsLoading = false;
 		threads = threads.filter((t) => t.id !== id);
-		if (thread?.id === id) void goto(ROUTES.ask(), STAY);
+		if (thread?.id === id) void goto(landingHref, STAY);
 	}
 
 	function placeholder(on: About | null): string {
 		if (!on) return 'Ask a follow-up';
-		if (BLOCK_ID.test(on.id)) return `Ask about ${on.id}`;
+		if (BLOCK_ID.test(on.id)) return 'Ask a follow-up about these results';
 		const noun = surfaceSpec(on.id.split(ABOUT_SEPARATOR, 1)[0])?.noun ?? 'row';
 		return `Ask about this ${noun}`;
 	}
@@ -554,57 +581,50 @@
 	{/if}
 {/snippet}
 
-<div class="ask-stage relative -m-6 min-h-full p-6">
-	<h1 class="sr-only">{routeLabels.ask}</h1>
+<div class="ask-stage relative -mx-3 -my-6 min-h-full overflow-x-clip px-3 py-6 sm:-mx-6 sm:px-6">
+	{#if !showLanding}<h1 class="sr-only">{routeLabels.ask}</h1>{/if}
 	<div
 		class="ask-glow pointer-events-none absolute inset-x-0 top-0 h-[32rem]"
 		aria-hidden="true"
 	></div>
 	<div class="relative">
 		{#if showLanding}
-			<AskLanding
-				{status}
-				{statusError}
-				onRetryStatus={loadStatus}
-				{starters}
-				{startersLoading}
-				recent={threads}
-				{projectId}
-				{projectSlug}
-				{scope}
-				{scanId}
-				{intelligent}
-				{admin}
-				busy={!!draft || creating}
-				{prefill}
-				onScope={(s) => {
-					scope = s;
-					scanId = null;
-				}}
-				onScan={(id) => (scanId = id)}
-				onIntelligent={setIntelligent}
-				onAsk={(text) => void send(text)}
-				onStarter={starter}
-				onStop={stop}
-				onOpen={(id) => void goto(ROUTES.ask({ thread: id }))}
-				onHistory={openHistory}
-			/>
-			{#if error}
-				<div class="mx-auto w-full max-w-3xl">
-					<Alert.Root variant="destructive">
-						<Alert.Title>No answer</Alert.Title>
-						<Alert.Description>{error}</Alert.Description>
-					</Alert.Root>
-				</div>
-			{/if}
+			{#key projectId}
+				<AskLanding
+					{status}
+					{statusError}
+					onRetryStatus={loadStatus}
+					{starters}
+					{startersLoading}
+					{startersFailed}
+					onRetryStarters={() => void loadStarters(projectId, scope, scanId)}
+					recent={threads}
+					{project}
+					{scope}
+					{scanId}
+					{intelligent}
+					{admin}
+					busy={!!draft || creating}
+					{error}
+					{prefill}
+					onScope={changeScope}
+					onScan={(id) => changeScope(scope, id)}
+					onIntelligent={setIntelligent}
+					onAsk={(text) => void send(text)}
+					onStarter={starter}
+					onStop={stop}
+					onOpen={(id) => void goto(ROUTES.ask({ thread: id }))}
+					onHistory={openHistory}
+				/>
+			{/key}
 		{:else if notFound && openError}
 			<EmptyState icon={MessagesSquare} title="Thread not loaded" description={openError}>
 				<Button size="sm" onclick={() => urlThread && void open(urlThread)}>Retry</Button>
-				<Button href={ROUTES.ask()} variant="outline" size="sm"><Plus /> New question</Button>
+				<Button href={landingHref} variant="outline" size="sm"><Plus /> New question</Button>
 			</EmptyState>
 		{:else if notFound}
 			<EmptyState icon={MessagesSquare} title="Thread not found">
-				<Button href={ROUTES.ask()} size="sm"><Plus /> New question</Button>
+				<Button href={landingHref} size="sm"><Plus /> New question</Button>
 			</EmptyState>
 		{:else}
 			<div class="mx-auto flex w-full max-w-4xl">
@@ -625,7 +645,7 @@
 						<Button variant="ghost" size="sm" class="h-8" onclick={openHistory}>
 							<History /> History
 						</Button>
-						<Button variant="outline" size="sm" class="h-8" href={ROUTES.ask()}>
+						<Button variant="outline" size="sm" class="h-8" href={landingHref}>
 							<Plus /> New question
 						</Button>
 					</header>

@@ -86,6 +86,7 @@
 </script>
 
 <div
+	data-slot="scope-picker"
 	class="flex h-8 items-center rounded-md border bg-background text-sm transition-colors {selected.length
 		? 'border-primary/40 bg-primary/5'
 		: ''}"

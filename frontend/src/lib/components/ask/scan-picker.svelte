@@ -42,6 +42,11 @@
 
 	let items = $derived<PickerItem[]>(options.map((o) => ({ id: o.id, label: label(o) })));
 
+	export function selectionLabel() {
+		const found = options.find((o) => o.id === selected);
+		return found ? `${found.target} · ${when(found.at)}` : 'One scan';
+	}
+
 	async function load() {
 		if (!projectId) return;
 		const mine = ++generation;
@@ -84,10 +89,7 @@
 	icon={ScanLine}
 	{items}
 	selected={selected ? [selected] : []}
-	labelOf={(id) => {
-		const found = options.find((o) => o.id === id);
-		return found ? `${found.target} · ${when(found.at)}` : 'One scan';
-	}}
+	labelOf={selectionLabel}
 	{loading}
 	placeholder="Search scans"
 	{onSearch}

@@ -126,6 +126,7 @@ async def counted(
                 query=starter.query,
                 count=data.total,
                 capped=data.capped,
+                covered=data.covered,
                 cause=cause,
             )
         )
@@ -133,6 +134,7 @@ async def counted(
             break
     result = EstateStarters(
         filtered=resolved.filtered,
+        targets=resolved.count,
         scope_values=resolved.links,
         starters=out,
         example=_example(out),

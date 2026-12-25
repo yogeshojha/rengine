@@ -305,7 +305,7 @@
 					class="relative flex flex-1 flex-col rounded-lg bg-background shadow-sm overflow-hidden"
 				>
 					<TopBar breadcrumbs={[{ label: 'Workspace' }, ...breadcrumbs]} />
-					<div class="relative flex flex-1 min-h-0 overflow-hidden">
+					<div class="relative flex flex-1 min-h-0 overflow-clip">
 						<ScrollArea class="min-h-0 min-w-0 flex-1">
 							<div
 								id="content"

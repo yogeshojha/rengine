@@ -23,6 +23,7 @@ export interface AskFact {
 }
 
 export interface AskCitation {
+	scan_id?: string | null;
 	n: number;
 	kind: CitationKindValue;
 	label: string;
@@ -116,6 +117,10 @@ export interface AskSubject {
 	projectId: string;
 	label: string;
 	briefId?: string;
+	findingCount?: number;
+	highestSeverity?: string | null;
+	findingSeverities?: Record<string, number>;
+	fixedIn?: string | null;
 	request?: string | null;
 	response?: string | null;
 	state?: string | null;
@@ -343,11 +348,13 @@ export interface EstateStarter {
 	query: string;
 	count: number;
 	capped: boolean;
+	covered: number | null;
 	cause: StarterCause | null;
 }
 
 export interface EstateStarters {
 	filtered: boolean;
+	targets: number;
 	scope_values: string[];
 	starters: EstateStarter[];
 	example: string | null;

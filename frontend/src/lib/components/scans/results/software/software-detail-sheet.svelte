@@ -86,6 +86,7 @@
 			? {
 					dimension: SurfaceDimension.SOFTWARE,
 					key: row.fingerprint,
+					fixedIn: row.fixed_in,
 					targetId: row.target_id,
 					scanId: row.scan_id,
 					projectId,
@@ -166,7 +167,12 @@
 						<Tooltip.Content>Open on NVD</Tooltip.Content>
 					</Tooltip.Root>
 				</div>
-				<Sheet.Description class="flex min-w-0 items-center gap-1.5">
+				<Sheet.Description
+					class={[
+						'flex min-w-0 items-center gap-1.5',
+						tab === 'ask' && '[@media(max-height:540px)]:hidden'
+					]}
+				>
 					<TechIcon name={row.name} class="size-3.5 shrink-0" />
 					<span class="truncate">{row.name} {row.version}</span>
 					{#if location}
@@ -181,7 +187,7 @@
 				</Sheet.Description>
 			</Sheet.Header>
 
-			<SheetBar>
+			<SheetBar compact={tab === 'ask'}>
 				{#if row.fingerprint}
 					<NotesButton
 						anchor={{
@@ -210,14 +216,21 @@
 						</Tabs.Trigger>
 					</Tabs.List>
 				{/if}
-				<ScrollArea class="min-h-0 flex-1">
-					<Tabs.Content value="ask" class="m-0 flex flex-col p-0">
-						{#if tab === 'ask' && askSubject}
-							<AskTab subject={askSubject} {queued} onQueued={() => (queued = '')} />
-						{/if}
-					</Tabs.Content>
+				<Tabs.Content value="ask" class="m-0 flex min-h-0 flex-col p-0">
+					{#if open && askSubject}
+						{#key row.id}
+							<AskTab
+								visible={tab === 'ask'}
+								subject={askSubject}
+								{queued}
+								onQueued={() => (queued = '')}
+							/>
+						{/key}
+					{/if}
+				</Tabs.Content>
+				<ScrollArea class={tab === 'ask' ? 'hidden' : 'min-h-0 flex-1'}>
 					<Tabs.Content value="overview" class="m-0 flex flex-col gap-6 px-5 py-4">
-						{#if askSubject}
+						{#if tab === 'overview' && askSubject}
 							<AskStarters subject={askSubject} onAsk={ask} />
 						{/if}
 						<div class="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs">
