@@ -29,7 +29,7 @@
     "@types/d3-geo": "^3.1.0",
     "@types/d3-scale": "^4.0.9",
     "@types/d3-shape": "^3.1.8",
-    "@types/node": "^24",
+    "@types/node": "^26",
     "@types/topojson-client": "^3.1.5",
     "bits-ui": "^2.15.4",
     "clsx": "^2.1.1",
