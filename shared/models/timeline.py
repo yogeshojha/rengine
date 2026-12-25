@@ -248,6 +248,8 @@ class FindingLifespan(BaseModel):
 
 
 class RunPoint(BaseModel):
+    opened: int = 0
+    fixed_seconds: float = 0
     scan_id: uuid.UUID
     open: dict[str, int] = Field(default_factory=dict)
     fixed: int = 0
@@ -257,6 +259,7 @@ class RunPoint(BaseModel):
 
 
 class FindingStats(BaseModel):
+    oldest_critical_days: int | None = None
     open_now: int | None = None
     open_delta: int | None = None
     untested: int = 0

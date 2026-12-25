@@ -36,17 +36,36 @@ const BB = [InstanceMode.BugBounty];
 const CORP = [InstanceMode.Corporate];
 
 export const DASHBOARD_WIDGETS: DashboardWidgetSpec[] = [
+	{ id: 'metrics', label: 'Summary cards', row: 'estate', modes: BOTH, skeleton: 'meters' },
+	{ id: 'distribution', label: 'Open findings', row: 'findings', modes: BOTH, skeleton: 'donut' },
+	{ id: 'briefing', label: 'Daily briefing', row: 'estate', modes: BOTH, skeleton: 'list' },
+	{ id: 'monitoring', label: 'Monitoring health', row: 'estate', modes: BOTH, skeleton: 'meters' },
+	{
+		id: 'remediation',
+		label: 'Remediation progress',
+		row: 'findings',
+		modes: BOTH,
+		skeleton: 'bars'
+	},
+	{
+		id: 'discovery',
+		label: 'Asset discovery inbox',
+		row: 'posture',
+		modes: CORP,
+		skeleton: 'list'
+	},
+	{ id: 'deadlines', label: 'Upcoming expirations', row: 'posture', modes: CORP, skeleton: 'list' },
 	{
 		id: 'surface-risk',
-		label: 'Surface against risk',
+		label: 'Targets by open findings',
 		row: 'estate',
 		modes: BOTH,
 		skeleton: 'bars'
 	},
-	{ id: 'inventory', label: 'Inventory', row: 'estate', modes: BOTH, skeleton: 'list' },
-	{ id: 'changes', label: 'Attack surface changes', row: 'estate', modes: BOTH, skeleton: 'bars' },
-	{ id: 'geo', label: 'Geography', row: 'estate', modes: BOTH, skeleton: 'map' },
-	{ id: 'board', label: 'Findings', row: 'findings', modes: BOTH, skeleton: 'board' },
+	{ id: 'inventory', label: 'Asset inventory', row: 'estate', modes: BOTH, skeleton: 'list' },
+	{ id: 'changes', label: 'Surface changes', row: 'estate', modes: BOTH, skeleton: 'bars' },
+	{ id: 'geo', label: 'IP geography', row: 'estate', modes: BOTH, skeleton: 'map' },
+	{ id: 'board', label: 'Review queue', row: 'findings', modes: BOTH, skeleton: 'board' },
 	{
 		id: 'findings-trend',
 		label: 'Findings by severity',
@@ -59,7 +78,7 @@ export const DASHBOARD_WIDGETS: DashboardWidgetSpec[] = [
 	{ id: 'exposures', label: 'Exposures', row: 'findings', modes: BOTH, skeleton: 'ranked' },
 	{
 		id: 'programs',
-		label: 'Platform events',
+		label: 'Bug bounty updates',
 		row: 'programs',
 		modes: BB,
 		capability: Capability.BOUNTY_PROGRAMS,
@@ -116,3 +135,16 @@ export function widgetAvailable(
 export function widgetDefaultOn(spec: DashboardWidgetSpec, mode: InstanceMode): boolean {
 	return spec.modes.includes(mode);
 }
+
+// The shared catalog also describes cells used on target pages.
+// Only these rows appear on the dashboard and in its layout controls.
+export const OVERVIEW_ROWS = [
+	['programs'],
+	['board', 'geo'],
+	['activity', 'inventory'],
+	['changes', 'distribution'],
+	['surface-risk'],
+	['remediation', 'monitoring'],
+	['deadlines', 'discovery']
+] as const;
+export const OVERVIEW_WIDGETS = ['briefing', 'metrics', ...OVERVIEW_ROWS.flat()] as const;

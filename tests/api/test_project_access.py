@@ -757,10 +757,32 @@ async def test_a_member_lists_only_its_projects(estate):
     member = await estate.member(estate.project_id)
     s = estate.session
 
+    await estate.target("first.example")
+    await estate.target("second.example")
     mine = await list_projects(member, frozenset({estate.project_id}), s)
     every = await list_projects(member, EVERY_PROJECT, s)
     assert [p.id for p in mine] == [estate.project_id]
-    assert {estate.project_id, other.project_id} <= {p.id for p in every}
+    assert mine[0].target_count == 2
+    counts = {p.id: p.target_count for p in every}
+    assert counts[estate.project_id] == 2
+    assert counts[other.project_id] == 0
+
+
+async def test_rename_preserves_project_links_and_target_counts(estate, flush_only):
+    from app.api.v1.projects import rename_project  # noqa: PLC0415
+    from shared.models.project import Project, ProjectRename  # noqa: PLC0415
+
+    admin = await flush_only.get(User, estate.user_id)
+    project = await flush_only.get(Project, estate.project_id)
+    slug = project.slug
+    await estate.target("first.example")
+    change = ProjectRename(name="Northstar")
+    renamed = await rename_project(estate.project_id, change, admin, flush_only)
+    assert renamed.name == "Northstar"
+    assert renamed.slug == slug
+    assert renamed.target_count == 1
+    missing = await _refused(rename_project(uuid.uuid4(), change, admin, flush_only))
+    assert missing.status_code == 404
 
 
 async def test_project_creation_needs_the_right_and_makes_a_member(
@@ -785,6 +807,7 @@ async def test_project_creation_needs_the_right_and_makes_a_member(
     made = await projects_api.create_project(
         ProjectCreate(name="Mine"), granted, flush_only, _Request()
     )
+    assert made.target_count == 0
     assert made.id in await member_projects(flush_only, granted)
 
 

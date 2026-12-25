@@ -1,0 +1,89 @@
+[data-slot='sidebar-wrapper'] {
+	--workspace-ink: var(--foreground);
+	--workspace-mid: color-mix(in oklab, var(--foreground) 50%, var(--muted-foreground));
+
+	[data-slot='sidebar-inset'] > div > div > header [data-slot='breadcrumb-list'] {
+		gap: 13px;
+		font-size: 13px;
+	}
+	[data-slot='sidebar-inset'] > div > div > header [data-slot='breadcrumb-page'] {
+		font-weight: 600;
+	}
+	[data-slot='sidebar-inset'] > div > div > header [data-slot='breadcrumb-separator'] svg {
+		width: 12px;
+		height: 12px;
+	}
+
+	[data-slot='sidebar'] {
+		.dashboard-brand {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			overflow: hidden;
+			white-space: nowrap;
+			transition: padding 150ms;
+			color: var(--workspace-ink);
+			font-size: 21px;
+			font-weight: 750;
+			letter-spacing: -0.055em;
+			padding: 0 8px;
+			height: 44px;
+		}
+		.dashboard-brand span {
+			display: grid;
+			place-items: center;
+			height: 27px;
+			width: 27px;
+			color: var(--primary-foreground);
+			background: var(--primary);
+			border-radius: 7px;
+			font-size: 23px;
+			font-weight: 800;
+			line-height: 1;
+			flex-shrink: 0;
+		}
+		&[data-collapsible='icon'] .dashboard-brand {
+			padding-inline: calc((2rem - 27px) / 2);
+		}
+	}
+	@media (min-width: 1101px) {
+		[data-slot='sidebar-inset'] > div > div > header {
+			padding-inline: 33px;
+			color: var(--workspace-mid);
+		}
+		[data-slot='sidebar-inset'] > div > div > header [data-slot='separator'] {
+			height: 16px;
+		}
+		[data-slot='sidebar-inset'] > div > div > header button:has(kbd) {
+			height: 32px;
+			width: 225px;
+			font-size: 12px;
+			border-radius: 8px;
+			background: var(--card);
+			border-color: var(--border);
+		}
+	}
+
+	[data-slot='sidebar-inset'] > div > div > header {
+		height: 60px;
+	}
+	#content {
+		padding-inline: clamp(22px, 2.35vw, 44px);
+		padding-top: 26px;
+	}
+	#content:not(:has([data-selection-bar])) {
+		padding-bottom: 34px;
+	}
+	@media (max-width: 600px) {
+		#content {
+			padding-inline: 14px;
+			padding-top: 20px;
+		}
+		#content:not(:has([data-selection-bar])) {
+			padding-bottom: 24px;
+		}
+		[data-slot='sidebar-inset'] > div > div > header {
+			height: 52px;
+		}
+	}
+}

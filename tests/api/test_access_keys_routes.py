@@ -139,6 +139,7 @@ GET /onboarding/ai
 PUT /onboarding/ai
 POST /onboarding/complete
 PATCH /onboarding/progress
+PATCH /projects/{project_id}
 GET /proxies
 POST /proxies
 DELETE /proxies/{id}
@@ -219,6 +220,9 @@ GET /cves
 GET /cves/{cve}
 GET /dashboard/activity
 GET /dashboard/discovery
+GET /dashboard/evidence
+GET /dashboard/queue
+GET /dashboard/reviews
 GET /dashboard/overview
 GET /dashboard/programs
 GET /dashboard/readiness
@@ -442,6 +446,7 @@ DELETE /issue-trackers/issues/{issue_id}
 POST /issue-trackers/issues/{issue_id}/refresh
 POST /issue-trackers/issues/{issue_id}/retry
 PATCH /lookalikes/triage
+POST /dashboard/reviews/{finding_id}
 POST /notes
 DELETE /notes/{note_id}
 PATCH /notes/{note_id}

@@ -18,6 +18,7 @@
 	import { useSidebarNav } from './sidebar-nav.svelte';
 	import { useSidebar } from '$lib/components/ui/sidebar/index.js';
 	import { page } from '$app/state';
+	import { PRODUCT_NAME } from '$lib/constants';
 
 	let {
 		ref = $bindable(null),
@@ -63,6 +64,7 @@
 
 <Sidebar.Root bind:ref {collapsible} variant="inset" {...restProps}>
 	<Sidebar.Header>
+		<div class="dashboard-brand"><span aria-hidden="true">r</span>{PRODUCT_NAME}</div>
 		<ProjectSwitcher />
 	</Sidebar.Header>
 	<Sidebar.Content class="overflow-hidden">

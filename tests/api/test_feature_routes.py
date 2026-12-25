@@ -92,6 +92,7 @@ POST /interest/rules
 DELETE /interest/rules/{rule_id}
 PATCH /interest/rules/{rule_id}
 PATCH /lookalikes/triage
+POST /dashboard/reviews/{finding_id}
 POST /notes
 DELETE /notes/{note_id}
 PATCH /notes/{note_id}
@@ -286,6 +287,9 @@ GET /cves
 GET /cves/{cve}
 GET /dashboard/activity
 GET /dashboard/discovery
+GET /dashboard/evidence
+GET /dashboard/queue
+GET /dashboard/reviews
 GET /dashboard/overview
 GET /dashboard/readiness
 GET /dashboard/surface-risk
@@ -398,6 +402,7 @@ POST /ports/search/tabs
 POST /ports/timeline
 GET /projects
 POST /projects
+PATCH /projects/{project_id}
 GET /proxies
 POST /proxies
 DELETE /proxies/{id}

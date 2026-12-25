@@ -2,75 +2,91 @@ import { browser } from '$app/environment';
 import { STORAGE_KEYS } from '$lib/config/storage-keys';
 import {
 	DASHBOARD_WIDGETS,
+	OVERVIEW_WIDGETS,
 	widgetAvailable,
 	widgetDefaultOn,
 	widgetSpec,
 	type DashboardWidgetSpec
 } from '$lib/config/dashboard-widgets';
-import { coerceInstanceMode, INSTANCE_MODES, InstanceMode } from '$lib/config/capabilities';
+import { coerceInstanceMode, InstanceMode } from '$lib/config/capabilities';
 import { capabilitiesStore } from '$lib/stores/capabilities.svelte';
 import { auth } from '$lib/stores/auth.svelte';
-import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+import { projectsStore } from '$lib/stores/projects.svelte';
+import { SvelteMap } from 'svelte/reactivity';
 
-interface Stored {
+export interface Stored {
 	hidden: string[];
 	shown: string[];
 }
 
 function key(mode: InstanceMode) {
-	return `${STORAGE_KEYS.dashboardWidgets}:${mode}`;
+	const user = auth.user?.id;
+	const project = projectsStore.activeProject?.id;
+	if (!user || !project) return null;
+	return [STORAGE_KEYS.dashboardWidgets, mode, user, project].join(':');
 }
 
-function read(mode: InstanceMode): Stored {
-	if (!browser) return { hidden: [], shown: [] };
+const onDashboard = (id: string) => OVERVIEW_WIDGETS.some((key) => key === id);
+
+function read(id: string | null, mode: InstanceMode): Stored {
+	if (!browser || !id) return { hidden: [], shown: [] };
 	try {
-		const raw = localStorage.getItem(key(mode));
+		let raw = localStorage.getItem(id);
+		// Give an existing browser layout to the first project opened after the upgrade.
+		if (raw === null) {
+			const legacy = [STORAGE_KEYS.dashboardWidgets, mode].join(':');
+			raw = localStorage.getItem(legacy);
+			if (raw) {
+				localStorage.setItem(id, raw);
+				localStorage.removeItem(legacy);
+			}
+		}
 		if (!raw) return { hidden: [], shown: [] };
 		const parsed = JSON.parse(raw) as Partial<Stored>;
 		return {
-			hidden: Array.isArray(parsed.hidden) ? parsed.hidden : [],
-			shown: Array.isArray(parsed.shown) ? parsed.shown : []
+			hidden: Array.isArray(parsed.hidden) ? parsed.hidden.filter(onDashboard) : [],
+			shown: Array.isArray(parsed.shown) ? parsed.shown.filter(onDashboard) : []
 		};
 	} catch {
 		return { hidden: [], shown: [] };
 	}
 }
 
-function write(mode: InstanceMode, value: Stored) {
-	if (!browser) return;
+function write(id: string | null, value: Stored) {
+	if (!browser || !id) return;
 	try {
-		localStorage.setItem(key(mode), JSON.stringify(value));
+		localStorage.setItem(id, JSON.stringify(value));
 	} catch {
 		// storage unavailable
 	}
 }
 
 function createDashboardLayout() {
-	const hidden = new SvelteMap<InstanceMode, SvelteSet<string>>();
-	const shown = new SvelteMap<InstanceMode, SvelteSet<string>>();
-	for (const m of INSTANCE_MODES.map((spec) => spec.value)) {
-		const stored = read(m);
-		hidden.set(m, new SvelteSet(stored.hidden));
-		shown.set(m, new SvelteSet(stored.shown));
+	// Create the subscription before the first widget reads its preferences.
+	// A reactive set created during that first read leaves its caller unsubscribed.
+	const initial: Record<string, Stored> = {};
+	const edits = new SvelteMap<string, Stored>();
+
+	function layout(mode: InstanceMode) {
+		const id = key(mode);
+		const slot = id ?? mode;
+		return edits.get(slot) ?? (initial[slot] ??= read(id, mode));
 	}
 
-	function ensure(mode: InstanceMode) {
-		return { hidden: hidden.get(mode)!, shown: shown.get(mode)! };
-	}
-
-	function persist(mode: InstanceMode) {
-		const sets = ensure(mode);
-		write(mode, { hidden: [...sets.hidden], shown: [...sets.shown] });
+	function persist(mode: InstanceMode, value: Stored) {
+		const id = key(mode);
+		edits.set(id ?? mode, value);
+		write(id, value);
 	}
 
 	const mode = () => coerceInstanceMode(capabilitiesStore.mode);
 
 	return {
 		available(spec: DashboardWidgetSpec): boolean {
-			return widgetAvailable(
-				spec,
-				capabilitiesStore.capabilities,
-				auth.user?.effective_features ?? []
+			return (
+				onDashboard(spec.id) &&
+				(spec.id !== 'programs' || mode() === InstanceMode.BugBounty) &&
+				widgetAvailable(spec, capabilitiesStore.capabilities, auth.user?.effective_features ?? [])
 			);
 		},
 		visible(id: string): boolean {
@@ -78,43 +94,50 @@ function createDashboardLayout() {
 			if (!spec) return false;
 			const m = mode();
 			if (!this.available(spec)) return false;
-			const sets = ensure(m);
-			if (sets.hidden.has(id)) return false;
-			if (sets.shown.has(id)) return true;
+			const prefs = layout(m);
+			if (prefs.hidden.includes(id)) return false;
+			if (prefs.shown.includes(id)) return true;
 			return widgetDefaultOn(spec, m);
 		},
 		hide(id: string) {
+			if (!onDashboard(id)) return;
 			const m = mode();
-			const sets = ensure(m);
-			sets.hidden.add(id);
-			sets.shown.delete(id);
-			persist(m);
+			const prefs = layout(m);
+			if (prefs.hidden.includes(id)) return;
+			persist(m, { hidden: [...prefs.hidden, id], shown: prefs.shown.filter((k) => k !== id) });
 		},
 		show(id: string) {
-			const m = mode();
-			const sets = ensure(m);
-			sets.hidden.delete(id);
 			const spec = widgetSpec(id);
-			if (spec && !widgetDefaultOn(spec, m)) sets.shown.add(id);
-			persist(m);
+			if (!spec || !onDashboard(id)) return;
+			const m = mode();
+			const prefs = layout(m);
+			const shown = prefs.shown.filter((k) => k !== id);
+			if (!widgetDefaultOn(spec, m)) shown.push(id);
+			persist(m, { hidden: prefs.hidden.filter((k) => k !== id), shown });
+		},
+		snapshot(): Stored {
+			const prefs = layout(mode());
+			return { hidden: [...prefs.hidden].sort(), shown: [...prefs.shown].sort() };
+		},
+		apply(value: Stored) {
+			persist(mode(), {
+				hidden: [...new Set(value.hidden.filter(onDashboard))],
+				shown: [...new Set(value.shown.filter(onDashboard))]
+			});
 		},
 		reset() {
-			const m = mode();
-			const sets = ensure(m);
-			sets.hidden.clear();
-			sets.shown.clear();
-			persist(m);
+			persist(mode(), { hidden: [], shown: [] });
 		},
 		get hiddenWidgets(): DashboardWidgetSpec[] {
 			const m = mode();
-			const sets = ensure(m);
+			const prefs = layout(m);
 			return DASHBOARD_WIDGETS.filter(
-				(w) => this.available(w) && sets.hidden.has(w.id) && widgetDefaultOn(w, m)
+				(w) => this.available(w) && prefs.hidden.includes(w.id) && widgetDefaultOn(w, m)
 			);
 		},
 		get customized(): boolean {
-			const sets = ensure(mode());
-			return sets.hidden.size > 0 || sets.shown.size > 0;
+			const prefs = layout(mode());
+			return prefs.hidden.length > 0 || prefs.shown.length > 0;
 		}
 	};
 }

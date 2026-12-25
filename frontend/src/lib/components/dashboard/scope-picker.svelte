@@ -20,6 +20,7 @@
 		selected: string[];
 		labelOf: (id: string) => string;
 		multiple?: boolean;
+		confirmSelection?: boolean;
 		loading?: boolean;
 		placeholder?: string;
 		onSearch?: (q: string) => void;
@@ -33,6 +34,7 @@
 		selected,
 		labelOf,
 		multiple = false,
+		confirmSelection = false,
 		loading = false,
 		placeholder = 'Search',
 		onSearch,
@@ -61,7 +63,7 @@
 			draft = [...selected];
 			search = '';
 			onSearch?.('');
-		} else if (multiple && !same(draft, selected)) {
+		} else if (multiple && !confirmSelection && !same(draft, selected)) {
 			onChange(draft);
 		}
 		open = next;
@@ -143,6 +145,22 @@
 					</Command.Group>
 				</Command.List>
 			</Command.Root>
+			{#if multiple && confirmSelection}
+				<div class="flex items-center gap-2 border-t p-2">
+					<span aria-live="polite" class="mr-auto pl-1 text-xs text-muted-foreground"
+						>{draft.length ? draft.length + ' selected' : 'All targets'}</span
+					>
+					<Button variant="ghost" size="sm" onclick={() => openChange(false)}>Cancel</Button>
+					<Button
+						size="sm"
+						disabled={same(draft, selected)}
+						onclick={() => {
+							openChange(false);
+							onChange(draft);
+						}}>Apply</Button
+					>
+				</div>
+			{/if}
 		</Popover.Content>
 	</Popover.Root>
 	{#if selected.length}

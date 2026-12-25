@@ -1,0 +1,341 @@
+.asm.setupHome .introbox {
+	display: grid;
+	grid-template-columns: minmax(0, 1.65fr) minmax(290px, 1fr);
+	align-items: center;
+	padding: 14px 4.5% 22px 3%;
+	min-height: 305px;
+}
+.asm.setupHome .introbox h2 {
+	font-size: clamp(24px, 2.1vw, 32px);
+	margin: 9px 0;
+	line-height: 1.25;
+	letter-spacing: -0.044em;
+}
+.asm.setupHome .introbox p {
+	max-width: 490px;
+	font-size: 15px;
+	line-height: 1.6;
+}
+.asm.setupHome .introbox .earth {
+	width: min(100%, 271px);
+}
+.asm.setupHome .stepbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 17px 3%;
+	gap: 20px;
+	border-bottom: 1px solid var(--line);
+	font-weight: 550;
+	color: var(--mut);
+	font-size: 13px;
+}
+.asm.setupHome .stepbar i {
+	height: 1px;
+	background: var(--border);
+	flex: 1;
+}
+.asm.setupHome .stepbar span {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+}
+.asm.setupHome .stepbar b {
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1;
+	display: grid;
+	place-items: center;
+	border-radius: 100%;
+	border: 1px solid var(--border);
+	width: 22px;
+	height: 22px;
+}
+.asm.setupHome .stepbar .active {
+	color: var(--ink);
+}
+.asm.setupHome .stepbar .active b {
+	color: var(--bg);
+	background: var(--blue);
+	border-color: var(--blue);
+}
+.asm.setupHome .stepbar .done {
+	color: var(--mid);
+}
+.asm.setupHome .stepbar .done b {
+	color: var(--mint);
+	border-color: color-mix(in srgb, var(--mint) 40%, transparent);
+	background: color-mix(in srgb, var(--mint) 9%, transparent);
+}
+.asm.setupHome .btn {
+	height: 38px;
+	padding: 0 15px;
+}
+.asm.setupHome .acts {
+	margin-top: 25px;
+	gap: 18px;
+}
+.asm.setupHome .smalltitle {
+	font-size: 13px;
+	font-weight: 550;
+	color: var(--blue);
+	gap: 7px;
+}
+.asm.setupHome .setupcols {
+	display: grid;
+	gap: 18px;
+	grid-template-columns: 1fr 1fr;
+	margin-top: 18px;
+}
+.asm.setupHome .settitle {
+	padding: 18px 22px;
+	border-bottom: 1px solid var(--line);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+.asm.setupHome .settitle .link {
+	font-size: 12px;
+}
+.asm.setupHome .srow {
+	display: flex;
+	padding: 17px 22px;
+	gap: 13px;
+	align-items: flex-start;
+}
+.asm.setupHome .srow + .srow {
+	border-top: 1px solid var(--line);
+}
+.asm.setupHome .srow strong {
+	font-weight: 560;
+}
+.asm.setupHome .srow p {
+	font-size: 13px;
+	margin-top: 3px;
+}
+.asm.setupHome .srow svg {
+	margin-top: 2px;
+	flex-shrink: 0;
+}
+.asm.setupHome .topline {
+	margin-bottom: 23px;
+}
+
+.asm.setupHome .statusdot {
+	flex: none;
+	width: 7px;
+	height: 7px;
+	background: currentColor;
+	border-radius: 8px;
+	display: inline-block;
+	margin: 7px 5px;
+}
+.asm.setupHome .setupHero .link {
+	font-weight: 550;
+}
+.asm.setupHome .rightpic {
+	display: grid;
+	place-items: center;
+}
+
+@container setup (max-width: 870px) {
+	.asm.setupHome .setupcols {
+		grid-template-columns: 1fr;
+	}
+	.asm.setupHome .introbox {
+		grid-template-columns: 1.5fr 1fr;
+	}
+	.asm.setupHome .stepbar {
+		gap: 9px;
+		font-size: 12px;
+	}
+}
+@container setup (max-width: 648px) {
+	.asm.setupHome .introbox {
+		display: flex;
+		flex-direction: column-reverse;
+		align-items: start;
+		padding: 14px 18px 25px;
+	}
+	.asm.setupHome .rightpic {
+		width: 100%;
+	}
+	.asm.setupHome .introbox .earth {
+		width: 154px;
+	}
+	.asm.setupHome .introbox p {
+		font-size: 14px;
+	}
+	.asm.setupHome .stepbar {
+		padding: 13px 17px;
+		gap: 10px;
+	}
+	.asm.setupHome .stepbar > span:not(.active) {
+		font-size: 0;
+		gap: 0;
+	}
+	.asm.setupHome .acts {
+		flex-wrap: wrap;
+		margin-top: 20px;
+		gap: 11px;
+	}
+	.asm.setupHome .btn {
+		padding: 0 12px;
+	}
+	.asm.setupHome .srow,
+	.asm.setupHome .settitle {
+		padding: 15px 17px;
+	}
+	.asm.setupHome .introbox h2 {
+		font-size: 24px;
+	}
+	.asm.setupHome .setupcols {
+		gap: 12px;
+		margin-top: 12px;
+	}
+}
+.asm.setupHome {
+	container: setup / inline-size;
+	overflow-wrap: anywhere;
+	.rightpic {
+		position: relative;
+	}
+	.rightpic .ico {
+		position: absolute;
+		bottom: 0;
+		right: 0;
+		color: var(--mut);
+	}
+	.settitle {
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+	.sync {
+		margin-left: auto;
+		align-self: center;
+	}
+	.srow {
+		flex-wrap: wrap;
+	}
+	.srow > div {
+		flex: 1;
+		min-width: min(175px, 83%);
+	}
+	.acts {
+		flex-wrap: wrap;
+	}
+	.stepbar > span {
+		white-space: nowrap;
+	}
+	.stepbar .sr-only {
+		display: block;
+	}
+	a.btn:hover {
+		color: var(--blue);
+	}
+	a.primary:hover {
+		color: var(--primary-foreground);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.introbox h2 {
+			animation: briefing-in 0.2s ease-out;
+		}
+	}
+}
+.asm.sampleHome {
+	grid-template-rows: auto minmax(0, 1fr) auto;
+	padding: 0;
+	gap: 0;
+	max-height: 94dvh;
+	width: min(1160px, 96vw);
+	background: var(--bg);
+	overflow: hidden;
+	border-radius: 14px;
+	.sampleHeader,
+	.sampleFooter {
+		padding: 15px 22px;
+		background: var(--card);
+	}
+	.sampleHeader {
+		border-bottom: 1px solid var(--border);
+	}
+	.sampleFooter {
+		border-top: 1px solid var(--border);
+		display: flex;
+		justify-content: end;
+	}
+	.sampleBody {
+		padding: 18px;
+	}
+	.sampleBrief {
+		margin-bottom: 18px;
+		padding: 16px 20px;
+	}
+	.sampleBrief p {
+		margin-top: 7px;
+	}
+	.sampleCountries {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		padding: 8px 20px 18px;
+		gap: 4px 18px;
+	}
+	.sampleCountries button {
+		justify-content: space-between;
+		font-size: 12px;
+		color: var(--mid);
+		padding: 4px;
+	}
+	.sampleCountries button:hover,
+	.sampleCountries button.blue,
+	.sampleCountries button[aria-pressed='true'] {
+		color: var(--blue);
+		background: var(--hover);
+		border-radius: 5px;
+	}
+	.metric .value {
+		display: block;
+	}
+	.metric .sub {
+		white-space: normal;
+	}
+	.pair {
+		display: grid;
+		grid-template-columns: 1.35fr 1fr;
+		gap: 16px;
+	}
+	.changes {
+		display: flex;
+		flex-direction: column;
+	}
+	.changes .chart {
+		flex: 1;
+	}
+	@media (max-width: 875px) {
+		.pair {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.sampleBody {
+			padding: 12px;
+		}
+		.metrics {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.sampleCountries {
+			gap: 6px;
+		}
+	}
+	@media (max-width: 500px) {
+		max-width: 100vw;
+		width: 100vw;
+		max-height: 100dvh;
+		border-radius: 0;
+		.sampleHeader,
+		.sampleFooter {
+			padding: 12px 15px;
+		}
+		.sampleCountries {
+			padding-inline: 10px;
+		}
+	}
+}
