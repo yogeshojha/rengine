@@ -96,7 +96,7 @@
 	import ReachabilityCell, {
 		reachabilityStates
 	} from '$lib/components/targets/target-detail/overview/reachability-cell.svelte';
-	import GeoCell from '$lib/components/dashboard/geo-cell.svelte';
+	import TargetBriefing from '$lib/components/targets/target-detail/overview/target-briefing.svelte';
 	import ServicesCell from '$lib/components/dashboard/services-cell.svelte';
 	import TechCell from '$lib/components/dashboard/tech-cell.svelte';
 	import HygieneCell from '$lib/components/dashboard/hygiene-cell.svelte';
@@ -160,6 +160,7 @@
 	const MAX_ENRICHMENT_POLLS = 30;
 	const HISTORY_SIZE = 12;
 	const EXPOSURE_ROWS = 6;
+	const panel = 'mr-0 mb-0 overflow-hidden rounded-xl border shadow-sm';
 	const WEB = SURFACE[SurfaceDimension.WEB_ASSETS];
 
 	const targetId = $derived(page.params.id ?? '');
@@ -205,7 +206,7 @@
 	let software = $state<{ facets: SoftwareFacets; coverage: SoftwareCoverage } | null>(null);
 	let stealer = $state<InfostealerReport | null>(null);
 	let stealerLoading = $state(false);
-	let apps = $state<MobileAppsReport | null>(null);
+	let apps = $state.raw<MobileAppsReport | null>(null);
 	let appsLoading = $state(false);
 	let extrasLoading = $state(false);
 	const notLoaded = new SvelteSet<string>();
@@ -220,6 +221,7 @@
 	let refreshing = $state<Record<string, boolean>>({});
 	let pollTimer: ReturnType<typeof setInterval> | null = null;
 	let tabsHeight = $state(0);
+	let tabsEl = $state<HTMLElement | null>(null);
 	let headerEl = $state<HTMLElement | null>(null);
 	let condensed = $state(false);
 	let now = $state(Date.now());
@@ -311,7 +313,8 @@
 			target.dns_status === TaskStatus.SUCCESS ? target.dns?.queried_at : null,
 			target.whois_status === TaskStatus.SUCCESS ? target.whois?.queried_at : null,
 			target.bgp_status === TaskStatus.SUCCESS ? target.bgp?.queried_at : null,
-			stealerStatus === TaskStatus.SUCCESS ? detail?.infostealer?.checked_at : null
+			stealerStatus === TaskStatus.SUCCESS ? detail?.infostealer?.checked_at : null,
+			appsStatus === TaskStatus.SUCCESS ? detail?.mobile_apps?.checked_at : null
 		]
 			.filter((x): x is string => !!x)
 			.map((x) => new Date(x).getTime());
@@ -327,7 +330,7 @@
 	let webRows = $derived(
 		summary?.surface.find((m) => m.key === SurfaceDimension.WEB_ASSETS)?.value ?? null
 	);
-	let showGeo = $derived((ipFacets?.country.length ?? 0) > 0);
+
 	let showFindings = $derived(!!vulnScanId && !!summary);
 	let showPosture = $derived(
 		detailLoading || intel.checks.length > 0 || (summary?.sensitive_services ?? 0) > 0
@@ -344,7 +347,6 @@
 	let showLookalikes = $derived((lookalikes?.registered ?? 0) > 0);
 	let compositionKeys = $derived(
 		[
-			showGeo && 'geo',
 			showHosting && 'hosting',
 			showServices && 'services',
 			showTech && 'tech',
@@ -397,14 +399,16 @@
 	}
 	let activeTab = $state<TabKey>(resolveTab(page.url.searchParams.get('tab')));
 	let webSeen = $state(false);
+	let appsSeen = $state(false);
 
 	$effect(() => {
 		const fromUrl = resolveTab(page.url.searchParams.get('tab'));
-		if (fromUrl !== untrack(() => activeTab)) activeTab = fromUrl;
+		untrack(() => activateTab(fromUrl));
 	});
 
 	$effect(() => {
 		if (activeTab === 'web-assets') webSeen = true;
+		if (activeTab === MOBILE_APPS_TAB) appsSeen = true;
 	});
 
 	$effect(() => {
@@ -412,9 +416,16 @@
 			setTab('overview');
 	});
 
+	function activateTab(tab: TabKey) {
+		if (tab === activeTab) return;
+		// The sticky tabs share a scroll container. Start the next panel below the tab bar.
+		if (condensed) tabsEl?.scrollIntoView({ block: 'start' });
+		activeTab = tab;
+	}
+
 	function setTab(value: string) {
 		if (!value) return;
-		activeTab = value as TabKey;
+		activateTab(value as TabKey);
 		if (!browser) return;
 		const params = new SvelteURLSearchParams(untrack(() => page.url.searchParams));
 		if (value === 'overview') params.delete('tab');
@@ -614,6 +625,7 @@
 		const project = projectsStore.activeProject;
 		if (!project || webFor === scanId) return;
 		webFor = scanId;
+		certBuckets = null;
 		extrasLoading = true;
 		const reachQueries = reachabilityStates(showDns).map((s) => s.query);
 		await Promise.all([
@@ -647,7 +659,9 @@
 				queued(() => subdomainsApi.insights(project.id, scanId)).then((i) =>
 					certBucketsOf(i.cert_buckets)
 				),
-				(b) => (certBuckets = b)
+				(b) => {
+					if (webFor === scanId) certBuckets = b;
+				}
 			),
 			settle(
 				'Reachability',
@@ -671,10 +685,13 @@
 		const project = projectsStore.activeProject;
 		if (!project || geoFor === scanId) return;
 		geoFor = scanId;
+		ipFacets = null;
 		await settle(
 			'Geography',
 			queued(() => ipsApi.facets(project.id, scanId)),
-			(f) => (ipFacets = f)
+			(f) => {
+				if (geoFor === scanId) ipFacets = f;
+			}
 		);
 	}
 
@@ -702,10 +719,13 @@
 		const project = projectsStore.activeProject;
 		if (!project || vulnsFor === scanId) return;
 		vulnsFor = scanId;
+		vulns = null;
 		await settle(
 			'Findings',
 			queued(() => vulnerabilitiesApi.overview(project.id, scanId)),
-			(v) => (vulns = v)
+			(v) => {
+				if (vulnsFor === scanId) vulns = v;
+			}
 		);
 	}
 
@@ -746,20 +766,26 @@
 	let appsFor: string | null = null;
 	async function fetchApps() {
 		if (!appsTotal) {
+			appsLoading = false;
+			loaded(MOBILE_APPS_LABEL);
 			apps = null;
 			appsFor = null;
 			return;
 		}
 		const key = `${detail?.mobile_apps?.checked_at}`;
 		if (appsFor === key) return;
+		const id = targetId;
 		appsFor = key;
+		apps = null;
 		appsLoading = true;
 		await settle(
 			MOBILE_APPS_LABEL,
-			queued(() => targetsApi.getMobileApps(targetId)),
-			(r) => (apps = r)
+			queued(() => targetsApi.getMobileApps(id)),
+			(r) => {
+				if (appsFor === key) apps = r;
+			}
 		);
-		if (appsFor === key) appsLoading = false;
+		if (targetId === id && appsFor === key) appsLoading = false;
 	}
 
 	function pickHosting(query: string) {
@@ -821,6 +847,10 @@
 		vulns = software = summary = detail = stealer = null;
 		stealerFor = null;
 		stealerLoading = false;
+		apps = null;
+		appsFor = null;
+		appsLoading = false;
+		appsSeen = activeTab === MOBILE_APPS_TAB;
 		history = [];
 		historyLoaded = false;
 		notesTotal = null;
@@ -883,7 +913,16 @@
 	}
 
 	function refreshSections() {
-		webFor = geoFor = servicesFor = vulnsFor = softwareFor = estateFor = stealerFor = null;
+		webFor =
+			geoFor =
+			servicesFor =
+			vulnsFor =
+			softwareFor =
+			estateFor =
+			stealerFor =
+			appsFor =
+				null;
+		void fetchApps();
 		void fetchStealer();
 		void fetchSummary();
 		void fetchHistory();
@@ -899,6 +938,10 @@
 	$effect(() => {
 		const scanId = webScanId;
 		if (scanId) untrack(() => fetchWebExtras(scanId));
+		else {
+			webFor = null;
+			certBuckets = null;
+		}
 	});
 	$effect(() => {
 		const scanId = webScanId;
@@ -915,6 +958,10 @@
 	$effect(() => {
 		const scanId = ipsScanId;
 		if (scanId) untrack(() => fetchGeography(scanId));
+		else {
+			geoFor = null;
+			ipFacets = null;
+		}
 	});
 	$effect(() => {
 		const scanId = servicesScanId;
@@ -923,6 +970,10 @@
 	$effect(() => {
 		const scanId = vulnScanId;
 		if (scanId) untrack(() => fetchVulns(scanId));
+		else {
+			vulnsFor = null;
+			vulns = null;
+		}
 	});
 	$effect(() => {
 		const scanId = softwareScanId;
@@ -1143,7 +1194,12 @@
 			<LoadNotice sections={loadIssues} busy={summaryLoading} onRetry={retryLoads} />
 		{/if}
 
-		<Tabs.Root value={activeTab} onValueChange={setTab} style="--target-tabs-h: {tabsHeight}px">
+		<Tabs.Root
+			bind:ref={tabsEl}
+			value={activeTab}
+			onValueChange={setTab}
+			style="--target-tabs-h: {tabsHeight}px"
+		>
 			<div
 				bind:clientHeight={tabsHeight}
 				class="sticky top-0 z-30 -mx-6 border-b border-border bg-background/95 px-6 backdrop-blur supports-[backdrop-filter]:bg-background/80"
@@ -1164,8 +1220,23 @@
 			</div>
 
 			<Tabs.Content value="overview" class="mt-4">
-				<div class="flex flex-col gap-6">
+				<div data-target-overview class="flex min-w-0 flex-col gap-4">
+					{#if summary}
+						{#key target.id}
+							<TargetBriefing
+								{summary}
+								{detail}
+								{vulns}
+								{cloud}
+								certs={certBuckets}
+								countries={ipFacets?.country ?? []}
+								{ipsScanId}
+								{history}
+							/>
+						{/key}
+					{/if}
 					<SurfaceStrip
+						active={activeTab === 'overview'}
 						targetId={target.id}
 						{summary}
 						loading={summaryLoading}
@@ -1174,7 +1245,6 @@
 						{run}
 					/>
 
-					<!-- estate -->
 					{#if estate && estate.counts.untracked > 0}
 						<EstateTray
 							count={estate.counts.untracked}
@@ -1193,8 +1263,11 @@
 						/>
 					{/if}
 
+					{#if showReach || showFindings || showPosture}
+						<h2 class="mt-2 text-base font-semibold tracking-tight">Risk and reachability</h2>
+					{/if}
 					{#if showReach && reach && webScanId}
-						<div class="grid grid-cols-12 overflow-hidden rounded-xl border bg-card">
+						<div class="grid grid-cols-12 gap-4">
 							<ReachabilityCell
 								counts={reach}
 								capped={reachCapped}
@@ -1203,20 +1276,20 @@
 								scanId={webScanId}
 								observedAt={webObservedAt}
 								loading={extrasLoading}
-								class="col-span-12"
+								class="col-span-12 {panel}"
 							/>
 						</div>
 					{/if}
 
 					{#if showFindings || showPosture}
-						<div class="grid grid-cols-12 overflow-hidden rounded-xl border bg-card">
+						<div class="grid grid-cols-12 gap-4">
 							{#if showFindings && summary && vulnScanId}
 								<FindingsCell
 									risk={summary.risk}
 									{vulns}
 									scanId={vulnScanId}
 									loading={extrasLoading}
-									class="col-span-12 {showPosture ? 'lg:col-span-6 xl:col-span-8' : ''}"
+									class="col-span-12 {panel} {showPosture ? 'lg:col-span-6 xl:col-span-8' : ''}"
 								/>
 							{/if}
 							{#if showPosture}
@@ -1226,72 +1299,86 @@
 									sensitive={summary?.sensitive_services ?? 0}
 									{servicesScanId}
 									loading={detailLoading}
-									class="col-span-12 {showFindings ? 'lg:col-span-6 xl:col-span-4' : ''}"
+									class="col-span-12 {panel} {showFindings ? 'lg:col-span-6 xl:col-span-4' : ''}"
 								/>
 							{/if}
 						</div>
 					{/if}
 
-					<!-- composition -->
 					{#if compositionKeys.length}
-						<div class="grid grid-cols-12 overflow-hidden rounded-xl border bg-card">
+						<h2 class="mt-2 text-base font-semibold tracking-tight">
+							Infrastructure and related assets
+						</h2>
+						<div class="grid grid-cols-12 gap-4">
 							{#each compositionKeys as key, i (key)}
 								{@const cls = compositionSpans[i]}
-								{#if key === 'geo'}
-									<GeoCell countries={ipFacets?.country ?? null} scanId={ipsScanId} class={cls} />
-								{:else if key === 'hosting' && hosting && webScanId}
-									<HostingCell {hosting} scanId={webScanId} onPick={pickHosting} class={cls} />
+								{#if key === 'hosting' && hosting && webScanId}
+									<HostingCell
+										{hosting}
+										scanId={webScanId}
+										onPick={pickHosting}
+										class="{cls} {panel}"
+									/>
 								{:else if key === 'services' && servicesExposure}
-									<ServicesCell exposure={servicesExposure} scanId={servicesScanId} class={cls} />
+									<ServicesCell
+										exposure={servicesExposure}
+										scanId={servicesScanId}
+										class="{cls} {panel}"
+									/>
 								{:else if key === 'tech'}
-									<TechCell {tech} scanId={webScanId} class={cls} />
+									<TechCell {tech} scanId={webScanId} class="{cls} {panel}" />
 								{:else if key === 'hygiene'}
-									<HygieneCell {hygiene} scanId={webScanId} class={cls} />
+									<HygieneCell {hygiene} scanId={webScanId} class="{cls} {panel}" />
 								{:else if key === 'ai'}
-									<AiCell {ai} scanId={servicesScanId} class={cls} />
+									<AiCell {ai} scanId={servicesScanId} class="{cls} {panel}" />
 								{:else if key === 'domain-posture'}
 									<DomainPostureCell
 										summary={posture}
 										hosts={postureHosts}
 										scanId={posture?.scan_id}
-										class={cls}
+										class="{cls} {panel}"
 									/>
 								{:else if key === 'lookalikes' && lookalikes && projectsStore.activeProject}
 									<LookalikeCell
 										summary={lookalikes}
 										projectId={projectsStore.activeProject.id}
 										onChanged={fetchLookalikes}
-										class={cls}
+										class="{cls} {panel}"
 									/>
 								{:else if key === 'infostealer' && stealer}
-									<InfostealerCell targetId={target.id} report={stealer} class={cls} />
+									<InfostealerCell targetId={target.id} report={stealer} class="{cls} {panel}" />
 								{:else if key === 'mobile-apps' && apps}
-									<MobileAppsCell targetId={target.id} report={apps} class={cls} />
+									<MobileAppsCell targetId={target.id} report={apps} class="{cls} {panel}" />
 								{:else if key === 'software'}
-									<SoftwareCell {software} scanId={softwareScanId} class={cls} />
+									<SoftwareCell {software} scanId={softwareScanId} class="{cls} {panel}" />
 								{:else if key === 'certs' && certBuckets}
 									<CertsCell
 										buckets={certBuckets}
 										expiringQuery={EXPIRING_FILTER}
 										scanId={webScanId}
-										class={cls}
+										class="{cls} {panel}"
 									/>
 								{:else if key === 'exposures'}
-									<ExposuresCell page={exposures} scanId={webScanId} class={cls} />
+									<ExposuresCell page={exposures} scanId={webScanId} class="{cls} {panel}" />
 								{/if}
 							{/each}
 						</div>
 					{/if}
 
-					<!-- identity -->
-					<div class="grid grid-cols-12 overflow-hidden rounded-xl border bg-card">
+					<h2 class="mt-2 text-base font-semibold tracking-tight">Identity and monitoring</h2>
+					<div class="grid grid-cols-12 gap-4">
 						{#each identityKeys as key, i (key)}
 							{@const cls = identitySpans[i]}
 							{@const group = intel.rail.find((g) => g.key === key)}
 							{#if group}
-								<IdentityCell targetId={target.id} {group} loading={detailLoading} class={cls} />
+								<IdentityCell
+									targetId={target.id}
+									{group}
+									loading={detailLoading}
+									class="{cls} {panel}"
+								/>
 							{:else if key === 'programs'}
-								<ProgramsCell {programs} class={cls} />
+								<ProgramsCell {programs} class="{cls} {panel}" />
 							{:else if key === 'monitoring' && summary}
 								<MonitoringCell
 									{summary}
@@ -1301,16 +1388,16 @@
 									newChecks={target.new_checks}
 									onToggleNewChecks={setNewChecks}
 									onRefresh={handleRefreshEnrichment}
-									class={cls}
+									class="{cls} {panel}"
 								/>
 							{:else if key === 'seeds'}
-								<SeedsCell targetId={target.id} class={cls} />
+								<SeedsCell targetId={target.id} class="{cls} {panel}" />
 							{/if}
 						{/each}
 					</div>
 
-					<!-- activity -->
-					<div class="grid grid-cols-12 overflow-hidden rounded-xl border bg-card">
+					<h2 class="mt-2 text-base font-semibold tracking-tight">Scan history</h2>
+					<div class="grid grid-cols-12 gap-4">
 						<ActivityCell
 							{target}
 							{creator}
@@ -1319,10 +1406,10 @@
 							loaded={historyLoaded}
 							{run}
 							{now}
-							class="col-span-12 {showRuns ? 'xl:col-span-7' : ''}"
+							class="col-span-12 {panel} {showRuns ? 'xl:col-span-7' : ''}"
 						/>
 						{#if showRuns}
-							<RunsCell {history} targetId={target.id} class="col-span-12 xl:col-span-5" />
+							<RunsCell {history} targetId={target.id} class="col-span-12 xl:col-span-5 {panel}" />
 						{/if}
 					</div>
 				</div>
@@ -1397,16 +1484,16 @@
 
 			{#if showApps}
 				<Tabs.Content value={MOBILE_APPS_TAB} class="mt-4">
-					<MobileAppsTab
-						target={target.target_value}
-						report={apps}
-						status={appsStatus}
-						error={detail?.mobile_apps_error ?? target.mobile_apps_error}
-						loading={detailLoading || (appsLoading && !apps)}
-						unloaded={detailFailed ? detailError : null}
-						refreshing={!!refreshing.mobile_apps}
-						onRefresh={() => refreshOne('mobile_apps')}
-					/>
+					{#if appsSeen}<MobileAppsTab
+							target={target.target_value}
+							report={apps}
+							status={appsStatus}
+							error={detail?.mobile_apps_error ?? target.mobile_apps_error}
+							loading={detailLoading || (appsLoading && !apps)}
+							unloaded={detailFailed ? detailError : null}
+							refreshing={!!refreshing.mobile_apps}
+							onRefresh={() => refreshOne('mobile_apps')}
+						/>{/if}
 				</Tabs.Content>
 			{/if}
 
