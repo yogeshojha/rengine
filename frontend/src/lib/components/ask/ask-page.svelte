@@ -800,6 +800,10 @@
 		opacity: 0.72;
 	}
 
+	:global(html:not(.dark)) .ask-glow {
+		mask-image: linear-gradient(transparent 0.25rem, black 3rem);
+	}
+
 	.ask-stage:has(:global(.ask-composer textarea:focus)) .ask-glow {
 		opacity: 1;
 	}
