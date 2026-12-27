@@ -757,6 +757,7 @@
 			bind:source={yamlSource}
 			current={parsed}
 			disabled={isSaving || Boolean(errorCount)}
+			saving={isSaving}
 		/>
 	{/if}
 {/snippet}

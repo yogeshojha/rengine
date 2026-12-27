@@ -10,6 +10,7 @@
 	import { Spinner } from '$lib/components/ui/spinner';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import AskWaves from '$lib/components/ask/ask-waves.svelte';
+	import { PROVIDER_LABELS } from '$lib/config/ai';
 	import { MAX_QUESTION_CHARS } from '$lib/config/ask';
 	import { withEngineDetails, type EngineDraft } from '$lib/utilities/engine-yaml';
 	import type { EngineAsk } from './engine-ask.svelte';
@@ -18,12 +19,14 @@
 		ask,
 		source = $bindable(),
 		current,
+		saving,
 		disabled
 	}: {
 		ask: EngineAsk;
 		source: string;
 		current: EngineDraft | null;
 		disabled: boolean;
+		saving: boolean;
 	} = $props();
 
 	const examples = [
@@ -111,15 +114,21 @@
 							>Cancel</Button
 						>
 					{:else}
-						<span class="pl-1 text-xs text-muted-foreground">Name and description only</span>
-						<Button size="sm" type="submit" disabled={!ask.text.trim() || !!suggestion}>
+						<span class="mr-auto pl-1 text-xs text-muted-foreground">Name and description only</span
+						>
+						<Button
+							class="ml-auto"
+							size="sm"
+							type="submit"
+							disabled={!ask.text.trim() || !!suggestion}
+						>
 							<Sparkles class="size-3.5" />{ask.details ? 'Update suggestion' : 'Suggest details'}
 						</Button>
 					{/if}
 				</div>
 			</div>
 			<p id="ask-destination" class="px-1 text-xs leading-5 wrap-anywhere text-muted-foreground">
-				Only the prompt is sent to {ask.provider} · {ask.model}.
+				Only the prompt is sent to {PROVIDER_LABELS[ask.provider] ?? ask.provider} · {ask.model}.
 			</p>
 		</form>
 
@@ -138,7 +147,7 @@
 				>
 			</div>
 		{/if}
-		{#if suggestion && !ask.request}
+		{#if suggestion && !ask.request && !saving}
 			{#if !current || disabled}
 				<p class="text-sm text-muted-foreground" role="status">
 					Resolve editor errors before applying details.

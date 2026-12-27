@@ -17,6 +17,7 @@ from shared.services.ai import AIError, ledger, load_config_async
 from shared.services.ai.client import complete
 from shared.services.issue_tracking.body import mask_secrets
 from shared.services.scan_resolve import redact_credentials
+from shared.utils.net import redact_url_queries
 
 MAX_TOPICS = 2
 TOPICS = {
@@ -95,7 +96,9 @@ async def suggest_details(data: EngineDetailsRequest, user_id: UUID) -> EngineDe
                 complete,
                 cfg,
                 system=SYSTEM,
-                prompt=json.dumps(mask_secrets(redact_credentials(data.text))),
+                prompt=json.dumps(
+                    mask_secrets(redact_credentials(redact_url_queries(data.text)))
+                ),
                 task=AITask.ASK_ENGINE_DETAILS.value,
             )
     except AIError as exc:

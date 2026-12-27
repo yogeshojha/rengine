@@ -48,7 +48,9 @@ def provider(monkeypatch):
 
 async def test_suggestion_only_contains_inventory_labels(provider):
     data = REQUEST.model_copy(
-        update={"text": "Review public certificates. password=private123"}
+        update={
+            "text": "Review public certificates. password=private123 https://example.org/?example=private456"
+        }
     )
     details = await service.suggest_details(data, uuid.uuid4())
     assert details.model_dump() == {
@@ -58,6 +60,7 @@ async def test_suggestion_only_contains_inventory_labels(provider):
     args = provider.call_args.kwargs
     assert args["task"] == AITask.ASK_ENGINE_DETAILS.value
     assert "private123" not in args["prompt"]
+    assert "private456" not in args["prompt"]
     assert "Review public certificates." in args["prompt"]
 
 
