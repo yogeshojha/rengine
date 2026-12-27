@@ -2,6 +2,8 @@ import { api } from './client';
 import { appendTargetScope, scopeQuery, type TargetScope } from '$lib/utilities/surface-scope';
 import { SurfaceDimension } from '$lib/config/surface';
 import type {
+	EngineDetails,
+	EngineDetailsRequest,
 	EstateScanOption,
 	AskBrief,
 	AskQuestion,
@@ -117,6 +119,15 @@ export function forgetBriefs(): void {
 }
 
 export const askApi = {
+	engineDetails({ text, provider, model }: EngineDetailsRequest, signal: AbortSignal) {
+		return api.post<EngineDetails>(
+			'/ask/engine-details',
+			{ text, provider, model },
+			undefined,
+			signal
+		);
+	},
+
 	threads(subject: AskSubject): Promise<AskThread[]> {
 		const query = new URLSearchParams({
 			target_id: subject.targetId,

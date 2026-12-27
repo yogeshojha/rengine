@@ -11,7 +11,7 @@ from sqlalchemy import Column, Index, Text
 from sqlalchemy.types import JSON
 from sqlmodel import Field, SQLModel
 
-from shared.definitions.ai import MAX_MODEL_ID
+from shared.definitions.ai import MAX_MODEL_ID, MAX_PROVIDER
 from shared.definitions.ask import (
     ASK_DIMENSIONS,
     MAX_BLOCK_QUERY,
@@ -160,11 +160,10 @@ class AskThreadCreate(BaseModel):
         return value
 
 
-class AskQuestion(BaseModel):
+class AskText(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: str = PField(min_length=1, max_length=MAX_QUESTION_CHARS)
-    scan_id: uuid.UUID
 
     @field_validator("text")
     @classmethod
@@ -174,6 +173,20 @@ class AskQuestion(BaseModel):
             msg = "Question is empty."
             raise ValueError(msg)
         return cleaned
+
+
+class AskQuestion(AskText):
+    scan_id: uuid.UUID
+
+
+class EngineDetailsRequest(AskText):
+    provider: str = PField(min_length=1, max_length=MAX_PROVIDER)
+    model: str = PField(min_length=1, max_length=MAX_MODEL_ID)
+
+
+class EngineDetails(BaseModel):
+    name: str
+    description: str
 
 
 class AskThreadRead(BaseModel):

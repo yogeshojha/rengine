@@ -369,6 +369,17 @@ export interface EstateScanOption {
 	at: string | null;
 }
 
+export interface EngineDetails {
+	name: string;
+	description: string;
+}
+
+export interface EngineDetailsRequest {
+	text: string;
+	provider: string;
+	model: string;
+}
+
 export interface EstateStatus {
 	available: boolean;
 	off_reason: string | null;

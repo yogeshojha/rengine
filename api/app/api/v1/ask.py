@@ -14,6 +14,7 @@ from app.api.scope import TargetFilterDep, VulnScope
 from app.api.v1.events import STREAM_HEADERS
 from app.core.database import async_db_session, get_session
 from app.core.validation_errors import validation_detail
+from app.services.ask.engine_details import suggest_details
 from app.services.ask.estate import service as estate
 from app.services.ask.estate.service import EstateService
 from app.services.ask.service import AskService, stream_reply
@@ -29,6 +30,8 @@ from shared.models.ask import (
     AskThreadRead,
     BlockData,
     BlockQueryEdit,
+    EngineDetails,
+    EngineDetailsRequest,
     EstateQuestion,
     EstateScanOption,
     EstateStarters,
@@ -57,6 +60,9 @@ def get_estate(session: Session) -> EstateService:
 Estate = Annotated[EstateService, Depends(get_estate)]
 Ai = Annotated[None, Depends(FeatureGate(Feature.AI))]
 AiStream = Annotated[None, Depends(FeatureGate(Feature.AI, stream=True))]
+EngineAskAccess = Annotated[
+    None, Depends(FeatureGate(Feature.AI, Feature.SCAN_SETUP, stream=True))
+]
 ThreadId = Annotated[UUID, Path(description="Thread ID")]
 BlockId = Annotated[
     str, Path(pattern=BLOCK_ID.pattern, max_length=4, description="Block ID")
@@ -210,6 +216,13 @@ async def ask(
         media_type="text/event-stream",
         headers=STREAM_HEADERS,
     )
+
+
+@router.post("/engine-details", response_model=EngineDetails)
+async def suggest_engine_details(
+    data: EngineDetailsRequest, user: StreamUser, _access: EngineAskAccess
+):
+    return await suggest_details(data, user.id)
 
 
 # ---------- the estate ----------

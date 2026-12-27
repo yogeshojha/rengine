@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { plural } from '$lib/utilities/strings';
 	import { Feature } from '$lib/config/features';
-	import { refusal } from '$lib/utilities/features';
+	import { may, refusal } from '$lib/utilities/features';
 	import { TargetType } from '$lib/types/target';
 	import { pageTitle } from '$lib/utilities/page-title';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { goto, beforeNavigate } from '$app/navigation';
+	import { goto, beforeNavigate, replaceState } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
 	import X from '@lucide/svelte/icons/x';
@@ -23,6 +23,10 @@
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import Workflow from '@lucide/svelte/icons/workflow';
 	import GitCompare from '@lucide/svelte/icons/git-compare';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import EngineAskPanel from '$lib/components/engines/engine-ask-panel.svelte';
+	import { EngineAsk } from '$lib/components/engines/engine-ask.svelte';
+	import { estateApi } from '$lib/api/ask';
 	import Layers from '@lucide/svelte/icons/layers';
 
 	import { Button } from '$lib/components/ui/button';
@@ -118,7 +122,12 @@
 	let showDeleteDialog = $state(false);
 	let isDeleting = $state(false);
 	let showLeaveDialog = $state(false);
-	let showSidePane = $state(true);
+	let paneVisible = $state(true);
+	let ask = $state.raw<EngineAsk | null>(null);
+	let askDefaultFor = $state<string>();
+	let askSelected = $state(false);
+	const askOpen = $derived(ask !== null && askSelected);
+	const showSidePane = $derived(paneVisible || askOpen);
 	let sideTab = $state<SideTab>('yaml');
 	let mobileView = $state<'stages' | 'code'>('stages');
 	let pendingNav: (() => void) | null = $state(null);
@@ -422,6 +431,7 @@
 			});
 			if (updated) {
 				engine = updated;
+				if (ask) ask.applied = null;
 				pendingToolOptions = null;
 				pendingTransport = null;
 				toast.success('Engine saved');
@@ -508,14 +518,52 @@
 	}
 
 	function toggleSidePane() {
-		showSidePane = !showSidePane;
-		localStorage.setItem(STORAGE_KEYS.engineSidePane, String(showSidePane));
+		askDefaultFor = undefined;
+		paneVisible = !showSidePane;
+		askSelected = false;
+		localStorage.setItem(STORAGE_KEYS.engineSidePane, String(paneVisible));
 	}
 
 	function setSideTab(value: string) {
+		askDefaultFor = undefined;
+		askSelected = value === 'ask';
+		if (askSelected) return;
+		paneVisible = true;
 		sideTab = value as SideTab;
 		localStorage.setItem(STORAGE_KEYS.engineSideTab, sideTab);
 	}
+
+	function setMobileView(value: string) {
+		if (!value) return;
+		askDefaultFor = undefined;
+		askSelected = value === 'ask';
+		if (value === 'code' || value === 'stages') mobileView = value;
+	}
+
+	$effect(() => {
+		const id = engineId;
+		askSelected = false;
+		ask = null;
+		if (!may(Feature.AI) || !may(Feature.SCAN_SETUP) || !id || id === 'new') return;
+		let active = true;
+		let session: EngineAsk | undefined;
+		void estateApi
+			.status()
+			.then(({ available, provider, model }) => {
+				if (!active || !available || !provider || !model) return;
+				session = new EngineAsk(provider, model);
+				ask = session;
+				askSelected = askDefaultFor === id && !hasUnsavedChanges;
+				askDefaultFor = undefined;
+			})
+			.catch(() => {
+				if (active) askDefaultFor = undefined;
+			});
+		return () => {
+			active = false;
+			session?.cancel();
+		};
+	});
 
 	function setLensTargetType(value: string) {
 		lensTargetType = value;
@@ -538,10 +586,16 @@
 	});
 
 	onMount(() => {
+		if (page.state.createdEngine && page.state.createdEngine === engineId) {
+			askDefaultFor = engineId;
+			const state = { ...page.state };
+			delete state.createdEngine;
+			replaceState(page.url, state);
+		}
 		const storedLens = localStorage.getItem(STORAGE_KEYS.engineLensTargetType);
 		if (storedLens) lensTargetType = storedLens;
 		const storedPane = localStorage.getItem(STORAGE_KEYS.engineSidePane);
-		if (storedPane !== null) showSidePane = storedPane === 'true';
+		if (storedPane !== null) paneVisible = storedPane === 'true';
 		const storedTab = localStorage.getItem(STORAGE_KEYS.engineSideTab);
 		if (storedTab && SIDE_TABS.some((t) => t.key === storedTab)) sideTab = storedTab as SideTab;
 
@@ -696,23 +750,48 @@
 	</section>
 {/snippet}
 
+{#snippet askPanel()}
+	{#if ask}
+		<EngineAskPanel
+			{ask}
+			bind:source={yamlSource}
+			current={parsed}
+			disabled={isSaving || Boolean(errorCount)}
+		/>
+	{/if}
+{/snippet}
+
 {#snippet side()}
 	<section class="side">
-		<Tabs.Root value={sideTab} onValueChange={setSideTab} class="side-tabs">
+		<Tabs.Root value={askOpen ? 'ask' : sideTab} onValueChange={setSideTab} class="side-tabs">
 			<div class="side-head">
-				<Tabs.List variant="line">
-					{#each SIDE_TABS as tab (tab.key)}
-						<Tabs.Trigger value={tab.key} class="flex-none px-3 text-xs">
-							<tab.icon size={13} />
-							<span class={tab.key === 'yaml' ? 'font-mono' : ''}>{tab.label}</span>
-							{#if tab.key === 'yaml' && hasUnsavedChanges}
-								<span class="tab-dot" aria-label="Unsaved changes"></span>
-							{/if}
+				<Tabs.List variant="line" class="gap-0">
+					{#if ask && !isNarrow.current}
+						<Tabs.Trigger value="ask" class="flex-none gap-1.5 px-2 text-xs">
+							<Sparkles class="size-3.5 text-primary" /> Ask AI
 						</Tabs.Trigger>
+					{/if}
+					{#each SIDE_TABS as tab (tab.key)}
+						<Hint text={tab.label}>
+							{#snippet child(props)}
+								<Tabs.Trigger
+									{...props}
+									value={tab.key}
+									aria-label={tab.label}
+									class="editor-tab flex-none px-2 text-xs"
+								>
+									<tab.icon class="size-3.5" />
+									<span class={tab.key === 'yaml' ? 'font-mono' : ''}>{tab.label}</span>
+									{#if tab.key === 'yaml' && hasUnsavedChanges}
+										<span class="tab-dot" aria-label="Unsaved changes"></span>
+									{/if}
+								</Tabs.Trigger>
+							{/snippet}
+						</Hint>
 					{/each}
 				</Tabs.List>
 
-				{#if sideTab === 'yaml'}
+				{#if sideTab === 'yaml' && !askOpen}
 					<div class="side-actions">
 						<Hint text="Format document">
 							{#snippet child(props)}
@@ -760,6 +839,11 @@
 				{/if}
 			</div>
 
+			{#if ask && !isNarrow.current}
+				<Tabs.Content value="ask" class="side-body">
+					{@render askPanel()}
+				</Tabs.Content>
+			{/if}
 			<Tabs.Content value="yaml" class="side-body">
 				<YamlPane
 					value={yamlSource}
@@ -904,8 +988,8 @@
 				<ToggleGroup.Root
 					type="single"
 					variant="outline"
-					value={mobileView}
-					onValueChange={(v) => v && (mobileView = v as 'stages' | 'code')}
+					value={askOpen ? 'ask' : mobileView}
+					onValueChange={setMobileView}
 					aria-label="Editor view"
 				>
 					<ToggleGroup.Item value="stages" class="gap-1.5 px-3 text-xs">
@@ -916,10 +1000,17 @@
 						<Code2 size={13} />
 						Code
 					</ToggleGroup.Item>
+					{#if ask}
+						<ToggleGroup.Item value="ask" class="gap-1.5 px-3 text-xs">
+							<Sparkles class="size-3.5 text-primary" /> Ask AI
+						</ToggleGroup.Item>
+					{/if}
 				</ToggleGroup.Root>
 			</div>
 			<div class="content">
-				{#if mobileView === 'stages'}
+				{#if askOpen}
+					{@render askPanel()}
+				{:else if mobileView === 'stages'}
 					{@render controls()}
 				{:else}
 					{@render side()}
@@ -1153,6 +1244,7 @@
 		gap: 0;
 	}
 	.side-head {
+		container-type: inline-size;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -1160,6 +1252,24 @@
 		flex-shrink: 0;
 		padding: 0 6px 0 4px;
 		border-bottom: 1px solid var(--border);
+	}
+	@container (max-width: 560px) {
+		.side-head :global(.editor-tab svg) {
+			display: none;
+		}
+	}
+	@container (max-width: 460px) {
+		.side-head :global(.editor-tab svg) {
+			display: block;
+		}
+		.side-head :global(.editor-tab span:not(.tab-dot)) {
+			display: none;
+		}
+	}
+	@container (max-width: 325px) {
+		.side-head :global(.editor-tab) {
+			padding-inline: 4px;
+		}
 	}
 	.side-actions {
 		display: flex;

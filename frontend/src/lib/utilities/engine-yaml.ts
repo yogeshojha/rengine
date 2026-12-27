@@ -1,4 +1,5 @@
-import { isMap, isPair, isSeq, parseDocument, stringify, type Document } from 'yaml';
+import { isMap, isPair, isScalar, isSeq, parseDocument, stringify, type Document } from 'yaml';
+import type { EngineDetails } from '$lib/types/ask';
 import {
 	DEFAULT_INTENSITY,
 	INTENSITIES,
@@ -55,6 +56,23 @@ export function engineToYaml(engine: ScanEngine, catalog: EngineCatalog | null):
 
 export function parse(source: string): Document.Parsed {
 	return parseDocument(source, { keepSourceTokens: true });
+}
+
+export function withEngineDetails(source: string, details: EngineDetails): string | null {
+	const doc = parse(source);
+	const before = toPlain(doc);
+	if (doc.errors.length || !before || !isMap(doc.contents)) return null;
+	for (const key of ['name', 'description'] as const) {
+		const node = doc.get(key, true);
+		if (node && (!isScalar(node) || node.anchor)) return null;
+		doc.set(key, details[key]);
+	}
+	const next = doc.toString({ lineWidth: 0 });
+	const check = parse(next);
+	const expected = { ...before, name: details.name, description: details.description };
+	if (check.errors.length || JSON.stringify(toPlain(check)) !== JSON.stringify(expected))
+		return null;
+	return next;
 }
 
 export function setStageField(
