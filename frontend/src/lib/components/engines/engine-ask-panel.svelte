@@ -42,7 +42,7 @@
 		{ key: 'name', label: 'Name' },
 		{ key: 'description', label: 'Description' }
 	] as const;
-	let input = $state<HTMLTextAreaElement>();
+	let input = $state<HTMLTextAreaElement | null>(null);
 	const suggestion = $derived(ask.text.trim() === ask.submitted ? ask.details : null);
 	const matches = $derived(
 		suggestion && current && fields.every(({ key }) => current[key] === suggestion[key])
