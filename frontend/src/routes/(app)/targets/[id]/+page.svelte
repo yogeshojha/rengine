@@ -92,7 +92,6 @@
 	import type { CloudBucketSummary } from '$lib/types/cloud-storage';
 	import type { LookalikeSummary } from '$lib/types/lookalike';
 	import ActivityCell from '$lib/components/targets/target-detail/overview/activity-cell.svelte';
-	import RunsCell from '$lib/components/targets/target-detail/overview/runs-cell.svelte';
 	import ReachabilityCell, {
 		reachabilityStates
 	} from '$lib/components/targets/target-detail/overview/reachability-cell.svelte';
@@ -109,10 +108,7 @@
 		CERT_FILTER,
 		EXPIRING_FILTER
 	} from '$lib/components/scans/results/overview/posture-panel.svelte';
-	import {
-		buildTargetIntel,
-		completedCensusRuns
-	} from '$lib/components/targets/target-detail/overview/derive';
+	import { buildTargetIntel } from '$lib/components/targets/target-detail/overview/derive';
 	import TargetWebAssets from '$lib/components/targets/target-detail/target-web-assets.svelte';
 	import DnsTab from '$lib/components/targets/target-detail/dns/dns-tab.svelte';
 	import WhoisTab from '$lib/components/targets/target-detail/whois/whois-tab.svelte';
@@ -184,6 +180,7 @@
 	let summaryError = $state<string | null>(null);
 	let history = $state<ScanRead[]>([]);
 	let historyLoaded = $state(false);
+	let historyTotal = $state<number | null>(null);
 	let programs = $state<ProgramMatch[]>([]);
 	let estate = $state<TargetEstate | null>(null);
 	let lookalikes = $state<LookalikeSummary | null>(null);
@@ -322,7 +319,6 @@
 	});
 
 	// cell visibility
-	let completedRuns = $derived(completedCensusRuns(history, Infinity).length);
 	let showReach = $derived(!!reach && !!webScanId);
 	let webObservedAt = $derived(
 		summary?.surface.find((m) => m.key === SurfaceDimension.WEB_ASSETS)?.observed_at ?? null
@@ -362,7 +358,6 @@
 		].filter((k): k is string => !!k)
 	);
 	let compositionSpans = $derived(packedSpans(compositionKeys.length));
-	let showRuns = $derived(completedRuns >= 2);
 	let identityKeys = $derived(
 		[
 			...intel.rail.map((g) => g.key),
@@ -514,20 +509,26 @@
 		}
 	}
 
+	function historyPage(projectId: string, id: string, page: number) {
+		return scansApi.list(projectId, {
+			target_id: id,
+			page,
+			size: HISTORY_SIZE,
+			sort_by: 'started',
+			sort_dir: 'desc',
+			include_focused: true
+		});
+	}
+
 	async function fetchHistory() {
 		const project = projectsStore.activeProject;
 		if (!project) return;
 		const id = targetId;
 		try {
-			const res = await scansApi.list(project.id, {
-				target_id: id,
-				size: HISTORY_SIZE,
-				sort_by: 'started',
-				sort_dir: 'desc',
-				include_focused: true
-			});
+			const res = await historyPage(project.id, id, 1);
 			if (id !== targetId) return;
 			history = res.items;
+			historyTotal = res.total;
 			loaded('Runs');
 		} catch {
 			if (id === targetId) notLoadedNow('Runs');
@@ -853,6 +854,7 @@
 		appsSeen = activeTab === MOBILE_APPS_TAB;
 		history = [];
 		historyLoaded = false;
+		historyTotal = null;
 		notesTotal = null;
 		notLoaded.clear();
 		webFor = geoFor = servicesFor = vulnsFor = softwareFor = estateFor = null;
@@ -1220,7 +1222,22 @@
 			</div>
 
 			<Tabs.Content value="overview" class="mt-4">
+				{@const currentTarget = target}
 				<div data-target-overview class="flex min-w-0 flex-col gap-4">
+					{#snippet scanHistory()}
+						<ActivityCell
+							target={currentTarget}
+							{creator}
+							{summary}
+							{history}
+							total={historyTotal}
+							loaded={historyLoaded}
+							loadPage={(page) => historyPage(currentTarget.project_id, currentTarget.id, page)}
+							{vulns}
+							{run}
+							{now}
+						/>
+					{/snippet}
 					{#if summary}
 						{#key target.id}
 							<TargetBriefing
@@ -1232,8 +1249,11 @@
 								countries={ipFacets?.country ?? []}
 								{ipsScanId}
 								{history}
+								{scanHistory}
 							/>
 						{/key}
+					{:else if summaryFailed}
+						<div class="rounded-xl border bg-card px-5 py-2">{@render scanHistory()}</div>
 					{/if}
 					<SurfaceStrip
 						active={activeTab === 'overview'}
@@ -1394,23 +1414,6 @@
 								<SeedsCell targetId={target.id} class="{cls} {panel}" />
 							{/if}
 						{/each}
-					</div>
-
-					<h2 class="mt-2 text-base font-semibold tracking-tight">Scan history</h2>
-					<div class="grid grid-cols-12 gap-4">
-						<ActivityCell
-							{target}
-							{creator}
-							{summary}
-							{history}
-							loaded={historyLoaded}
-							{run}
-							{now}
-							class="col-span-12 {panel} {showRuns ? 'xl:col-span-7' : ''}"
-						/>
-						{#if showRuns}
-							<RunsCell {history} targetId={target.id} class="col-span-12 xl:col-span-5 {panel}" />
-						{/if}
 					</div>
 				</div>
 			</Tabs.Content>

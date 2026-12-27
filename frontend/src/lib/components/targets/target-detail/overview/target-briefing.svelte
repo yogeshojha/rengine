@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { ScanRead } from '$lib/types/scan';
 	import { completedCensusRuns } from './derive';
 	import { goto } from '$app/navigation';
@@ -22,8 +23,10 @@
 		countries: Facet[];
 		ipsScanId: string | null;
 		history: ScanRead[];
+		scanHistory: Snippet;
 	}
-	let { summary, detail, vulns, cloud, certs, countries, ipsScanId, history }: Props = $props();
+	let { summary, detail, vulns, cloud, certs, countries, ipsScanId, history, scanHistory }: Props =
+		$props();
 
 	const IPS = SURFACE[SurfaceDimension.IPS];
 	const FINDINGS = SURFACE[SurfaceDimension.VULNERABILITIES];
@@ -82,7 +85,7 @@
 	]);
 </script>
 
-<Card.Root class="grid gap-4 p-5 lg:grid-cols-[1fr_1fr] lg:items-center">
+<Card.Root class="grid gap-4 p-5 pb-2 lg:grid-cols-2 lg:items-center">
 	<div class="min-w-0">
 		<div class="mb-2 flex flex-wrap items-center gap-2 text-sm font-medium">
 			<Target class="size-4 text-primary" />Target briefing
@@ -139,6 +142,9 @@
 				</p>
 			</svelte:element>
 		{/each}
+	</div>
+	<div class="min-w-0 border-t pt-2 lg:col-span-2">
+		{@render scanHistory()}
 	</div>
 </Card.Root>
 {#if items.length || geography.length}

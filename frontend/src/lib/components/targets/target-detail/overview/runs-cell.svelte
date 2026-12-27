@@ -1,83 +1,50 @@
 <script lang="ts">
-	import Cell from '$lib/components/cell.svelte';
 	import Hint from '$lib/components/hint.svelte';
 	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import { ROUTES } from '$lib/config/routes';
 	import { SURFACE, SURFACE_ORDER, SurfaceDimension } from '$lib/config/surface';
-	import { formatClock, formatDayOrDate, formatShortDate } from '$lib/utilities/dates';
+	import { formatClock, formatShortDate, runLabel } from '$lib/utilities/dates';
 	import { COMPACT_FROM_SHORT, compactCount, formatCount } from '$lib/utilities/numbers';
 	import { plural } from '$lib/utilities/strings';
-	import { countTicks } from '$lib/utilities/ticks';
 	import type { ScanRead } from '$lib/types/scan';
-	import { completedCensusRuns } from './derive';
+	import type { TargetSummaryRead } from '$lib/types/target-summary';
+	import { runCount, started } from './history';
 
 	interface Props {
-		history: ScanRead[];
-		targetId: string;
-		class?: string;
+		runs: ScanRead[];
+		selectedId: string;
+		summary: TargetSummaryRead | null;
 	}
-
-	let { history, targetId, class: className = '' }: Props = $props();
-
-	const H = 150;
-	const LABEL_GAP = 64;
-	const PAD = { top: 6, left: 34, right: 8, bottom: 22 };
+	let { runs, selectedId, summary }: Props = $props();
 
 	let dimension = $state<SurfaceDimension>(SurfaceDimension.WEB_ASSETS);
 	let spec = $derived(SURFACE[dimension]);
-	let dimensions = $derived(SURFACE_ORDER.filter((s) => s.countColumns.length > 0));
-
-	let runs = $derived(completedCensusRuns(history));
+	const dimensions = SURFACE_ORDER.filter((s) => s.countColumns.length);
 	let points = $derived(
-		runs.map((s) => ({
-			scan: s,
-			value: Number(s[spec.countColumns[0]] ?? 0),
-			at: s.started_at ?? s.created_at
-		}))
+		runs.map((scan) => ({ scan, value: runCount(scan, spec, summary), at: started(scan) }))
 	);
-	let width = $state(320);
-	let max = $derived(Math.max(1, ...points.map((p) => p.value)));
-	let plotW = $derived(Math.max(1, width - PAD.left - PAD.right));
-	const plotH = H - PAD.top - PAD.bottom;
-	let slot = $derived(plotW / Math.max(1, points.length));
-	let barW = $derived(Math.max(4, Math.min(28, slot * 0.55)));
-	const y = (v: number) => PAD.top + plotH - (v / max) * plotH;
-	let ticks = $derived(countTicks(max).map((v) => ({ v, y: y(v) })));
-	const dayOf = (at: string) => new Date(at).toDateString();
-	let labels = $derived.by(() => {
-		const out: Record<string, string> = {};
-		let edge = Infinity;
-		for (let i = points.length - 1; i >= 0; i--) {
-			const x = PAD.left + i * slot + slot / 2;
-			if (edge - x < LABEL_GAP) continue;
-			const p = points[i];
-			const repeats = i > 0 && dayOf(points[i - 1].at) === dayOf(p.at);
-			out[p.scan.id] = repeats ? formatClock(p.at) : formatDayOrDate(p.at);
-			edge = x;
-		}
-		return out;
-	});
-	let first = $derived(points[0]?.value ?? 0);
-	let last = $derived(points.at(-1)?.value ?? 0);
+	let max = $derived(Math.max(1, ...points.map((p) => p.value ?? 0)));
+	let width = $state(0);
+	let slot = $derived(width / runs.length);
+	let selectedIndex = $derived(runs.findIndex((s) => s.id === selectedId));
+	let labelStep = $derived(Math.ceil(52 / slot));
+	let first = $derived(points[0].value);
+	let last = $derived(points[points.length - 1].value);
 </script>
 
-<Cell
-	skeleton="bars"
-	id="runs"
-	title="Surface by run"
-	description="{spec.label} per completed run"
-	href={ROUTES.scansForTarget(targetId)}
-	hrefLabel="All runs"
-	class={className}
->
-	{#snippet tools()}
+<div class="min-w-0 lg:border-l lg:pl-5">
+	<div class="flex flex-wrap items-center justify-between gap-2">
+		<div>
+			<p class="text-sm font-semibold">{spec.label}</p>
+			<p class="text-xs text-muted-foreground">{plural(runs.length, 'completed full scan')}</p>
+		</div>
 		<ToggleGroup.Root
 			type="single"
 			variant="outline"
 			size="sm"
 			value={dimension}
 			onValueChange={(v) => v && (dimension = v as SurfaceDimension)}
-			aria-label="Dimension"
+			aria-label="Surface by run"
 		>
 			{#each dimensions as d (d.key)}
 				{@const Icon = d.icon}
@@ -90,52 +57,71 @@
 				</Hint>
 			{/each}
 		</ToggleGroup.Root>
-	{/snippet}
-	{#if points.every((p) => p.value === 0)}
-		<span class="text-sm text-muted-foreground">No {spec.nounPlural}</span>
-	{:else}
-		<div bind:clientWidth={width}>
-			<svg
-				viewBox="0 0 {width} {H}"
-				class="h-[150px] w-full"
-				role="group"
-				aria-label="{spec.label} per completed run, {plural(points.length, 'run')}"
-			>
-				{#each ticks as t (t.v)}
-					<line x1={PAD.left} x2={width - PAD.right} y1={t.y} y2={t.y} class="stroke-border/60" />
-					<text
-						x={PAD.left - 6}
-						y={t.y + 3}
-						text-anchor="end"
-						class="fill-muted-foreground text-2xs">{compactCount(t.v, COMPACT_FROM_SHORT)}</text
-					>
-				{/each}
-				{#each points as p, i (p.scan.id)}
-					{@const x = PAD.left + i * slot + slot / 2}
-					{@const about = `${formatCount(p.value)} ${spec.nounPlural} · ${p.scan.engine_name} · ${formatShortDate(p.at)}`}
-					<a href={ROUTES.scanTab(p.scan.id, spec.tab)} aria-label={about}>
-						<title>{about}</title>
-						<rect
-							x={x - barW / 2}
-							y={y(p.value)}
-							width={barW}
-							height={Math.max(p.value ? 2 : 0, PAD.top + plotH - y(p.value))}
-							rx="2"
-							class="fill-series transition-opacity hover:opacity-80"
-						/>
-					</a>
-					{#if labels[p.scan.id]}
-						<text {x} y={H - 6} text-anchor="middle" class="fill-muted-foreground text-2xs">
-							{labels[p.scan.id]}
-						</text>
-					{/if}
-				{/each}
-			</svg>
+	</div>
+	<div
+		bind:clientWidth={width}
+		class="relative mt-2 flex"
+		role="group"
+		aria-label="{spec.label} per completed full scan"
+	>
+		<div class="absolute inset-x-0 top-5 bottom-6 grid grid-rows-2 border-y opacity-50">
+			<div class="border-b"></div>
 		</div>
-	{/if}
-	{#snippet footer()}
-		<span class="tabular-nums">
+		{#each points as p, i (p.scan.id)}
+			{@const active = p.scan.id === selectedId}
+			{@const value =
+				p.value === null ? 'No count available' : plural(p.value, spec.noun, spec.nounPlural)}
+			{@const about = [value, p.scan.engine_name, formatShortDate(p.at), formatClock(p.at)].join(
+				' · '
+			)}
+			<Hint text={about}>
+				{#snippet child(props)}
+					<a
+						{...props}
+						href={ROUTES.scanTab(p.scan.id, spec.tab, spec.rowView)}
+						aria-label={about}
+						class="group relative flex min-w-0 flex-1 flex-col items-center rounded-sm pt-5 text-2xs tabular-nums hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {active
+							? 'font-semibold text-foreground'
+							: 'text-muted-foreground'}"
+					>
+						<span class="flex h-16 w-full items-end justify-center">
+							<span
+								class="relative w-2/3 max-w-8 rounded-t-sm transition-colors group-hover:bg-primary {active
+									? 'bg-primary'
+									: 'bg-muted-foreground/50'}"
+								style:height={(100 * (p.value ?? 0)) / max + '%'}
+							>
+								{#if slot >= 40 || active || p.value === null}
+									<span
+										class="absolute bottom-full bg-card px-0.5 pb-1 {slot < 40 && active && i === 0
+											? 'left-0'
+											: slot < 40 && active && i === points.length - 1
+												? 'right-0'
+												: 'left-1/2 -translate-x-1/2'}"
+										>{p.value === null ? '—' : compactCount(p.value, COMPACT_FROM_SHORT)}</span
+									>
+								{/if}
+							</span>
+						</span>
+						<span
+							class="flex h-6 items-end whitespace-nowrap {slot < 52 && i === 0
+								? 'self-start'
+								: slot < 52 && i === points.length - 1
+									? 'self-end'
+									: ''} {active ? 'border-b-2 border-primary' : ''}"
+						>
+							{#if (i - (selectedIndex >= 0 ? selectedIndex : points.length - 1)) % labelStep === 0}
+								{runLabel(p.at, points[i - 1]?.at)}
+							{/if}
+						</span>
+					</a>
+				{/snippet}
+			</Hint>
+		{/each}
+	</div>
+	{#if first !== null && last !== null}
+		<p class="mt-1 text-xs text-muted-foreground tabular-nums">
 			{formatCount(first)} → {formatCount(last)} over {plural(points.length, 'run')}
-		</span>
-	{/snippet}
-</Cell>
+		</p>
+	{/if}
+</div>
