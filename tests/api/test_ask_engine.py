@@ -367,3 +367,19 @@ def test_oversized_draft_is_refused():
     with pytest.raises(HTTPException) as caught:
         work(stages=stages)
     assert caught.value.status_code == 400
+
+
+async def test_changes_with_no_text_are_described_by_their_steps(provider):
+    async def script(call_tool):
+        for stage, on in (("port_scan", True), ("screenshot", False)):
+            args = {"stage": stage, "settings": {"enabled": on}}
+            yield AgentEvent(CALL, name=engine.UPDATE_STAGE, args=args)
+            text, ok = await call_tool(engine.UPDATE_STAGE, args)
+            yield AgentEvent(RESULT, name=engine.UPDATE_STAGE, text=text, ok=ok)
+        yield AgentEvent(DONE)
+
+    provider(script)
+    out = await ask(QUESTION)
+    assert out[-1][0] == StreamEvent.DONE.value
+    assert out[-1][1]["text"] == "Port scan enabled. Screenshots disabled."
+    assert len(out[-1][1]["changes"]) == 2

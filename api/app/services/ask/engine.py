@@ -106,9 +106,9 @@ How to work:
   enabled: enable it and say it is skipped until the intensity changes.
 - A tool that returns an error changed nothing. Correct the call or say why it cannot
   be done.
-- Not editable here, each with its own control in this editor: requests per second
-  and concurrency are set in Scan rates, extra command-line flags in Tool arguments,
-  saving with the Save button. Request headers, scan contexts, wordlist contents and
+- Not editable here, each with its own button in this editor: requests per second
+  and concurrency are set with Rates, extra command-line flags with Tool args,
+  saving with Save. Request headers, scan contexts, wordlist contents and
   launching scans are outside this editor.
 - Use stage titles in prose. Never write stage keys, setting keys or field names of
   the draft data.
@@ -558,6 +558,7 @@ async def reply(
     *, user: User, question: EngineQuestion, work: Workspace
 ) -> AsyncIterator[str]:
     parts: list[str] = []
+    labels: list[str] = []
     steps = 0
     usage = AgentEvent(DONE)
     pending: dict[str, str] = {}
@@ -603,6 +604,8 @@ async def reply(
                     parts.clear()
                 elif event.kind == RESULT:
                     label = pending.pop("label", "")
+                    if label and event.ok:
+                        labels.append(label)
                     if label or not event.ok:
                         yield _frame(
                             StreamEvent.TRACE,
@@ -619,6 +622,8 @@ async def reply(
         changes = work.changes()
         if not text and not changes:
             raise AIError(NO_ANSWER)
+        if not text:
+            text = ". ".join(dict.fromkeys(labels)) + "."
     except AIError as exc:
         yield _frame(StreamEvent.ERROR, {"message": str(exc)})
         return
