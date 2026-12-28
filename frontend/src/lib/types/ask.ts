@@ -369,16 +369,40 @@ export interface EstateScanOption {
 	at: string | null;
 }
 
-export interface EngineDetails {
-	name: string;
-	description: string;
+export interface EngineChange {
+	stage: string | null;
+	field: string;
+	before: unknown;
+	after: unknown;
 }
 
-export interface EngineDetailsRequest {
+export interface EngineTurn {
+	role: MessageRoleValue;
 	text: string;
-	provider: string;
-	model: string;
 }
+
+export interface EngineQuestion {
+	text: string;
+	draft: {
+		name: string;
+		description: string | null;
+		intensity: string;
+		stages: Record<string, Record<string, unknown>>;
+	};
+	history: EngineTurn[];
+}
+
+export interface EngineStep {
+	index: number;
+	label: string;
+	ok: boolean;
+}
+
+export type EngineStreamFrame =
+	| { event: 'trace'; data: EngineStep }
+	| { event: 'delta'; data: { text: string } }
+	| { event: 'done'; data: { text: string; changes: EngineChange[]; model: string } }
+	| { event: 'error'; data: { message: string } };
 
 export interface EstateStatus {
 	available: boolean;

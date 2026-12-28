@@ -150,6 +150,9 @@
 	const issues = $derived<YamlIssue[]>(doc ? validate(yamlSource, doc, catalog) : []);
 	const errorCount = $derived(issues.filter((i) => i.severity === 'error').length);
 	const parsed = $derived(doc && !doc.errors.length ? draftFromDoc(doc) : null);
+	const askBlocked = $derived(
+		errorCount || !parsed ? 'Fix the YAML errors to ask.' : isSaving ? 'Saving the engine.' : null
+	);
 	const stageCounts = $derived.by(() => {
 		if (!parsed || !catalogStages.length) return null;
 		const summary = summarize(parsed.stages ?? {}, catalogStages, parsed.intensity);
@@ -431,7 +434,6 @@
 			});
 			if (updated) {
 				engine = updated;
-				if (ask) ask.applied = null;
 				pendingToolOptions = null;
 				pendingTransport = null;
 				toast.success('Engine saved');
@@ -549,9 +551,9 @@
 		let session: EngineAsk | undefined;
 		void estateApi
 			.status()
-			.then(({ available, provider, model }) => {
-				if (!active || !available || !provider || !model) return;
-				session = new EngineAsk(provider, model);
+			.then(({ available }) => {
+				if (!active || !available) return;
+				session = new EngineAsk();
 				ask = session;
 				askSelected = askDefaultFor === id && !hasUnsavedChanges;
 				askDefaultFor = undefined;
@@ -756,8 +758,8 @@
 			{ask}
 			bind:source={yamlSource}
 			current={parsed}
-			disabled={isSaving || Boolean(errorCount)}
-			saving={isSaving}
+			{catalog}
+			blocked={askBlocked}
 		/>
 	{/if}
 {/snippet}

@@ -155,6 +155,10 @@ POST /investigate/decline
 POST /investigate/run
 """
 
+AI_AND_SCAN_SETUP = """
+POST /ask/engine
+"""
+
 AI_AND_SCANS = """
 POST /investigate/approve
 """
@@ -577,6 +581,7 @@ BLOCKS: dict[tuple[Feature, ...], str] = {
     (Feature.ISSUES,): ISSUES,
     (Feature.BURP,): BURP,
     (Feature.AI,): AI,
+    (Feature.AI, Feature.SCAN_SETUP): AI_AND_SCAN_SETUP,
     (Feature.AI, Feature.SCANS): AI_AND_SCANS,
     (Feature.TOOLBOX,): TOOLBOX,
     (Feature.BOUNTY_HUB,): BOUNTY_HUB,

@@ -14,7 +14,7 @@ from app.api.scope import TargetFilterDep, VulnScope
 from app.api.v1.events import STREAM_HEADERS
 from app.core.database import async_db_session, get_session
 from app.core.validation_errors import validation_detail
-from app.services.ask.engine_details import suggest_details
+from app.services.ask import engine
 from app.services.ask.estate import service as estate
 from app.services.ask.estate.service import EstateService
 from app.services.ask.service import AskService, stream_reply
@@ -30,8 +30,7 @@ from shared.models.ask import (
     AskThreadRead,
     BlockData,
     BlockQueryEdit,
-    EngineDetails,
-    EngineDetailsRequest,
+    EngineQuestion,
     EstateQuestion,
     EstateScanOption,
     EstateStarters,
@@ -218,11 +217,14 @@ async def ask(
     )
 
 
-@router.post("/engine-details", response_model=EngineDetails)
-async def suggest_engine_details(
-    data: EngineDetailsRequest, user: StreamUser, _access: EngineAskAccess
-):
-    return await suggest_details(data, user.id)
+@router.post("/engine")
+async def ask_engine(data: EngineQuestion, user: StreamUser, _access: EngineAskAccess):
+    work = engine.Workspace(data.draft)
+    return StreamingResponse(
+        engine.reply(user=user, question=data, work=work),
+        media_type="text/event-stream",
+        headers=STREAM_HEADERS,
+    )
 
 
 # ---------- the estate ----------

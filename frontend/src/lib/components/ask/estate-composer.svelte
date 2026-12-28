@@ -23,7 +23,8 @@
 
 	interface Props {
 		about?: About | null;
-		intelligent: boolean;
+		intelligent?: boolean;
+		modes?: boolean;
 		disabled?: boolean;
 		busy?: boolean;
 		hero?: boolean;
@@ -31,14 +32,15 @@
 		leading?: Snippet;
 		sendable?: boolean;
 		onClearAbout?: () => void;
-		onIntelligent: (on: boolean) => void;
+		onIntelligent?: (on: boolean) => void;
 		onSend: (text: string) => void;
 		onStop?: () => void;
 	}
 
 	let {
 		about = null,
-		intelligent,
+		intelligent = false,
+		modes = true,
 		disabled = false,
 		busy = false,
 		hero = false,
@@ -144,45 +146,47 @@
 			</span>
 		{/if}
 		<div class="ml-auto flex items-center gap-2">
-			<DropdownMenu.Root>
-				<DropdownMenu.Trigger>
-					{#snippet child({ props })}
-						<Button
-							{...props}
-							disabled={disabled || busy}
-							variant="ghost"
-							size="sm"
-							class={cn('text-xs text-muted-foreground', intelligent && 'text-primary')}
+			{#if modes}
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>
+						{#snippet child({ props })}
+							<Button
+								{...props}
+								disabled={disabled || busy}
+								variant="ghost"
+								size="sm"
+								class={cn('text-xs text-muted-foreground', intelligent && 'text-primary')}
+							>
+								{#if intelligent}<Brain class="hidden size-3.5 sm:block" /> Cross-check{:else}<Zap
+										class="hidden size-3.5 sm:block"
+									/> Quick answer{/if}
+								<ChevronDown class="size-3.5" />
+							</Button>
+						{/snippet}
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content align="end" class="w-64">
+						<DropdownMenu.RadioGroup
+							value={intelligent ? 'check' : 'quick'}
+							onValueChange={(value) => onIntelligent?.(value === 'check')}
 						>
-							{#if intelligent}<Brain class="hidden size-3.5 sm:block" /> Cross-check{:else}<Zap
-									class="hidden size-3.5 sm:block"
-								/> Quick answer{/if}
-							<ChevronDown class="size-3.5" />
-						</Button>
-					{/snippet}
-				</DropdownMenu.Trigger>
-				<DropdownMenu.Content align="end" class="w-64">
-					<DropdownMenu.RadioGroup
-						value={intelligent ? 'check' : 'quick'}
-						onValueChange={(value) => onIntelligent(value === 'check')}
-					>
-						<DropdownMenu.RadioItem value="quick">
-							<span
-								>Quick answer<span class="block text-xs text-muted-foreground"
-									>Answer from recorded results.</span
-								></span
-							>
-						</DropdownMenu.RadioItem>
-						<DropdownMenu.RadioItem value="check">
-							<span
-								>Cross-check<span class="block text-xs text-muted-foreground"
-									>Check one more fact and suggest follow-ups. Uses more AI tokens.</span
-								></span
-							>
-						</DropdownMenu.RadioItem>
-					</DropdownMenu.RadioGroup>
-				</DropdownMenu.Content>
-			</DropdownMenu.Root>
+							<DropdownMenu.RadioItem value="quick">
+								<span
+									>Quick answer<span class="block text-xs text-muted-foreground"
+										>Answer from recorded results.</span
+									></span
+								>
+							</DropdownMenu.RadioItem>
+							<DropdownMenu.RadioItem value="check">
+								<span
+									>Cross-check<span class="block text-xs text-muted-foreground"
+										>Check one more fact and suggest follow-ups. Uses more AI tokens.</span
+									></span
+								>
+							</DropdownMenu.RadioItem>
+						</DropdownMenu.RadioGroup>
+					</DropdownMenu.Content>
+				</DropdownMenu.Root>
+			{/if}
 			{#if busy}
 				<Hint text="Discards the answer">
 					{#snippet child(props)}

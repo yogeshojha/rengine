@@ -46,7 +46,6 @@ class AITask(StrEnum):
     ASK = "ask"
     ASK_DEEP = "ask_deep"
     ASK_FOLLOW_UPS = "ask_follow_ups"
-    ASK_ENGINE_DETAILS = "ask_engine_details"
     INVESTIGATE = "investigate"
     CONNECTION_TEST = "connection_test"
 
@@ -71,7 +70,6 @@ TASK_OUTPUT_TOKENS: dict[str, int] = {
     AITask.ASK.value: 4000,
     AITask.ASK_DEEP.value: 8000,
     AITask.ASK_FOLLOW_UPS.value: 900,
-    AITask.ASK_ENGINE_DETAILS.value: 400,
     AITask.INVESTIGATE.value: 4000,
     AITask.CONNECTION_TEST.value: 20,
 }
@@ -100,7 +98,6 @@ TASK_EFFORT: dict[str, str] = {
     AITask.ASK.value: Effort.MEDIUM.value,
     AITask.ASK_DEEP.value: Effort.HIGH.value,
     AITask.ASK_FOLLOW_UPS.value: Effort.LOW.value,
-    AITask.ASK_ENGINE_DETAILS.value: Effort.LOW.value,
     AITask.INVESTIGATE.value: Effort.MEDIUM.value,
     AITask.CONNECTION_TEST.value: Effort.LOW.value,
 }
@@ -479,7 +476,6 @@ TASK_FEATURE: dict[str, str] = {
     AITask.ASK.value: AIFeatureKey.ASK.value,
     AITask.ASK_DEEP.value: AIFeatureKey.ASK.value,
     AITask.ASK_FOLLOW_UPS.value: AIFeatureKey.ASK.value,
-    AITask.ASK_ENGINE_DETAILS.value: AIFeatureKey.ASK.value,
     AITask.INVESTIGATE.value: AIFeatureKey.INVESTIGATE.value,
     AITask.CONNECTION_TEST.value: TEST_FEATURE,
 }

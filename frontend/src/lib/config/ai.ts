@@ -8,13 +8,6 @@ export const AIProvider = {
 	OPENAI_COMPATIBLE: 'openai_compatible'
 } as const;
 
-export const PROVIDER_LABELS: Record<string, string> = {
-	[AIProvider.ANTHROPIC]: 'Anthropic',
-	[AIProvider.OPENAI]: 'OpenAI',
-	[AIProvider.GOOGLE]: 'Google',
-	[AIProvider.OPENAI_COMPATIBLE]: 'OpenAI-compatible'
-};
-
 export const DEFAULT_AI_PROVIDER = AIProvider.ANTHROPIC;
 
 export const MAX_CONNECTION_NAME = 60;
