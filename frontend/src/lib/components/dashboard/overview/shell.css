@@ -1,0 +1,18 @@
+/* Local aliases keep the charts, canvas and dialogs on the application theme. */
+.asm {
+	--bg: var(--background);
+	--side: var(--sidebar);
+	--soft: var(--muted);
+	--hover: var(--accent);
+	--line: color-mix(in oklab, var(--border) 75%, var(--card));
+	--ink: var(--foreground);
+	--mid: color-mix(in oklab, var(--foreground) 50%, var(--muted-foreground));
+	--mut: var(--muted-foreground);
+	--blue: var(--primary);
+	--bluefill: var(--primary);
+	--sky: var(--info);
+	--mint: var(--success);
+	--crit: var(--sev-critical-ink);
+	--hi: var(--sev-high-ink);
+	--med: var(--sev-medium-ink);
+}

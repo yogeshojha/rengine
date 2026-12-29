@@ -42,13 +42,13 @@ class SurfaceRiskService:
         out = DashboardSurfaceRisk(targets_total=len(targets))
         if not targets:
             return out
-        run_ids, _ = await self.overview._run_ids(project_id, utc_now(), scoped)
-        runs_by_target = await self.overview._runs(run_ids)
+        statuses, *_ = await self.overview._run_statuses(project_id, utc_now(), scoped)
+        runs_by_target = await self.overview._runs(list(statuses))
         scans: dict[UUID, Scan] = {
             s.id: s for runs in runs_by_target.values() for s in runs
         }
         counts = await self.overview._counts(scans)
-        ran = await self.overview._ran(list(scans))
+        ran, _ = await self.overview._ran(list(scans))
         vuln_covered = await self.overview._vuln_covered(list(scans))
         covered = self.overview._covered(runs_by_target, counts, ran, vuln_covered)
         web_cover = {tid: ids[0] for tid, ids in covered[WEB].items() if ids}

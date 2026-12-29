@@ -10,7 +10,11 @@ from app.services.surface_scope import SurfaceScopeService
 from shared.definitions.new_checks import NEW_CHECKS_KEY
 from shared.definitions.surface import SurfaceDimension
 from shared.definitions.vulnerabilities import VulnState
+from shared.models.scan import Scan
+from shared.models.scan_activity import ScanActivity
+from shared.models.subdomain import Subdomain
 from shared.models.vulnerability import Vulnerability
+from shared.services.asset_query import lead_cache
 
 pytestmark = pytest.mark.api
 
@@ -24,6 +28,26 @@ def _metric(overview, key: str):
 
 def _new(overview, key: str) -> int:
     return sum(day.new[key] for day in overview.daily)
+
+
+async def test_refresh_tracks_status_changes_for_the_same_run(estate, now, monkeypatch):
+    cache = {}
+
+    async def cached(session, *, name, scans, facets, build, **kwargs):
+        key = (name, scans, facets)
+        if key not in cache:
+            cache[key] = await build()
+        return cache[key]
+
+    monkeypatch.setattr(lead_cache, "cached", cached)
+    service = DashboardOverviewService(estate.session)
+    sid = await estate.scan("example.com", "first", at=now, status="pending")
+    for status in ("pending", "running", "paused", "failed"):
+        await estate.session.execute(
+            sa.update(Scan).where(Scan.id == sid).values(status=status)
+        )
+        overview = await service.overview(estate.project_id, "7d")
+        assert overview.targets[0].last_status == status
 
 
 async def test_a_first_scan_contributes_nothing_new(estate, now):
@@ -138,6 +162,28 @@ async def test_a_cancelled_run_retires_nothing(estate, now):
     assert today.outcomes == {"cancelled": 1}
 
 
+async def test_queue_counts_findings_and_distinct_hosts_separately(estate, now):
+    await estate.scan("example.com", "run", at=now)
+    await estate.vulns(
+        "run",
+        [("a", "high"), ("b", "high")],
+        at=now - timedelta(hours=1),
+        template="shared",
+    )
+    await estate.vulns(
+        "run", [("c", "high")], at=now, template="shared", host="other.example.com"
+    )
+
+    out = await DashboardOverviewService(estate.session).overview(
+        estate.project_id, "7d"
+    )
+
+    (group,) = out.risk.queue
+    assert group.finding_count == 3
+    assert group.host_count == 2
+    assert group.latest_at == now
+
+
 async def test_queue_tiers_follow_exploitation_then_severity(estate, now):
     await estate.scan("example.com", "run", at=now)
     await estate.vulns("run", [("kev-low", "low")], at=now, kev=True)
@@ -241,3 +287,116 @@ async def test_failed_runs_per_day_match_the_window_count(estate, now):
     today = next(d for d in out.daily if d.date == now.date().isoformat())
     assert out.failed_in_window == 1
     assert today.failed == 1
+
+
+async def test_dashboard_activity_and_deadlines_stay_in_scope(estate, now):
+    for target in ("one.example", "two.example"):
+        at = now - timedelta(days=2)
+        sid = await estate.scan(target, target, at=at)
+        await estate.hosts(target, [target], at=at, status=200)
+        await estate.session.execute(
+            sa.update(Subdomain)
+            .where(Subdomain.scan_id == sid)
+            .values(tls_not_after=now + timedelta(days=4))
+        )
+        await estate.scan(
+            target, f"{target}-failed", at=now - timedelta(hours=1), status="failed"
+        )
+    tid = await estate.target("one.example")
+    out = await DashboardOverviewService(estate.session).overview(
+        estate.project_id, "7d", [tid]
+    )
+    assert out.targets[0].last_status == "failed"
+    assert out.targets[0].last_completed_id == estate.scans["one.example"]
+    assert [r.target_id for d in out.briefing for r in d.coverage.examples] == [tid]
+    assert out.certs.deadlines_total == 1
+    assert out.certs.deadlines[0].name == "one.example"
+
+
+async def test_briefing_counts_all_runs_before_limiting_examples(estate, now):
+    at = now - timedelta(days=1)
+    for i in range(102):
+        await estate.scan("one.example", str(i), at=at, status="failed")
+    await estate.scan("one.example", "cancel", at=at, status="cancelled")
+    await estate.scan("two.example", "outside", at=at, status="failed")
+    for name in ("skipped", "retried", "no-stage"):
+        sid = await estate.scan("one.example", name, at=at)
+        for status in {"skipped": ["skipped"], "retried": ["skipped", "success"]}.get(
+            name, []
+        ):
+            estate.session.add(
+                ScanActivity(
+                    scan_id=sid,
+                    project_id=estate.project_id,
+                    name="vulnerability_scan",
+                    title=name,
+                    status=status,
+                )
+            )
+    await estate.session.flush()
+    tid = await estate.target("one.example")
+    out = await DashboardOverviewService(estate.session).overview(
+        estate.project_id, "7d", [tid]
+    )
+    day = next(d for d in out.briefing if d.runs)
+    assert day.runs == 106
+    assert (day.failed, day.cancelled, day.skipped) == (102, 1, 1)
+    assert day.coverage.count == day.coverage.runs == 104
+    assert day.coverage.targets == 1
+    assert len(day.coverage.examples) == 5
+    assert all(e.target_id == tid for e in day.coverage.examples)
+
+
+async def test_briefing_groups_new_findings_by_utc_completion(estate, now):
+    at = (now - timedelta(days=2)).replace(hour=23, minute=59)
+    for target in ("one.example", "two.example"):
+        old = at - timedelta(days=1)
+        await estate.scan(target, target + "-base", at=old)
+        await estate.vulns(target + "-base", [("prior", "critical")], at=old)
+        await estate.scan(target, target, at=at)
+        await estate.vulns(target, [("prior", "critical"), ("new", "critical")], at=at)
+    out = await DashboardOverviewService(estate.session).overview(
+        estate.project_id, "7d"
+    )
+    day = out.briefing[-2]
+    assert day.critical.count == day.critical.targets == day.critical.runs == 2
+    assert day.critical_title
+    assert {r.scan_id for r in day.critical.examples} == {
+        estate.scans["one.example"],
+        estate.scans["two.example"],
+    }
+    assert not out.briefing[-3].critical.count
+    assert not out.briefing[-1].runs
+
+
+async def test_setup_counts_completions_instead_of_attempts(estate, now):
+    service = DashboardOverviewService(estate.session)
+    await estate.scan("waiting.example", "failed", at=now, status="failed")
+    await estate.scan("waiting.example", "pending", at=now, status="pending")
+    await estate.scan("waiting.example", "paused", at=now, status="paused")
+    waiting = await service.overview(estate.project_id, "7d")
+    assert waiting.runs_total == 3
+    assert waiting.runs_completed == waiting.targets_assessed == 0
+
+    await estate.scan("ready.example", "one", at=now)
+    await estate.hosts("one", ["web.ready.example"], at=now)
+    ready = await service.overview(estate.project_id, "7d")
+    assert ready.runs_completed == ready.targets_assessed == 1
+    assert _metric(ready, WEB).covered_targets == 1
+    assert _metric(ready, VULNS).covered_targets == 0
+    scoped = await service.overview(
+        estate.project_id, "7d", [await estate.target("waiting.example")]
+    )
+    assert scoped.targets_assessed == scoped.runs_completed == 0
+
+
+async def test_setup_history_survives_recent_failures(estate, now):
+    for days in (101, 100):
+        await estate.scan("past.example", str(days), at=now - timedelta(days=days))
+    for i in range(15):
+        await estate.scan("past.example", str(i), at=now, status="failed")
+    out = await DashboardOverviewService(estate.session).overview(
+        estate.project_id, "7d"
+    )
+    assert out.runs_completed == 2
+    assert out.targets_assessed == 1

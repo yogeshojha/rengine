@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { registerCommands } from './palette/context.svelte';
 	import * as Popover from '$lib/components/ui/popover/index.js';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
@@ -23,6 +24,7 @@
 	import NotificationDetailSheet from '$lib/components/layout/notification-detail-sheet.svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
+	import { projectsStore } from '$lib/stores/projects.svelte';
 	import { notificationStore } from '$lib/stores/notifications.svelte';
 	import {
 		NOTIFICATION_TYPES,
@@ -181,6 +183,24 @@
 		}
 	};
 
+	registerCommands(() => {
+		const n =
+			notificationStore.hasLoaded && notificationStore.projectId === projectsStore.activeProject?.id
+				? notificationStore.unreadCount
+				: 0;
+		return [
+			{
+				id: 'inbox:notifications',
+				label: 'Open notifications',
+				keywords: 'inbox unread alerts',
+				icon: Bell,
+				group: 'instance',
+				suggest: n ? 50 : 0,
+				hint: n ? n + ' unread' : undefined,
+				run: handleViewAll
+			}
+		];
+	});
 	const openSettings = () => {
 		popoverOpen = false;
 		goto(ROUTES.settings('notifications'));

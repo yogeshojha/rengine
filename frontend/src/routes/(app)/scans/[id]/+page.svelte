@@ -27,6 +27,8 @@
 	import { exportsStore } from '$lib/stores/exports.svelte';
 	import { BUNDLE } from '$lib/config/exports';
 	import type { ExportRead } from '$lib/types/export';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { recent } from '$lib/stores/recent.svelte';
 	import { breadcrumbStore } from '$lib/stores/breadcrumbs.svelte';
 	import { sseStore } from '$lib/stores/sse.svelte';
 	import { liveScans } from '$lib/stores/live-scans.svelte';
@@ -633,14 +635,22 @@
 			if (id !== scanId) return;
 			scan = next;
 			bumpChangedDimensions(before, scan);
-			if (!silent)
-				breadcrumbStore.setTrail(scanId, [
+			if (!silent) {
+				const trail = [
 					{ label: scan.execution_config.target_value, href: ROUTES.target(scan.target_id) },
 					{
 						label: `${scan.scope === 'focused' ? 'Focused scan' : 'Scan'} · ${formatShortDate(scan.started_at ?? scan.created_at)}`,
 						href: ROUTES.scan(scanId)
 					}
-				]);
+				];
+				breadcrumbStore.setTrail(scanId, trail);
+				if (auth.user)
+					recent.record(auth.user.id, project.id, {
+						kind: 'scan',
+						id,
+						label: trail.map((crumb) => crumb.label).join(' · ')
+					});
+			}
 			const statusChanged = scan.status !== lastStatus;
 			lastStatus = scan.status;
 			await Promise.all([

@@ -5,51 +5,41 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import { ScrollArea } from '$lib/components/ui/scroll-area';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
-	import {
-		DASHBOARD_ROW_LABELS,
-		DASHBOARD_ROWS,
-		DASHBOARD_WIDGETS
-	} from '$lib/config/dashboard-widgets';
+	import { OVERVIEW_WIDGETS, widgetSpec } from '$lib/config/dashboard-widgets';
 	import { dashboardLayout } from '$lib/stores/dashboard-layout.svelte';
 
 	let open = $state(false);
 	let confirming = $state(false);
-	let rows = $derived(
-		DASHBOARD_ROWS.map((row) => ({
-			row,
-			label: DASHBOARD_ROW_LABELS[row],
-			widgets: DASHBOARD_WIDGETS.filter((w) => w.row === row && dashboardLayout.available(w))
-		})).filter((r) => r.widgets.length)
-	);
+	export function show() {
+		open = true;
+	}
+	export function reset() {
+		confirming = true;
+	}
+	const widgets = OVERVIEW_WIDGETS.map((id) => widgetSpec(id)!);
 </script>
 
 <Popover.Root bind:open>
 	<Popover.Trigger>
 		{#snippet child({ props })}
-			<Button {...props} variant="outline" size="sm">
+			<button {...props} aria-label="Customize" class="customizeTrigger">
 				<SlidersHorizontal class="size-4" />
 				Customize
-			</Button>
+			</button>
 		{/snippet}
 	</Popover.Trigger>
 	<Popover.Content align="end" class="w-80 p-0">
 		<ScrollArea class="max-h-[70vh] [&>[data-slot=scroll-area-viewport]]:max-h-[70vh]">
 			<div class="flex flex-col gap-1 px-3 py-2">
-				{#each rows as r (r.row)}
-					<span class="mt-2 text-2xs tracking-wide text-muted-foreground uppercase">
-						{r.label}
-					</span>
-					{#each r.widgets as w (w.id)}
-						<label class="flex cursor-pointer items-center justify-between gap-3 py-1 text-sm">
-							<span class="min-w-0 truncate">{w.label}</span>
-							<Switch
-								checked={dashboardLayout.visible(w.id)}
-								onCheckedChange={(v) =>
-									v ? dashboardLayout.show(w.id) : dashboardLayout.hide(w.id)}
-								aria-label={w.label}
-							/>
-						</label>
-					{/each}
+				{#each widgets.filter((w) => dashboardLayout.available(w)) as w (w.id)}
+					<label class="flex cursor-pointer items-center justify-between gap-3 py-1 text-sm">
+						<span class="min-w-0 truncate">{w.label}</span>
+						<Switch
+							checked={dashboardLayout.visible(w.id)}
+							onCheckedChange={(v) => (v ? dashboardLayout.show(w.id) : dashboardLayout.hide(w.id))}
+							aria-label={w.label}
+						/>
+					</label>
 				{/each}
 			</div>
 		</ScrollArea>

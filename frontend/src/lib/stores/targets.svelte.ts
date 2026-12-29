@@ -396,6 +396,7 @@ function createTargetsStore() {
 			error = null;
 			try {
 				const newTarget = await targetsApi.create(data);
+				dashboardStore.markStale();
 				await this.refresh();
 				return newTarget;
 			} catch (e) {

@@ -5,7 +5,11 @@ import { toast } from 'svelte-sonner';
 
 function getStoredActiveProjectSlug(): string | null {
 	if (typeof window === 'undefined') return null;
-	return localStorage.getItem(STORAGE_KEYS.activeProjectSlug);
+	try {
+		return localStorage.getItem(STORAGE_KEYS.activeProjectSlug);
+	} catch {
+		return null;
+	}
 }
 
 function createProjectsStore() {
@@ -17,8 +21,17 @@ function createProjectsStore() {
 	let hasFetched = $state(false);
 	let reconciling: Promise<void> | null = null;
 
+	// An older list request must not overwrite a create, rename or sign-out.
+	function invalidateList() {
+		reconciling = null;
+	}
+
 	function forgetStoredSlug() {
-		if (typeof window !== 'undefined') localStorage.removeItem(STORAGE_KEYS.activeProjectSlug);
+		try {
+			if (typeof window !== 'undefined') localStorage.removeItem(STORAGE_KEYS.activeProjectSlug);
+		} catch {
+			// Storage is unavailable.
+		}
 	}
 
 	return {
@@ -53,7 +66,7 @@ function createProjectsStore() {
 				hasFetched = true;
 				loadError = null;
 
-				const storedSlug = getStoredActiveProjectSlug();
+				const storedSlug = activeProject?.slug ?? getStoredActiveProjectSlug();
 
 				if (storedSlug) {
 					const restoredProject = projects.find((p) => p.slug === storedSlug);
@@ -76,21 +89,25 @@ function createProjectsStore() {
 		},
 
 		async refresh() {
+			invalidateList();
 			hasFetched = false;
 			projects = [];
 			await this.fetchProjects();
 		},
 
 		/** Re-read the list and drop an active project it no longer holds. */
-		reconcile(): Promise<void> {
+		reconcile({ force = false } = {}): Promise<void> {
 			if (!hasFetched) return Promise.resolve();
-			reconciling ??= projectsApi
+			if (reconciling && !force) return reconciling;
+			const pending = projectsApi
 				.list()
 				.then((listed) => {
+					if (pending !== reconciling) return;
 					projects = listed;
 					const kept = listed.find((p) => p.id === activeProject?.id);
-					if (kept) {
-						activeProject = kept;
+					if (kept && activeProject) {
+						// Refresh counts without making consumers think the active project changed.
+						Object.assign(activeProject, kept);
 						return;
 					}
 					forgetStoredSlug();
@@ -98,15 +115,22 @@ function createProjectsStore() {
 					if (listed.length) this.setActiveProject(listed[0]);
 				})
 				.catch(() => {})
-				.finally(() => (reconciling = null));
-			return reconciling;
+				.finally(() => {
+					if (pending === reconciling) invalidateList();
+				});
+			reconciling = pending;
+			return pending;
 		},
 
 		setActiveProject(project: Project) {
 			const previousProject = activeProject;
 			activeProject = project;
 			if (typeof window === 'undefined') return;
-			localStorage.setItem(STORAGE_KEYS.activeProjectSlug, project.slug);
+			try {
+				localStorage.setItem(STORAGE_KEYS.activeProjectSlug, project.slug);
+			} catch {
+				// Keep the in-memory selection when storage is unavailable.
+			}
 
 			if (previousProject && previousProject.slug !== project.slug) {
 				toast.info(`Switched to project "${project.name}"`);
@@ -118,6 +142,7 @@ function createProjectsStore() {
 
 			try {
 				const newProject = await projectsApi.create({ name });
+				invalidateList();
 				projects = [newProject, ...projects];
 				return newProject;
 			} catch (e) {
@@ -126,7 +151,15 @@ function createProjectsStore() {
 			}
 		},
 
+		async renameProject(id: string, name: string) {
+			const updated = await projectsApi.rename(id, name);
+			invalidateList();
+			projects = projects.map((p) => (p.id === id ? updated : p));
+			if (activeProject?.id === id) activeProject = updated;
+		},
+
 		clear() {
+			invalidateList();
 			projects = [];
 			activeProject = null;
 			error = null;

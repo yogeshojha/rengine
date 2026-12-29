@@ -1,5 +1,6 @@
 export interface Project {
 	id: string;
+	target_count: number;
 	name: string;
 	slug: string;
 	is_active: boolean;

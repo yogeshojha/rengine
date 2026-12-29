@@ -13,6 +13,8 @@ function context(held: readonly Feature[], liveScans: ScanRead[] = []): PaletteC
 		liveScans,
 		projects: [],
 		activeProjectId: 'p',
+		pathname: '/dashboard',
+		recentProjects: [],
 		has: () => true,
 		may: (feature) => held.includes(feature),
 		isAdmin: false,

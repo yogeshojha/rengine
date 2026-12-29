@@ -119,8 +119,8 @@
 			component: StepFinish
 		},
 		{
-			title: 'Setup complete',
-			description: 'This instance is configured.',
+			title: 'Project created',
+			description: 'Review your settings, then open the dashboard to add your first target.',
 			icon: CircleCheckIcon,
 			component: StepCelebration
 		}

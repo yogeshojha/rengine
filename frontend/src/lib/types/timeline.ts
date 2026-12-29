@@ -223,6 +223,8 @@ export interface FindingLifespan {
 }
 
 export interface RunPoint {
+	opened: number;
+	fixed_seconds: number;
 	scan_id: string;
 	open: Record<string, number>;
 	fixed: number;
@@ -232,6 +234,7 @@ export interface RunPoint {
 }
 
 export interface FindingStats {
+	oldest_critical_days: number | null;
 	open_now: number | null;
 	open_delta: number | null;
 	untested: number;

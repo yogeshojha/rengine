@@ -124,6 +124,7 @@ function createAuthStore() {
 	}
 
 	function clearSession() {
+		recent.reset(state.user?.id);
 		refusals.reset();
 		state.user = null;
 		state.isAuthenticated = false;
@@ -148,7 +149,6 @@ function createAuthStore() {
 		breadcrumbStore.clear();
 		previousPage.clear();
 		forgetUsers();
-		recent.reset();
 		activityFeed.reset();
 		liveScans.clear();
 		rechecks.reset();

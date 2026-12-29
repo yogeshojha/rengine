@@ -236,6 +236,8 @@ async def test_a_finding_back_after_a_fix_is_regressed(estate, now):
     assert item.last_change_scan_id == estate.scans["run3"]
     assert result.stats.regressed == 1
     assert result.stats.open_now == 1
+    assert [p.opened for p in result.stats.runs] == [1, 0, 0, 0]
+    assert result.stats.runs[1].fixed_seconds == 86400
     assert result.stats.runs[1].fixed == 1
     assert result.stats.runs[3].regressed == 1
     assert result.stats.runs[3].open == {"high": 1}

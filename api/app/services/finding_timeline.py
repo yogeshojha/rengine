@@ -33,6 +33,7 @@ from shared.definitions.timeline import (
 )
 from shared.definitions.vulnerabilities import (
     SUPPRESSED_STATES,
+    Severity,
     VulnState,
     severity_rank,
 )
@@ -670,6 +671,8 @@ class FindingTimelineService(TimelineService):
         origins = await self._origins(columns)
         counted = [life for life in lives if life.group != FindingGroup.SET_ASIDE.value]
         points: list[RunPoint] = []
+        # A failed or missing retest leaves the current interval open.
+        opened_at: dict[str, datetime] = {}
         for col in columns:
             point = RunPoint(
                 scan_id=col.scan.id,
@@ -681,13 +684,27 @@ class FindingTimelineService(TimelineService):
                 if s in PRESENT_STATES:
                     sev = life.newest.severity
                     point.open[sev] = point.open.get(sev, 0) + 1
-                if s == REGRESSED:
-                    point.regressed += 1
+                    if life.fingerprint not in opened_at:
+                        start = _started(col)
+                        if s == REGRESSED:
+                            point.regressed += 1
+                        elif (
+                            life.first_seen_at is not None
+                            and life.first_seen_at < _started(columns[0])
+                        ):
+                            start = life.first_seen_at
+                        else:
+                            point.opened += 1
+                        opened_at[life.fingerprint] = start
                 if (
                     s == FIXED
                     and _previous_class(life.cells, col.ord) in PRESENT_STATES
                 ):
                     point.fixed += 1
+                    start = opened_at.pop(life.fingerprint)
+                    point.fixed_seconds += max(
+                        0, (_started(col) - start).total_seconds()
+                    )
             points.append(point)
         last = columns[-1]
         open_now = sum(points[-1].open.values()) if last.observed else None
@@ -705,6 +722,16 @@ class FindingTimelineService(TimelineService):
         standing = [life for life in counted if life.state != FIXED]
         oldest = max(standing, key=lambda life: life.open_days or 0, default=None)
         return FindingStats(
+            oldest_critical_days=max(
+                (
+                    life.open_days
+                    for life in counted
+                    if life.state in PRESENT_STATES
+                    and life.newest.severity == Severity.CRITICAL.value
+                    and life.open_days is not None
+                ),
+                default=None,
+            ),
             open_now=open_now,
             open_delta=delta,
             untested=sum(

@@ -82,7 +82,7 @@
 	import { browser } from '$app/environment';
 	import { goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
-	import TargetViewsMenu from '$lib/components/targets/target-views-menu.svelte';
+	import TargetViewsMenu from '$lib/components/saved-views-menu.svelte';
 	import { ROUTES, routeLabels, UUID_REGEX } from '$lib/config/routes';
 
 	let urlReady = $state(false);

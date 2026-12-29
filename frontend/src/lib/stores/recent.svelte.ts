@@ -10,8 +10,6 @@ export interface Visit {
 	kind: VisitKind;
 	id: string;
 	label: string;
-	projectId: string;
-	at: number;
 }
 
 export interface RecentSearch {
@@ -19,84 +17,96 @@ export interface RecentSearch {
 	query: string;
 }
 
-function read(): Visit[] {
-	if (typeof localStorage === 'undefined') return [];
+// Legacy query keys have no owner and must not be attributed to the next signed-in user.
+export function historyKey(base: string, user?: string, project?: string) {
+	return user && project ? [base, user, project].join(':') : null;
+}
+
+function read(key: string | null): unknown[] {
+	if (!key) return [];
 	try {
-		const raw = localStorage.getItem(STORAGE_KEYS.paletteRecents);
-		const parsed: unknown = raw ? JSON.parse(raw) : [];
-		return Array.isArray(parsed) ? (parsed as Visit[]) : [];
+		const data: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+		return Array.isArray(data) ? data : [];
 	} catch {
 		return [];
 	}
 }
 
-function write(entries: Visit[]) {
+function write(key: string | null, entries: unknown[]) {
+	if (!key) return;
 	try {
-		localStorage.setItem(STORAGE_KEYS.paletteRecents, JSON.stringify(entries));
+		localStorage.setItem(key, JSON.stringify(entries));
 	} catch {
-		/* storage unavailable */
+		/* Storage is optional. */
 	}
 }
 
-function readQueries(key: string): string[] {
-	if (typeof localStorage === 'undefined') return [];
-	try {
-		const raw = localStorage.getItem(key);
-		const parsed: unknown = raw ? JSON.parse(raw) : [];
-		return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
-	} catch {
-		return [];
-	}
+function opened(user: string, project: string) {
+	return read(historyKey(STORAGE_KEYS.paletteRecents, user, project)).filter(
+		(v): v is Visit =>
+			!!v &&
+			typeof v === 'object' &&
+			'kind' in v &&
+			(v.kind === 'target' || v.kind === 'scan') &&
+			'id' in v &&
+			typeof v.id === 'string' &&
+			'label' in v &&
+			typeof v.label === 'string'
+	);
 }
 
-function createRecentStore() {
-	let visits = $state<Visit[]>(read());
+function queries(key: string | null) {
+	return read(key).filter((v): v is string => typeof v === 'string');
+}
 
-	return {
-		/** The last places opened in one project, newest first. */
-		opened(projectId: string): Visit[] {
-			return visits.filter((v) => v.projectId === projectId);
-		},
-
-		record(entry: Omit<Visit, 'at'>) {
-			if (!entry.id || !entry.label || !entry.projectId) return;
-			const head = visits[0];
-			if (head?.kind === entry.kind && head.id === entry.id && head.label === entry.label) return;
-			const next = [
-				{ ...entry, at: Date.now() },
-				...visits.filter((v) => !(v.kind === entry.kind && v.id === entry.id))
-			].slice(0, VISIT_LIMIT);
-			visits = next;
-			write(next);
-		},
-
-		/** Recent queries interleaved across dimensions. */
-		searches(): RecentSearch[] {
-			const lanes = SURFACE_ORDER.map((spec) => ({
-				dimension: spec.key,
-				queries: readQueries(spec.recentsKey)
-			}));
-			const out: RecentSearch[] = [];
-			const depth = Math.max(0, ...lanes.map((lane) => lane.queries.length));
-			for (let i = 0; i < depth && out.length < SEARCH_LIMIT; i += 1) {
-				for (const lane of lanes) {
-					const query = lane.queries[i];
-					if (!query || out.some((r) => r.query === query)) continue;
+export const recent = {
+	opened,
+	queries,
+	write,
+	record(user: string, project: string, entry: Visit) {
+		if (!user || !project || !entry.id || !entry.label) return;
+		const visits = opened(user, project);
+		const next = [entry, ...visits.filter((v) => v.kind !== entry.kind || v.id !== entry.id)].slice(
+			0,
+			VISIT_LIMIT
+		);
+		write(historyKey(STORAGE_KEYS.paletteRecents, user, project), next);
+	},
+	searches(user: string, project: string): RecentSearch[] {
+		const lanes = SURFACE_ORDER.map((spec) => ({
+			dimension: spec.key,
+			queries: queries(historyKey(spec.recentsKey, user, project))
+		}));
+		const out: RecentSearch[] = [];
+		const depth = Math.max(0, ...lanes.map((l) => l.queries.length));
+		for (let i = 0; i < depth && out.length < SEARCH_LIMIT; i++) {
+			for (const lane of lanes) {
+				if (out.length === SEARCH_LIMIT) break;
+				const query = lane.queries[i];
+				if (query && !out.some((r) => r.query === query))
 					out.push({ dimension: lane.dimension, query });
-					if (out.length >= SEARCH_LIMIT) break;
-				}
 			}
-			return out;
-		},
-
-		reset() {
-			visits = [];
-			write([]);
-			try {
-				for (const spec of SURFACE_ORDER) localStorage.removeItem(spec.recentsKey);
-			} catch {}
 		}
-	};
-}
-
-export const recent = createRecentStore();
+		return out;
+	},
+	reset(user?: string, project?: string) {
+		const bases = [STORAGE_KEYS.paletteRecents, ...SURFACE_ORDER.map((spec) => spec.recentsKey)];
+		try {
+			for (const key of Object.keys(localStorage)) {
+				if (
+					bases.some(
+						(base) =>
+							key === base ||
+							(user &&
+								(project
+									? key === historyKey(base, user, project)
+									: key.startsWith(base + ':' + user + ':')))
+					)
+				)
+					localStorage.removeItem(key);
+			}
+		} catch {
+			/* Storage is optional. */
+		}
+	}
+};

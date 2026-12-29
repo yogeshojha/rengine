@@ -26,6 +26,7 @@ import SquareKanban from '@lucide/svelte/icons/square-kanban';
 import Radar from '@lucide/svelte/icons/radar';
 import Target from '@lucide/svelte/icons/target';
 import Workflow from '@lucide/svelte/icons/workflow';
+import UserRound from '@lucide/svelte/icons/user-round';
 import Zap from '@lucide/svelte/icons/zap';
 
 import type { IconComponent } from './icons';
@@ -35,14 +36,25 @@ import { Feature } from './features';
 import { ADMIN_SETTINGS, ROUTES, routeLabels, SETTINGS_SECTIONS } from './routes';
 import { SURFACE_ORDER } from './surface';
 import type { PaletteScope } from '$lib/utilities/palette';
+import { plural } from '$lib/utilities/strings';
 import { isOpenStatus } from '$lib/utilities/scan-status';
 import type { ScanRead } from '$lib/types/scan';
 import type { Project } from '$lib/types/project';
 
-export const PALETTE_GROUPS = ['run', 'create', 'pages', 'page', 'instance'] as const;
+export const PALETTE_GROUPS = [
+	'page',
+	'views',
+	'projects',
+	'run',
+	'create',
+	'pages',
+	'instance'
+] as const;
 export type PaletteGroup = (typeof PALETTE_GROUPS)[number];
 
 export const GROUP_LABELS: Record<PaletteGroup, string> = {
+	views: 'Saved views',
+	projects: 'Projects',
 	run: 'Run',
 	create: 'Create',
 	pages: 'Pages',
@@ -57,6 +69,9 @@ export interface PaletteCommand {
 	keywords?: string;
 	icon: IconComponent;
 	group: PaletteGroup;
+	/** Context weight for non-mutating suggestions. Zero means learn from usage only. */
+	suggest?: number;
+	current?: boolean;
 	run: () => void;
 }
 
@@ -78,6 +93,8 @@ export interface PaletteContext {
 	liveScans: ScanRead[];
 	projects: Project[];
 	activeProjectId: string;
+	pathname: string;
+	recentProjects: string[];
 	has: (capability: CapabilityKey) => boolean;
 	may: (feature: Feature) => boolean;
 	isAdmin: boolean;
@@ -116,6 +133,20 @@ function runCommands(ctx: PaletteContext): PaletteCommand[] {
 		});
 	}
 
+	if (scope.targetId) {
+		const targetId = scope.targetId;
+		out.push({
+			id: 'target:history',
+			label: 'View run history',
+			hint: scope.label,
+			icon: Radar,
+			group: 'page',
+			keywords: 'past runs reports',
+			suggest: 85,
+			run: () => actions.go(ROUTES.scansForTarget(targetId))
+		});
+	}
+
 	if (scope.scanId) {
 		out.push({
 			id: 'scan:compare',
@@ -124,6 +155,7 @@ function runCommands(ctx: PaletteContext): PaletteCommand[] {
 			icon: GitCompareArrows,
 			group: 'run',
 			keywords: 'diff changes delta',
+			suggest: 90,
 			run: () => actions.go(ROUTES.compare(scope.scanId as string))
 		});
 	}
@@ -368,7 +400,7 @@ function destinations(isAdmin: boolean): Destination[] {
 			label: routeLabels['whats-new'],
 			href: ROUTES.whatsNew(),
 			icon: Newspaper,
-			keywords: 'new changes since caught up what changed'
+			keywords: 'new changes since caught up what changed updates'
 		},
 		{
 			id: 'page:bounty-hub',
@@ -395,16 +427,31 @@ function destinations(isAdmin: boolean): Destination[] {
 			icon: Settings2,
 			keywords: 'out-of-band oast interactsh callback'
 		},
+		{
+			id: 'page:profile',
+			label: 'My profile',
+			href: ROUTES.profile,
+			icon: UserRound,
+			keywords: 'account preferences'
+		},
 		...settings
 	];
 }
 
 function pageCommands(ctx: PaletteContext): PaletteCommand[] {
+	const weights: Record<string, number> = {
+		'page:dashboard': 18,
+		'page:whats-new': 10,
+		'page:notes': ctx.scope.kind === 'project' ? 0 : 25,
+		'page:targets': ctx.pathname === ROUTES.dashboard ? 0 : 5
+	};
 	return destinations(ctx.isAdmin)
 		.filter((d) => !d.capability || ctx.has(d.capability))
 		.filter((d) => !d.feature || ctx.may(d.feature))
 		.map((d) => ({
 			id: d.id,
+			current: ctx.pathname === d.href.split('?')[0],
+			suggest: weights[d.id],
 			label: d.label,
 			icon: d.icon,
 			group: 'pages' as const,
@@ -416,12 +463,20 @@ function pageCommands(ctx: PaletteContext): PaletteCommand[] {
 function instanceCommands(ctx: PaletteContext): PaletteCommand[] {
 	const projects: PaletteCommand[] = ctx.projects
 		.filter((p) => p.id !== ctx.activeProjectId)
+		.sort(
+			(a, b) =>
+				Number(ctx.recentProjects.includes(b.id)) - Number(ctx.recentProjects.includes(a.id)) ||
+				a.name.localeCompare(b.name)
+		)
 		.map((project) => ({
 			id: `project:${project.id}`,
 			label: `Switch to ${project.name}`,
-			hint: 'Project',
+			hint:
+				(ctx.recentProjects.includes(project.id) ? 'Recent · ' : '') +
+				plural(project.target_count, 'target'),
 			icon: FolderOpen,
-			group: 'instance' as const,
+			group: 'projects' as const,
+			suggest: ctx.recentProjects.includes(project.id) ? 8 : 0,
 			keywords: `project ${project.slug}`,
 			run: () => ctx.actions.switchProject(project)
 		}));
@@ -465,19 +520,10 @@ export function buildCommands(ctx: PaletteContext): PaletteCommand[] {
 			icon: Link2,
 			group: 'page' as const,
 			keywords: 'share url address',
+			suggest: ctx.scope.kind !== 'project' ? 35 : 0,
 			run: () => ctx.actions.copyLink()
 		},
 		...pageCommands(ctx),
 		...instanceCommands(ctx)
 	];
-}
-
-const WORD = /[^a-z0-9]+/;
-
-/** Every word of the input must appear in the label, hint or keywords. */
-export function matchCommand(command: PaletteCommand, input: string): boolean {
-	const needles = input.toLowerCase().split(WORD).filter(Boolean);
-	if (!needles.length) return true;
-	const hay = `${command.label} ${command.hint ?? ''} ${command.keywords ?? ''}`.toLowerCase();
-	return needles.every((word) => hay.includes(word));
 }

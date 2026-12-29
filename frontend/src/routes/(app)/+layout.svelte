@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '$lib/components/layout/workspace.css';
 	import { afterNavigate, beforeNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { auth } from '$lib/stores/auth.svelte';
@@ -9,6 +10,7 @@
 	import { sseStore } from '$lib/stores/sse.svelte';
 	import { liveScans } from '$lib/stores/live-scans.svelte';
 	import { onMount, untrack } from 'svelte';
+	import { providePalette } from '$lib/components/layout/palette/context.svelte';
 	import AppSidebar from '$lib/components/layout/app-sidebar.svelte';
 	import TopBar from '$lib/components/layout/top-bar.svelte';
 	import NotificationToasts from '$lib/components/notifications/notification-toasts.svelte';
@@ -34,6 +36,7 @@
 		ROUTES,
 		UUID_REGEX
 	} from '$lib/config/routes';
+	import { TARGET_INVENTORY_CHANGED } from '$lib/api/targets';
 	import { FEATURE_REFUSED_EVENT, PROJECT_LOST_EVENT } from '$lib/api/client';
 	import { mayCreateProjects, NO_PROJECT_ACCESS } from '$lib/config/users';
 	import { breadcrumbStore } from '$lib/stores/breadcrumbs.svelte';
@@ -42,6 +45,7 @@
 	import { navTrail, useSidebarNav } from '$lib/components/layout/sidebar-nav.svelte';
 
 	let { children } = $props();
+	providePalette();
 
 	let sidebarOpen = $state(true);
 	let addingProject = $state(false);
@@ -49,7 +53,20 @@
 	onMount(() => {
 		const reconcile = () => void projectsStore.reconcile();
 		window.addEventListener(PROJECT_LOST_EVENT, reconcile);
-		return () => window.removeEventListener(PROJECT_LOST_EVENT, reconcile);
+		// Batch the individual completion events from a bulk delete.
+		let timer: ReturnType<typeof setTimeout>;
+		const refreshCounts = () => {
+			clearTimeout(timer);
+			timer = setTimeout(() => void projectsStore.reconcile({ force: true }), 250);
+		};
+		window.addEventListener(TARGET_INVENTORY_CHANGED, refreshCounts);
+		window.addEventListener('focus', reconcile);
+		return () => {
+			clearTimeout(timer);
+			window.removeEventListener(PROJECT_LOST_EVENT, reconcile);
+			window.removeEventListener(TARGET_INVENTORY_CHANGED, refreshCounts);
+			window.removeEventListener('focus', reconcile);
+		};
 	});
 
 	onMount(() => {
@@ -287,7 +304,7 @@
 				<div
 					class="relative flex flex-1 flex-col rounded-lg bg-background shadow-sm overflow-hidden"
 				>
-					<TopBar {breadcrumbs} />
+					<TopBar breadcrumbs={[{ label: 'Workspace' }, ...breadcrumbs]} />
 					<div class="relative flex flex-1 min-h-0 overflow-hidden">
 						<ScrollArea class="min-h-0 min-w-0 flex-1">
 							<div

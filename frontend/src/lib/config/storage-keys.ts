@@ -1,4 +1,5 @@
 export const STORAGE_KEYS = {
+	recentProjects: 'rengine:projects:recent',
 	activeProjectSlug: 'activeProjectSlug',
 	askIntelligent: 'rengine:ask:intelligent',
 	toolboxLastTool: 'rengine:toolbox:lastTool',
@@ -53,8 +54,12 @@ export const STORAGE_KEYS = {
 	launchLastPlan: 'rengine:launch:lastPlan',
 	bountyConnectDismissed: 'rengine:bountyhub:connectDismissed',
 	dashboardWidgets: 'rengine:dashboard:widgets',
+	dashboardViews: 'rengine:dashboard:views',
+	dashboardBaseline: 'rengine:dashboard:baseline',
+	dashboardVisit: 'rengine:dashboard:visit',
 	sidebarHidden: 'rengine:sidebar:hidden',
 	scanTabs: 'rengine:scan:tabs',
+	palettePreferences: 'rengine:palette:preferences',
 	paletteRecents: 'rengine:palette:recents',
 	scansShowMedium: 'rengine:scans:showMedium',
 	scansColumns: 'rengine:scans:columns',

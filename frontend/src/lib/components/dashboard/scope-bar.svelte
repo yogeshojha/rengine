@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
+	import X from '@lucide/svelte/icons/x';
 	import Crosshair from '@lucide/svelte/icons/crosshair';
 	import Building2 from '@lucide/svelte/icons/building-2';
 	import TagIcon from '@lucide/svelte/icons/tag';
@@ -13,13 +14,28 @@
 
 	interface Props {
 		projectSlug: string;
+		summaryOnly?: boolean;
+		allLabel?: string;
+		confirmSelection?: boolean;
 		scope: TargetScope;
 		known: { id: string; value: string }[];
 		onChange: (scope: TargetScope) => void;
 	}
 
-	let { projectSlug, scope, known, onChange }: Props = $props();
+	let {
+		projectSlug,
+		scope,
+		known,
+		onChange,
+		allLabel,
+		summaryOnly = false,
+		confirmSelection
+	}: Props = $props();
 
+	const SUMMARY_LIMIT = 3;
+	const visibleIds = $derived(
+		summaryOnly ? scope.targetIds?.slice(0, SUMMARY_LIMIT) : scope.targetIds
+	);
 	const SEARCH_ROWS = 50;
 	const SEARCH_DEBOUNCE_MS = 200;
 
@@ -42,7 +58,7 @@
 	});
 
 	$effect(() => {
-		const missing = (scope.targetIds ?? []).filter((id) => !untrack(() => names.has(id)));
+		const missing = (visibleIds ?? []).filter((id) => !untrack(() => names.has(id)));
 		if (missing.length) untrack(() => void nameTargets(missing, projectSlug));
 	});
 
@@ -96,7 +112,7 @@
 				label: names.get(id) ?? id
 			}));
 			const rest = page.items
-				.filter((t) => !scope.targetIds?.includes(t.id))
+				.filter((t) => q || !scope.targetIds?.includes(t.id))
 				.map((t) => ({ id: t.id, label: t.target_value }));
 			targetItems = q ? rest : [...selected, ...rest];
 		} catch {
@@ -111,49 +127,87 @@
 	const one = (id?: string) => (id ? [id] : []);
 </script>
 
-<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Scope">
-	<ScopePicker
-		label="Target"
-		icon={Crosshair}
-		items={targetItems}
-		selected={scope.targetIds ?? []}
-		labelOf={(id) => names.get(id) ?? '…'}
-		multiple
-		loading={targetsLoading}
-		placeholder="Search targets"
-		onSearch={searchTargets}
-		onChange={(ids) => onChange({ ...scope, targetIds: ids.length ? ids : undefined })}
-	/>
-	{#if organizations.length || scope.organizationId}
+{#if summaryOnly}
+	<div class="scopeSummary row wrap" role="group" aria-label="Applied filters">
+		{#each visibleIds ?? [] as id (id)}
+			<Button
+				size="sm"
+				variant="outline"
+				aria-label={'Remove target ' + (names.get(id) ?? '')}
+				onclick={() =>
+					onChange({ ...scope, targetIds: scope.targetIds?.filter((value) => value !== id) })}
+				><span class="truncate">{names.get(id) ?? 'Target'}</span><X class="i sm" /></Button
+			>
+		{/each}
+		{#if scope.targetIds && scope.targetIds.length > SUMMARY_LIMIT}<span class="sub"
+				>+{scope.targetIds.length - SUMMARY_LIMIT} more</span
+			>{/if}
+		{#if scope.organizationId}<Button
+				size="sm"
+				variant="outline"
+				aria-label="Remove organization"
+				onclick={() => onChange({ ...scope, organizationId: undefined })}
+				><span class="truncate"
+					>{labelIn(organizations)(scope.organizationId) || 'Organization'}</span
+				><X class="i sm" /></Button
+			>{/if}
+		{#if scope.tagId}<Button
+				size="sm"
+				variant="outline"
+				aria-label="Remove tag"
+				onclick={() => onChange({ ...scope, tagId: undefined })}
+				><span class="truncate">{labelIn(tags)(scope.tagId) || 'Tag'}</span><X
+					class="i sm"
+				/></Button
+			>{/if}
+		<Button size="sm" variant="link" class="link" onclick={() => onChange({})}>Clear all</Button>
+	</div>
+{:else}
+	<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Scope">
 		<ScopePicker
-			label="Organization"
-			icon={Building2}
-			items={organizations}
-			selected={one(scope.organizationId)}
-			labelOf={labelIn(organizations)}
-			placeholder="Search organizations"
-			onChange={(ids) => onChange({ ...scope, organizationId: ids[0] })}
+			label={allLabel && !scope.targetIds?.length ? allLabel : 'Target'}
+			icon={Crosshair}
+			items={targetItems}
+			selected={scope.targetIds ?? []}
+			labelOf={(id) => names.get(id) ?? '…'}
+			multiple
+			{confirmSelection}
+			loading={targetsLoading}
+			placeholder="Search targets"
+			onSearch={searchTargets}
+			onChange={(ids) => onChange({ ...scope, targetIds: ids.length ? ids : undefined })}
 		/>
-	{/if}
-	{#if tags.length || scope.tagId}
-		<ScopePicker
-			label="Tag"
-			icon={TagIcon}
-			items={tags}
-			selected={one(scope.tagId)}
-			labelOf={labelIn(tags)}
-			placeholder="Search tags"
-			onChange={(ids) => onChange({ ...scope, tagId: ids[0] })}
-		/>
-	{/if}
-	{#if isScoped(scope)}
-		<Button
-			variant="ghost"
-			size="sm"
-			class="h-8 text-muted-foreground"
-			onclick={() => onChange({})}
-		>
-			Clear
-		</Button>
-	{/if}
-</div>
+		{#if organizations.length || scope.organizationId}
+			<ScopePicker
+				label="Organization"
+				icon={Building2}
+				items={organizations}
+				selected={one(scope.organizationId)}
+				labelOf={labelIn(organizations)}
+				placeholder="Search organizations"
+				onChange={(ids) => onChange({ ...scope, organizationId: ids[0] })}
+			/>
+		{/if}
+		{#if tags.length || scope.tagId}
+			<ScopePicker
+				label="Tag"
+				icon={TagIcon}
+				items={tags}
+				selected={one(scope.tagId)}
+				labelOf={labelIn(tags)}
+				placeholder="Search tags"
+				onChange={(ids) => onChange({ ...scope, tagId: ids[0] })}
+			/>
+		{/if}
+		{#if isScoped(scope)}
+			<Button
+				variant="ghost"
+				size="sm"
+				class="h-8 text-muted-foreground"
+				onclick={() => onChange({})}
+			>
+				Clear all
+			</Button>
+		{/if}
+	</div>
+{/if}
