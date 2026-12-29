@@ -62,11 +62,37 @@ describe('first workspace', () => {
 	});
 	it('distinguishes missing coverage from a measured zero and identifies partial scope', () => {
 		const metric = { key: 'vulnerabilities', label: 'Findings', value: 0, covered_targets: 0 };
-		const data = { ...first, targets_total: 3, risk: { total: 0 }, surface: [metric] };
+		const data = {
+			...first,
+			targets_total: 3,
+			risk: { total: 0, targets_scanned: 0 },
+			surface: [metric]
+		};
 		expect(baselineSummary(data).scope).toBe('1 of 3 targets');
 		expect(baselineSummary(data).result).toBe('Web asset and vulnerability coverage unknown.');
 		expect(baselineSummary({ ...data, surface: [{ ...metric, covered_targets: 1 }] }).result).toBe(
 			'Initial scan · 0 open findings'
 		);
+	});
+	it('reports findings from a cancelled or failed vulnerability scan as partial coverage', () => {
+		const metric = { key: 'vulnerabilities', label: 'Findings', value: 1, covered_targets: 0 };
+		const data = { ...first, targets_total: 2, targets_assessed: 2, surface: [metric] };
+		const none = baselineSummary({ ...data, risk: { total: 0, targets_scanned: 0 } });
+		expect([none.coverage, none.hasFindings]).toEqual(['none', false]);
+		const cut = baselineSummary({ ...data, risk: { total: 1, targets_scanned: 1 } });
+		expect([cut.coverage, cut.hasFindings, cut.measured]).toEqual(['partial', true, true]);
+		expect(cut.result).toBe('Initial scan · 1 open finding');
+		const mixed = baselineSummary({
+			...data,
+			surface: [{ ...metric, covered_targets: 1 }],
+			risk: { total: 1, targets_scanned: 2 }
+		});
+		expect(mixed.coverage).toBe('partial');
+		const done = baselineSummary({
+			...data,
+			surface: [{ ...metric, covered_targets: 1 }],
+			risk: { total: 0, targets_scanned: 1 }
+		});
+		expect([done.coverage, done.hasFindings]).toEqual(['complete', false]);
 	});
 });

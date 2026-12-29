@@ -38,15 +38,23 @@ export type SetupStage = Exclude<ReturnType<typeof setupStage>, 'dashboard'>;
 
 export function baselineSummary(
 	data: Pick<DashboardOverview, 'surface' | 'targets_assessed' | 'targets_total'> & {
-		risk: { total: number };
+		risk: { total: number; targets_scanned: number };
 	}
 ) {
 	const metric = (key: Dim) => data.surface.find((m) => m.key === key);
 	const web = metric(Dim.WEB_ASSETS);
 	const findings = metric(Dim.VULNERABILITIES);
+	const completed = findings?.covered_targets ?? 0;
+	const reached = Math.max(completed, data.risk.targets_scanned);
+	const coverage: 'none' | 'partial' | 'complete' =
+		!reached && !data.risk.total
+			? 'none'
+			: completed && completed >= reached
+				? 'complete'
+				: 'partial';
 	const facts = [];
 	if (web?.covered_targets) facts.push(plural(web.value, 'web asset'));
-	if (findings?.covered_targets) facts.push(plural(data.risk.total, 'open finding'));
+	if (coverage !== 'none') facts.push(plural(data.risk.total, 'open finding'));
 	const scope =
 		data.targets_assessed === data.targets_total
 			? plural(data.targets_total, 'target')
@@ -57,8 +65,8 @@ export function baselineSummary(
 	return {
 		scope,
 		result,
-		measured: data.surface.some((m) => m.covered_targets > 0),
-		hasFindings: !!findings?.covered_targets && data.risk.total > 0,
-		checked: findings?.covered_targets ?? 0
+		measured: coverage !== 'none' || data.surface.some((m) => m.covered_targets > 0),
+		hasFindings: data.risk.total > 0,
+		coverage
 	};
 }

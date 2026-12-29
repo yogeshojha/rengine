@@ -293,9 +293,18 @@
 				<div class="srow">
 					<i class="statusdot blue"></i>
 					<div>
-						{#if summary.checked}
-							<strong>{plural(overview.risk.total, 'open finding')}</strong>
-							<p>{severity || 'No open findings on scanned targets.'}</p>
+						{#if summary.coverage !== 'none'}
+							<strong
+								>{[
+									overview.risk.total
+										? plural(overview.risk.total, 'open finding')
+										: 'No open findings',
+									summary.coverage === 'partial' && 'Partial coverage'
+								]
+									.filter(Boolean)
+									.join(' · ')}</strong
+							>
+							{#if severity}<p>{severity}</p>{/if}
 						{:else}
 							<strong>Vulnerabilities</strong>
 							<p>{store.error ? 'Coverage unavailable' : 'Not scanned'}</p>
