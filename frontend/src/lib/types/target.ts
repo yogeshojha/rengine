@@ -88,6 +88,8 @@ export interface Target extends TargetBase {
 	dns: DnsSummaryData | null;
 	infostealer_status: TaskStatus;
 	infostealer_error: string | null;
+	mobile_apps_status: TaskStatus;
+	mobile_apps_error: string | null;
 	organizations: OrganizationSummary[];
 	tags: TagSummary[];
 	seed_scans: boolean;
@@ -97,13 +99,14 @@ export interface Target extends TargetBase {
 
 export type SeedKind = 'host' | 'address' | 'url';
 
-export type EnrichmentKind = 'whois' | 'dns' | 'bgp' | 'infostealer';
+export type EnrichmentKind = 'whois' | 'dns' | 'bgp' | 'infostealer' | 'mobile_apps';
 
 export const ENRICHMENT_STATUS_FIELD = {
 	whois: 'whois_status',
 	dns: 'dns_status',
 	bgp: 'bgp_status',
-	infostealer: 'infostealer_status'
+	infostealer: 'infostealer_status',
+	mobile_apps: 'mobile_apps_status'
 } as const satisfies Record<EnrichmentKind, keyof Target>;
 
 export const HOSTNAME_TARGET_TYPES: readonly TargetType[] = [TargetType.DOMAIN, TargetType.URL];
@@ -115,6 +118,7 @@ export const NETWORK_TARGET_TYPES: readonly TargetType[] = [
 export const dnsApplies = (t: TargetType) => HOSTNAME_TARGET_TYPES.includes(t);
 export const bgpApplies = (t: TargetType) => NETWORK_TARGET_TYPES.includes(t);
 export const infostealerApplies = dnsApplies;
+export const mobileAppsApplies = dnsApplies;
 
 export const ENRICHMENT_KINDS: readonly {
 	kind: EnrichmentKind;
@@ -124,7 +128,8 @@ export const ENRICHMENT_KINDS: readonly {
 	{ kind: 'whois', label: 'WHOIS', applies: () => true },
 	{ kind: 'dns', label: 'DNS', applies: dnsApplies },
 	{ kind: 'bgp', label: 'BGP', applies: bgpApplies },
-	{ kind: 'infostealer', label: 'Infostealer', applies: infostealerApplies }
+	{ kind: 'infostealer', label: 'Infostealer', applies: infostealerApplies },
+	{ kind: 'mobile_apps', label: 'Mobile apps', applies: mobileAppsApplies }
 ];
 
 export const ENRICHMENT_LABELS = Object.fromEntries(

@@ -13,6 +13,7 @@ export interface InstanceSettings {
 	screenshot_retention_days: number;
 	cert_recheck_enabled: boolean;
 	infostealer_lookups: boolean;
+	mobile_app_lookups: boolean;
 	source_ip_lookups: boolean;
 	investigate_replay_kev: boolean;
 	update_checks: boolean;
@@ -31,6 +32,7 @@ export interface InstanceSettingsUpdate {
 	screenshot_retention_days?: number;
 	cert_recheck_enabled?: boolean;
 	infostealer_lookups?: boolean;
+	mobile_app_lookups?: boolean;
 	source_ip_lookups?: boolean;
 	investigate_replay_kev?: boolean;
 	update_checks?: boolean;

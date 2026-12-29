@@ -95,6 +95,49 @@ def test_an_out_of_range_asn_says_the_range():
     )
 
 
+@pytest.mark.parametrize(
+    "value",
+    [
+        "http://127.0.0.1:8000/",
+        "http://169.254.169.254/latest/meta-data/",
+        "https://user@127.0.0.1/",
+        "http://[::1]/",
+        "http://[::ffff:169.254.169.254]/",
+        "http://[fe80::1]/",
+        "http://100.100.100.200/latest/meta-data/",
+        "http://[fd00:ec2::254]/",
+        "100.100.100.200",
+        "fd00:ec2::254",
+    ],
+)
+def test_an_out_of_bounds_address_is_refused_in_any_spelling(value):
+    assert validate_target(value) is None
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "http://10.0.0.5/",
+        "http://192.168.1.10:8080/admin",
+        "http://100.100.100.1/",
+        "http://[fd00::10]/",
+        "https://8.8.8.8/",
+        "https://example.com/a",
+    ],
+)
+def test_a_url_on_private_or_public_space_stays_a_target(value):
+    assert validate_target(value) is TargetType.URL
+
+
+def test_a_range_around_a_metadata_address_stays_a_target():
+    assert validate_target("100.64.0.0/10") is TargetType.IP_RANGE
+
+
+def test_a_refused_url_says_what_is_out_of_scope():
+    shown = "http://169.254.169.254/latest/meta-data/"
+    assert unrecognised_target(shown).startswith(f"{shown} is out of scope.")
+
+
 def test_reserved_space_says_what_is_out_of_scope():
     assert "Loopback, link-local, multicast" in unrecognised_target("127.0.0.1")
 

@@ -118,6 +118,7 @@ celery_app.autodiscover_tasks(
     [
         "app.tasks.whois",
         "app.tasks.infostealer",
+        "app.tasks.mobile_apps",
         "app.tasks.ripestat",
         "app.tasks.dns",
         "app.tasks.scan",

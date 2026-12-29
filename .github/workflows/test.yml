@@ -38,6 +38,11 @@ jobs:
       - name: 🎨 ruff format
         run: uvx $RUFF format --check $PACKAGES
 
+      - name: 🐚 shellcheck
+        run: >
+          shellcheck -S warning install.sh deploy/rengine scripts/backup.sh
+          api/entrypoint.sh worker/chrome.sh worker/app/ct_stream/hook.sh
+
   frontend:
     name: 🎨 Frontend checks
     runs-on: ubuntu-latest
