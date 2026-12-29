@@ -276,9 +276,9 @@ def _headline(brief: ReportBrief) -> str:
     severity = brief.severity
     if brief.kev_count:
         return (
-            "One finding is linked to CISA KEV."
+            "1 finding is linked to CISA KEV."
             if brief.kev_count == 1
-            else f"{brief.kev_count} findings are linked to CISA KEV."
+            else f"{brief.kev_count:,} findings are linked to CISA KEV."
         )
     if severity.get(Severity.CRITICAL.value):
         return _identified(severity[Severity.CRITICAL.value], "critical finding")
@@ -322,6 +322,7 @@ def build_brief(source: ReportSource) -> ReportBrief:
         severity={k: v for k, v in source.severity_counts.items() if v},
         paths=paths,
         first_run=source.previous_scan is None,
+        kev_count=source.kev_findings,
     )
 
     brief.posture = posture(_observations(source, issues, paths))

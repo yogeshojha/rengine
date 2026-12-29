@@ -57,5 +57,5 @@ class RiskSummarySection(Section):
             "narrative": ctx.narrator.risk_narrative(brief)
             if cfg.show_narrative
             else "",
-            "kev": brief.kev_count,
+            "kev": brief.ranked_kev,
         }

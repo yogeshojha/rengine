@@ -101,13 +101,14 @@ class ReportBrief:
     compliance: dict = field(default_factory=dict)
     headline: str = ""
     first_run: bool = True
+    kev_count: int = 0
 
     @property
     def actionable(self) -> int:
         return sum(self.severity.get(k, 0) for k in ACTIONABLE_SEVERITIES)
 
     @property
-    def kev_count(self) -> int:
+    def ranked_kev(self) -> int:
         return sum(1 for r in self.risks if r.kev)
 
     def prompt_payload(self, *, limit: int = 14) -> dict:

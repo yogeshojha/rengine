@@ -56,7 +56,7 @@ def _kev_live(source: ReportSource, issues: list[Issue]) -> AttackPath | None:
         key="kev_live",
         title="Findings linked to known exploited vulnerabilities",
         detail=(
-            f"{total} observation{'s' if total != 1 else ''} across "
+            f"{total} finding{'s' if total != 1 else ''} across "
             f"{assets} asset{'s' if assets != 1 else ''} "
             f"{'reference' if total != 1 else 'references'} CVEs in CISA's Known Exploited "
             "Vulnerabilities catalog."

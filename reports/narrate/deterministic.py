@@ -98,8 +98,8 @@ class PlainNarrator(Narrator):
         kev = brief.kev_count
         if kev:
             detail += (
-                f" {_count(kev, 'weakness', 'weaknesses')} {'is' if kev == 1 else 'are'} "
-                "on the CISA Known Exploited Vulnerabilities catalogue."
+                f" {_count(kev, 'finding', 'findings')} {'is' if kev == 1 else 'are'} "
+                "linked to CISA KEV."
             )
         return lead + detail
 
