@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from datetime import timedelta
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.services.ask import service as ask_service
 from app.services.ask.service import AskService, reply
@@ -217,6 +219,64 @@ async def test_thread_cap_per_finding(ready, estate):
     assert capped.value.status_code == 409
 
 
+async def test_concurrent_creates_share_the_last_slot(durable_estate, now, engine):
+    estate = durable_estate
+    await estate.scan("example.com", "run", at=now)
+    fp = _fp()
+    await _finding(estate, at=now, fp=fp)
+    body = AskThreadCreate(target_id=estate.targets["example.com"], asset_key=fp)
+    for _ in range(MAX_THREADS_PER_FINDING - 1):
+        await AskService(estate.session).create(estate.user_id, estate.project_id, body)
+
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def create():
+        async with sessions() as session:
+            try:
+                await AskService(session).create(
+                    estate.user_id, estate.project_id, body
+                )
+            except HTTPException as exc:
+                return exc.status_code
+            return 201
+
+    results = await asyncio.gather(*(create() for _ in range(4)))
+    assert sorted(results) == [201, 409, 409, 409]
+
+
+async def test_overlapping_replies_keep_each_answer_beside_its_question(
+    ready, estate, monkeypatch
+):
+    async def respond(*_args, messages, **_kwargs):
+        yield AgentEvent(TEXT, text=f"Answer to {messages[-1]['content']}")
+        yield AgentEvent(DONE, usage=Usage(10, 5), model="claude-opus-5")
+
+    monkeypatch.setattr(ask_service, "converse", respond)
+
+    def send(text):
+        return reply(
+            estate.session,
+            thread_id=ready["thread"].id,
+            user=ready["user"],
+            question=AskQuestion(text=text, scan_id=estate.scans["run"]),
+        )
+
+    slow = send("First")
+    assert (await anext(slow)).startswith("event: delta")
+    assert (await _collect(send("Second")))[-1][0] == StreamEvent.DONE.value
+    assert (await _collect(slow))[-1][0] == StreamEvent.DONE.value
+    detail = await AskService(estate.session).detail(
+        estate.user_id, ready["thread"].id, EVERY_PROJECT
+    )
+    assert detail.thread.message_count == 4
+    assert [m.text for m in detail.messages] == [
+        "Second",
+        "Answer to Second",
+        "First",
+        "Answer to First",
+    ]
+
+
 async def test_reply_streams_and_stores_a_cited_answer(ready, estate, monkeypatch):
     seen: dict = {}
     text = "Both came back [F2], on line [R5]. Elsewhere [T1] and [F9] too."
@@ -265,6 +325,9 @@ async def test_reply_streams_and_stores_a_cited_answer(ready, estate, monkeypatc
         (3, CitationKind.TOOL.value),
     ]
     assert answer["citations"][0]["lines"] == [5]
+    assert answer["citations"][0]["scan_id"] == str(question.scan_id)
+    assert answer["citations"][1]["scan_id"] == str(question.scan_id)
+    assert answer["citations"][2]["scan_id"] is None
     assert answer["citations"][2]["pivot"].startswith("https://ui/")
     assert answer["input_tokens"] == 1000
     assert answer["cost_usd"] is not None
@@ -293,6 +356,7 @@ async def test_reply_streams_and_stores_a_cited_answer(ready, estate, monkeypatc
         MessageRole.USER.value,
         MessageRole.ASSISTANT.value,
     ]
+    assert stored.messages[1].citations[1].scan_id == question.scan_id
 
     seen.clear()
     monkeypatch.setattr(

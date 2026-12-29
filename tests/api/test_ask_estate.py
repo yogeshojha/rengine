@@ -591,7 +591,8 @@ async def test_a_deleted_or_uncovering_scan_reads_nothing(estate, now):
 
 
 async def test_starters_and_scans_follow_the_scope(estate, now):
-    await _seed(estate, now)
+    await _kev_estate(estate, now)
+    await estate.target("unscanned.example")
     await estate.scan("example.com", "waiting", at=now, status="pending")
     service = EstateService(estate.session)
     with pytest.raises(HTTPException):
@@ -601,7 +602,13 @@ async def test_starters_and_scans_follow_the_scope(estate, now):
         estate.project_id, {"scan_id": str(estate.scans["run"])}
     )
     assert not whole.filtered
+    assert whole.targets == 2
     assert one.filtered
+    assert one.targets == 1
+    for result in (whole, one):
+        kev = next(s for s in result.starters if s.key == "kev")
+        assert kev.covered == 1
+        assert kev.count == 5
     listed = await service.scans(estate.project_id, TargetFilter((), None, None))
     assert [s.id for s in listed] == [estate.scans["run"]]
     elsewhere = await service.scans(

@@ -28,6 +28,23 @@ def _first(asks: list[str]) -> list[str]:
 def for_finding(
     v: VulnerabilityRead, *, verdict: str, software: SoftwareCve | None
 ) -> list[str]:
+    if verdict == Verdict.UNCERTAIN.value and not v.response:
+        return _first(
+            [
+                "Why is the verdict uncertain?",
+                "What evidence is available?",
+                "What should I include in a review note?",
+            ]
+        )
+    if verdict == Verdict.INSUFFICIENT.value:
+        return _first(
+            [
+                "What evidence is missing?",
+                "What did the scan record?",
+                "What should I include in a review note?",
+            ]
+        )
+
     disputed = v.state == VulnState.FALSE_POSITIVE.value
     if disputed:
         asks = ["Is it really a false positive?"]
@@ -55,6 +72,15 @@ def for_asset(bundle: AssetBundle) -> list[str]:
     if admin_named(bundle):
         asks.append("Is this an admin interface?")
     elif login_page(bundle):
+        if bundle.findings:
+            return _first(
+                [
+                    *asks,
+                    "Which finding should I review first?",
+                    "What evidence identifies this as a login page?",
+                    "What changed since the last scan?",
+                ]
+            )
         asks.append("What is this login for?")
     if bundle.findings:
         asks.append("Which finding matters most?")

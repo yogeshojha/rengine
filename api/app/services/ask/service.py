@@ -7,6 +7,7 @@ import secrets
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any, NamedTuple
 
 from fastapi import HTTPException, status
@@ -271,6 +272,11 @@ class AskService:
             self.session, data.dimension, data.target_id, data.asset_key
         ):
             raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND[data.dimension])
+        # Two tabs can create the first thread at once, so lock an existing row
+        # for this user before checking the cap and inserting.
+        await self.session.execute(
+            select(User.id).where(User.id == user_id).with_for_update()
+        )
         count = await self.session.scalar(
             select(func.count())
             .select_from(AskThread)
@@ -524,7 +530,6 @@ class _Turn:
     facts: list[Fact]
     earlier: list[dict[str, str]]
     text: str
-    asked: AskMessage
     mode: str | None = None
     variant: Variant | None = None
     steps: list[TraceStep] = field(default_factory=list)
@@ -672,8 +677,6 @@ async def _open(  # noqa: PLR0911
     ctx, facts = built
     earlier = context.history(await service.messages(key.id))
     await session.commit()
-    text = question.text
-    asked = AskMessage(thread_id=key.id, role=MessageRole.USER.value, text=text)
     return _Turn(
         key.id,
         key.project_id,
@@ -682,27 +685,45 @@ async def _open(  # noqa: PLR0911
         ctx,
         facts,
         earlier,
-        text,
-        asked,
+        question.text,
         mode=mode,
         variant=variant,
     )
 
 
-async def _settle(session: AsyncSession, turn: _Turn) -> dict:
+async def _settle(session: AsyncSession, turn: _Turn, scan_id: uuid.UUID) -> dict:
     raw, suggestion = suggest.split("".join(turn.parts)[:MAX_ANSWER_CHARS])
     clean, cites = citations.resolve(
         raw, turn.facts, turn.steps, response_lines=turn.ctx.response_lines
     )
     if not clean:
         raise AIError(NO_ANSWER)
+    # Threads span rescans, but a line number belongs to one recorded response.
+    for cite in cites:
+        if cite.lines:
+            cite.scan_id = scan_id
     usage = turn.usage
     cost = (usage.charge or turn.cfg.charge(usage.usage, usage.model or None)).usd
+    # Only lock while saving. Overlapping replies must stay in pairs when
+    # history is sorted by created_at, even if the second reply finishes first.
+    thread = await session.get(
+        AskThread, turn.thread_id, with_for_update=True, populate_existing=True
+    )
+    if thread is None:
+        raise AIError(THREAD_NOT_FOUND)
+    tick = timedelta(microseconds=1)
+    asked = AskMessage(
+        thread_id=turn.thread_id,
+        role=MessageRole.USER.value,
+        text=turn.text,
+        created_at=max(utc_now(), thread.last_at + tick),
+    )
     answer = AskMessage(
         thread_id=turn.thread_id,
         role=MessageRole.ASSISTANT.value,
+        created_at=asked.created_at + tick,
         text=clean,
-        citations=[c.model_dump() for c in cites],
+        citations=[c.model_dump(mode="json") for c in cites],
         trace=[s.model_dump() for s in turn.steps],
         flags=[f.model_dump() for f in turn.ctx.flags],
         suggestion=suggestion.model_dump() if suggestion else None,
@@ -711,18 +732,14 @@ async def _settle(session: AsyncSession, turn: _Turn) -> dict:
         output_tokens=usage.output_tokens,
         cost_usd=cost,
     )
-    thread = await session.get(AskThread, turn.thread_id)
-    if thread is None:
-        raise AIError(THREAD_NOT_FOUND)
-    session.add(turn.asked)
-    session.add(answer)
+    session.add_all([asked, answer])
     if thread.title is None:
         thread.title = _title(turn.text)
     thread.input_tokens += usage.input_tokens
     thread.output_tokens += usage.output_tokens
     if cost is not None:
         thread.cost_usd = (thread.cost_usd or 0.0) + cost
-    thread.last_at = utc_now()
+    thread.last_at = answer.created_at
     await session.flush()
     thread.message_count = (
         await session.scalar(
@@ -734,9 +751,9 @@ async def _settle(session: AsyncSession, turn: _Turn) -> dict:
     )
     await session.commit()
     await session.refresh(answer)
-    await session.refresh(turn.asked)
+    await session.refresh(asked)
     return {
-        "question": _message_read(turn.asked).model_dump(mode="json"),
+        "question": _message_read(asked).model_dump(mode="json"),
         "answer": _message_read(answer).model_dump(mode="json"),
         "thread": _thread_read(thread).model_dump(mode="json"),
     }
@@ -817,7 +834,7 @@ async def reply(
         with ledger.source("thread", turn.thread_id, user.id):
             async for chunk in _run(session, user, turn):
                 yield chunk
-        payload = await _settle(session, turn)
+        payload = await _settle(session, turn, question.scan_id)
     except AIError as exc:
         yield _frame(StreamEvent.ERROR, {"message": str(exc)})
         return

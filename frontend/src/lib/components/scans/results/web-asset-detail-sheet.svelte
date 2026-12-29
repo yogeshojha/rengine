@@ -301,6 +301,9 @@
 					scanId: sub.scan_id,
 					projectId,
 					label: sub.name,
+					findingCount: sub.vuln_count,
+					highestSeverity: sub.vuln_severity,
+					findingSeverities: sub.vuln_severities,
 					response: rawResponse || undefined
 				}
 			: null
@@ -432,7 +435,12 @@
 					{/if}
 				</div>
 				{#if !hasHttp || sub.page_title || flagged}
-					<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+					<div
+						class={[
+							'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1',
+							tab === 'ask' && '[@media(max-height:540px)]:hidden'
+						]}
+					>
 						{#if !hasHttp || sub.page_title}
 							<Sheet.Description class="min-w-0 truncate">
 								{#if hasHttp}
@@ -466,7 +474,7 @@
 				{/if}
 			</Sheet.Header>
 
-			<SheetBar>
+			<SheetBar compact={tab === 'ask'}>
 				<NotesButton
 					anchor={{
 						targetId: sub.target_id,
@@ -512,13 +520,29 @@
 					</Tabs.List>
 				</ScrollArea>
 
-				<ScrollArea class="min-h-0 flex-1" bind:viewportRef={bodyEl}>
+				<Tabs.Content value="ask" class="m-0 flex min-h-0 flex-col p-0">
+					{#if open && askSubject}
+						{#key sub.id}
+							<AskTab
+								visible={tab === 'ask'}
+								subject={askSubject}
+								{queued}
+								onQueued={() => (queued = '')}
+								onOpenEvidence={() => {
+									httpView = 'response';
+									tab = 'http';
+								}}
+							/>
+						{/key}
+					{/if}
+				</Tabs.Content>
+				<ScrollArea class={tab === 'ask' ? 'hidden' : 'min-h-0 flex-1'} bind:viewportRef={bodyEl}>
 					<Tabs.Content value="rechecks" class="m-0 p-5">
 						<RecheckHistory {scanId} assetKey={sub.name} />
 					</Tabs.Content>
 
 					<Tabs.Content value="overview" class="m-0 flex flex-col gap-6 p-5">
-						{#if askSubject}
+						{#if tab === 'overview' && askSubject}
 							<AskStarters subject={askSubject} onAsk={ask} />
 						{/if}
 						{#if sub.screenshot_path}
@@ -1049,20 +1073,6 @@
 									</dl>
 								{/if}
 							</section>
-						{/if}
-					</Tabs.Content>
-
-					<Tabs.Content value="ask" class="m-0 flex flex-col p-0">
-						{#if tab === 'ask' && askSubject}
-							<AskTab
-								subject={askSubject}
-								{queued}
-								onQueued={() => (queued = '')}
-								onOpenEvidence={() => {
-									httpView = 'response';
-									tab = 'http';
-								}}
-							/>
 						{/if}
 					</Tabs.Content>
 

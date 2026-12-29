@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, field_validator
 from pydantic import Field as PField
@@ -14,6 +15,8 @@ from sqlmodel import Field, SQLModel
 from shared.definitions.ai import MAX_MODEL_ID
 from shared.definitions.ask import (
     ASK_DIMENSIONS,
+    ENGINE_HISTORY_TURNS,
+    MAX_ANSWER_CHARS,
     MAX_BLOCK_QUERY,
     MAX_BLOCK_TITLE,
     MAX_QUESTION_CHARS,
@@ -23,6 +26,9 @@ from shared.definitions.ask import (
 )
 from shared.definitions.notes import MAX_ASSET_KEY
 from shared.definitions.surface import SurfaceDimension
+from shared.enums.scan import Intensity
+from shared.models.scan_context import MAX_DESCRIPTION
+from shared.models.scan_engine import MAX_ENGINE_NAME
 from shared.utils.datetime import utc_now
 from shared.utils.text import strip_control
 
@@ -44,6 +50,7 @@ class Citation(BaseModel):
     field: str | None = None
     lines: list[int] = []
     pivot: str | None = None
+    scan_id: uuid.UUID | None = None
 
 
 class TraceStep(BaseModel):
@@ -159,11 +166,10 @@ class AskThreadCreate(BaseModel):
         return value
 
 
-class AskQuestion(BaseModel):
+class AskText(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: str = PField(min_length=1, max_length=MAX_QUESTION_CHARS)
-    scan_id: uuid.UUID
 
     @field_validator("text")
     @classmethod
@@ -173,6 +179,41 @@ class AskQuestion(BaseModel):
             msg = "Question is empty."
             raise ValueError(msg)
         return cleaned
+
+
+class AskQuestion(AskText):
+    scan_id: uuid.UUID
+
+
+class EngineDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = PField(default="", max_length=MAX_ENGINE_NAME)
+    description: str | None = PField(default=None, max_length=MAX_DESCRIPTION)
+    intensity: str = Intensity.NORMAL.value
+    stages: dict[str, dict] = PField(default_factory=dict)
+
+
+class EngineTurn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: MessageRole
+    text: str = PField(max_length=MAX_ANSWER_CHARS)
+
+
+class EngineQuestion(AskText):
+    draft: EngineDraft
+    history: list[EngineTurn] = PField(
+        default_factory=list, max_length=ENGINE_HISTORY_TURNS
+    )
+    intelligent: bool = False
+
+
+class EngineChange(BaseModel):
+    stage: str | None = None
+    field: str
+    before: Any = None
+    after: Any = None
 
 
 class AskThreadRead(BaseModel):
@@ -449,11 +490,13 @@ class EstateStarterRead(BaseModel):
     query: str
     count: int
     capped: bool = False
+    covered: int | None = None
     cause: StarterCause | None = None
 
 
 class EstateStarters(BaseModel):
     filtered: bool
+    targets: int
     scope_values: list[str] = []
     starters: list[EstateStarterRead] = []
     example: str | None = None

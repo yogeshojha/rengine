@@ -14,6 +14,7 @@ from app.api.scope import TargetFilterDep, VulnScope
 from app.api.v1.events import STREAM_HEADERS
 from app.core.database import async_db_session, get_session
 from app.core.validation_errors import validation_detail
+from app.services.ask import engine
 from app.services.ask.estate import service as estate
 from app.services.ask.estate.service import EstateService
 from app.services.ask.service import AskService, stream_reply
@@ -29,6 +30,7 @@ from shared.models.ask import (
     AskThreadRead,
     BlockData,
     BlockQueryEdit,
+    EngineQuestion,
     EstateQuestion,
     EstateScanOption,
     EstateStarters,
@@ -57,6 +59,9 @@ def get_estate(session: Session) -> EstateService:
 Estate = Annotated[EstateService, Depends(get_estate)]
 Ai = Annotated[None, Depends(FeatureGate(Feature.AI))]
 AiStream = Annotated[None, Depends(FeatureGate(Feature.AI, stream=True))]
+EngineAskAccess = Annotated[
+    None, Depends(FeatureGate(Feature.AI, Feature.SCAN_SETUP, stream=True))
+]
 ThreadId = Annotated[UUID, Path(description="Thread ID")]
 BlockId = Annotated[
     str, Path(pattern=BLOCK_ID.pattern, max_length=4, description="Block ID")
@@ -207,6 +212,16 @@ async def ask(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Thread not found.")
     return StreamingResponse(
         stream_reply(thread_id=thread_id, user=user, question=data),
+        media_type="text/event-stream",
+        headers=STREAM_HEADERS,
+    )
+
+
+@router.post("/engine")
+async def ask_engine(data: EngineQuestion, user: StreamUser, _access: EngineAskAccess):
+    work = engine.Workspace(data.draft)
+    return StreamingResponse(
+        engine.reply(user=user, question=data, work=work),
         media_type="text/event-stream",
         headers=STREAM_HEADERS,
     )

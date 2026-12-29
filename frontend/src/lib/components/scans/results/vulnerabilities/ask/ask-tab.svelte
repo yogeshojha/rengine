@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -15,20 +16,24 @@
 	import { DiscardGuard } from '$lib/utilities/discard-guard.svelte';
 	import AskComposer from './ask-composer.svelte';
 	import AskMessageView from './ask-message.svelte';
-	import AskStarters from './ask-starters.svelte';
+	import AskWaves from '$lib/components/ask/ask-waves.svelte';
+	import AskOff from '$lib/components/ask/ask-off.svelte';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import FileSearch from '@lucide/svelte/icons/file-search';
+	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import AskTrace from './ask-trace.svelte';
-	import EvidencePeek from './evidence-peek.svelte';
 	import ThreadMenu from './thread-menu.svelte';
 	import VerdictStrip from './verdict-strip.svelte';
 	import { askApi, askBriefs, briefKey } from '$lib/api/ask';
 	import { LONG_REQUEST_TIMEOUT_MS } from '$lib/api/client';
-	import { Decision, EvidenceField, MessageRole, NextStep, StreamEvent } from '$lib/config/ask';
-	import { ROUTES } from '$lib/config/routes';
+	import { Decision, MAX_STARTERS, MessageRole, NextStep, StreamEvent } from '$lib/config/ask';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { SURFACE, type SurfaceDimension } from '$lib/config/surface';
 	import { VULN_STATE_LABELS, VulnState } from '$lib/config/vulnerabilities';
 	import type {
 		AskBrief,
-		AskFact,
 		AskMessage,
 		AskStreamFrame,
 		AskSubject,
@@ -38,6 +43,7 @@
 
 	interface Props {
 		subject: AskSubject;
+		visible: boolean;
 		loading?: boolean;
 		queued?: string;
 		onQueued?: () => void;
@@ -49,6 +55,7 @@
 
 	let {
 		subject,
+		visible,
 		loading = false,
 		queued = '',
 		onQueued,
@@ -58,7 +65,16 @@
 		onOpenEvidence
 	}: Props = $props();
 
-	const NO_ANSWER = 'The answer did not arrive. Check the api log.';
+	const NO_ANSWER = 'The response was interrupted. Try sending your question again.';
+	const icons = [ListChecks, FileSearch, MessageSquare];
+	let question = $state('');
+	let viewport = $state<HTMLDivElement | null>(null);
+	let viewportWidth = $state(0);
+	let viewportHeight = $state(0);
+	let follow = true;
+	let lastScrollTop = 0;
+	let lastWidth = 0;
+	const drafts = new SvelteMap<string, string>();
 
 	let brief = $state<AskBrief | null>(null);
 	let briefLoading = $state(false);
@@ -71,6 +87,7 @@
 	let draft = $state<{ text: string; trace: AskTraceStep[] } | null>(null);
 	let error = $state('');
 	let lastQuestion = $state('');
+	let briefError = $state('');
 	let loadFailure = $state<{ title: string; message: string; retry: () => void } | null>(null);
 
 	function failLoad(title: string, e: unknown, retry: () => void) {
@@ -82,21 +99,18 @@
 		loadFailure = null;
 		retry?.();
 	}
-	let factPeek = $state<AskFact | null>(null);
 	let noteBody = $state<string | null>(null);
 	let confirmDelete = $state(false);
 	let confirmClear = $state(false);
 	let deleting = $state(false);
 	let clearing = $state(false);
-	let endEl = $state<HTMLDivElement | null>(null);
 	let composer = $state<AskComposer | null>(null);
 	let noteComposer = $state<ReturnType<typeof NoteComposer> | null>(null);
 	const noteGuard = new DiscardGuard(
 		() => noteComposer?.dirty() ?? false,
 		() => (noteBody = null)
 	);
-	let loadedFor = '';
-	let briefFor = '';
+	let loadedFor = $state('');
 	let briefOf = '';
 	let generation = 0;
 	let subjectGeneration = 0;
@@ -107,7 +121,25 @@
 
 	let key = $derived(`${subject.targetId}:${subject.dimension}:${subject.key}:${subject.scanId}`);
 	let heldKey = $derived(briefKey(subject));
-	let empty = $derived(!messages.length && !pending && !loadingThread && !threadsLoading);
+	let empty = $derived(
+		!messages.length && !pending && !loadingThread && !threadsLoading && !loadFailure
+	);
+	let canAsk = $derived(
+		!!brief?.available &&
+			!threadsLoading &&
+			!loadingThread &&
+			!briefLoading &&
+			!loadFailure &&
+			!briefError &&
+			!clearing &&
+			!deleting
+	);
+	let starters = $derived([...new Set(brief?.starters)].slice(0, MAX_STARTERS));
+	let remaining = $derived(
+		starters.filter(
+			(starter) => !messages.some((m) => m.role === MessageRole.USER && m.text === starter)
+		)
+	);
 	let draftText = $derived(draft ? draft.text.replace(/ ?\[(?:F|T|R)\d{1,3}\]/g, '') : '');
 	let suggestion = $derived(
 		messages.findLast((m) => m.role === MessageRole.ASSISTANT)?.suggestion ?? null
@@ -115,7 +147,7 @@
 	let noun = $derived(SURFACE[subject.dimension as SurfaceDimension].noun);
 	let actions = $derived.by(() => {
 		const out: { label: string; primary: boolean; run: () => void }[] = [];
-		if (!suggestion || pending) return out;
+		if (!suggestion || pending || error || !canAsk) return out;
 		if (
 			onTriage &&
 			suggestion.decision === Decision.CONFIRMED &&
@@ -148,38 +180,83 @@
 	});
 
 	$effect(() => {
-		if (!subject.key || loadedFor === key) return;
+		if (!visible || !subject.key || loadedFor === key) return;
 		loadedFor = key;
 		untrack(() => void load());
 	});
 
 	$effect(() => {
-		if (!subject.key || briefFor === heldKey) return;
-		briefFor = heldKey;
+		if (!visible || !subject.key) return;
+		void heldKey;
 		untrack(() => void loadBrief());
 	});
 
+	function trackScroll() {
+		if (!viewport || !visible || viewport.scrollTop === lastScrollTop) return;
+		// Text reflows during a resize, which can clamp scrollTop before the resize observer runs.
+		if (follow && viewport.clientWidth !== lastWidth) return;
+		lastScrollTop = viewport.scrollTop;
+		follow = viewport.scrollHeight - viewport.clientHeight - lastScrollTop < 60;
+	}
+
 	$effect(() => {
+		if (!visible || !viewportWidth || !viewportHeight) return;
 		void messages.length;
+		void pending;
+		void error;
 		void draft?.text;
 		void draft?.trace.length;
 		void loadingThread;
-		void tick().then(scrollToEnd);
+		void loadFailure;
+		void threadsLoading;
+		void tick().then(() => {
+			if (!viewport || !visible || !follow) return;
+			// A streamed chunk can arrive before the browser fires the scroll event.
+			if (viewport.scrollTop < lastScrollTop) trackScroll();
+			if (!follow) return;
+			viewport.scrollTop = empty && !error && !loadFailure ? 0 : viewport.scrollHeight;
+			lastScrollTop = viewport.scrollTop;
+			lastWidth = viewport.clientWidth;
+		});
 	});
 
 	$effect(() => {
-		if (!queued || !brief?.available || pending || briefLoading || threadsLoading || loadingThread)
+		if (!visible || !queued || threadsLoading || loadingThread || briefLoading) return;
+		if (!canAsk) {
+			if (briefError || loadFailure || brief?.available === false) onQueued?.();
 			return;
-		const question = queued;
+		}
+		const starter = queued;
 		onQueued?.();
-		untrack(() => void send(question));
+		if (pending) {
+			toast.info('Wait for the current answer or select Stop.');
+			return;
+		}
+		untrack(() => void send(starter));
 	});
 
 	$effect(() => () => cancel());
 
-	function scrollToEnd() {
-		const viewport = endEl?.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
-		if (viewport) viewport.scrollTo({ top: viewport.scrollHeight });
+	function stop() {
+		const text = pending;
+		cancel();
+		if (text && !question.trim()) question = text;
+		composer?.focus();
+	}
+
+	function changeThread(thread: AskThread | null) {
+		const old = active?.id ?? '';
+		if (question && (!active || threads.some((t) => t.id === active?.id)))
+			drafts.set(old, question);
+		else drafts.delete(old);
+		loadFailure = null;
+		active = thread;
+		question = drafts.get(thread?.id ?? '') ?? '';
+		error = '';
+		lastQuestion = '';
+		follow = true;
+		lastScrollTop = 0;
+		messages = [];
 	}
 
 	function cancel() {
@@ -217,11 +294,11 @@
 
 	async function loadBrief() {
 		const mine = ++briefGeneration;
+		briefError = '';
 		if (briefOf !== key) {
 			briefOf = key;
 			brief = null;
 		}
-		factPeek = null;
 		const held = askBriefs.peek(subject);
 		if (held) {
 			brief = held;
@@ -233,7 +310,7 @@
 			const found = await askBriefs.get(subject);
 			if (mine === briefGeneration) brief = found;
 		} catch (e) {
-			if (mine === briefGeneration) failLoad('Brief not loaded', e, () => void loadBrief());
+			if (mine === briefGeneration) briefError = (e as Error).message;
 		} finally {
 			if (mine === briefGeneration) briefLoading = false;
 		}
@@ -241,8 +318,7 @@
 
 	async function pick(thread: AskThread) {
 		const mine = ++pickGeneration;
-		active = thread;
-		messages = [];
+		changeThread(thread);
 		loadingThread = true;
 		try {
 			const detail = await askApi.thread(thread.id);
@@ -260,9 +336,7 @@
 		cancel();
 		pickGeneration += 1;
 		loadingThread = false;
-		active = null;
-		messages = [];
-		error = '';
+		changeThread(null);
 		void tick().then(() => composer?.focus());
 	}
 
@@ -273,6 +347,7 @@
 		try {
 			await askApi.deleteThread(id);
 			threads = threads.filter((t) => t.id !== id);
+			drafts.delete(id);
 			startNew();
 			confirmDelete = false;
 		} catch (e) {
@@ -288,6 +363,7 @@
 		try {
 			const { deleted } = await askApi.deleteThreads(subject);
 			threads = [];
+			drafts.clear();
 			startNew();
 			confirmClear = false;
 			toast.success(`${deleted} ${deleted === 1 ? 'thread' : 'threads'} removed`);
@@ -298,8 +374,15 @@
 		}
 	}
 
-	async function send(text: string) {
-		if (pending) return;
+	async function send(starter?: string) {
+		const text = starter ?? question.trim();
+		if (!text || pending || !canAsk) return;
+		// Lock before creating a thread. A second click must not create another one.
+		pending = text;
+		draft = { text: '', trace: [] };
+		follow = true;
+		lastScrollTop = 0;
+		if (!starter) question = '';
 		error = '';
 		lastQuestion = text;
 		const mine = ++generation;
@@ -311,14 +394,17 @@
 					dimension: subject.dimension,
 					asset_key: subject.key
 				});
-				if (mine !== generation) return;
+				if (mine !== generation) {
+					// Stop or closing the sheet interrupted creation before the first message.
+					void askApi.deleteThread(created.id).catch(() => {});
+					return;
+				}
 				threads = [created, ...threads];
 				active = created;
+				drafts.delete('');
 			}
 			const thread = active;
-			pending = text;
-			draft = { text: '', trace: [] };
-			void tick().then(() => composer?.focus());
+			if (visible && window.matchMedia('(pointer: fine)').matches) composer?.focus();
 			controller = new AbortController();
 			const own = controller;
 			timer = setTimeout(() => own.abort(), LONG_REQUEST_TIMEOUT_MS);
@@ -326,7 +412,7 @@
 				thread.id,
 				{ text, scan_id: subject.scanId },
 				(frame) => {
-					if (mine !== generation) return;
+					if (mine !== generation || settled) return;
 					if (frame.event === StreamEvent.DONE || frame.event === StreamEvent.ERROR) settled = true;
 					onFrame(frame);
 				},
@@ -334,17 +420,16 @@
 			);
 			if (mine === generation && !settled) {
 				error = NO_ANSWER;
-				if (active) void pick(active);
 			}
 		} catch (e) {
-			if (mine !== generation) return;
-			error = (e as Error).message;
-			if (active) void pick(active);
+			if (mine !== generation || settled) return;
+			error = (e as Error).name === 'AbortError' ? NO_ANSWER : (e as Error).message;
 		} finally {
 			if (mine === generation) {
 				if (timer) clearTimeout(timer);
 				timer = null;
 				controller = null;
+				if (error && !question.trim()) question = text;
 				pending = null;
 				draft = null;
 			}
@@ -367,7 +452,7 @@
 			case StreamEvent.DONE:
 				messages = [...messages, frame.data.question, frame.data.answer];
 				active = frame.data.thread;
-				threads = threads.map((t) => (t.id === frame.data.thread.id ? frame.data.thread : t));
+				threads = [active, ...threads.filter((t) => t.id !== frame.data.thread.id)];
 				break;
 			case StreamEvent.ERROR:
 				error = frame.data.message;
@@ -376,182 +461,236 @@
 	}
 </script>
 
-<div class="sticky top-0 z-10 flex flex-col bg-card">
-	<div class="flex items-center justify-between gap-3 border-b px-5 py-1.5">
-		<ThreadMenu
-			{threads}
-			{active}
-			{noun}
-			onPick={(t) => {
-				cancel();
-				void pick(t);
-			}}
-			onNew={startNew}
-			onClear={() => (confirmClear = true)}
-		/>
-		{#if active}
-			<div class="flex shrink-0 items-center gap-1">
-				<Button
-					variant="ghost"
-					size="sm"
-					class="h-7 gap-1.5 px-2 text-xs"
-					onclick={startNew}
-					aria-label="New thread"
-				>
-					<Plus />
-					New
-				</Button>
-				<Hint text="Delete thread">
-					{#snippet child(props)}
-						<Button
-							{...props}
-							variant="ghost"
-							size="icon"
-							class="size-7 text-muted-foreground"
-							onclick={() => (confirmDelete = true)}
-							aria-label="Delete thread"
-						>
-							<Trash2 />
-						</Button>
-					{/snippet}
-				</Hint>
-			</div>
-		{/if}
-	</div>
-
-	<VerdictStrip
-		{brief}
-		loading={(briefLoading && !brief) || loading}
-		onFact={(f) => (factPeek = factPeek?.n === f.n ? null : f)}
-	/>
-
-	{#if factPeek?.field}
-		<div class="border-b px-5 py-3">
-			<EvidencePeek
-				field={factPeek.field}
-				lines={factPeek.lines}
-				text={factPeek.field === EvidenceField.REQUEST
-					? (subject.request ?? null)
-					: (subject.response ?? null)}
-				mark={factPeek.n}
-				onOpen={onOpenEvidence}
-				capped
-			/>
-		</div>
-	{/if}
-</div>
-
-<div class="flex flex-col gap-5 p-5">
-	{#if brief && !brief.available}
-		<Alert.Root>
-			<Alert.Title>{brief.off_reason}</Alert.Title>
-			<Alert.Description>
-				<a href={ROUTES.ai('connection')} class="font-medium text-primary">Open AI settings</a>
-			</Alert.Description>
-		</Alert.Root>
-	{/if}
-
-	{#if loadingThread || threadsLoading}
-		<div class="flex flex-col gap-3">
-			<Skeleton class="h-9 w-3/5 self-end" />
-			<Skeleton class="h-4 w-full" />
-			<Skeleton class="h-4 w-11/12" />
-			<Skeleton class="h-4 w-2/3" />
-		</div>
-	{:else}
-		{#if empty}
-			<AskStarters {subject} onAsk={(question) => void send(question)} />
-		{/if}
-		<div class="contents" role="log" aria-live="polite">
-			{#each messages as message (message.id)}
-				<AskMessageView
-					{message}
-					request={subject.request ?? null}
-					response={subject.response ?? null}
-					{onOpenEvidence}
-					onSave={(text) => (noteBody = text)}
+{#if loadedFor === key}
+	{#if threads.length}
+		<div
+			class="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5 sm:px-5"
+			inert={!!pending || deleting || clearing}
+		>
+			<div class="min-w-0">
+				<ThreadMenu
+					{threads}
+					{active}
+					{noun}
+					onPick={(t) => {
+						cancel();
+						void pick(t);
+					}}
+					onNew={startNew}
+					onClear={() => (confirmClear = true)}
 				/>
-			{/each}
-		</div>
-	{/if}
-
-	{#if pending}
-		<Bubble.Root align="end" variant="muted" class="max-w-[85%] self-end">
-			<Bubble.Content class="whitespace-pre-wrap">{pending}</Bubble.Content>
-		</Bubble.Root>
-	{/if}
-
-	{#if draft}
-		<div class="flex flex-col gap-3">
-			{#if draft.trace.length}
-				<AskTrace steps={draft.trace} live />
-			{/if}
-			{#if draftText}
-				<p class="m-0 text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere">{draftText}</p>
-			{:else}
-				<div class="flex flex-col gap-2">
-					<Skeleton class="h-4 w-full" />
-					<Skeleton class="h-4 w-4/5" />
+			</div>
+			{#if active}
+				<div class="flex shrink-0 items-center gap-1">
+					<Button
+						variant="ghost"
+						size="sm"
+						class="h-7 gap-1.5 px-2 text-xs"
+						onclick={startNew}
+						aria-label="New thread"
+					>
+						<Plus />
+						New
+					</Button>
+					<Hint text="Delete thread">
+						{#snippet child(props)}
+							<Button
+								{...props}
+								variant="ghost"
+								size="icon"
+								class="size-7 text-muted-foreground"
+								onclick={() => (confirmDelete = true)}
+								aria-label="Delete thread"
+							>
+								<Trash2 />
+							</Button>
+						{/snippet}
+					</Hint>
 				</div>
 			{/if}
 		</div>
 	{/if}
+	<div
+		bind:this={viewport}
+		bind:clientWidth={viewportWidth}
+		bind:clientHeight={viewportHeight}
+		onscroll={trackScroll}
+		class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 [overflow-anchor:none] sm:px-5"
+	>
+		{#if empty}
+			<div
+				class="relative isolate -mx-4 flex min-h-22 items-center overflow-hidden bg-linear-to-b from-primary/10 to-transparent to-95% px-4 sm:-mx-5 sm:px-5"
+			>
+				<AskWaves compact />
+				<div class="pointer-events-none relative">
+					<h2 class="text-lg font-semibold tracking-tight sm:text-xl">Ask about this {noun}</h2>
+					<p class="mt-1 text-xs text-muted-foreground">Based on saved scan results</p>
+				</div>
+			</div>
+		{:else}
+			<div class="h-3"></div>
+		{/if}
+		<VerdictStrip
+			{subject}
+			{brief}
+			loading={briefLoading || loading}
+			compact={!empty}
+			{onOpenEvidence}
+		/>
+		<div class="flex min-w-0 flex-col gap-5 pt-5">
+			{#if briefError}
+				<AskOff reason="Evidence not loaded" detail={briefError} onRetry={() => void loadBrief()} />
+			{:else if brief && !brief.available}
+				<AskOff
+					reason={brief.off_reason ?? 'AI is unavailable'}
+					admin={auth.user?.is_superuser ?? false}
+				/>
+			{/if}
 
-	{#if loadFailure}
-		<Alert.Root variant="destructive">
-			<Alert.Title>{loadFailure.title}</Alert.Title>
-			<Alert.Description>
-				<span>{loadFailure.message}</span>
-				<Button variant="outline" size="sm" class="mt-2 w-fit" onclick={retryLoad}>Retry</Button>
-			</Alert.Description>
-		</Alert.Root>
-	{/if}
-
-	{#if error}
-		<Alert.Root variant="destructive">
-			<Alert.Title>No answer</Alert.Title>
-			<Alert.Description>
-				<span>{error}</span>
-				{#if lastQuestion && brief?.available}
-					<Button
-						variant="outline"
-						size="sm"
-						class="mt-2 w-fit"
-						onclick={() => void send(lastQuestion)}>Retry</Button
-					>
+			{#if loadingThread || threadsLoading}
+				<div class="flex flex-col gap-3">
+					<Skeleton class="h-9 w-3/5 self-end" />
+					<Skeleton class="h-4 w-full" />
+					<Skeleton class="h-4 w-11/12" />
+					<Skeleton class="h-4 w-2/3" />
+				</div>
+			{:else}
+				{#if empty && canAsk && starters.length}
+					<section aria-label="Suggested questions">
+						<h3 class="mb-3 text-sm font-semibold">Suggested questions</h3>
+						<div class="divide-y overflow-hidden rounded-xl border bg-muted/35">
+							{#each starters as starter, i (starter)}
+								{@const Icon = icons[i]}
+								<button
+									type="button"
+									class="group flex min-h-14 w-full items-center gap-3 px-3 py-3 text-left text-sm font-medium transition-colors hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-4"
+									onclick={() => void send(starter)}
+								>
+									<span
+										class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"
+										><Icon class="size-4" /></span
+									>
+									<span class="min-w-0 flex-1 wrap-anywhere">{starter}</span>
+									<ArrowRight
+										class="size-4 shrink-0 text-muted-foreground group-hover:text-primary"
+									/>
+								</button>
+							{/each}
+						</div>
+					</section>
 				{/if}
-			</Alert.Description>
-		</Alert.Root>
-	{/if}
+				<div class="contents" role="log" aria-live="polite">
+					{#each messages as message (message.id)}
+						<AskMessageView
+							scanId={subject.scanId}
+							{message}
+							request={subject.request ?? null}
+							response={subject.response ?? null}
+							{onOpenEvidence}
+							onSave={(text) => (noteBody = text)}
+						/>
+					{/each}
+				</div>
+			{/if}
 
-	<div bind:this={endEl}></div>
-</div>
+			{#if pending}
+				<Bubble.Root align="end" variant="muted" class="max-w-[85%] self-end">
+					<Bubble.Content class="whitespace-pre-wrap wrap-anywhere">{pending}</Bubble.Content>
+				</Bubble.Root>
+			{/if}
 
-<div class="sticky bottom-0 flex flex-col border-t bg-card">
-	{#if actions.length}
-		<div class="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-5 py-2">
-			<span class="mr-1 text-2xs tracking-wide text-muted-foreground uppercase">Suggested</span>
-			{#each actions as action (action.label)}
-				<Button
-					size="sm"
-					variant={action.primary ? 'default' : 'outline'}
-					class="h-7 text-xs"
-					onclick={action.run}>{action.label}</Button
-				>
-			{/each}
+			{#if draft}
+				<div class="flex flex-col gap-3">
+					{#if draft.trace.length}
+						<AskTrace steps={draft.trace} live />
+					{/if}
+					{#if draftText}
+						<p class="m-0 text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere">{draftText}</p>
+					{:else}
+						<div class="flex flex-col gap-2">
+							<Skeleton class="h-4 w-full" />
+							<Skeleton class="h-4 w-4/5" />
+						</div>
+					{/if}
+				</div>
+			{/if}
+
+			{#if actions.length}
+				<div class="flex flex-wrap items-center gap-2">
+					<span class="mr-1 text-2xs tracking-wide text-muted-foreground uppercase">Suggested</span>
+					{#each actions as action (action.label)}
+						<Button
+							size="sm"
+							variant={action.primary ? 'default' : 'outline'}
+							class="h-7 text-xs"
+							onclick={action.run}>{action.label}</Button
+						>
+					{/each}
+				</div>
+			{/if}
+			{#if canAsk && messages.length && !pending && !error && remaining.length}
+				<details class="group/questions">
+					<summary
+						class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md text-xs font-medium text-primary hover:underline"
+					>
+						<MessageSquare class="size-3.5" /> More questions
+						<ChevronDown class="size-3.5 group-open/questions:rotate-180" />
+					</summary>
+					<div class="mt-2 divide-y rounded-xl border bg-muted/35">
+						{#each remaining as starter (starter)}
+							<button
+								type="button"
+								onclick={() => void send(starter)}
+								class="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm wrap-anywhere hover:text-primary"
+							>
+								{starter}<ArrowRight class="size-4 shrink-0" />
+							</button>
+						{/each}
+					</div>
+				</details>
+			{/if}
+			{#if loadFailure}
+				<Alert.Root variant="destructive">
+					<Alert.Title>{loadFailure.title}</Alert.Title>
+					<Alert.Description>
+						<span>{loadFailure.message}</span>
+						<Button variant="outline" size="sm" class="mt-2 w-fit" onclick={retryLoad}>Retry</Button
+						>
+					</Alert.Description>
+				</Alert.Root>
+			{/if}
+
+			{#if error}
+				<Alert.Root variant="destructive">
+					<Alert.Title>No answer</Alert.Title>
+					<Alert.Description>
+						<span>{error}</span>
+						{#if lastQuestion && canAsk && question.trim() === lastQuestion}
+							<Button variant="outline" size="sm" class="mt-2 w-fit" onclick={() => void send()}
+								>Retry</Button
+							>
+						{/if}
+					</Alert.Description>
+				</Alert.Root>
+			{/if}
+		</div>
+	</div>
+
+	{#if brief?.available}
+		<div class="min-w-0 shrink-0 bg-card px-4 pt-2 pb-4 sm:px-5 [@media(max-height:480px)]:pb-2">
+			<AskComposer
+				bind:this={composer}
+				bind:text={question}
+				scope={subject.label}
+				placeholder="Ask about this {noun}…"
+				disabled={!canAsk}
+				busy={!!pending}
+				onSend={() => void send()}
+				onStop={stop}
+			/>
 		</div>
 	{/if}
-	<div class="px-5 pt-3 pb-4">
-		<AskComposer
-			bind:this={composer}
-			placeholder="Ask about this {noun}"
-			disabled={!brief?.available}
-			busy={!!pending}
-			onSend={(text) => void send(text)}
-			onStop={cancel}
-		/>
-	</div>
-</div>
+{/if}
 
 <ConfirmDialog
 	bind:open={confirmDelete}

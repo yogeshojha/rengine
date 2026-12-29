@@ -58,7 +58,7 @@
 			<Button
 				variant="outline"
 				size="sm"
-				class="h-7 rounded-full px-3 text-xs font-normal"
+				class="h-auto min-h-7 max-w-full rounded-2xl px-3 py-1 text-left text-xs font-normal whitespace-normal wrap-anywhere"
 				onclick={() => onAsk(starter)}>{starter}</Button
 			>
 		{/each}

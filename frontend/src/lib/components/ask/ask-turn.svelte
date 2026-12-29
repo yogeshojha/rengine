@@ -2,6 +2,7 @@
 	import { formatCount } from '$lib/utilities/numbers';
 	import { toast } from 'svelte-sonner';
 	import Brain from '@lucide/svelte/icons/brain';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -171,7 +172,7 @@
 		{#if intelligent}
 			<span class="inline-flex items-center gap-1 pr-1 text-2xs text-primary">
 				<Brain class="size-3" />
-				Intelligent
+				Cross-check
 			</span>
 		{/if}
 	</div>
@@ -220,17 +221,6 @@
 				<Sparkles class="size-3.5" />
 			</span>
 			<div class="flex min-w-0 flex-1 flex-col gap-4">
-				{#if lead && leadData}
-					<ReadAs
-						dimension={lead.dimension}
-						reading={leadData.reading ?? []}
-						query={lead.query}
-						scope={scopeLabel}
-					/>
-				{/if}
-
-				<WorkLine steps={trace} live={!!draft} {funnel} onCopy={answer ? copy : undefined} />
-
 				{#if working}
 					<div class="flex flex-col gap-2">
 						<Skeleton class="h-9 w-2/5" />
@@ -249,6 +239,24 @@
 					/>
 				{/if}
 
+				{#if unscanned && !draft}
+					<p class="m-0 flex items-start gap-1.5 text-xs text-warning">
+						<TriangleAlert class="size-3.5 shrink-0" />
+						{unscanned}
+					</p>
+				{/if}
+
+				{#if lead && leadData}
+					<ReadAs
+						dimension={lead.dimension}
+						reading={leadData.reading ?? []}
+						query={lead.query}
+						scope={scopeLabel}
+					/>
+				{/if}
+
+				<WorkLine steps={trace} live={!!draft} {funnel} onCopy={answer ? copy : undefined} />
+
 				{#each blocks as block (block.id)}
 					<div class={['min-w-0', draft && 'ask-rise']}>
 						<BlockCard
@@ -266,10 +274,6 @@
 						/>
 					</div>
 				{/each}
-
-				{#if unscanned && !draft}
-					<p class="m-0 text-xs text-muted-foreground">{unscanned}</p>
-				{/if}
 			</div>
 		</div>
 	</article>

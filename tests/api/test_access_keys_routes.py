@@ -43,6 +43,7 @@ POST /api-keys/{key_id}/test
 GET /ask/brief/software
 GET /ask/brief/web-asset
 GET /ask/brief/{vulnerability_id}
+POST /ask/engine
 GET /ask/estate/scans
 GET /ask/estate/starters
 GET /ask/estate/status

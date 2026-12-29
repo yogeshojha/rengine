@@ -2,6 +2,7 @@ export const STORAGE_KEYS = {
 	recentProjects: 'rengine:projects:recent',
 	activeProjectSlug: 'activeProjectSlug',
 	askIntelligent: 'rengine:ask:intelligent',
+	askWavesPaused: 'rengine:ask:waves-paused',
 	toolboxLastTool: 'rengine:toolbox:lastTool',
 	proxyLastTool: 'rengine:proxy:lastTool',
 	proxyConfirm: 'rengine:proxy:confirm',

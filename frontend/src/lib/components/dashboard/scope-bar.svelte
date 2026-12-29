@@ -125,6 +125,15 @@
 	const labelIn = (items: PickerItem[]) => (id: string) =>
 		items.find((i) => i.id === id)?.label ?? '';
 	const one = (id?: string) => (id ? [id] : []);
+
+	// A compact trigger can reuse the names already loaded by the pickers.
+	export function selectionLabel() {
+		if (scope.tagId) return labelIn(tags)(scope.tagId) || 'Tag';
+		if (scope.organizationId) return labelIn(organizations)(scope.organizationId) || 'Organization';
+		const ids = scope.targetIds ?? [];
+		if (ids.length > 1) return `${ids.length} targets`;
+		return ids.length ? (names.get(ids[0]) ?? '1 target') : '';
+	}
 </script>
 
 {#if summaryOnly}
@@ -163,7 +172,12 @@
 		<Button size="sm" variant="link" class="link" onclick={() => onChange({})}>Clear all</Button>
 	</div>
 {:else}
-	<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Scope">
+	<div
+		data-slot="scope-bar"
+		class="flex flex-wrap items-center gap-2"
+		role="group"
+		aria-label="Scope"
+	>
 		<ScopePicker
 			label={allLabel && !scope.targetIds?.length ? allLabel : 'Target'}
 			icon={Crosshair}

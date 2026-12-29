@@ -2,6 +2,7 @@
 
 export const MAX_QUESTION_CHARS = 4000;
 export const MAX_STARTERS = 3;
+export const ENGINE_HISTORY_TURNS = 16;
 
 export const Verdict = {
 	PROFILE: 'profile',

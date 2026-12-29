@@ -22,21 +22,20 @@
 
 	interface Props {
 		message: AskMessage;
+		scanId: string;
 		request: string | null;
 		response: string | null;
 		onOpenEvidence?: () => void;
 		onSave?: (text: string) => void;
 	}
 
-	let { message, request, response, onOpenEvidence, onSave }: Props = $props();
+	let { message, scanId, request, response, onOpenEvidence, onSave }: Props = $props();
 
 	let blocks = $derived(parseAnswer(message.text));
 	let byNumber = $derived(new Map(message.citations.map((c) => [c.n, c])));
 	let peek = $state<{ n: number; block: number } | null>(null);
 
 	function toggle(n: number, block: number) {
-		const cite = byNumber.get(n);
-		if (!cite || cite.kind === CitationKind.TOOL || !cite.lines.length) return;
 		peek = peek?.n === n && peek.block === block ? null : { n, block };
 	}
 
@@ -56,7 +55,7 @@
 
 {#if message.role === MessageRole.USER}
 	<Bubble.Root align="end" variant="muted" class="max-w-[85%] self-end">
-		<Bubble.Content class="whitespace-pre-wrap">{message.text}</Bubble.Content>
+		<Bubble.Content class="whitespace-pre-wrap wrap-anywhere">{message.text}</Bubble.Content>
 	</Bubble.Root>
 {:else}
 	<div class="flex flex-col gap-2.5">
@@ -82,21 +81,36 @@
 					<span class="flex h-lh w-4 shrink-0 items-center"
 						><span class="text-xs text-muted-foreground tabular-nums">{block.n ?? '·'}</span></span
 					>
-					<div class="min-w-0 flex-1">{@render spans(block.spans, i)}</div>
+					<div class="min-w-0 flex-1 wrap-anywhere">{@render spans(block.spans, i)}</div>
 				</div>
 			{:else}
 				<p class="m-0 text-sm leading-relaxed wrap-anywhere">{@render spans(block.spans, i)}</p>
 			{/if}
 			{#if peek?.block === i}
 				{@const cite = byNumber.get(peek.n)}
-				{#if cite && cite.field}
+				{#if cite?.field && cite.lines.length && cite.scan_id === scanId}
 					<EvidencePeek
 						field={cite.field}
 						lines={cite.lines}
 						text={evidence(cite)}
 						mark={cite.n}
 						onOpen={onOpenEvidence}
+						capped
 					/>
+				{:else if cite}
+					<div class="rounded-lg border bg-muted/30 px-3 py-2 text-sm wrap-anywhere">
+						<span class="font-medium">{cite.label}</span>
+						{#if cite.detail}
+							<p class="mt-1 text-xs leading-relaxed text-muted-foreground">{cite.detail}</p>
+						{/if}
+						{#if cite.lines.length}
+							<p class="mt-1 text-xs text-muted-foreground">
+								{cite.scan_id
+									? 'This citation refers to a different scan.'
+									: 'The original scan was not recorded for this citation.'}
+							</p>
+						{/if}
+					</div>
 				{/if}
 			{/if}
 		{/each}
@@ -138,7 +152,7 @@
 						<a
 							{...props}
 							{href}
-							class="mx-0.5 inline-flex size-4 items-center justify-center rounded-sm bg-accent align-middle font-mono text-2xs font-semibold text-primary"
+							class="mx-0.5 inline-flex size-5 items-center justify-center rounded-sm bg-accent align-middle font-mono text-2xs font-semibold text-primary"
 							>{span.n}</a
 						>
 					{/snippet}
@@ -149,8 +163,10 @@
 						<button
 							{...props}
 							type="button"
+							aria-expanded={peek?.n === span.n && peek.block === block}
+							aria-label={`Source ${span.n}, ${cite.label}`}
 							onclick={() => toggle(span.n, block)}
-							class="mx-0.5 inline-flex size-4 items-center justify-center rounded-sm bg-accent align-middle font-mono text-2xs font-semibold text-primary"
+							class="mx-0.5 inline-flex size-5 items-center justify-center rounded-sm bg-accent align-middle font-mono text-2xs font-semibold text-primary"
 							class:bg-primary={peek?.n === span.n && peek.block === block}
 							class:text-primary-foreground={peek?.n === span.n && peek.block === block}
 							>{span.n}</button

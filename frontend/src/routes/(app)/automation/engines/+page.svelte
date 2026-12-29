@@ -151,7 +151,7 @@
 			if (created) {
 				showNewDialog = false;
 				toast.success('Engine created');
-				goto(ROUTES.engine(created.id));
+				goto(ROUTES.engine(created.id), { state: { createdEngine: created.id } });
 			} else {
 				toast.error(scanEnginesStore.error ?? 'Engine not created');
 			}

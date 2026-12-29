@@ -15,6 +15,8 @@ from shared.models.types import EncryptedJSON
 from shared.utils.datetime import utc_now
 from shared.utils.validation import clean_name, clean_optional_name
 
+MAX_ENGINE_NAME = 200
+
 
 class ScanEngine(SQLModel, table=True):
     __tablename__ = "scan_engines"
@@ -22,7 +24,7 @@ class ScanEngine(SQLModel, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     project_id: uuid.UUID = Field(foreign_key="projects.id", index=True)
     created_by: uuid.UUID = Field(foreign_key="users.id")
-    name: str = Field(max_length=200)
+    name: str = Field(max_length=MAX_ENGINE_NAME)
     description: str | None = Field(default=None, max_length=MAX_DESCRIPTION)
     intensity: str = Field(default=Intensity.NORMAL.value)
     global_headers: list = Field(
@@ -52,7 +54,9 @@ class ScanEngineCreate(BaseModel):
     yaml_source: str | None = None
     tool_options: dict[str, str] = PydanticField(default_factory=dict)
 
-    _validate_name = field_validator("name")(partial(clean_name, max_len=200))
+    _validate_name = field_validator("name")(
+        partial(clean_name, max_len=MAX_ENGINE_NAME)
+    )
     _validate_transport = field_validator("transport_overrides")(
         lambda cls, v: clean_transport_overrides(v)  # noqa: ARG005
     )
@@ -68,7 +72,9 @@ class ScanEngineUpdate(BaseModel):
     yaml_source: str | None = None
     tool_options: dict[str, str] | None = None
 
-    _validate_name = field_validator("name")(partial(clean_optional_name, max_len=200))
+    _validate_name = field_validator("name")(
+        partial(clean_optional_name, max_len=MAX_ENGINE_NAME)
+    )
 
     @field_validator("transport_overrides")
     @classmethod

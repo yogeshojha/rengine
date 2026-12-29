@@ -1,4 +1,5 @@
-import { isMap, isPair, isSeq, parseDocument, stringify, type Document } from 'yaml';
+import { isMap, isPair, isSeq, parseDocument, stringify, type Document, type Pair } from 'yaml';
+import type { EngineChange } from '$lib/types/ask';
 import {
 	DEFAULT_INTENSITY,
 	INTENSITIES,
@@ -55,6 +56,40 @@ export function engineToYaml(engine: ScanEngine, catalog: EngineCatalog | null):
 
 export function parse(source: string): Document.Parsed {
 	return parseDocument(source, { keepSourceTokens: true });
+}
+
+export function applyEngineChanges(source: string, changes: EngineChange[]): string | null {
+	const doc = parse(source);
+	if (doc.errors.length || !isMap(doc.contents)) return null;
+	try {
+		for (const change of changes) {
+			if (change.stage) doc.setIn(['stages', change.stage, change.field], change.after);
+			else setTopLevel(doc, change.field, change.after);
+		}
+	} catch {
+		return null;
+	}
+	const next = String(doc);
+	return parse(next).errors.length ? null : next;
+}
+
+function setTopLevel(doc: Document.Parsed, key: string, value: unknown): void {
+	if (key === 'description' && !value) {
+		doc.delete(key);
+		return;
+	}
+	const map = doc.contents;
+	if (doc.has(key) || !isMap(map)) {
+		doc.set(key, value);
+		return;
+	}
+	const at = TOP_LEVEL.indexOf(key as (typeof TOP_LEVEL)[number]);
+	const next = map.items.findIndex((pair) => {
+		const name = String((pair.key as { value?: unknown })?.value ?? '');
+		return TOP_LEVEL.indexOf(name as (typeof TOP_LEVEL)[number]) > at;
+	});
+	const items = map.items as Pair[];
+	items.splice(next < 0 ? items.length : next, 0, doc.createPair(key, value));
 }
 
 export function setStageField(

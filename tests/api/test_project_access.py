@@ -98,6 +98,7 @@ INSTANCE: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/remote-control/channels/{channel}/status"),
         ("GET", "/remote-control/channels/{channel}/commands"),
         ("GET", "/ask/estate/status"),
+        ("POST", "/ask/engine"),
         ("GET", "/toolbox/runs"),
         ("GET", "/toolbox/runs/{run_id}"),
         ("DELETE", "/toolbox/runs"),

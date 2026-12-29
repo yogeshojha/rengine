@@ -39,6 +39,16 @@
   It runs on a Linux server with Docker Compose and works with subfinder, httpx, naabu, katana, ffuf, nuclei and dalfox.
 </p>
 
+## Your recon, connected to your AI
+
+Ask reNgine **“Which critical findings still need review?”** Then follow up with **“Which of those are new this week?”**
+
+Your AI writes the query. reNgine runs it against your scan results and shows you the records behind each count.
+
+<p align="center">
+  <a href=".github/screenshots/ask.png"><img src=".github/screenshots/ask.png" alt="Ask reNgine with a question about critical findings, suggested questions with match counts, and recent conversations in a sample project" width="100%" /></a>
+</p>
+
 ## Documentation
 
 Detailed documentation is available at [rengine.wiki](https://rengine.wiki).
