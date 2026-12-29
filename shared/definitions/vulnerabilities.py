@@ -214,7 +214,7 @@ COVERAGE_STATUS_LABELS: dict[str, str] = {
 }
 
 
-def checks_run(rows, *, default: int | None = 0) -> int | None:
+def checks_run(rows) -> int:
     """Maximum template count per batch, using selected counts when loaded counts are absent."""
     counts = (
         row.templates_loaded
@@ -223,7 +223,34 @@ def checks_run(rows, *, default: int | None = 0) -> int | None:
         for row in rows
         if row.status != CoverageStatus.SKIPPED.value
     )
-    return max((count for count in counts if count is not None), default=default)
+    return max((count for count in counts if count is not None), default=0)
+
+
+def templates_loaded(rows) -> int | None:
+    """Maximum loaded template count per batch, None when a batch did not report one."""
+    counts = [
+        row.templates_loaded
+        for row in rows
+        if row.status != CoverageStatus.SKIPPED.value
+    ]
+    if not counts or None in counts:
+        return None
+    return max(counts)
+
+
+def coverage_outcome(rows) -> str | None:
+    """Combined status of the batches that ran, None when every batch was skipped."""
+    statuses = {
+        row.status for row in rows if row.status != CoverageStatus.SKIPPED.value
+    }
+    if not statuses:
+        return None
+    if len(statuses) == 1 and statuses <= {
+        CoverageStatus.COMPLETED.value,
+        CoverageStatus.FAILED.value,
+    }:
+        return next(iter(statuses))
+    return CoverageStatus.PARTIAL.value
 
 
 @dataclass(frozen=True)

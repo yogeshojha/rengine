@@ -268,11 +268,10 @@
 				{#if !vulns}Finding summary unavailable.
 				{:else if !vulns.ran}Vulnerability scan not run.
 				{:else if vulns.total}No findings available in this preview.
+				{:else if vulns.coverage.some((row) => row.status !== CoverageStatus.COMPLETED)}
+					No findings to review
 				{:else}
 					No findings recorded.
-					{#if vulns.coverage.some((row) => row.status !== CoverageStatus.COMPLETED)}
-						<span class="text-warning">Incomplete scanner coverage.</span>
-					{/if}
 				{/if}
 			{:else if active === 'Reviewed'}No reviewed findings
 			{:else}No pending items in this view.{#if pending.length}<Button
