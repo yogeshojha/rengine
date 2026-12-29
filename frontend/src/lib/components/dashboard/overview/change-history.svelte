@@ -121,7 +121,7 @@
 		<div class="inspectHead">
 			<Dialog.Title>Change history</Dialog.Title>
 			<Dialog.Description class="sub"
-				>{plural(overview.targets_total, 'target')} in scope · Assessment completion times in UTC</Dialog.Description
+				>{plural(overview.targets_total, 'target')} in scope · Scan completion times in UTC</Dialog.Description
 			>
 		</div>
 		<ScrollArea class="reviewScroll min-h-0">
@@ -136,7 +136,7 @@
 			/>
 			{#if mode === 'visit'}
 				{#if !range}<p class="sub">
-						Your next visit to this scope in this browser will show changes since today.
+						Changes since today will appear on the next visit in this browser.
 					</p>
 				{:else}
 					<p class="sub">
@@ -145,11 +145,11 @@
 							: ''}
 					</p>
 					{#if failed}<p role="alert">
-							Could not load changes. <Button variant="link" onclick={() => retry++}>Retry</Button>
+							Changes not loaded. <Button variant="link" onclick={() => retry++}>Retry</Button>
 						</p>
 					{:else if !since}<Skeleton
 							role="status"
-							aria-label="Loading assessment history"
+							aria-label="Loading scan history"
 							class="my-4 h-4 w-48 max-w-full"
 						/>
 					{:else if !active}<p class="my-4 text-sm">
@@ -187,7 +187,7 @@
 								<strong>{w.runs ? w.counts[i] : 'No activity'}</strong>
 							{/each}
 						{/each}
-						<span>Total assessments</span><strong>{weeks.prior.runs}</strong><strong
+						<span>Total scans</span><strong>{weeks.prior.runs}</strong><strong
 							>{weeks.recent.runs}</strong
 						>
 					</div>
@@ -199,7 +199,7 @@
 						<strong>{formatDay(d.date)}</strong>
 						<span
 							>{available.map((t) => label(t, d[t].count)).join(' · ') ||
-								(d.runs ? 'No briefing changes' : 'No assessments completed')}</span
+								(d.runs ? 'No briefing changes' : 'No scans completed')}</span
 						>
 						<span class="sub">{unread ? unread + ' unread' : available.length ? 'Read' : ''}</span>
 						<ChevronRight class="i sm" />

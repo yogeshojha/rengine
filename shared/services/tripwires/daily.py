@@ -36,8 +36,8 @@ PENDING_BATCH = 500
 EMPLOYEES_KEY = "employees"
 USERS_KEY = "users"
 COUNT_LABELS: dict[str, str] = {
-    EMPLOYEES_KEY: "Compromised employees",
-    USERS_KEY: "Compromised users",
+    EMPLOYEES_KEY: "Affected employee devices",
+    USERS_KEY: "Affected user devices",
 }
 
 
@@ -93,7 +93,7 @@ def rows_of(change: InfostealerChange, params: dict | None = None) -> list[Fired
 
 
 def rise(change: InfostealerChange, params: dict | None = None) -> tuple[int, int]:
-    """New compromised employees and users inside the chosen audience."""
+    """Increase in affected device counts by audience."""
     audiences = _audiences(params)
     employees = change.employees_to - change.employees_from
     users = change.users_to - change.users_from

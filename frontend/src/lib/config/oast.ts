@@ -16,11 +16,9 @@ export const OAST_MODE_LABELS: Record<OastMode, string> = {
 };
 
 export const OAST_MODE_HELP: Record<OastMode, string> = {
-	[OastMode.OFF]: 'Checks that need a callback are skipped.',
-	[OastMode.SELF_HOSTED]:
-		'An interactsh server this instance operates. Callbacks reach that server.',
-	[OastMode.PUBLIC]:
-		'The interact.sh servers ProjectDiscovery operates. A callback reaches a third party.'
+	[OastMode.OFF]: 'Templates that require callbacks are skipped.',
+	[OastMode.SELF_HOSTED]: 'Callbacks go to the configured Interactsh server.',
+	[OastMode.PUBLIC]: "Callbacks go to ProjectDiscovery's public interact.sh servers."
 };
 
 export const PUBLIC_ACK =

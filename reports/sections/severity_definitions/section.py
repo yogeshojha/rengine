@@ -30,7 +30,7 @@ _GLOSSARY = (
     ),
     (
         "New",
-        "Not present in any earlier run of this target. A first run reports nothing as new.",
+        "First observed on this target after its initial scan.",
     ),
     (
         "Suppressed",

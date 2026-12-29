@@ -106,10 +106,9 @@
 			'Open findings first seen in the last ' +
 			days +
 			' days. The trend includes findings that have since closed.',
-		web: 'Current web assets. The trend counts new observations from completed assessments, including assets later retired.',
-		paths: 'Current endpoints. Select a point to see the assessment day in UTC.',
-		scheduled:
-			'Targets with an active schedule. A recent assessment does not imply an active schedule.'
+		web: 'The trend includes assets later retired.',
+		paths: 'Scan dates in UTC.',
+		scheduled: 'Targets with an active schedule.'
 	});
 	const graphId = $props.id();
 	let preview = $state<{ key: MetricKey; index: number } | null>(null);
@@ -156,16 +155,16 @@
 				<span class="name">{m.label}</span>
 				{#if metric?.covered_targets}
 					<span class="value">{formatCount(metric.value)}</span>
-					<span class="sub">{plural(metric.covered_targets, 'target')} assessed</span>
-				{:else}<span class="value unknown">Not assessed</span><span class="sub"
+					<span class="sub">{plural(metric.covered_targets, 'target')} scanned</span>
+				{:else}<span class="value unknown">Not scanned</span><span class="sub"
 						>Coverage unknown</span
 					>{/if}
 			</a>
 		{/each}
 		<a class="card metric" href={ROUTES.targets}
-			><span class="name">Targets assessed</span>
+			><span class="name">Targets with completed scans</span>
 			<span class="value">{overview.targets_assessed}<em> / {n}</em></span><span class="sub"
-				>First assessment</span
+				>First scan</span
 			></a
 		>
 	</div>
@@ -205,7 +204,7 @@
 								class="value"
 								class:unknown={(!!dim && !measured(dim)) || (!loading && m.value === null)}
 								>{dim && !measured(dim)
-									? 'Not assessed'
+									? 'Not scanned'
 									: (m.value ?? (loading ? '…' : 'Unavailable'))}{#if !dim}<em>
 										/ {n}</em
 									>{/if}</span

@@ -33,13 +33,9 @@ OAST_MODE_LABELS: dict[str, str] = {
 }
 
 OAST_MODE_HELP: dict[str, str] = {
-    OastMode.OFF.value: "Checks that need a callback are skipped.",
-    OastMode.SELF_HOSTED.value: (
-        "An interactsh server this instance operates. Callbacks reach that server."
-    ),
-    OastMode.PUBLIC.value: (
-        "The interact.sh servers ProjectDiscovery operates. A callback reaches a third party."
-    ),
+    OastMode.OFF.value: "Templates that require callbacks are skipped.",
+    OastMode.SELF_HOSTED.value: "Callbacks go to the configured Interactsh server.",
+    OastMode.PUBLIC.value: "Callbacks go to ProjectDiscovery's public interact.sh servers.",
 }
 
 # nuclei rotates these when no server is named

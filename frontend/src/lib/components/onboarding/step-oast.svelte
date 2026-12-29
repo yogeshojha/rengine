@@ -53,7 +53,7 @@
 		mode === OastMode.SELF_HOSTED && !server.trim()
 			? 'Server domain not set'
 			: mode === OastMode.PUBLIC && !acknowledged
-				? 'Public server not accepted'
+				? 'Public callback consent required'
 				: null
 	);
 
@@ -212,7 +212,11 @@
 			</SettingSection>
 		{:else if mode === OastMode.PUBLIC}
 			<SettingSection title="Public server">
-				<SettingRow label="Accept for every scan" help={PUBLIC_ACK} for="setup-oast-ack">
+				<SettingRow
+					label="Allow public callbacks for all scans"
+					help={PUBLIC_ACK}
+					for="setup-oast-ack"
+				>
 					<Switch
 						id="setup-oast-ack"
 						checked={acknowledged}
@@ -225,7 +229,7 @@
 		{/if}
 		{#if settings.checks}
 			<div class="border-t px-4 py-2.5 text-xs text-muted-foreground tabular-nums">
-				{formatCount(settings.checks)} checks in the library need a callback.
+				Templates requiring a callback · {formatCount(settings.checks)}
 			</div>
 		{/if}
 	</Card.Root>

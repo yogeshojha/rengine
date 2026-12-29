@@ -143,7 +143,7 @@
 	function pin(command: PaletteCommand) {
 		const next = togglePin(prefs, command.id);
 		if (!next) {
-			toast.info('Three pins per project. Unpin one or use Reset suggestions.');
+			toast.info('Three pins per project. Unpin a command or reset suggestions.');
 			return;
 		}
 		prefs = next;
@@ -714,7 +714,7 @@
 			{#if !grouped.length}
 				<div class="py-6 text-center text-sm text-muted-foreground">
 					{mode?.prefix === '#' && !views.length
-						? 'Save a view on the dashboard to find it here.'
+						? 'No saved dashboard views'
 						: mode?.prefix === '@' && !term
 							? 'No other projects'
 							: 'No matches found'}
@@ -760,7 +760,7 @@
 <ConfirmDialog
 	open={resetOpen}
 	title="Reset suggestions?"
-	description="Remove pins and learned command preferences for {activeProject?.name} in this browser. Saved views and recent searches will stay."
+	description="Pinned commands and command preferences for {activeProject?.name} are removed from this browser."
 	confirmLabel="Reset suggestions"
 	onConfirm={resetPreferences}
 	onOpenChange={(o) => (resetOpen = o)}

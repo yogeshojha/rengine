@@ -143,7 +143,7 @@ async def test_an_unknown_scan_prefix_is_named(estate):
     chat = ChannelChat(
         channel="telegram", external_id="1", project_id=estate.project_id
     )
-    with pytest.raises(CommandError, match="No scan matches zz"):
+    with pytest.raises(CommandError, match="No matching scan for zz"):
         await Dispatcher._expand_ids(Dispatcher, estate.session, chat, {"scan": "zz"})
 
 

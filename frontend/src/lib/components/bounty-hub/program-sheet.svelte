@@ -293,7 +293,7 @@
 						{/if}
 					{/if}
 					{#if detail?.scopes_synced_at}
-						<span class="text-xs">Scope read {formatShortDate(detail.scopes_synced_at)}</span>
+						<span class="text-xs">Scope synced {formatShortDate(detail.scopes_synced_at)}</span>
 					{/if}
 					{#if program.requires_2fa}
 						<span class="text-xs">2FA required</span>

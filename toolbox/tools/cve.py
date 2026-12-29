@@ -248,7 +248,7 @@ def _template(intel: CveIntel | None, checks: int, loaded: bool) -> str:
 
 def _library_note(checks: int, template: str) -> str | None:
     if checks:
-        return f"{checks:,} {'check' if checks == 1 else 'checks'} in the library"
+        return f"{checks:,} {'template' if checks == 1 else 'templates'} in the library"
     if template == HAS_TEMPLATE:
         return "not in the library"
     return None

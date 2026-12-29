@@ -137,7 +137,7 @@
 			</span>
 			<Hint
 				text={node.archive_only
-					? 'Known only to an archive. No endpoint here answered.'
+					? 'Archived endpoints only. No responses recorded.'
 					: (FOLDER_GLYPH_LABELS[glyph] ?? '')}
 			>
 				{#snippet child(props)}

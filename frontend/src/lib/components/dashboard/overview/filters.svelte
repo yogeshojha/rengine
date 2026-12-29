@@ -41,7 +41,7 @@
 		<Sheet.Content size="sm" class="flex flex-col">
 			<Sheet.Header
 				><Sheet.Title>Filter dashboard</Sheet.Title><Sheet.Description
-					>Only targets matching all selected filters will appear.</Sheet.Description
+					>All selected filters apply.</Sheet.Description
 				></Sheet.Header
 			>
 			<ScrollArea class="flex-1 min-h-0 px-4">

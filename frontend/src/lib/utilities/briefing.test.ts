@@ -53,27 +53,27 @@ describe('daily briefing', () => {
 	it('uses the server totals even when only one example is available', () => {
 		expect(story(day, 'web_assets', new Map())).toEqual({
 			title: '90 new web assets discovered across 23 targets',
-			body: 'Verify asset ownership and intended public exposure.'
+			body: null
 		});
 		expect(story(day, 'coverage', new Map())).toEqual({
-			title: '4 targets have incomplete assessment coverage',
-			body: '3 assessments failed, 1 was cancelled and 1 skipped vulnerability checks. Review affected targets to restore coverage.'
+			title: '4 targets have incomplete scan coverage',
+			body: '3 scans failed, 1 was cancelled and 1 skipped vulnerability scanning.'
 		});
 	});
 	it.each([
-		[1, 0, 0, '1 assessment failed'],
-		[0, 1, 0, '1 assessment was cancelled'],
-		[0, 2, 0, '2 assessments were cancelled'],
-		[0, 0, 1, '1 assessment skipped vulnerability checks'],
-		[3, 0, 2, '3 assessments failed and 2 skipped vulnerability checks']
+		[1, 0, 0, '1 scan failed'],
+		[0, 1, 0, '1 scan was cancelled'],
+		[0, 2, 0, '2 scans were cancelled'],
+		[0, 0, 1, '1 scan skipped vulnerability scanning'],
+		[3, 0, 2, '3 scans failed and 2 skipped vulnerability scanning']
 	] as const)(
 		'describes coverage gaps for one target (%i failed, %i cancelled, %i skipped)',
 		(failed, cancelled, skipped, summary) => {
 			const count = failed + cancelled + skipped;
 			const coverage = { ...day.coverage, count, runs: count, targets: 1 };
 			const text = story({ ...day, coverage, failed, cancelled, skipped }, 'coverage', new Map());
-			expect(text.title).toBe('1 target has incomplete assessment coverage');
-			expect(text.body).toBe(summary + '. Review affected targets to restore coverage.');
+			expect(text.title).toBe('1 target has incomplete scan coverage');
+			expect(text.body).toBe(summary + '.');
 		}
 	);
 	it('names the target for a single new asset', () => {
@@ -83,29 +83,23 @@ describe('daily briefing', () => {
 			'New web asset discovered on example.test'
 		);
 	});
-	it('distinguishes missing assessments from completed assessments with no changes', () => {
-		expect(quietBriefing(0, 'today')).toBe('No assessments completed today.');
-		expect(quietBriefing(0, 'on this day')).toBe('No assessments completed on this day.');
-		expect(quietBriefing(0, 'during this period')).toBe(
-			'No assessments completed during this period.'
-		);
+	it('distinguishes missing scans from completed scans with no changes', () => {
+		expect(quietBriefing(0, 'today')).toBe('No scans completed today.');
+		expect(quietBriefing(0, 'on this day')).toBe('No scans completed on this day.');
+		expect(quietBriefing(0, 'during this period')).toBe('No scans completed during this period.');
 		expect(quietBriefing(1, 'today')).toBe(
-			'No new critical findings, coverage gaps or web assets in 1 assessment.'
+			'No new critical findings, coverage gaps or new web assets in 1 scan.'
 		);
 	});
 	it('only attributes a shared title and complete target list', () => {
 		const names = new Map([['target-1', 'example.test']]);
 		expect(story(day, 'critical', names).title).toBe(day.critical_title);
-		expect(story(day, 'critical', names).body).toBe(
-			'4 critical findings on example.test. Validate exposure and assess business impact.'
-		);
+		expect(story(day, 'critical', names).body).toBe('4 critical findings on example.test.');
 		const mixed = { ...day, critical_title: null, critical: { ...day.critical, targets: 2 } };
 		expect(story(mixed, 'critical', names).title).toBe('4 critical findings across 2 targets');
-		expect(story(mixed, 'critical', names).body).toBe(
-			'Validate exposure and assess business impact.'
-		);
+		expect(story(mixed, 'critical', names).body).toBeNull();
 		expect(story({ ...day, critical_title: null }, 'critical', names).body).toBe(
-			'First observed on example.test. Validate exposure and assess business impact.'
+			'First observed on example.test.'
 		);
 	});
 	it('invalidates read progress by date, topic and changed totals without storing evidence', () => {
@@ -117,10 +111,12 @@ describe('daily briefing', () => {
 		expect(id).not.toBe(storyId(day, 'coverage'));
 		expect(id).not.toBe(storyId({ ...day, critical: { ...day.critical, count: 5 } }, 'critical'));
 	});
-	it('links to the originating scan and identifies skipped checks', () => {
+	it('links to the originating scan and identifies scan outcomes', () => {
 		expect(evidenceLink('coverage', run)).toBe('/scans/scan-1');
 		expect(evidenceLink('critical', run)).toContain('vuln_q=severity%3Dcritical');
 		expect(evidenceLink('web_assets', run)).toContain('tab=web-assets');
-		expect(describeRun('coverage', day.coverage.examples[0])).toBe('Vulnerability checks skipped');
+		expect(describeRun('coverage', day.coverage.examples[0])).toBe('Vulnerability scan skipped');
+		expect(describeRun('coverage', { ...run, reason: 'failed' })).toBe('Scan failed');
+		expect(describeRun('coverage', { ...run, reason: 'cancelled' })).toBe('Scan cancelled');
 	});
 });

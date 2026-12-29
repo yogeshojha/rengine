@@ -37,9 +37,10 @@ def seed_produces(target_type: str) -> frozenset[str]:
 CONTEXT_NOUN = "Context"
 ENGINE_NOUN = "Engine"
 CREDENTIAL_LAUNCH = (
-    "{noun} {name} carries credentials. "
-    "Its creator or an administrator can launch with it."
+    "{noun} {name} contains credentials. Only its creator or an administrator can "
+    "start a scan with it."
 )
 CREDENTIAL_CHANGE = (
-    "{noun} {name} carries credentials. Its creator or an administrator can change it."
+    "{noun} {name} contains credentials. Only its creator or an administrator can "
+    "edit it."
 )

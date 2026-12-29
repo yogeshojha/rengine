@@ -35,9 +35,8 @@ class ScanCoverage(Tool):
     title = "Scan coverage"
     group = ToolGroup.EXPLAIN.value
     description = (
-        "The scanner's account of a run: checks selected and loaded, hosts scanned, "
-        "requests sent, errors and hosts abandoned. A null count means the scanner "
-        "did not report that number."
+        "Scan coverage, including templates selected and loaded, hosts scanned, "
+        "requests, errors and skipped hosts. A null count is unreported."
     )
     Input = Input
     examples = ("scan_coverage target=example.com",)
@@ -78,9 +77,9 @@ class ScanCoverage(Tool):
             if r.get("templates_loaded") is not None
         )
         if shortfall:
-            caveats.append(f"{counted(shortfall, 'selected check')} did not load.")
+            caveats.append(f"Templates not loaded · {shortfall:,}")
         if not runs:
-            caveats.append("No coverage rows exist.")
+            caveats.append("No scanner coverage recorded.")
 
         return ToolResult(
             summary=summary_line,

@@ -60,7 +60,7 @@ async def update_review(
         )
     )
     if change.previous != (mark.id if mark else None):
-        raise HTTPException(409, "Your review changed. Refresh and try again.")
+        raise HTTPException(409, "Review changed. Refresh and try again.")
 
     if mark:
         await session.delete(mark)

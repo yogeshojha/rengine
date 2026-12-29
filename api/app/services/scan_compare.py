@@ -1142,7 +1142,7 @@ class ScanCompareService:
         return self._coverage_diff(
             rows.get(a_id),
             rows.get(b_id),
-            (("Requests sent", 0), ("Targets scanned", 1), ("Checks loaded", 2)),
+            (("Requests sent", 0), ("Targets scanned", 1), ("Templates loaded", 2)),
         )
 
     async def _endpoint_coverage(self, a_id: UUID, b_id: UUID) -> list[CoverageLine]:

@@ -20,7 +20,7 @@
 
 {#if channels.length === 0}
 	<p class="text-xs text-muted-foreground">
-		No notification channel is set up.
+		No notification channels configured.
 		<a
 			href={ROUTES.settings('notifications')}
 			target="_blank"
@@ -46,7 +46,7 @@
 	</div>
 	{#if selected.length === 0}
 		<p class="text-xs text-muted-foreground">
-			With none chosen, the channels subscribed to Tripwires receive the message.
+			By default, alerts go to channels subscribed to Tripwires.
 		</p>
 	{/if}
 {/if}

@@ -83,13 +83,11 @@ class NucleiDastScanner(NucleiScanner):
         if not any(lanes.values()):
             if unheard and not fuzz_rows and not exposure_rows:
                 return self.skipped(
-                    f"Every check in the selection needs a callback. {self._off_reason()}"
+                    f"All selected templates require a callback. {self._off_reason()}"
                 )
             if not fuzz.paths and not exposure.paths:
-                return self.skipped(
-                    "No fuzzing check in the library matches this plan."
-                )
-            return self.skipped("No fuzzing check applies to what this scan found.")
+                return self.skipped("No fuzzing templates match the scan plan.")
+            return self.skipped("No fuzzing templates apply to the discovered assets.")
 
         result = ScannerResult()
         self._deadline = (

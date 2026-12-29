@@ -175,7 +175,7 @@
 		if (critical && vulns?.kev_count)
 			return plural(vulns.kev_count, 'finding') + ' linked to CISA KEV across all severities.';
 		if (vulns?.total && !vulns.ran)
-			return plural(vulns.affected_hosts, 'affected host') + ' · Check coverage unavailable';
+			return plural(vulns.affected_hosts, 'affected host') + ' · Scanner coverage unavailable';
 		return vulns?.headline_detail || (baseline ? 'First completed scan for this target.' : null);
 	});
 
@@ -356,14 +356,14 @@
 					>View new assets <ArrowRight /></Button
 				>{/if}
 			{#if flow}<Button variant="ghost" size="sm" onclick={() => followUp?.outcomes()}
-					>Check fixes</Button
+					>View retest results</Button
 				>{/if}
 			{#if vulns?.targets_dropped}<Button
 					variant="ghost"
 					size="sm"
 					class="text-warning"
 					onclick={() => followUp?.coverage()}
-					><TriangleAlert />{plural(vulns.targets_dropped, 'host', 'hosts')} missed checks</Button
+					><TriangleAlert />{plural(vulns.targets_dropped, 'host', 'hosts')} with incomplete coverage</Button
 				>{/if}
 		</div>
 	</div>

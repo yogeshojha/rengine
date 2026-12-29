@@ -100,7 +100,7 @@ describe('copy', () => {
 	it('names the subject of a refusal', () => {
 		expect(notGrantedTo('Scanning', 'alice')).toBe('Scanning is not granted to alice.');
 		expect(keysRefused('alice')).toBe(
-			'API access is not granted to alice. These keys are refused.'
+			'API access is not granted to alice. API access keys cannot be used.'
 		);
 		expect(REMOTE_CONTROL_NOT_GRANTED).toBe('Remote control not granted');
 	});

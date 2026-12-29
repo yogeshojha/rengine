@@ -73,6 +73,7 @@ class DashboardEvidenceCell(BaseModel):
 
 
 class DashboardFinding(BaseModel):
+    scanner: str | None = None
     id: uuid.UUID
     scan_id: uuid.UUID
     target_id: uuid.UUID

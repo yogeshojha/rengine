@@ -42,7 +42,10 @@ def test_an_empty_library_is_downloaded_in_the_stage(monkeypatch):
 
     VulnerabilityScanStage._ensure_library(stage)
 
-    assert stage.progress == ["downloading the check library", "12852 checks indexed"]
+    assert stage.progress == [
+        "Downloading Nuclei templates",
+        "12,852 templates indexed",
+    ]
 
 
 def test_a_load_running_elsewhere_is_waited_for(monkeypatch):
@@ -57,7 +60,10 @@ def test_a_load_running_elsewhere_is_waited_for(monkeypatch):
 def test_a_failed_download_fails_the_stage(monkeypatch):
     _patch(monkeypatch, ready=[False], loads=[OSError("no route to host")])
 
-    with pytest.raises(RuntimeError, match="could not be downloaded: no route to host"):
+    with pytest.raises(
+        RuntimeError,
+        match=r"Template download failed\. Library empty\.\nno route to host",
+    ):
         VulnerabilityScanStage._ensure_library(_Stage())
 
 
@@ -65,7 +71,7 @@ def test_a_load_that_never_lands_stops_at_the_wait(monkeypatch):
     _patch(monkeypatch, ready=[False, False], loads=[None])
     monkeypatch.setattr(vuln_stage, "LIBRARY_WAIT_SECONDS", -1)
 
-    with pytest.raises(RuntimeError, match="did not finish"):
+    with pytest.raises(RuntimeError, match="Template download incomplete"):
         VulnerabilityScanStage._ensure_library(_Stage())
 
 
@@ -90,7 +96,7 @@ def test_a_library_missing_its_row_shape_is_reindexed_in_the_stage(monkeypatch):
 
     VulnerabilityScanStage._ensure_library(stage)
 
-    assert stage.progress == ["indexing the check library", "13606 checks indexed"]
+    assert stage.progress == ["Indexing Nuclei templates", "13,606 templates indexed"]
 
 
 def test_a_reindex_held_elsewhere_is_waited_for(monkeypatch):
@@ -105,7 +111,7 @@ def test_a_reindex_held_elsewhere_is_waited_for(monkeypatch):
 def test_a_reindex_that_fails_names_the_index(monkeypatch):
     _patch_index(monkeypatch, indexed=[False], loads=[OSError("disk full")])
 
-    with pytest.raises(RuntimeError, match="could not be indexed: disk full"):
+    with pytest.raises(RuntimeError, match=r"Template indexing failed\.\ndisk full"):
         VulnerabilityScanStage._ensure_library(_Stage())
 
 

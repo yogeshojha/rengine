@@ -184,7 +184,7 @@ export const REFUSAL = {
 	NO_EARLIER_RUN: 'No earlier run of this target to compare with.',
 	NEED_ONE_MORE: 'Select one more run of the same target.',
 	TOO_MANY: 'Select exactly two runs.',
-	NO_STAGES: 'This run ran no stages.'
+	NO_STAGES: 'No stages ran.'
 } as const;
 
 /** Banner order. */

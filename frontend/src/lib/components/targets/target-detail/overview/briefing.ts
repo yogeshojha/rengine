@@ -93,10 +93,10 @@ export function targetReview({
 		if (vulns?.targets_dropped)
 			rows.push({
 				group: 'Coverage',
-				area: 'Checks',
+				area: 'Scan coverage',
 				tone: 'warning',
-				title: plural(vulns.targets_dropped, 'host') + ' missed checks',
-				detail: 'Open the scan for coverage details',
+				title: plural(vulns.targets_dropped, 'host') + ' with incomplete coverage',
+				detail: 'View scan coverage',
 				reason: 'Incomplete',
 				observed: risk.observed_at,
 				href: ROUTES.scan(id)

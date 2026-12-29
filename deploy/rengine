@@ -35,7 +35,7 @@ Usage: rengine <command>
   logs [svc]     follow logs, all services or one
   scale <n>      run n scan worker containers
   update [tag]   move to a release, the latest when no tag is given
-                 --no-backup skips the database snapshot taken first
+                 --no-backup skips the pre-update snapshot. No new restore point is created.
   backup         write a backup archive to ./backups
   restore <f>    replace this instance's data with an archive
   reset-password <user>
@@ -96,7 +96,7 @@ cmd_update() {
   if [ -z "$tag" ]; then
     tag="$(curl -fsSLm 15 "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
       | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')"
-    [ -n "$tag" ] || die "GitHub did not answer. Pass a tag: rengine update v3.0.1"
+    [ -n "$tag" ] || die "Latest release unavailable. Specify a version with rengine update <tag>."
     latest=1
   fi
   [[ "$tag" =~ ^v?[0-9A-Za-z._-]+$ ]] || die "not a release tag: $tag"
@@ -118,7 +118,7 @@ cmd_update() {
   [ -f "$src/docker-compose.prod.yml" ] || die "the $tag archive has no docker-compose.prod.yml"
   cp "$src/docker-compose.prod.yml" docker-compose.prod.yml.new
   RENGINE_TAG="$image_tag" docker compose -f docker-compose.prod.yml.new -f ports.yml pull \
-    || { rm -f docker-compose.prod.yml.new; die "the image pull failed. The install stays on $current."; }
+    || { rm -f docker-compose.prod.yml.new; die "Image download failed. Installed version unchanged at $current."; }
 
   local snapshot=""
   if [ "$backup" -eq 1 ]; then
@@ -147,7 +147,7 @@ cmd_update() {
   if ! docker compose up -d --remove-orphans; then
     printf 'To return to %s: rengine update v%s --no-backup\n' "$current" "$current" >&2
     [ -z "$snapshot" ] || printf 'The database before the update: rengine restore %s\n' "$snapshot" >&2
-    die "the update to $image_tag did not complete. Check the logs: rengine logs migrate"
+    die "Update to $image_tag incomplete. See rengine logs migrate."
   fi
   printf 'Updated to %s.\n' "$image_tag"
 }
@@ -399,9 +399,9 @@ tls_set() {
     printf 'Certificate replaced. Caddy restarted.\n'
     return 0
   fi
-  tls_restore || die "caddy did not load the certificate, and the previous certificate was not restored. Check the logs: rengine logs caddy"
+  tls_restore || die "Caddy failed to load the certificate and restore the previous one. See rengine logs caddy."
   docker compose up -d --force-recreate --no-deps caddy >/dev/null 2>&1 || true
-  die "caddy did not load the certificate. The previous certificate is restored. Check the logs: rengine logs caddy"
+  die "Caddy failed to load the certificate. Previous certificate restored. See rengine logs caddy."
 }
 
 tls_show() {

@@ -61,10 +61,7 @@ class _Batch:
 class AiDetectionStage(Stage):
     name = "ai_detection"
     title = "AI detection"
-    description = (
-        "Identify model servers, AI gateways, AI applications and MCP servers "
-        "on every web asset."
-    )
+    description = "Detects AI applications, gateways, model servers and MCP servers. About 55 requests per web asset."
     phase = Phase.DEPTH.value
     depends_on = frozenset({"http_probe"})
     group = StageGroup.ANALYSIS.value

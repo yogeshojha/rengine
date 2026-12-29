@@ -55,7 +55,7 @@
 <svelte:head><title>{pageTitle(routeLabels.arsenal)}</title></svelte:head>
 
 <div class="flex flex-col gap-6">
-	<PageHeader title={routeLabels.arsenal} description="Checks, wordlists and feeds" />
+	<PageHeader title={routeLabels.arsenal} description="Nuclei templates, wordlists and feeds" />
 
 	<Tabs.Root
 		class="gap-6"

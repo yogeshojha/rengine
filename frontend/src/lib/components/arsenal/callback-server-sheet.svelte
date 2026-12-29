@@ -167,7 +167,7 @@
 			<Sheet.Title>{CALLBACK_SERVER}</Sheet.Title>
 			{#if settings}
 				<Sheet.Description class="tabular-nums">
-					{formatCount(settings.checks)} checks need a callback
+					Templates requiring a callback · {formatCount(settings.checks)}
 				</Sheet.Description>
 			{/if}
 		</Sheet.Header>
@@ -235,7 +235,7 @@
 							<SectionHead title="Public server" />
 							<label class="flex items-start justify-between gap-4" for="oast-ack">
 								<span class="flex min-w-0 flex-col gap-0.5">
-									<span class="text-sm font-medium">Accept for every scan</span>
+									<span class="text-sm font-medium">Allow public callbacks for all scans</span>
 									<span class="text-xs text-muted-foreground">{PUBLIC_ACK}</span>
 								</span>
 								<Switch
@@ -253,7 +253,7 @@
 
 					{#if mode !== OastMode.OFF}
 						<section class="flex flex-col gap-2.5 py-5">
-							<SectionHead title="Wait after each out-of-band batch" />
+							<SectionHead title="Wait time after each callback batch" />
 							<Select.Root
 								type="single"
 								value={String(wait)}

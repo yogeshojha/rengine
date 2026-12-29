@@ -214,12 +214,12 @@ public final class ActionsHarness {
         check("the retry wait is capped", Sink.backoff(Sink.MAX_ATTEMPTS) == Sink.RETRY_MAX_MILLIS);
 
         check("a refused connection reads as unreachable",
-                Sink.explain(new java.net.ConnectException()).startsWith("The endpoint could not"));
+                Sink.explain(new java.net.ConnectException()).startsWith("Endpoint unreachable"));
         check("a connect timeout reads as unreachable",
                 Sink.explain(new java.net.http.HttpConnectTimeoutException("x"))
-                        .startsWith("The endpoint could not"));
+                        .startsWith("Endpoint unreachable"));
         check("a request timeout names the wait",
-                Sink.explain(new java.net.http.HttpTimeoutException("x")).contains("in time"));
+                Sink.explain(new java.net.http.HttpTimeoutException("x")).contains("timed out"));
         check("no failure prints null", !Sink.explain(new java.io.IOException()).contains("null"));
 
         String long_ = "x".repeat(Report.MAX_TITLE + 50);

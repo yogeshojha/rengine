@@ -148,6 +148,6 @@ export enum Grouping {
 }
 
 export const GROUPING_LABELS: Record<Grouping, string> = {
-	[Grouping.AUTO]: 'Group by check',
+	[Grouping.AUTO]: 'Group by finding type',
 	[Grouping.SEPARATE]: 'One issue per finding'
 };

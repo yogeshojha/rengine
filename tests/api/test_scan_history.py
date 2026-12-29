@@ -92,6 +92,28 @@ async def test_overview_counts_checks_run_and_each_dropped_target_once(estate, n
     assert out.headline_detail.startswith("298 checks ran against")
 
 
+@pytest.mark.parametrize(
+    ("selected", "loaded", "expected"),
+    [(None, None, None), (12, 0, 0), (12, None, 12)],
+)
+async def test_overview_template_counts(estate, now, selected, loaded, expected):
+    sid = await estate.scan("example.com", "run", at=now)
+    estate.session.add(
+        VulnerabilityCoverage(
+            scan_id=sid,
+            target_id=estate.targets["example.com"],
+            project_id=estate.project_id,
+            group="Standard rate",
+            templates_selected=selected,
+            templates_loaded=loaded,
+        )
+    )
+    await estate.session.flush()
+
+    out = await VulnerabilityService(estate.session).overview(sid)
+    assert out.templates_run == expected
+
+
 async def test_a_run_that_never_scanned_is_not_covered(estate, now):
     sid = await estate.scan("example.com", "recon", at=now)
     await estate.activity("recon", {"subdomain_discovery": "success"})

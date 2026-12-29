@@ -82,7 +82,7 @@
 <div class="flex flex-col gap-3 rounded-lg border bg-muted/20 p-4">
 	<SectionHead title="Latest run per target" />
 	{#if !enabled}
-		<p class="text-xs text-muted-foreground">Not evaluated until the query is valid.</p>
+		<p class="text-xs text-muted-foreground">Valid query required for preview.</p>
 	{:else if loading && !preview}
 		<Skeleton class="h-4 w-40" />
 		<Skeleton class="h-4 w-full" />

@@ -60,7 +60,7 @@ DRIVERS: dict[str, ModuleType] = {ChannelKind.TELEGRAM.value: telegram_driver}
 PAIRED_MESSAGE = "Paired. Send /help for the command list."
 REVOKED_MESSAGE = "Chat access revoked."
 NOT_A_MEMBER = (
-    "The account is not a member of the project. Add it under Settings, Users, Access."
+    "Account lacks project access. Grant access under Settings, Users, Access."
 )
 
 
@@ -104,7 +104,7 @@ def _parse(value: str | None) -> datetime | None:
 class ChannelService:
     def __init__(self, session, channel: str):
         if channel not in CHANNEL_ORDER:
-            msg = f"No channel called {channel!r}."
+            msg = f"Channel {channel!r} not found."
             raise ChannelNotFoundError(msg)
         self.session = session
         self.channel = channel
@@ -176,7 +176,7 @@ class ChannelService:
             if data.enabled:
                 secret = await self._token()
                 if secret is None:
-                    msg = f"Add a {self.label} API key before starting the listener."
+                    msg = f"Listener requires a {self.label} API key."
                     raise ChannelConfigError(msg)
                 cfg.bot = await self._verify(secret)
                 cfg.started_at = utc_now()
@@ -378,7 +378,7 @@ class ChannelService:
 
         active = await self._count_active()
         if active >= MAX_CHATS:
-            msg = f"The channel has {MAX_CHATS} paired chats. Revoke one first."
+            msg = f"Paired chat limit reached · {MAX_CHATS}. Revoke a chat to pair another."
             raise ChannelConfigError(msg)
 
         request = await pairing.take(self.channel, code)

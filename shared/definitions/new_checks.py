@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-RUN_LABEL = "New checks"
+RUN_LABEL = "New Nuclei templates"
 NEW_CHECKS_KEY = "_new_checks"
 TEMPLATES_MARK_KEY = "templates"
 
@@ -10,11 +10,10 @@ FOLLOW_UP_STAGES: tuple[str, ...] = ("http_probe", "vulnerability_scan")
 MAX_SEEDS_PER_RUN = 5000
 MAX_TEMPLATE_IDS = 2000
 
-TARGET_FLAG_TITLE = "Monitor against new checks"
+TARGET_FLAG_TITLE = "Scan with new Nuclei templates"
 TARGET_FLAG_HELP = (
-    "Once a day, when the check library gains new checks, a focused run tests every "
-    "web asset this target's completed scans found, with those checks only. "
-    "Needs one completed scan."
+    "Scans web assets from completed full scans when new official templates "
+    "are available. Evaluated daily."
 )
 
 

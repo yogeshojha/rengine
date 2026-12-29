@@ -38,10 +38,7 @@
 
 <Card.Root class="min-w-0 gap-0 overflow-hidden py-0">
 	<div class="flex flex-wrap items-center justify-between gap-3 p-4">
-		<div>
-			<h3 class="font-semibold tracking-tight">Review queue</h3>
-			<p class="mt-0.5 text-xs text-muted-foreground">Highlights from scans and lookups</p>
-		</div>
+		<h3 class="font-semibold tracking-tight">Review queue</h3>
 		<div class="flex flex-wrap rounded-lg border bg-background p-0.5 text-xs">
 			{#each tabs as tab (tab)}
 				{#if groups[tab].length}
@@ -62,8 +59,8 @@
 	</div>
 	<div class="@container">
 		<div class="line hidden border-y bg-muted/40 py-2 text-xs text-muted-foreground @lg:grid">
-			<span>Type</span><span>Review item</span><span>Why now</span><span class="hidden @2xl:block"
-				>Observed</span
+			<span>Type</span><span>Review item</span><span>Review reason</span><span
+				class="hidden @2xl:block">Observed</span
 			>
 		</div>
 		{#each rows.slice(start, start + size) as row (row)}

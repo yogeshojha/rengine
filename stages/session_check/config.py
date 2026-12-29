@@ -9,5 +9,5 @@ class SessionCheckConfig(StageConfig):
     enabled: bool = Field(
         default=True,
         title="Check the session before scanning",
-        description="Request the target once with the scan context's credentials and once without. Runs only when the context carries credentials.",
+        description="Compares two requests, one with scan context credentials and one without. Requires configured credentials.",
     )

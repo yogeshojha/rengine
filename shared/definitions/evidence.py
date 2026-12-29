@@ -20,12 +20,12 @@ EVIDENCE_LABELS: dict[str, str] = {
     Evidence.INFERRED.value: "Inferred",
     Evidence.OBSERVED.value: "Observed",
     Evidence.CROSS_CHECKED.value: "Cross-checked",
-    Evidence.PROVEN.value: "Proven",
+    Evidence.PROVEN.value: "Callback observed",
 }
 
 EVIDENCE_HELP: dict[str, str] = {
     Evidence.INFERRED.value: "The reported version falls inside the affected range.",
-    Evidence.OBSERVED.value: "A check matched the response it received.",
+    Evidence.OBSERVED.value: "The response matched a detection rule.",
     Evidence.CROSS_CHECKED.value: "Two independent signals agree at the same location.",
     Evidence.PROVEN.value: "The asset produced an out-of-band interaction.",
 }

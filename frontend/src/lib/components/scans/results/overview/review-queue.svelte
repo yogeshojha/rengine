@@ -18,7 +18,7 @@
 	import TicketChip from '$lib/components/issue-trackers/ticket-chip.svelte';
 	import { ROUTES } from '$lib/config/routes';
 	import { FINDING_STATE_LABELS, FindingState } from '$lib/config/timeline';
-	import { SEVERITY_CHIP, severityLabel } from '$lib/config/vulnerabilities';
+	import { CoverageStatus, SEVERITY_CHIP, severityLabel } from '$lib/config/vulnerabilities';
 	import { evidenceLabel } from '$lib/config/evidence';
 	import { formatShortDate, formatDateTime } from '$lib/utilities/dates';
 	import {
@@ -29,7 +29,7 @@
 	import { exactToken } from '$lib/utilities/scan-insights';
 	import type { TimelineScan } from '$lib/types/timeline';
 	import type { ResultTab } from '$lib/config/surface';
-	import { isPriority, PAGE_SIZE, type ReviewRow } from './review';
+	import { isPriority, NEW_TEMPLATE, PAGE_SIZE, type ReviewRow } from './review';
 
 	interface Props {
 		rows: ReviewRow[];
@@ -51,7 +51,7 @@
 	const label = (f: VulnerabilityRead) => f.template_name || f.template_id;
 	const reasonIcons = {
 		Returned: Repeat2,
-		'New check': Layers,
+		[NEW_TEMPLATE]: Layers,
 		'First seen': Plus,
 		'Wider impact': Waypoints,
 		'Listed in KEV': ShieldAlert,
@@ -156,7 +156,7 @@
 			? 'text-sev-critical-ink'
 			: row.reason === 'Listed in KEV' || row.spread
 				? 'text-sev-high-ink'
-				: row.reason === 'First seen' || row.reason === 'New check'
+				: row.reason === 'First seen' || row.reason === NEW_TEMPLATE
 					? 'text-info'
 					: 'text-muted-foreground'}"
 	>
@@ -195,7 +195,7 @@
 			<h3 class="font-semibold tracking-tight">Review queue</h3>
 			<p class="mt-0.5 text-xs text-muted-foreground">
 				{limited
-					? 'Preview only · open all findings for full results'
+					? 'Partial results'
 					: active === 'Priority'
 						? 'High severity, regressions, KEV and wider impact'
 						: active === 'Reviewed'
@@ -234,9 +234,8 @@
 	{#if !loading && items.length}
 		<div class="queue" class:history-on={hasRuns}>
 			<div class="line table-head border-y bg-muted/40 text-xs text-muted-foreground">
-				<span>Severity</span><span>Finding / Web asset</span><span>Why now</span>{#if hasRuns}<span
-						class="runs">Last {scans.length} runs</span
-					>{/if}
+				<span>Severity</span><span>Finding / Web asset</span><span>Review reason</span
+				>{#if hasRuns}<span class="runs">Last {scans.length} runs</span>{/if}
 			</div>
 			{#each items.slice(offset, offset + PAGE_SIZE) as row (key(row))}
 				{@const f = row.finding}
@@ -267,10 +266,15 @@
 		>
 			{#if !rows.length}
 				{#if !vulns}Finding summary unavailable.
-				{:else if !vulns.ran}Vulnerability checks did not run.
+				{:else if !vulns.ran}Vulnerability scan not run.
 				{:else if vulns.total}No findings available in this preview.
-				{:else}No findings reported by the checks that ran.{/if}
-			{:else if active === 'Reviewed'}Review a finding to see it here.
+				{:else}
+					No findings recorded.
+					{#if vulns.coverage.some((row) => row.status !== CoverageStatus.COMPLETED)}
+						<span class="text-warning">Incomplete scanner coverage.</span>
+					{/if}
+				{/if}
+			{:else if active === 'Reviewed'}No reviewed findings
 			{:else}No pending items in this view.{#if pending.length}<Button
 						size="sm"
 						variant="outline"
@@ -352,7 +356,7 @@
 					{#if selected.history}
 						<div class="grid gap-3 border-y py-4">
 							<div class="flex justify-between gap-2 text-sm">
-								<b>Why now</b>{#if selected.history.open_days != null}<span
+								<b>Review reason</b>{#if selected.history.open_days != null}<span
 										class="text-xs text-muted-foreground"
 										>{selected.history.open_days === 0
 											? 'Under a day open'
@@ -362,10 +366,10 @@
 							{#if scans.length > 1}{@render history(selected, true)}{/if}
 							<p class="text-sm text-muted-foreground">
 								{#if selected.reason === 'Returned'}Observed again after a clean retest.
-								{:else if selected.reason === 'New check'}This check joined the library in this run.
-									The exposure may predate it.
-								{:else if selected.spread}This check matched {selected.spread.current} hosts, up from
-									{selected.spread.previous} in the previous scan.
+								{:else if selected.reason === NEW_TEMPLATE}Template first recorded in this scan. The
+									exposure may be older.
+								{:else if selected.spread}Affected hosts · {selected.spread.current} now, {selected
+										.spread.previous} in the previous scan
 								{:else if selected.reason === 'Listed in KEV'}A linked CVE is in the Known Exploited
 									Vulnerabilities catalog.
 								{:else if selected.reason === 'Baseline'}This is the first scan in the available
@@ -412,7 +416,7 @@
 						onclick={() => (open = false)}>Full evidence and triage <ArrowRight /></Button
 					>
 					<Sheet.Description
-						>Review progress stays in this view. It does not change triage or ticket status.</Sheet.Description
+						>Review progress applies to this view only. Triage and ticket status are unchanged.</Sheet.Description
 					>
 				</div>
 			{/key}
@@ -421,7 +425,7 @@
 					>{seen(selected) ? 'Undo review' : 'Mark reviewed'}</Button
 				>
 				{#if !seen(selected)}<Button onclick={() => toggle(true)}
-						>{next >= 0 ? 'Review & next' : 'Finish review'}<ArrowRight /></Button
+						>{next >= 0 ? 'Mark reviewed and continue' : 'Finish review'}<ArrowRight /></Button
 					>{/if}
 			</Sheet.Footer>
 		{/if}

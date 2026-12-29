@@ -50,8 +50,7 @@ async def recent_calls(
         str | None,
         Query(
             max_length=100,
-            description="The at and id of the last row of the previous page, "
-            "joined by a comma",
+            description="Pagination cursor combining the previous page's final at and id values, separated by a comma.",
         ),
     ] = None,
 ):

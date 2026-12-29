@@ -359,7 +359,7 @@
 			{#if subject}
 				<Dialog.Description>Report on {subject}.</Dialog.Description>
 			{:else}
-				<Dialog.Description class="sr-only">Pick a subject, template and format.</Dialog.Description
+				<Dialog.Description class="sr-only">Report subject, template and format.</Dialog.Description
 				>
 			{/if}
 		</Dialog.Header>
@@ -646,7 +646,7 @@
 								<div class="space-y-0.5">
 									<Label for="{uid}-explain">Explain each finding</Label>
 									<p class="text-xs text-muted-foreground">
-										One paragraph per check, written once and cached.
+										One cached paragraph per finding type.
 									</p>
 								</div>
 								<Switch

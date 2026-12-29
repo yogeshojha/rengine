@@ -63,9 +63,9 @@ def _feed(kind: FeedKind) -> DatasetSpec:
 DATASETS: tuple[DatasetSpec, ...] = (
     DatasetSpec(
         kind=DatasetKind.LIBRARY.value,
-        label="Check library",
-        description="Nuclei templates the vulnerability scan selects from",
-        rows_noun="checks",
+        label="Nuclei template library",
+        description="Official Nuclei templates",
+        rows_noun="templates",
         table="vuln_templates",
         where=f"origin = '{TemplateOrigin.OFFICIAL.value}'",
         task="app.tasks.vuln_templates.sync",

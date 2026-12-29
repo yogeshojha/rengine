@@ -52,8 +52,8 @@
 
 	const PAGE_SIZE = 20;
 	const TABS = [
-		{ key: CheckStatus.Fired, label: 'Fired' },
-		{ key: CheckStatus.Quiet, label: 'Not fired' },
+		{ key: CheckStatus.Fired, label: checkStatusLabel(CheckStatus.Fired) },
+		{ key: CheckStatus.Quiet, label: checkStatusLabel(CheckStatus.Quiet) },
 		{ key: 'all', label: 'All' }
 	];
 
@@ -230,10 +230,10 @@
 				<Stat
 					size="sm"
 					class="px-5 py-3"
-					label="Firings, {RECENT_DAYS} days"
+					label="Triggers in the last {RECENT_DAYS} days"
 					value={tripwire.recent_fired}
 				/>
-				<Stat size="sm" class="px-5 py-3" label="Firings, all time" value={tripwire.fired_count} />
+				<Stat size="sm" class="px-5 py-3" label="Total triggers" value={tripwire.fired_count} />
 				<Stat
 					size="sm"
 					class="px-5 py-3"
@@ -259,7 +259,7 @@
 					<EmptyState
 						bare
 						icon={Zap}
-						title={tab === CheckStatus.Fired ? 'No firings' : 'No checks'}
+						title={tab === CheckStatus.Fired ? 'No triggers' : 'No checks'}
 					/>
 				{:else}
 					<div class="flex flex-col divide-y divide-border/60">

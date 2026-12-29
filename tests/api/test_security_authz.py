@@ -333,8 +333,8 @@ def test_only_the_creator_or_an_administrator_launches_with_credentials():
         engine=None, context=context, user_id=other, superuser=False
     )
     assert refused == (
-        "Context ctx carries credentials. "
-        "Its creator or an administrator can launch with it."
+        "Context ctx contains credentials. "
+        "Only its creator or an administrator can start a scan with it."
     )
     assert launch_refusal(engine=engine, context=None, user_id=other, superuser=False)
     for user_id, superuser in ((owner, False), (other, True)):
@@ -481,7 +481,7 @@ async def test_a_launch_with_another_members_context_is_refused(
     with pytest.raises(HTTPException) as refused:
         await scans.create(launch, estate.project_id, other.id)
     assert refused.value.status_code == 403
-    assert "prod session carries credentials" in refused.value.detail
+    assert "prod session contains credentials" in refused.value.detail
 
     started = await scans.create(launch, estate.project_id, owner.id)
     assert started.context_id == ctx.id
@@ -565,7 +565,7 @@ async def test_a_schedule_with_another_members_context_is_refused(estate, flush_
             created_by=other.id,
         )
 
-    with pytest.raises(ScanFactoryError, match="carries credentials"):
+    with pytest.raises(ScanFactoryError, match="contains credentials"):
         await flush_only.run_sync(fire)
 
 

@@ -61,6 +61,8 @@
 		epssPercent,
 		locationLabel,
 		originLabel,
+		otherAssetsLabel,
+		relatedFindingsAction,
 		relatedLine,
 		type VulnerabilityRead
 	} from '$lib/utilities/vulns';
@@ -130,7 +132,7 @@
 	);
 	let hostTotal = $derived(onHost.reduce((a, c) => a + c.n, 0));
 	let others = $derived(Math.max(0, v.host_count - 1));
-	let related = $derived(relatedLine(hostTotal, others, v.replays, WEB.noun));
+	let related = $derived(relatedLine(hostTotal, others, v.replays, WEB.noun, v.scanner));
 	let likely = $derived((v.epss_score ?? 0) >= EPSS_HIGH);
 	let hostToken = $derived(v.host ? exactToken('host', v.host) : '');
 	let templateToken = $derived(exactToken('template', v.template_id));
@@ -428,7 +430,7 @@
 								class="hit-24 w-fit text-left text-2xs text-muted-foreground hover:text-foreground"
 								onclick={(e) => pivot(e, templateToken)}
 							>
-								Same check on {others} more
+								{otherAssetsLabel(others, v.scanner)}
 							</button>
 						{/snippet}
 					</PeekCard>
@@ -620,7 +622,8 @@
 					{/if}
 					<DropdownMenu.Separator />
 					<DropdownMenu.Item onclick={() => onFilter(templateToken)}>
-						<Filter class="size-3.5" /> All findings from this check
+						<Filter class="size-3.5" />
+						{relatedFindingsAction(v.scanner)}
 					</DropdownMenu.Item>
 					{#if v.host}
 						<DropdownMenu.Item onclick={() => onFilter(hostToken)}>

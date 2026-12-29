@@ -121,7 +121,7 @@ FEATURES: tuple[FeatureSpec, ...] = (
     FeatureSpec(
         Feature.AI,
         "AI",
-        "Ask, Investigate, report narratives, asset judgement and rule suggestions.",
+        "Ask, Investigate, report summaries, exposure review and rule suggestions.",
         FeatureGroup.TOOLS,
         default=False,
     ),

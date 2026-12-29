@@ -54,12 +54,12 @@ def _kev_live(source: ReportSource, issues: list[Issue]) -> AttackPath | None:
     assets = len(_assets(hits, 200))
     return AttackPath(
         key="kev_live",
-        title="Known exploited weaknesses are reachable",
+        title="Findings linked to known exploited vulnerabilities",
         detail=(
             f"{total} observation{'s' if total != 1 else ''} across "
             f"{assets} asset{'s' if assets != 1 else ''} "
-            f"{'match' if total != 1 else 'matches'} checks on the CISA Known Exploited "
-            "Vulnerabilities catalogue."
+            f"{'reference' if total != 1 else 'references'} CVEs in CISA's Known Exploited "
+            "Vulnerabilities catalog."
         ),
         severity=Severity.CRITICAL.value,
         evidence=[i.name for i in hits[:5]],
@@ -98,10 +98,9 @@ def _takeover(_source: ReportSource, issues: list[Issue]) -> AttackPath | None:
         key="takeover",
         title="Hostnames point at unclaimed provider resources",
         detail=(
-            f"{total} name{'s' if total != 1 else ''} "
-            f"{'resolve' if total != 1 else 'resolves'} to a provider where the "
-            "backing resource no longer exists. Registering the resource serves content "
-            "under the subject's domain."
+            f"{total} hostname{'s' if total != 1 else ''} "
+            f"{'point' if total != 1 else 'points'} to provider resources that appear unclaimed. "
+            "Domain takeover may be possible."
         ),
         severity=Severity.HIGH.value,
         evidence=[i.name for i in hits[:5]],
@@ -189,10 +188,9 @@ def _origin_exposed(source: ReportSource, _issues: list[Issue]) -> AttackPath | 
         key="origin_exposed",
         title="Origin servers answer outside the CDN",
         detail=(
-            f"{len(candidates)} address{'es' if len(candidates) != 1 else ''} "
-            f"{'serve' if len(candidates) != 1 else 'serves'} the "
-            "same content as a hostname behind a CDN or WAF. Requests to the address "
-            "bypass the edge."
+            f"{len(candidates)} IP address{'es' if len(candidates) != 1 else ''} "
+            "returned content matching a hostname behind a CDN or WAF. "
+            "Direct origin access may be possible."
         ),
         severity=Severity.HIGH.value,
         evidence=[

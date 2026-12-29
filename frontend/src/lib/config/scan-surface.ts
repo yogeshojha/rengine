@@ -91,33 +91,31 @@ export const TIER_ORDER: string[] = [
 ];
 
 export const TIER_LABELS: Record<string, string> = {
-	[Tier.ONE_REQUEST]: 'One-request checks',
-	[Tier.UNIVERSAL]: 'Universal checks',
-	[Tier.MATCHED]: 'Checks for detected software',
-	[Tier.BLIND]: 'Known exploited sweep',
-	[Tier.OAST]: 'Out-of-band checks',
-	[Tier.DEEP]: 'Remaining checks',
-	[Tier.SERVICES]: 'TLS and network checks',
-	[Tier.NAMES]: 'DNS checks',
+	[Tier.ONE_REQUEST]: 'Common path templates',
+	[Tier.UNIVERSAL]: 'General web templates',
+	[Tier.MATCHED]: 'Templates for detected software',
+	[Tier.BLIND]: 'Priority software templates',
+	[Tier.OAST]: 'Out-of-band templates',
+	[Tier.DEEP]: 'Other software templates',
+	[Tier.SERVICES]: 'TLS and network templates',
+	[Tier.NAMES]: 'DNS templates',
 	[Tier.REPLAY]: 'Confirmation on equivalent web assets',
 	[Tier.DAST]: 'Fuzzing',
-	[Tier.BASES]: 'Directory exposure checks'
+	[Tier.BASES]: 'Directory exposure templates'
 };
 
 export const TIER_HELP: Record<string, string> = {
-	[Tier.ONE_REQUEST]: 'Root-page checks on every web asset. At most ten requests each.',
-	[Tier.UNIVERSAL]: 'Checks for any web server. One web asset per origin.',
-	[Tier.MATCHED]: 'Checks for the software the web asset was seen running.',
+	[Tier.ONE_REQUEST]: 'Tests common paths on each web asset.',
+	[Tier.UNIVERSAL]: 'Tests one web asset per origin without requiring a software match.',
 	[Tier.BLIND]:
-		'Known exploited and severe checks on every origin, within a request budget sized to the time left.',
-	[Tier.OAST]: 'Checks that report through a callback to an external server.',
-	[Tier.DEEP]:
-		"Every remaining software-specific check. Runs last and does not count toward an origin's coverage.",
-	[Tier.SERVICES]: 'Certificate and protocol checks on open ports.',
-	[Tier.NAMES]: 'Record-level checks on resolved names.',
-	[Tier.REPLAY]: 'A finding re-run against each web asset the origin stands for.',
+		'Prioritizes known exploited vulnerabilities and higher severities within the remaining time.',
+	[Tier.OAST]: 'Requires a callback server.',
+	[Tier.DEEP]: 'Runs last. Excluded from origin coverage.',
+	[Tier.SERVICES]: 'Tests certificates and protocols on open ports.',
+	[Tier.NAMES]: 'Tests DNS records for resolved names.',
+	[Tier.REPLAY]: 'Retests a finding on each equivalent web asset.',
 	[Tier.DAST]: 'Parameter fuzzing on discovered requests.',
-	[Tier.BASES]: 'Exposure checks under each discovered directory.'
+	[Tier.BASES]: 'Tests discovered directories for exposed files and data.'
 };
 
 export enum SurfaceState {

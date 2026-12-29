@@ -5,7 +5,7 @@
 	import Hint from '$lib/components/hint.svelte';
 	import { CHECK_CELL, CheckState } from '$lib/config/timeline';
 	import { SEVERITY_FILL, Severity } from '$lib/config/vulnerabilities';
-	import { plural } from '$lib/utilities/strings';
+	import { lowerFirst, plural, pluralLabel } from '$lib/utilities/strings';
 	import type { CheckRow as CheckRowRead, FindingTimelineResult } from '$lib/types/timeline';
 	import { formatDateTime, formatMonthDay, runLabel, sharesDay } from '$lib/utilities/dates';
 	import {
@@ -20,6 +20,7 @@
 	import { CHECK_PX, HOSTS_PX } from './columns';
 
 	interface Props {
+		typeLabel: string;
 		result: FindingTimelineResult;
 		loading: boolean;
 		focusedIndex: number;
@@ -30,7 +31,8 @@
 		track: (node: HTMLElement) => void | (() => void);
 	}
 
-	let { result, loading, focusedIndex, pad, onOpen, onOpenScan, track }: Props = $props();
+	let { typeLabel, result, loading, focusedIndex, pad, onOpen, onOpenScan, track }: Props =
+		$props();
 
 	let scans = $derived(result.scans);
 	let n = $derived(scans.length);
@@ -81,7 +83,7 @@
 {#if stats}
 	<div class="flex flex-wrap gap-7 border-b px-5 py-4">
 		{@render stat(
-			'Checks found',
+			`Matching ${lowerFirst(pluralLabel(typeLabel))}`,
 			String(stats.checks),
 			[
 				`in the last ${plural(n, 'run')}`,
@@ -113,7 +115,7 @@
 			class="sticky left-0 z-[1] shrink-0 bg-[color-mix(in_oklch,var(--muted)_20%,var(--card))] pr-2"
 			style="width: {CHECK_PX}px"
 		>
-			Check
+			{typeLabel}
 		</div>
 		<div class="relative h-4 shrink-0 normal-case tabular-nums" style="width: {width}px">
 			{#each labels as label (label.index)}
@@ -175,7 +177,7 @@
 				aria-hidden="true"
 			></span>
 		{/each}
-		Fewer to more web assets, in the check's severity
+		Color indicates severity. Greater intensity means more web assets relative to the row peak.
 	</span>
 	<span class="flex items-center gap-1.5 px-2 py-1">
 		<span

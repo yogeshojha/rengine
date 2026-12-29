@@ -63,7 +63,7 @@
 			]
 				.filter(Boolean)
 				.join(' · ');
-		if (!latest) return 'A completed scan establishes the first inventory baseline.';
+		if (!latest) return 'No completed scan.';
 		return latest.engine_name + ' · ' + SCAN_STATUS_LABEL[latest.status];
 	});
 	let metrics = $derived([
@@ -106,8 +106,10 @@
 					: running
 						? 'Scan ' + SCAN_STATUS_LABEL[running.status].toLowerCase()
 						: latest
-							? 'No findings data yet'
-							: 'No scans yet')}
+							? summary.surface.find((metric) => metric.key === FINDINGS.key)?.covered === false
+								? 'Not scanned'
+								: 'Finding data unavailable'
+							: 'No scans')}
 		</h2>
 		<p class="mt-1 text-sm text-muted-foreground">{subline}</p>
 		{#if latest || risk.scan_id || summary.inventory_total}

@@ -210,7 +210,7 @@ Options
                         ghcr.io/yogeshojha/rengine holds the same images
   --build               build images from this checkout instead of pulling
   --no-start            write the configuration and stop
-  --no-backup           skip the database snapshot taken before an upgrade
+  --no-backup           skip the pre-upgrade snapshot. No new restore point is created.
   --force               skip the memory, disk and port checks
 
 Environment
@@ -380,7 +380,7 @@ resolve_tag() {
   fi
   GIT_TAG="$(curl -fsSLm 15 "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
     | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')"
-  [ -n "$GIT_TAG" ] || die "GitHub did not answer with the latest release. Pass --tag."
+  [ -n "$GIT_TAG" ] || die "Latest release unavailable. Specify a version with --tag."
   valid_tag "$GIT_TAG" || die "not a release tag: $GIT_TAG"
   case "$GIT_TAG" in
     v[0-2].*) die "the latest release on GitHub is $GIT_TAG. This installer installs 3.x releases only. Pass --tag with a 3.x release." ;;
@@ -510,7 +510,7 @@ load_existing() {
   local env_file="$RENGINE_HOME/.env"
   [ -f "$env_file" ] || return 0
   grep -q '^COMPOSE_FILE=docker-compose.prod.yml' "$env_file" \
-    || die "$RENGINE_HOME holds a .env this installer did not write. Pass an empty directory with --dir."
+    || die "$RENGINE_HOME contains an existing .env file from another source. Specify an empty directory with --dir."
   [ -z "$ADMIN_USERNAME$ADMIN_EMAIL$ADMIN_PASSWORD" ] \
     || die "admin credentials of an existing install are changed on Profile"
   say ""
@@ -1250,7 +1250,7 @@ SNAPSHOT=""
 quiesce() {
   if [ "$NO_BACKUP" -eq 0 ] && docker volume inspect rengine3_postgres_data >/dev/null 2>&1; then
     docker compose up -d --wait db >/dev/null 2>&1 \
-      || { discard_release; die "the database did not start for the snapshot. Check: $CLI logs db, or pass --no-backup."; }
+      || { discard_release; die "Database startup failed before the snapshot. Check $CLI logs db."; }
     step "Saving a database snapshot"
     scripts/backup.sh snapshot "$RENGINE_HOME/backups" \
       || { discard_release; die "the database snapshot was not written. Free disk space, or pass --no-backup."; }
@@ -1263,7 +1263,7 @@ quiesce() {
 
 # the way back from an upgrade whose start failed
 start_failed() {
-  [ "$UPGRADE" -eq 1 ] || die "the stack did not start. Check the output above and the logs: $CLI logs"
+  [ "$UPGRADE" -eq 1 ] || die "Services failed to start. Check $CLI logs."
   if [ -n "$KEPT_TAG" ] && [ "$KEPT_TAG" != "$IMAGE_TAG" ]; then
     if [ -n "$NEXT_SRC" ]; then
       printf 'To return to %s: check out v%s, then run install.sh --build --no-backup\n' "$KEPT_TAG" "$KEPT_TAG" >&2
@@ -1272,7 +1272,7 @@ start_failed() {
     fi
   fi
   [ -z "$SNAPSHOT" ] || printf 'The database before the update: %s restore %s\n' "$CLI" "$SNAPSHOT" >&2
-  die "the update to $IMAGE_TAG did not complete. Check the logs: $CLI logs migrate"
+  die "Update to $IMAGE_TAG incomplete. Check $CLI logs migrate."
 }
 
 WORKERS_STOPPED=0
@@ -1321,7 +1321,7 @@ initial_password() {
 recreate_caddy() {
   cd "$RENGINE_HOME"
   [ -n "$(docker compose ps --status running -q caddy 2>/dev/null)" ] || return 0
-  docker compose up -d --force-recreate --no-deps caddy || die "caddy did not start. Check the logs: $CLI logs caddy"
+  docker compose up -d --force-recreate --no-deps caddy || die "Caddy failed to start. Check $CLI logs caddy."
 }
 
 wait_healthy() {

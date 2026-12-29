@@ -335,7 +335,7 @@ def assess(bundle: SoftwareBundle) -> tuple[str, list[Fact]]:
     elif row.version_source == VersionSource.CHECK.value and row.version_check:
         add(
             FactTone.FOR,
-            f"{row.name} {row.version} read by the {row.version_check} check",
+            f"{row.name} {row.version} detected by template {row.version_check}",
         )
     if bundle.ranges:
         fixed = f"Fixed in {row.fixed_in}" if row.fixed_in else None
@@ -368,12 +368,12 @@ def assess(bundle: SoftwareBundle) -> tuple[str, list[Fact]]:
         if bundle.checks_total:
             add(
                 FactTone.UNKNOWN,
-                f"{counted(bundle.checks_total, 'library check')} for this CVE, "
-                "no finding here",
+                f"{counted(bundle.checks_total, 'library template')} for this CVE. "
+                "No local finding.",
                 detail=", ".join(bundle.checks),
             )
         else:
-            add(FactTone.UNKNOWN, "No library check for this CVE")
+            add(FactTone.UNKNOWN, "No library template for this CVE")
     return _verdict(bundle), facts
 
 

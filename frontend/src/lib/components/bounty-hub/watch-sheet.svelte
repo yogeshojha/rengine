@@ -548,7 +548,7 @@
 	<ConfirmDialog
 		bind:open={stopOpen}
 		title="Stop watching {watch.program_name}"
-		description="The watch, its certificate ledger, its baseline schedule and its scan context are removed."
+		description="The watch, certificate history, baseline schedule and scan context are removed."
 		confirmLabel="Stop watching"
 		loadingLabel="Stopping"
 		destructive

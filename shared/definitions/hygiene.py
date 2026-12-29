@@ -257,7 +257,7 @@ CHECKS: tuple[CheckSpec, ...] = (
         HygieneCheck.SERVER_VERSION.value,
         "Server version disclosed",
         "Server banner",
-        "The Server header carries a version number.",
+        "The Server header includes a version number.",
         "Every response with a Server header.",
         "Strip the version from the Server header.",
         "Server",

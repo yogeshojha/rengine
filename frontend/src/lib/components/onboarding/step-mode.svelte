@@ -53,7 +53,4 @@
 		disabled={busy}
 		onChange={(mode) => (selected = mode)}
 	/>
-	<div class="border-t px-4 py-2.5 text-xs text-muted-foreground">
-		The mode can be changed in Settings.
-	</div>
 </Card.Root>

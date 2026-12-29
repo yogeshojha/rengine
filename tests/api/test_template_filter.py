@@ -10,7 +10,7 @@ pytestmark = pytest.mark.api
 
 
 def test_an_unknown_check_set_is_refused_at_the_body():
-    with pytest.raises(ValidationError, match="Unknown check set"):
+    with pytest.raises(ValidationError, match="Unknown template set"):
         TemplateFilter(sets=["not-a-set"])
 
 

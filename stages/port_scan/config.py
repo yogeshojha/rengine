@@ -42,14 +42,14 @@ class PortScanConfig(StageConfig):
     profile: PortProfile = Field(
         default=PortProfile.EXPOSURE,
         title="Port set",
-        description="Ports to probe. Web and sensitive covers the web surface plus administrative and database ports.",
+        description="Web and sensitive includes web, administration and database ports.",
         json_schema_extra={"option_labels": _PROFILE_LABELS},
     )
     ports: str = Field(
         default="",
         max_length=2000,
         title="Custom ports",
-        description="Used only when the port set is Custom. A list or range like 80,443,8000-8100.",
+        description="Custom ports accept lists and ranges such as 80,443,8000-8100.",
     )
     exclude_ports: str = advanced(
         "",
@@ -60,7 +60,7 @@ class PortScanConfig(StageConfig):
     scan_type: str = advanced(
         "connect",
         title="Scan type",
-        description="Connect completes the TCP handshake. SYN needs raw sockets on the worker.",
+        description="Connect uses a full TCP handshake. SYN requires raw sockets on the worker.",
         json_schema_extra={"options": list(_SCAN_TYPES), "option_labels": _SCAN_TYPES},
     )
     cdn_policy: ScanPolicy = advanced(
@@ -77,7 +77,7 @@ class PortScanConfig(StageConfig):
     skip_private: bool = advanced(
         True,
         title="Skip private addresses",
-        description="Skip RFC1918 and other private addresses. An address or netblock named as the target is scanned.",
+        description="Excludes private addresses unless explicitly targeted by IP address or network range.",
     )
     http_on_every_port: bool = advanced(
         False,

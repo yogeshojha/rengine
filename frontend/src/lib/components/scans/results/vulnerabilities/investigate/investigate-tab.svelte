@@ -163,7 +163,7 @@
 				action === 'approve'
 					? await investigateApi.approve(projectId, ids)
 					: await investigateApi.decline(projectId, ids);
-			toast.success(action === 'approve' ? 'Check approved' : 'Check declined');
+			toast.success(action === 'approve' ? 'Template run approved' : 'Template run declined');
 		} catch (e) {
 			toast.error((e as Error).message);
 		} finally {

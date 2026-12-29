@@ -129,7 +129,7 @@ export const FEATURES: readonly FeatureSpec[] = [
 	{
 		key: Feature.AI,
 		label: 'AI',
-		help: 'Ask, Investigate, report narratives, asset judgement and rule suggestions.',
+		help: 'Ask, Investigate, report summaries, exposure review and rule suggestions.',
 		group: FeatureGroup.TOOLS,
 		capability: null,
 		default: false
@@ -244,7 +244,7 @@ export function grants(user: FeatureGrantee, feature: Feature): boolean {
 }
 
 export function keysRefused(username: string): string {
-	return `${notGrantedTo(featureLabel(Feature.API_ACCESS), username)} These keys are refused.`;
+	return `${notGrantedTo(featureLabel(Feature.API_ACCESS), username)} API access keys cannot be used.`;
 }
 
 export const REMOTE_CONTROL_NOT_GRANTED = `${featureLabel(Feature.REMOTE_CONTROL)} not granted`;

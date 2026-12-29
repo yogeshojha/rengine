@@ -20,7 +20,7 @@ describe('note tags', () => {
 		for (const ok of ['café', 'नेपाल', 'a.b_c-d:e', 'x'.repeat(MAX_NOTE_TAG_CHARS)])
 			expect(noteTagError(ok)).toBeNull();
 		for (const bad of ['a/b', '<script>', '50%', 'a#b'])
-			expect(noteTagError(bad)).toMatch(/has a character outside/);
+			expect(noteTagError(bad)).toContain(`Invalid tag “${bad}”`);
 		expect(noteTagError('x'.repeat(MAX_NOTE_TAG_CHARS + 1))).toMatch(/at most 32 characters/);
 	});
 });

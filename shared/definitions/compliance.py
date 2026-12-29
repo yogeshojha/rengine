@@ -42,8 +42,7 @@ OWASP = FrameworkSpec(
     description="The ten most critical web application security risks.",
     url="https://owasp.org/Top10/",
     scope_note=(
-        "Mapped from the weakness class each check declares. "
-        "An empty category is not evidence of absence."
+        "Categories use the reported weakness class. Empty categories do not establish compliance."
     ),
     controls=(
         Control(

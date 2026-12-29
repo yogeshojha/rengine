@@ -2,9 +2,11 @@ import type { TicketRef } from '$lib/types/issue-tracker';
 import type { QueryError } from '$lib/types/asset-query';
 import type { SortOption } from '$lib/components/scans/results/table/columns';
 import type { Facet } from './scan-insights';
+import { lowerFirst, plural } from './strings';
 import {
 	PROTOCOL_LABELS,
 	SCANNER_LABELS,
+	Scanner,
 	SEVERITY_LABELS,
 	SEVERITY_ORDER,
 	VULN_STATE_LABELS
@@ -156,7 +158,7 @@ export interface BulkTriageResult {
 }
 
 export const VULN_VIEWS = [
-	{ key: 'issues', label: 'Checks' },
+	{ key: 'issues', label: 'Finding types' },
 	{ key: 'findings', label: 'Findings' },
 	{ key: 'timeline', label: 'Timeline' }
 ] as const;
@@ -380,7 +382,7 @@ export const VULN_SORTS: SortOption[] = [
 	{ key: 'risk', label: 'Risk' },
 	{ key: 'severity', label: 'Severity' },
 	{ key: 'name', label: 'Finding' },
-	{ key: 'template', label: 'Check' },
+	{ key: 'template', label: 'Finding type' },
 	{ key: 'host', label: 'Web asset' },
 	{ key: 'exploit', label: 'Exploitation' },
 	{ key: 'cvss', label: 'CVSS' },
@@ -439,7 +441,7 @@ export function vulnQueryChips(q: VulnQuery): VulnFilterChip[] {
 	list('severities', (v) => SEVERITY_LABELS[v] ?? v);
 	list('states', (v) => VULN_STATE_LABELS[v] ?? v);
 	list('protocols', (v) => PROTOCOL_LABELS[v] ?? v);
-	list('templates', (v) => `Check ${v}`);
+	list('templates', (v) => `${findingTypeLabel(q.scanners)} · ${v}`);
 	list('tags', (v) => `Category ${v}`);
 	list('hosts', (v) => `Web asset ${v}`);
 	list('scanners', (v) => SCANNER_LABELS[v] ?? v);
@@ -549,12 +551,34 @@ export function rescanSeed(v: Pick<VulnerabilityRead, 'matched_at' | 'host' | 'i
 	return v.host || v.ip || '';
 }
 
+export function findingTypeLabel(scanners: string[]): string {
+	return scanners.length === 1 && scanners[0] === Scanner.NUCLEI ? 'Template' : 'Finding type';
+}
+
+export function sameFindingLabel(scanner: string): string {
+	return scanner === Scanner.NUCLEI ? 'Same template' : 'Same finding type';
+}
+
+export function relatedFindingsAction(scanner: string): string {
+	return scanner === Scanner.NUCLEI ? 'View findings for this template' : 'View related findings';
+}
+
+export function otherAssetsLabel(count: number, scanner: string): string {
+	return `${sameFindingLabel(scanner)} on ${plural(count, 'other asset')}`;
+}
+
 /** A finding row's related facts on one line. */
-export function relatedLine(onHost: number, others: number, replays: number, noun: string): string {
+export function relatedLine(
+	onHost: number,
+	others: number,
+	replays: number,
+	noun: string,
+	scanner: string
+): string {
 	if (onHost < 2 && !replays) return '';
 	const line = [
 		onHost > 1 ? `${onHost} on this ${noun}` : '',
-		others ? `same check on ${others} more` : '',
+		others ? lowerFirst(otherAssetsLabel(others, scanner)) : '',
 		replays ? `reproduced on ${replays} equivalent` : ''
 	]
 		.filter(Boolean)

@@ -20,7 +20,7 @@ from shared.definitions.issue_trackers import (
     TrackerSpec,
 )
 from shared.definitions.surface import SurfaceDimension
-from shared.definitions.vulnerabilities import SEVERITY_LABELS
+from shared.definitions.vulnerabilities import SEVERITY_LABELS, Scanner
 from shared.services.issue_trackers.document import Doc, rendered_size
 from shared.services.scan_resolve import MASK, redact_credentials, redact_message
 from shared.services.secret_mining.detectors import find as find_secrets
@@ -137,13 +137,17 @@ def _date(value: datetime | None) -> str | None:
     return value.strftime("%Y-%m-%d") if value else None
 
 
-def _risk(lead: Any, target_value: str) -> list[tuple[str, str | None]]:
+def _risk(vulns: Sequence[Any], target_value: str) -> list[tuple[str, str | None]]:
+    lead = vulns[0]
+    nuclei_only = all(
+        getattr(v, "scanner", None) == Scanner.NUCLEI.value for v in vulns
+    )
     kev = None
     if lead.is_kev:
         kev = f"Listed, due {lead.kev_due_date}" if lead.kev_due_date else "Listed"
     return [
         ("Severity", SEVERITY_LABELS.get(lead.severity, lead.severity)),
-        ("Check", lead.template_id),
+        ("Template ID" if nuclei_only else "Template or rule ID", lead.template_id),
         ("Target", target_value),
         ("CVE", ", ".join(lead.cve_ids or []) or None),
         ("CWE", ", ".join(lead.cwe_ids or []) or None),
@@ -174,7 +178,7 @@ def single_body(vuln: Any, target_value: str, *, evidence: int = 2) -> Doc:
     doc = Doc().paragraph(_clip(vuln.description, MAX_PROSE))
     doc.heading("Details").facts(
         [
-            *_risk(vuln, target_value),
+            *_risk([vuln], target_value),
             ("Location", _location(vuln.matched_at)),
             ("Evidence", evidence_label(vuln.evidence)),
             ("First seen", _date(vuln.discovered_at)),
@@ -213,7 +217,7 @@ def grouped_body(
     lead = vulns[0]
     shared = len({v.description for v in vulns}) == 1
     doc = Doc().paragraph(_clip(lead.description, MAX_PROSE) if shared else "")
-    doc.heading("Details").facts(_risk(lead, target_value))
+    doc.heading("Details").facts(_risk(vulns, target_value))
     doc.heading(f"Locations · {len(vulns)}")
     _locations(doc, [v.matched_at for v in vulns], shown)
     _prose(doc, lead)

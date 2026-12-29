@@ -10,7 +10,7 @@ class ContentDiscoveryConfig(StageConfig):
     enabled: bool = Field(
         default=False,
         title="Guess paths and files",
-        description="Request wordlist paths on every web asset. One request per word per web asset.",
+        description="One request per wordlist entry per web asset.",
     )
     wordlist: str = wordlist(
         WordlistKind.CONTENT.value,

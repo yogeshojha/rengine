@@ -102,6 +102,8 @@
 		FINDING_MODE_LABELS,
 		FINDING_SORTS,
 		FINDINGS_TIMELINE_VIEW,
+		CheckSort,
+		FindingSort,
 		FindingTimelineMode,
 		TIMELINE_WINDOWS,
 		type CheckFlag,
@@ -134,6 +136,7 @@
 		compileVulnQuery,
 		emptyVulnQuery,
 		facetsAsRecord,
+		findingTypeLabel,
 		rescanSeed,
 		vulnActiveFacetCount,
 		vulnQueryChips,
@@ -150,6 +153,7 @@
 		type VulnerabilityRead
 	} from '$lib/utilities/vulns';
 	import type { QueryError, QueryGroups, QueryLeads } from '$lib/types/asset-query';
+	import { lowerFirst, pluralLabel } from '$lib/utilities/strings';
 	import { locationTokensFromUrl } from '$lib/utilities/endpoints';
 	import { RESULTS_PAGE_SIZE, SEARCH_DEBOUNCE_MS } from '$lib/utilities/scan-status';
 	import { afterPause } from '$lib/utilities/debounce';
@@ -322,7 +326,15 @@
 				: FINDING_GROUP_HELP[timelineFlag as FindingGroup]
 			: ''
 	);
-	let timelineSorts = $derived(byCheck ? CHECK_SORTS : FINDING_SORTS);
+	let typeLabel = $derived(findingTypeLabel(query.scanners));
+	let typePlural = $derived(pluralLabel(typeLabel));
+	let issueLead = $derived(ISSUE_LEAD_COLUMNS.map((c) => ({ ...c, label: typeLabel })));
+	let sorts = $derived.by(() => {
+		if (isIssues) return ISSUE_SORTS;
+		const options = timeline ? (byCheck ? CHECK_SORTS : FINDING_SORTS) : VULN_SORTS;
+		const key = timeline ? (byCheck ? CheckSort.NAME : FindingSort.NAME) : 'template';
+		return options.map((s) => (s.key === key ? { ...s, label: typeLabel } : s));
+	});
 	let pageCount = $derived(Math.max(1, Math.ceil(total / pageSize)));
 	let sheetItems = $derived(isIssues ? instances : items);
 	let selectedIndex = $derived(selected ? sheetItems.findIndex((v) => v.id === selected?.id) : -1);
@@ -370,7 +382,7 @@
 				selected: query.severities,
 				onChange: (next) => setQuery({ ...query, severities: next })
 			},
-			listFacet('templates', 'Check', facets.template, true),
+			listFacet('templates', typeLabel, facets.template, true),
 			listFacet('tags', 'Category', facets.tag),
 			listFacet('hosts', WEB.noun, facets.host, true)
 		];
@@ -483,8 +495,8 @@
 		return m;
 	});
 	let ranScan = $derived(overview?.ran ?? false);
-	let noun = $derived(isIssues || byCheck ? 'check' : VULN.noun);
-	let nounPlural = $derived(isIssues || byCheck ? 'checks' : VULN.nounPlural);
+	let noun = $derived(isIssues || byCheck ? lowerFirst(typeLabel) : VULN.noun);
+	let nounPlural = $derived(isIssues || byCheck ? lowerFirst(typePlural) : VULN.nounPlural);
 
 	$effect(() => writePref(STORAGE_KEYS.vulnsDensity, density));
 	$effect(() => writePref(STORAGE_KEYS.vulnsPageSize, pageSize));
@@ -1000,7 +1012,7 @@
 				{
 					label: hideLabel(
 						rows.map((i) => i.template_name),
-						'checks'
+						lowerFirst(typePlural)
 					),
 					tokens: () => [...checkedIds].map((id) => excludeToken('template', id))
 				}
@@ -1011,7 +1023,7 @@
 		const hosts = [...new Set(rows.filter((v) => v.host).map((v) => v.host ?? ''))];
 		return [
 			{
-				label: hideLabel(names, 'checks'),
+				label: hideLabel(names, lowerFirst(typePlural)),
 				tokens: () => [...new Set(rows.map((v) => excludeToken('template', v.template_id)))]
 			},
 			...(hosts.length
@@ -1361,7 +1373,7 @@
 	async function run(sel: SeedSelection, templates: string[]) {
 		if (rescanBusy) return;
 		if (templates.length > MAX_RUN_TEMPLATES) {
-			toast.error(`A rescan takes at most ${MAX_RUN_TEMPLATES} checks`);
+			toast.error(`Rescan limit · ${MAX_RUN_TEMPLATES} templates`);
 			return;
 		}
 		rescanBusy = true;
@@ -1463,7 +1475,7 @@
 		onRetry={() => void loadOverview()}
 		total={!timeline || byCheck}
 		counts={severityCounts}
-		unit={isIssues ? 'Checks' : 'Findings'}
+		unit={isIssues ? typePlural : 'Findings'}
 		severities={query.severities}
 		newOn={query.newOnly}
 		kevOn={query.kevOnly}
@@ -1535,7 +1547,7 @@
 		>
 			{#each views as option (option.key)}
 				<ToggleGroup.Item value={option.key} class="px-2.5 text-xs font-normal">
-					{option.label}
+					{option.key === 'issues' ? typePlural : option.label}
 				</ToggleGroup.Item>
 			{/each}
 		</ToggleGroup.Root>
@@ -1563,7 +1575,7 @@
 				dimensions={vulnQuerySchema.schema.group_dimensions}
 				{groupBy}
 				onGroupBy={(key) => (groupBy = key)}
-				sorts={isIssues ? ISSUE_SORTS : timeline ? timelineSorts : VULN_SORTS}
+				{sorts}
 				sortKey={sort.key}
 				sortDir={sort.dir}
 				onSort={toggleSort}
@@ -1627,7 +1639,7 @@
 	{#if loading && rowCount === 0 && !groupBy}
 		<ScrollArea orientation="horizontal">
 			<TableSkeleton
-				lead={isIssues ? ISSUE_LEAD_COLUMNS : VULN_LEAD_COLUMNS}
+				lead={isIssues ? issueLead : VULN_LEAD_COLUMNS}
 				columns={isIssues ? issueColumns : []}
 				{density}
 				selectable
@@ -1680,6 +1692,7 @@
 	{:else if timeline && strips}
 		{#if byCheck}
 			<CheckMatrix
+				{typeLabel}
 				result={strips}
 				{loading}
 				focusedIndex={rowCursor.index}
@@ -1706,10 +1719,10 @@
 				sticky
 				top={barH}
 				follow={scrollRef}
-				lead={ISSUE_LEAD_COLUMNS}
+				lead={issueLead}
 				columns={issueColumns}
 				{selectAllChecked}
-				selectAllLabel="Select all checks on this page"
+				selectAllLabel={`Select all ${nounPlural} on this page`}
 				onSelectAll={toggleSelectAll}
 				sortKey={sort.key}
 				sortDir={sort.dir}

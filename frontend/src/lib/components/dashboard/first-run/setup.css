@@ -82,9 +82,6 @@
 	gap: 7px;
 }
 .asm.setupHome .setupcols {
-	display: grid;
-	gap: 18px;
-	grid-template-columns: 1fr 1fr;
 	margin-top: 18px;
 }
 .asm.setupHome .settitle {
@@ -139,9 +136,6 @@
 }
 
 @container setup (max-width: 870px) {
-	.asm.setupHome .setupcols {
-		grid-template-columns: 1fr;
-	}
 	.asm.setupHome .introbox {
 		grid-template-columns: 1.5fr 1fr;
 	}
@@ -190,7 +184,6 @@
 		font-size: 24px;
 	}
 	.asm.setupHome .setupcols {
-		gap: 12px;
 		margin-top: 12px;
 	}
 }

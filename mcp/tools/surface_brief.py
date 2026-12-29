@@ -31,9 +31,8 @@ class SurfaceBrief(Tool):
     title = "Surface brief"
     group = ToolGroup.ORIENT.value
     description = (
-        "The curated query library, each query counted against the target's most "
-        "recent covering scan and ranked by how well it discriminates. "
-        "Call it before writing a query."
+        "Saved query examples with match counts from the latest scan covering each "
+        "result type, ranked by selectivity."
     )
     Input = Input
     examples = (

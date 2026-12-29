@@ -86,7 +86,7 @@ class DomainPosture(Tool):
         )
         caveats = [
             f"Observed {summary.observed_at} by scan {summary.scan_id}.",
-            "DKIM absence means no probed selector answered, not that no key exists.",
+            "DKIM results cover only the selectors tested.",
         ]
         if len(zones) > MAX_ZONES:
             caveats.append(f"{len(zones) - MAX_ZONES} further zones are not listed.")

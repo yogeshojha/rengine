@@ -285,14 +285,14 @@ export const INTEREST_LABELS: Record<string, string> = {
 // mirrors ParamInterest + PathInterest help
 export const INTEREST_HELP: Record<string, string> = {
 	idor: 'Names an object directly.',
-	open_redirect: 'Carries a destination the application redirects to.',
-	ssrf: 'Carries a location the server fetches server-side.',
-	traversal: 'Carries a file or path the server reads.',
+	open_redirect: 'Redirect destination.',
+	ssrf: 'URL requested by the server.',
+	traversal: 'File or path read by the server.',
 	sqli: 'Reaches a database query.',
 	xss: 'Reflected into the page.',
 	rce: 'Names a command or process the server runs.',
 	ssti: 'Names a template the server renders.',
-	upload: 'Carries a file name or upload target.',
+	upload: 'Filename or upload destination.',
 	debug: 'Switches on diagnostic behavior.',
 	vcs: 'A version control directory served over HTTP.',
 	secrets: 'A file that conventionally holds credentials or keys.',

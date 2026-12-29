@@ -88,8 +88,8 @@ export const ACTION_LABELS: Record<ActionKind, string> = {
 };
 
 export const CHECK_STATUS_LABELS: Record<CheckStatus, string> = {
-	[CheckStatus.Fired]: 'Fired',
-	[CheckStatus.Quiet]: 'Not fired',
+	[CheckStatus.Fired]: 'Triggered',
+	[CheckStatus.Quiet]: 'Not triggered',
 	[CheckStatus.NoBaseline]: 'First scan',
 	[CheckStatus.NotCovered]: 'Not scanned',
 	[CheckStatus.Error]: 'Error'

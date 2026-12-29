@@ -52,7 +52,7 @@
 			views = next;
 			return true;
 		} catch {
-			toast.error('Could not save views in this browser');
+			toast.error('Views not saved in this browser');
 			return false;
 		}
 	}

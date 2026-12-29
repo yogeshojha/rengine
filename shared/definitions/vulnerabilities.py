@@ -41,12 +41,12 @@ SEVERITY_LABELS: dict[str, str] = {
 }
 
 SEVERITY_HELP: dict[str, str] = {
-    Severity.CRITICAL.value: "Exploitable now. System or data compromise.",
-    Severity.HIGH.value: "Direct path to compromise with one further condition.",
+    Severity.CRITICAL.value: "Potential for system compromise or major data loss.",
+    Severity.HIGH.value: "Potential for significant loss of confidentiality, integrity or availability.",
     Severity.MEDIUM.value: "Exploitable under specific conditions.",
-    Severity.LOW.value: "Hygiene defect.",
+    Severity.LOW.value: "Minor security weakness.",
     Severity.INFO.value: "An observation, not a weakness.",
-    Severity.UNKNOWN.value: "The check did not state a severity.",
+    Severity.UNKNOWN.value: "Severity unspecified.",
 }
 
 ACTIONABLE_SEVERITIES: tuple[str, ...] = (
@@ -181,8 +181,8 @@ class TemplateOrigin(StrEnum):
 
 
 TEMPLATE_ORIGIN_LABELS: dict[str, str] = {
-    TemplateOrigin.OFFICIAL.value: "Default checks",
-    TemplateOrigin.CUSTOM.value: "Custom checks",
+    TemplateOrigin.OFFICIAL.value: "Official templates",
+    TemplateOrigin.CUSTOM.value: "Custom templates",
 }
 
 
@@ -214,18 +214,16 @@ COVERAGE_STATUS_LABELS: dict[str, str] = {
 }
 
 
-def checks_run(rows) -> int:
-    """The largest check set one invocation loaded, or selected where none was reported."""
-    return max(
-        (
-            row.templates_loaded
-            if row.templates_loaded is not None
-            else row.templates_selected or 0
-            for row in rows
-            if row.status != CoverageStatus.SKIPPED.value
-        ),
-        default=0,
+def checks_run(rows, *, default: int | None = 0) -> int | None:
+    """Maximum template count per batch, using selected counts when loaded counts are absent."""
+    counts = (
+        row.templates_loaded
+        if row.templates_loaded is not None
+        else row.templates_selected
+        for row in rows
+        if row.status != CoverageStatus.SKIPPED.value
     )
+    return max((count for count in counts if count is not None), default=default)
 
 
 @dataclass(frozen=True)
@@ -252,7 +250,7 @@ TEMPLATE_SETS: tuple[TemplateSet, ...] = (
     TemplateSet(
         key="cve",
         label="Published CVEs",
-        description="Checks tied to a published vulnerability identifier.",
+        description="Templates for published CVEs.",
         tags=("cve",),
         default=True,
     ),
@@ -319,7 +317,7 @@ TEMPLATE_SETS: tuple[TemplateSet, ...] = (
     TemplateSet(
         key="network",
         label="Network services",
-        description="Checks that speak a protocol other than HTTP.",
+        description="Templates for protocols other than HTTP.",
         dirs=("network",),
     ),
     TemplateSet(
@@ -336,15 +334,15 @@ TEMPLATE_SETS: tuple[TemplateSet, ...] = (
     ),
     TemplateSet(
         key="headless",
-        label="Browser checks",
-        description="Checks that need a rendered page. Runs only with a browser enabled.",
+        label="Browser templates",
+        description="Requires a browser to render the page.",
         dirs=("headless",),
         headless=True,
     ),
     TemplateSet(
         key="technologies",
         label="Technology versions",
-        description="Fingerprints that read a product's version for the software CVE match.",
+        description="Detects software versions for CVE matching.",
         dirs=("http/technologies",),
         detection=True,
     ),
@@ -376,7 +374,7 @@ def scannable_severities(values: list[str]) -> list[str]:
 
 
 def live_template_sets(values: list[str]) -> list[str]:
-    return reject_unknown(values, TEMPLATE_SET_KEYS, "check set")
+    return reject_unknown(values, TEMPLATE_SET_KEYS, "template set")
 
 
 FORBIDDEN_TEMPLATE_KEYS: frozenset[str] = frozenset({"code"})

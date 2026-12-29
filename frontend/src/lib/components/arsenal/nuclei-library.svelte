@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Stat from '$lib/components/stat.svelte';
 	import { formatCount } from '$lib/utilities/numbers';
+	import { plural } from '$lib/utilities/strings';
 	import { onMount, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { browser } from '$app/environment';
@@ -357,10 +358,10 @@
 			const accepted = res.accepted.length;
 			if (accepted) {
 				toast.success(
-					`${accepted} ${accepted === 1 ? 'check' : 'checks'} added`,
+					`${plural(accepted, 'template')} added`,
 					res.replaced
 						? {
-								description: `${res.replaced} existing ${res.replaced === 1 ? 'check' : 'checks'} replaced`
+								description: `${plural(res.replaced, 'existing template')} replaced`
 							}
 						: undefined
 				);
@@ -370,7 +371,7 @@
 			}
 			await Promise.all([loadStats(), loadList()]);
 		} catch {
-			toast.error('Checks not uploaded');
+			toast.error('Templates not uploaded');
 		} finally {
 			uploading = false;
 			input.value = '';
@@ -382,7 +383,7 @@
 			const updated = await vulnTemplatesApi.update(template.id, enabled);
 			items = items.map((t) => (t.id === updated.id ? updated : t));
 		} catch {
-			toast.error('Check not updated');
+			toast.error('Template not updated');
 		}
 	}
 
@@ -404,7 +405,7 @@
 			removing = null;
 			await Promise.all([loadStats(), loadList()]);
 		} catch {
-			toast.error('Check not deleted');
+			toast.error('Template not deleted');
 		} finally {
 			deleting = false;
 		}
@@ -457,7 +458,7 @@
 		},
 		{
 			key: 'set',
-			label: 'Check set',
+			label: 'Template set',
 			options: sets.map((spec) => ({
 				value: spec.key,
 				label: spec.label,
@@ -497,7 +498,7 @@
 			? [
 					{
 						key: 'callback',
-						label: 'Need a callback',
+						label: 'Callback required',
 						on: onlyCallback,
 						count: unfiltered ? (stats?.callback ?? null) : null,
 						onToggle: () => (onlyCallback = !onlyCallback)
@@ -518,7 +519,7 @@
 
 <Card.Root class="gap-0 overflow-hidden py-0" {@attach trackWidth((w) => (tableWidth = w))}>
 	<Card.Header class="border-b px-4 py-5">
-		<Card.Title>Check library</Card.Title>
+		<Card.Title>Nuclei templates</Card.Title>
 		{#if stats?.last_synced_at}
 			<Card.Description>Synced {relativeTime(stats.last_synced_at)}</Card.Description>
 		{/if}
@@ -553,17 +554,17 @@
 										loadingLabel="Uploading"
 										disabled={!isAdmin}
 									>
-										<Plus class="size-4" /> Add check
+										<Plus class="size-4" /> Add template
 										<ChevronDown class="size-3.5 text-muted-foreground" />
 									</LoadingButton>
 								{/snippet}
 							</DropdownMenu.Trigger>
 							<DropdownMenu.Content align="end">
 								<DropdownMenu.Item onclick={() => (creating = true)}>
-									<FilePlus class="size-4" /> New check
+									<FilePlus class="size-4" /> New template
 								</DropdownMenu.Item>
 								<DropdownMenu.Item onclick={() => fileInput?.click()}>
-									<Upload class="size-4" /> Upload checks
+									<Upload class="size-4" /> Upload templates
 								</DropdownMenu.Item>
 							</DropdownMenu.Content>
 						</DropdownMenu.Root>
@@ -577,12 +578,7 @@
 	</Card.Header>
 
 	{#if unsynced}
-		<EmptyState
-			bare
-			icon={Download}
-			title="No checks synced"
-			description="Sync the library to download the official Nuclei checks."
-		>
+		<EmptyState bare icon={Download} title="No templates synced">
 			{@render syncButton()}
 		</EmptyState>
 	{:else}
@@ -604,12 +600,12 @@
 				</div>
 			{:else}
 				<div class="flex flex-wrap items-start gap-x-10 gap-y-4">
-					<Stat label="Checks" value={stats.total} />
+					<Stat label="Templates" value={stats.total} />
 					<Stat label={TEMPLATE_ORIGIN_LABELS.official} value={stats.official} />
 					<Stat label={TEMPLATE_ORIGIN_LABELS.custom} value={stats.custom} />
 					{#if stats.callback > 0}
 						<Stat
-							label="Need a callback"
+							label="Callback required"
 							value={stats.callback}
 							pressed={onlyCallback}
 							onclick={() => (onlyCallback = !onlyCallback)}
@@ -637,8 +633,8 @@
 					<InputGroup.Addon><Search /></InputGroup.Addon>
 					<InputGroup.Input
 						bind:value={search}
-						placeholder="Search by name or identifier"
-						aria-label="Search checks"
+						placeholder="Search by name or template ID"
+						aria-label="Search templates"
 					/>
 				</InputGroup.Root>
 				<RefreshButton onclick={() => Promise.all([loadStats(), loadList()])} busy={listLoading} />
@@ -648,14 +644,14 @@
 		{#if listLoading && items.length === 0}
 			<RowSkeleton rows={6} avatar={null} trailing="h-5 w-8 rounded-full" />
 		{:else if listError}
-			<EmptyState bare icon={TriangleAlert} title="Checks not loaded" description={listError}>
+			<EmptyState bare icon={TriangleAlert} title="Templates not loaded" description={listError}>
 				<Button variant="outline" size="sm" onclick={() => void loadList()}>Retry</Button>
 			</EmptyState>
 		{:else if items.length === 0}
-			<EmptyState bare icon={SearchX} title="No checks match" />
+			<EmptyState bare icon={SearchX} title="No matching templates" />
 		{:else}
 			<ScrollArea orientation="horizontal">
-				<div role="table" aria-label="Checks">
+				<div role="table" aria-label="Templates">
 					<ListHeader
 						lead={CHECK_LEAD_COLUMNS}
 						{columns}
@@ -663,7 +659,7 @@
 						sortDir={1}
 						onSort={() => {}}
 						selectAllChecked={selectAll}
-						selectAllLabel="Select every custom check on this page"
+						selectAllLabel="Select all custom templates on this page"
 						onSelectAll={selectable ? toggleAll : undefined}
 					/>
 					{#each items as template (template.id)}
@@ -686,7 +682,13 @@
 		{/if}
 
 		{#if total > PAGE_SIZE}
-			<ResultsPagination {total} page={pageIndex} pageSize={PAGE_SIZE} noun="check" onPage={page} />
+			<ResultsPagination
+				{total}
+				page={pageIndex}
+				pageSize={PAGE_SIZE}
+				noun="template"
+				onPage={page}
+			/>
 		{/if}
 	{/if}
 </Card.Root>
@@ -730,8 +732,8 @@
 	onOpenChange={(value) => {
 		if (!value) removing = null;
 	}}
-	title="Delete check"
-	description={`Check ${removing?.name ?? ''} and its file are removed.`}
+	title="Delete template"
+	description={`Template ${removing?.name ?? ''} and its file are removed.`}
 	confirmLabel="Delete"
 	loadingLabel="Deleting"
 	loading={deleting}
@@ -740,7 +742,7 @@
 
 <SelectionDeleteBar
 	ids={[...picked]}
-	noun="check"
+	noun="template"
 	removes="files"
 	remove={(id) => vulnTemplatesApi.remove(id)}
 	onDone={async () => {

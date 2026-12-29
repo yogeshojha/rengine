@@ -177,7 +177,7 @@
 				sendable={available}
 				disabled={busy || offline || unknown}
 				placeholder={offline
-					? 'Set up AI to ask questions'
+					? 'AI provider required'
 					: (starters?.example ?? 'Ask about findings, changes or coverage…')}
 				leading={filters}
 				{onIntelligent}
@@ -209,7 +209,7 @@
 				No targets match these filters.
 				<Button size="sm" variant="link" onclick={() => onScope({})}>Clear filters</Button>
 			{:else}
-				Questions about this project will appear here when scan results are available.
+				No suggested questions. Scan results required.
 			{/if}
 		</div>
 	{:else if startersLoading || questions.length}

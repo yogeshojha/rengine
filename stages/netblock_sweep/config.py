@@ -16,7 +16,7 @@ class NetblockSweepConfig(StageConfig):
         ge=256,
         le=65536,
         title="Address budget",
-        description="Addresses resolved at most. A larger range is reported as partial.",
+        description="Maximum addresses to resolve. Larger ranges receive partial coverage.",
     )
 
 

@@ -74,13 +74,13 @@
 	async function copy() {
 		const lines = b.items.map((topic) => {
 			const text = story(day, topic, names);
-			return [label(topic, day[topic].count), text.title, text.body].join('\n');
+			return [label(topic, day[topic].count), text.title, text.body].filter(Boolean).join('\n');
 		});
 		const ok = await writeClipboard(
 			['Daily briefing · ' + day.date + ' UTC', ...lines].join('\n\n')
 		);
 		if (ok) toast.success('Briefing copied');
-		else toast.error('Could not copy briefing');
+		else toast.error('Briefing not copied');
 	}
 </script>
 
@@ -130,7 +130,7 @@
 		{#if !active}
 			<div class="brQuiet row">
 				{#if overview.runs_completed > 0 && overview.runs_completed === overview.targets_assessed && latest}
-					Baseline established. Subsequent assessments will highlight changes.
+					Baseline recorded.
 				{:else}{quietBriefing(day.runs, latest ? 'today' : 'on this day')}{/if}
 				{#if previous >= 0}<Button
 						variant="link"
@@ -200,8 +200,8 @@
 					</button>
 				{/each}
 				{#if big}<p class="brMore">
-						Daily totals use assessment completion times in UTC. New findings and assets require a
-						previous assessment of the same target. Read progress stays in this browser.
+						Grouped by scan completion date in UTC. New items require a prior scan of the same
+						target. Read status is stored in this browser.
 					</p>{/if}
 			</div>
 			<div class="brBody" style:--tone={meta[active].tone}>
@@ -214,7 +214,7 @@
 										>{time(group.examples[0].at)}</time
 									>{/if}
 							</h3>
-							<p>{text.body}</p>
+							{#if text.body}<p>{text.body}</p>{/if}
 						{/key}
 					</div>
 					<div class="brActions">
@@ -278,7 +278,7 @@
 				</div>
 				{#if big}
 					<div class="brDetail">
-						<h3>Assessment evidence</h3>
+						<h3>Scan evidence</h3>
 						{#key storyId(day, active)}<Evidence
 								{group}
 								{names}
@@ -286,11 +286,11 @@
 								{...dayRange(day.date, overview.generated_at)}
 							/>{/key}
 						<p class="small mut">
-							{#if active === 'coverage'}Each gap represents one assessment that failed, was
-								cancelled or skipped vulnerability checks.
-							{:else}Linked results show all {active === 'critical'
+							{#if active === 'coverage'}Each gap counts one failed or cancelled scan, or one that
+								skipped vulnerability scanning.
+							{:else}Linked results include all {active === 'critical'
 									? 'critical findings'
-									: 'web assets'} from the assessment, including those first observed before {formatDay(
+									: 'web assets'} from the scan, including those first seen before {formatDay(
 									day.date
 								)}.{/if}
 						</p>
@@ -301,7 +301,7 @@
 	{:else if big}
 		<div class="brWeek">
 			<h3>Activity by day</h3>
-			<p class="sub">Assessments are grouped by completion date in UTC.</p>
+			<p class="sub">Scan completion date in UTC</p>
 			<div class="brWeekRow">
 				<span>Date</span><span>Scans</span><span>Critical</span><span>Gaps</span><span>Assets</span>
 			</div>
@@ -324,6 +324,6 @@
 {:else}
 	<div class="brTop">
 		<h2>Daily briefing</h2>
-		<span class="sub">Assessment history unavailable</span>
+		<span class="sub">Scan history unavailable</span>
 	</div>
 {/if}

@@ -65,7 +65,7 @@
 	});
 	let subline = $derived(detail || strengths);
 	let sheetDescription = $derived.by(() => {
-		const basis = `Tied to ${subject ?? 'the targets'} by scans and infostealer logs.`;
+		const basis = `Related to ${subject ?? 'the targets'} through scan results and infostealer logs.`;
 		const shown = domains.filter((d) => !d.target_id && d.state === EstateTriageState.OPEN).length;
 		if (shown >= count) return basis;
 		return `${basis} ${formatCount(shown)} of ${formatCount(count)} shown.`;

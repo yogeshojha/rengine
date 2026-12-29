@@ -121,7 +121,7 @@
 		if (targetIds.length === 0) return 'Add at least one target.';
 		if (!engineId) return 'Select a scan engine.';
 		if (scheduleType === 'cron' && cronProblem) return 'The cron expression is not valid.';
-		if (scheduleType === 'one_off' && !onceLocal) return 'Pick a date and time.';
+		if (scheduleType === 'one_off' && !onceLocal) return 'Date and time required.';
 		if (!timingValid) return 'The schedule is not valid.';
 		return null;
 	});

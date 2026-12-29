@@ -166,9 +166,7 @@
 				{/snippet}
 			</Tooltip.Trigger>
 			<Tooltip.Content class="max-w-[220px] text-xs">
-				{custom
-					? INTENSITY_TAGLINE[CUSTOM_INTENSITY]
-					: 'Set requests a second and concurrency per tool'}
+				{custom ? INTENSITY_TAGLINE[CUSTOM_INTENSITY] : 'Request rate and concurrency by tool'}
 			</Tooltip.Content>
 		</Tooltip.Root>
 	</div>

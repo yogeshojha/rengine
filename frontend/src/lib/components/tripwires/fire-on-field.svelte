@@ -32,6 +32,5 @@
 	{/each}
 </RadioGroup.Root>
 <p class="mt-2 text-2xs text-muted-foreground">
-	In each picture the left box is the previous run and the right box is this run. Bars are rows the
-	query matches. The tinted bar is the row that fires.
+	Previous scan on the left, current scan on the right. Highlighted matches trigger the rule.
 </p>

@@ -19,12 +19,12 @@ class CloudStorageConfig(StageConfig):
     enabled: bool = Field(
         default=False,
         title="Cloud storage",
-        description="Find storage buckets named after the target and report which are open.",
+        description="Identifies storage buckets associated with the target name and reports public access.",
     )
     guess: bool = Field(
         default=True,
         title="Guess bucket names",
-        description="Try the target's name joined with common words, not only names the scan found.",
+        description="Includes common variations of the target name alongside discovered names.",
     )
     words: list[str] = advanced(
         default_factory=lambda: list(DEFAULT_WORDS),

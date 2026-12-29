@@ -809,7 +809,7 @@
 									<p class="font-medium text-foreground">No HTTP service</p>
 									<p class="mt-0.5">
 										{sub.resolved_ips?.length
-											? 'Resolves. No answer on the probed web ports.'
+											? 'DNS resolved. No response on tested web ports.'
 											: 'Did not resolve. Not probed.'}
 									</p>
 								</div>

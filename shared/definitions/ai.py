@@ -422,14 +422,14 @@ class AIFeature:
 AI_FEATURES: tuple[AIFeature, ...] = (
     AIFeature(
         AIFeatureKey.REPORT_NARRATIVE.value,
-        "Report narrative",
-        "Executive summary, risk narrative and remediation plan. Sends the target, "
-        "counts, check names and the web assets named on attack paths.",
+        "Report summaries",
+        "Drafts report summaries, risk assessments and remediation plans. Sends the "
+        "target, counts, template or rule names and web assets on attack paths.",
         True,
     ),
     AIFeature(
         AIFeatureKey.ASSET_JUDGEMENT.value,
-        "Asset judgement",
+        "Exposure review",
         "Flags exposures after a scan, with a reason. Sends web asset names, status "
         "codes, page titles and technologies.",
         False,
@@ -437,24 +437,23 @@ AI_FEATURES: tuple[AIFeature, ...] = (
     AIFeature(
         AIFeatureKey.RULE_SUGGESTIONS.value,
         "Rule suggestions",
-        "Proposes exposure rules from judgement results, each held for review. Sends "
-        "web asset names and judgement reasons.",
+        "Suggests exposure rules for review. Sends web asset names and the reasons "
+        "they were flagged.",
         False,
     ),
     AIFeature(
         AIFeatureKey.ASK.value,
         "Ask",
-        "Answers questions about the estate on the Ask page, and about a finding or "
-        "a web asset in its sheet. Sends the question, a finding's request and "
-        "response, and what the read-only tools return, with secrets masked.",
+        "Answers questions about projects, findings and web assets. Sends the "
+        "question, relevant HTTP requests and responses, and read-only tool results. "
+        "Secret values are masked.",
         True,
     ),
     AIFeature(
         AIFeatureKey.INVESTIGATE.value,
         "Investigate",
-        "Verifies a finding after a scan and reaches a verdict. Proposes re-running a "
-        "check through the scanner, which a person approves before it runs. Sends a "
-        "finding's request and response, and what the read-only tools return, with "
+        "Reviews findings after scans. Agent-proposed reruns require approval. Sends "
+        "the finding's HTTP request and response and read-only tool results with "
         "secrets masked.",
         False,
     ),

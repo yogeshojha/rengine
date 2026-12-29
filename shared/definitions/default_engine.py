@@ -6,8 +6,7 @@ from shared.enums.scan import Intensity
 
 DEFAULT_ENGINE_NAME = "Default"
 DEFAULT_ENGINE_DESCRIPTION = (
-    "Every stage at its default settings plus a nuclei vulnerability scan, "
-    "at Normal intensity."
+    "Default stage settings with Nuclei vulnerability scanning at Normal intensity."
 )
 DEFAULT_ENGINE_INTENSITY = Intensity.NORMAL.value
 VULNERABILITY_STAGE = "vulnerability_scan"

@@ -66,12 +66,13 @@ _STAMP_IN_TEXT = re.compile(
     r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}):\d{2}(?:\.\d+)?(?:[+-]\d{2}:\d{2}|Z)?"
 )
 
+NO_PROJECT = "No project selected. Use /project <name>."
 HELP_HINT = "Send /help for the command list."
 STEP_UP_PROMPT = (
     "Send the 6-digit authenticator code to confirm. "
     f"The request expires in {STEP_UP_PENDING_SECONDS // 60} minutes."
 )
-INACTIVE_ACCOUNT = "The account bound to this chat is inactive."
+INACTIVE_ACCOUNT = "The account linked to this chat is inactive."
 PAIRING_HOW = (
     "An administrator approves it under Integrations, Remote control. "
     f"The code expires in {PAIRING_CODE_TTL // 60} minutes."
@@ -180,7 +181,7 @@ class Dispatcher:
 
         pending = await stepup.take(kind, external_id)
         if pending is None:
-            await self._say(external_id, "No command is waiting for confirmation.")
+            await self._say(external_id, "No pending confirmation.")
             return
 
         from app.services.totp import TOTPService  # noqa: PLC0415
@@ -250,7 +251,7 @@ class Dispatcher:
             return
 
         if identity.project_id is None:
-            await self._say(external_id, "Select a project first: /project <name>.")
+            await self._say(external_id, NO_PROJECT)
             return
 
         try:
@@ -649,9 +650,7 @@ class Dispatcher:
             selected = selected_project(chat, access)
             project = await session.get(Project, selected) if selected else None
             if project is None:
-                await self._say(
-                    external_id, "No project selected. Send /project <name>."
-                )
+                await self._say(external_id, NO_PROJECT)
             else:
                 await self._say(external_id, f"Project: {project.name}.")
             return
@@ -704,13 +703,13 @@ class Dispatcher:
         capability = spec.capability
         label = CAPABILITY_LABELS.get(capability, capability).lower()
         if not ceiling.get(capability, False):
-            reason = "It is off in the channel ceiling."
+            reason = "This capability is disabled for the channel."
         elif capability not in (chat.capabilities or []):
-            reason = "This chat was not granted it."
+            reason = "This chat lacks the required permission."
         elif not user.totp_enabled:
-            reason = "The account has no authenticator enrolled."
+            reason = "No authenticator configured for this account."
         else:
-            reason = "It is not available to this chat."
+            reason = "Capability unavailable in this chat."
         return [line(f"/{spec.name} needs the {label} capability. {reason}")]
 
     async def _expand_ids(self, session: Any, chat: ChannelChat, args: dict) -> dict:
@@ -732,7 +731,7 @@ class Dispatcher:
                 scan_id, target_value = matches[0]
                 args[key] = str(scan_id) if key == "scan" else target_value
             elif key == "scan" and not _UUID_IN_TEXT.fullmatch(value):
-                msg = f"No scan matches {value}. /scans lists the recent ones."
+                msg = f"No matching scan for {value}. Use /scans for recent scans."
                 raise CommandError(msg)
         return args
 

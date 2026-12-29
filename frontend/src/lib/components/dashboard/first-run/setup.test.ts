@@ -64,9 +64,9 @@ describe('first workspace', () => {
 		const metric = { key: 'vulnerabilities', label: 'Findings', value: 0, covered_targets: 0 };
 		const data = { ...first, targets_total: 3, risk: { total: 0 }, surface: [metric] };
 		expect(baselineSummary(data).scope).toBe('1 of 3 targets');
-		expect(baselineSummary(data).result).not.toContain('0 open findings');
-		expect(
-			baselineSummary({ ...data, surface: [{ ...metric, covered_targets: 1 }] }).result
-		).toContain('0 open findings');
+		expect(baselineSummary(data).result).toBe('Web asset and vulnerability coverage unknown.');
+		expect(baselineSummary({ ...data, surface: [{ ...metric, covered_targets: 1 }] }).result).toBe(
+			'Initial scan · 0 open findings'
+		);
 	});
 });

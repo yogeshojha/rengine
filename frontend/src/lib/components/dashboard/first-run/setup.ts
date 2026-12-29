@@ -52,8 +52,8 @@ export function baselineSummary(
 			? plural(data.targets_total, 'target')
 			: data.targets_assessed + ' of ' + plural(data.targets_total, 'target');
 	const result = facts.length
-		? 'The first assessment recorded ' + facts.join(' and ') + '.'
-		: 'Web assets and findings have no confirmed coverage yet.';
+		? 'Initial scan · ' + facts.join(' and ')
+		: 'Web asset and vulnerability coverage unknown.';
 	return {
 		scope,
 		result,

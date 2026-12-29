@@ -130,12 +130,12 @@
 			),
 			'Web assets ' + (current.assets ?? 'unavailable'),
 			current.last_at
-				? 'Last assessment ' + formatDateTime(current.last_at) + ' · ' + current.last_status
-				: 'No assessments',
+				? 'Last scan ' + formatDateTime(current.last_at) + ' · ' + current.last_status
+				: 'No scans',
 			current.monitored ? 'Scheduled' : 'Unscheduled'
 		];
 		if (await writeClipboard(lines.join('\n'))) toast.success('Target summary copied');
-		else toast.error('Could not copy target summary');
+		else toast.error('Target summary not copied');
 	}
 </script>
 
@@ -156,11 +156,10 @@
 	>
 		<div class="inspectHead">
 			<Dialog.Title>Review targets</Dialog.Title>
-			<Dialog.Description class="sub"
-				>{plural(rows.length, 'target')} in scope · {filter === 'gaps'
-					? 'Latest assessment incomplete or older than ' + STALE_DAYS + ' days, or never assessed'
-					: 'Sorted by critical findings, then total open findings'}</Dialog.Description
-			>
+			<Dialog.Description class="sub">
+				{plural(rows.length, 'target')} in scope{#if filter === 'gaps'}
+					· Latest scan incomplete, older than {STALE_DAYS} days or missing.{/if}
+			</Dialog.Description>
 		</div>
 		<div class="reviewSplit" class:showDetail={detail && current}>
 			<div class="reviewList">
@@ -205,6 +204,7 @@
 					</ToggleGroup.Root>
 				</div>
 				<ScrollArea class="reviewScroll" bind:viewportRef={list}>
+					<span class="sr-only">Sorted by critical findings, then total open findings</span>
 					{#each matches as t (t.id)}
 						<button
 							class="reviewItem"
@@ -215,7 +215,7 @@
 							<span class="sub"
 								>{#if filter === 'gaps'}{t.last_at
 										? t.last_status + ' · ' + relativeTime(t.last_at)
-										: 'Never assessed'}{:else if t.findings === null}{unavailable}{:else}{#if t.counts.critical}<strong
+										: 'Not scanned'}{:else if t.findings === null}{unavailable}{:else}{#if t.counts.critical}<strong
 											class="crit">{t.counts.critical} critical</strong
 										> ·
 									{/if}{t.findings} open{/if}</span
@@ -250,8 +250,8 @@
 							<div class="between wrap">
 								<span class="sub"
 									>{t.last_at
-										? 'Last assessment · ' + relativeTime(t.last_at) + ' · ' + t.last_status
-										: 'Never assessed'}</span
+										? 'Last scan · ' + relativeTime(t.last_at) + ' · ' + t.last_status
+										: 'Not scanned'}</span
 								>
 								<span class={t.monitored ? 'mint small' : 'hi small'}
 									>{t.monitored ? 'Scheduled' : 'Unscheduled'}</span
@@ -260,10 +260,10 @@
 
 							{#if state !== 'completed'}<p class="text-sm text-warning">
 									{state === 'stale'
-										? 'Last assessment is older than ' + STALE_DAYS + ' days.'
+										? 'Last scan more than ' + STALE_DAYS + ' days ago.'
 										: state === 'never'
-											? 'No assessment has established coverage.'
-											: 'The latest assessment is incomplete.'} Coverage is unconfirmed.
+											? 'No scan coverage recorded.'
+											: 'Latest scan incomplete.'}
 								</p>{/if}
 							<div class="reviewNumbers">
 								<a href={findings()}
@@ -310,7 +310,7 @@
 							{/if}
 							<div class="row wrap reviewLinks">
 								<Button variant="link" size="sm" class="link" href={ROUTES.scansForTarget(t.id)}
-									>Assessment history <ArrowRight class="i sm" /></Button
+									>Scan history <ArrowRight class="i sm" /></Button
 								>
 								<Button variant="link" size="sm" class="link" href={ROUTES.target(t.id)}
 									>Target details <ArrowRight class="i sm" /></Button

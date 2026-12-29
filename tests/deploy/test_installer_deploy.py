@@ -203,7 +203,7 @@ def test_a_failed_start_after_an_upgrade_names_the_way_back(tmp_path):
     assert f"The database before the update: rengine restore {snapshot}" in (
         done.stderr
     )
-    assert "the update to 3.0.1 did not complete" in done.stderr
+    assert "Update to 3.0.1 incomplete." in done.stderr
 
 
 def test_a_failed_start_after_a_source_build_names_the_checkout(tmp_path):
@@ -214,7 +214,7 @@ def test_a_failed_start_after_a_source_build_names_the_checkout(tmp_path):
         in done.stderr
     )
     assert "rengine restore" not in done.stderr
-    assert "the update to 3.0.1 did not complete" in done.stderr
+    assert "Update to 3.0.1 incomplete." in done.stderr
 
 
 _WORKERS = "compose stop worker-default worker-scans worker-control worker-beat"

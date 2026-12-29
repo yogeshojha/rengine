@@ -123,7 +123,7 @@ def restore_masked_headers(
             out.append(h)
             continue
         if kept.get(name.lower()) is None:
-            msg = f"The header '{name}' carries a masked value. Enter the value again."
+            msg = f"Masked value for header {name}. Enter the value again."
             raise _bad(msg)
         out.append({**h, "value": kept[name.lower()]})
     return out

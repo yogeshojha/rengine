@@ -16,7 +16,12 @@ from shared.definitions.oast import (
     normalize_server,
     off_reason,
 )
-from shared.definitions.scan_surface import BATCH_SECONDS, ROOT_TIERS, Tier
+from shared.definitions.scan_surface import (
+    BATCH_SECONDS,
+    BUDGET_STOP_NOTE,
+    ROOT_TIERS,
+    Tier,
+)
 from shared.services.scan_surface import split, wants_callback
 from stages.vulnerability_scan.scanners.base import Coverage, ScannerContext
 from stages.vulnerability_scan.scanners.nuclei import NucleiScanner
@@ -193,7 +198,7 @@ def test_the_checks_that_could_not_run_get_one_row_that_says_so():
     row = off._unheard_row(615)
     assert row.status == "skipped"
     assert row.tier is None
-    assert "615 checks need a callback and did not run." in row.error
+    assert "615 templates skipped. Callback required." in row.error
     assert "No self-hosted server is set." in row.error
 
 
@@ -202,7 +207,7 @@ def test_one_check_that_could_not_run_is_named_in_the_singular():
     row = off._unheard_row(1)
     assert row.templates_selected == 1
     assert row.error == (
-        "1 check needs a callback and did not run. No self-hosted server is set."
+        "1 template skipped. Callback required. No self-hosted server is set."
     )
 
 
@@ -227,6 +232,6 @@ def test_a_real_failure_on_a_tier_row_is_never_overwritten():
         OastConfig(mode=OastMode.SELF_HOSTED.value, server="oast.acme.net")
     )
     row = Coverage(group="Standard rate", tier=Tier.OAST.value, hosts_total=4)
-    row.error = "Stopped at the time budget. Remaining checks did not run."
+    row.error = BUDGET_STOP_NOTE
     scanner._note_callbacks([row])
-    assert row.error.startswith("Stopped at the time budget")
+    assert row.error.startswith(BUDGET_STOP_NOTE)

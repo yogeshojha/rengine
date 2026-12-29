@@ -44,9 +44,8 @@ class PlanScan(Tool):
     capability = Capability.PLAN.value
     group = ToolGroup.ACT.value
     description = (
-        "Resolve what a scan would do: stages and their order, skipped stages and the "
-        "reason, footprint and estimated duration. Nothing runs and the target is not "
-        "contacted."
+        "Previews stage order, skipped stages and reasons, estimated traffic and "
+        "duration. No scan starts or target traffic is sent."
     )
     Input = Input
     examples = (

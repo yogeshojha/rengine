@@ -97,7 +97,7 @@
 
 	async function handleTest(p: NotifProvider) {
 		if (!isConfigured(p)) {
-			toast.error('Fill in the channel fields');
+			toast.error('Required channel details missing');
 			return;
 		}
 		const d = drafts[p];
@@ -235,7 +235,7 @@
 			{/each}
 			<SettingRow
 				label="Minimum level"
-				help="Applies to every channel above"
+				help="Applies to all selected channels"
 				for="setup-min-severity"
 			>
 				<Select.Root

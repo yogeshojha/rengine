@@ -32,16 +32,16 @@ VERDICT_LABELS: dict[str, str] = {
     Verdict.CONFIRMED.value: "Confirmed from evidence",
     Verdict.NOT_REPRODUCED.value: "Not reproduced",
     Verdict.FALSE_POSITIVE.value: "False positive",
-    Verdict.NEEDS_PERSON.value: "Needs a person",
+    Verdict.NEEDS_PERSON.value: "Manual review required",
 }
 
 VERDICT_HELP: dict[str, str] = {
     Verdict.PENDING.value: "No verdict yet.",
-    Verdict.REPRODUCED.value: "The check ran again and matched.",
+    Verdict.REPRODUCED.value: "Template matched on retest.",
     Verdict.CONFIRMED.value: "The stored evidence is conclusive on its own.",
-    Verdict.NOT_REPRODUCED.value: "The check ran again and did not match.",
+    Verdict.NOT_REPRODUCED.value: "No template match on retest.",
     Verdict.FALSE_POSITIVE.value: "The stored evidence contradicts the match.",
-    Verdict.NEEDS_PERSON.value: "Verification needs a step the agent does not take.",
+    Verdict.NEEDS_PERSON.value: "Verification requires manual review.",
 }
 
 # verdicts that set the verification stamp
@@ -69,8 +69,8 @@ class PlanKind(StrEnum):
 
 
 PLAN_LABELS: dict[str, str] = {
-    PlanKind.REPLAY.value: "Replay the check",
-    PlanKind.CHECK.value: "Run a check",
+    PlanKind.REPLAY.value: "Rerun template",
+    PlanKind.CHECK.value: "Run template",
 }
 
 
@@ -128,20 +128,20 @@ REFUSAL_LABELS: dict[str, str] = {
     RefusalReason.FUZZ.value: "Fuzzes the target",
     RefusalReason.CALLBACK.value: "Needs a callback",
     RefusalReason.CREDENTIALS.value: "Sends credentials",
-    RefusalReason.OUT_OF_SCOPE.value: "Host is not under this target",
+    RefusalReason.OUT_OF_SCOPE.value: "Host outside target scope",
     RefusalReason.REQUESTS.value: "Sends too many requests",
-    RefusalReason.BUDGET.value: "Request budget is spent",
+    RefusalReason.BUDGET.value: "Request limit reached",
 }
 
 REFUSAL_HELP: dict[str, str] = {
-    RefusalReason.INTRUSIVE.value: "The check is tagged intrusive and runs only by hand.",
-    RefusalReason.DOS.value: "The check is tagged for denial of service.",
-    RefusalReason.FUZZ.value: "The check fuzzes parameters and runs only by hand.",
-    RefusalReason.CALLBACK.value: "The check proves itself through a callback listener that is not configured.",
-    RefusalReason.CREDENTIALS.value: "The check authenticates against the target.",
-    RefusalReason.OUT_OF_SCOPE.value: "The host does not sit under the finding's target.",
-    RefusalReason.REQUESTS.value: "The check sends more requests than a replay allows.",
-    RefusalReason.BUDGET.value: "The investigation reached its request budget.",
+    RefusalReason.INTRUSIVE.value: "Intrusive templates require manual execution.",
+    RefusalReason.DOS.value: "Template tagged for denial of service.",
+    RefusalReason.FUZZ.value: "Parameter fuzzing requires manual execution.",
+    RefusalReason.CALLBACK.value: "Template requires a callback server. No server configured.",
+    RefusalReason.CREDENTIALS.value: "Template requires target authentication.",
+    RefusalReason.OUT_OF_SCOPE.value: "Host outside the finding's target scope.",
+    RefusalReason.REQUESTS.value: "Template exceeds the request limit for a retest.",
+    RefusalReason.BUDGET.value: "Investigation request limit reached.",
 }
 
 # nuclei tags that keep a check out of an automatic replay

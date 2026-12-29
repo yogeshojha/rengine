@@ -43,7 +43,7 @@
 
 	interface Step {
 		title: string;
-		description: string;
+		description?: string;
 		icon: IconComponent;
 		component: Component<StepProps>;
 		capability?: CapabilityKey;
@@ -58,13 +58,13 @@
 		},
 		{
 			title: 'Two-factor authentication',
-			description: 'Second factor for the administrator account, from an authenticator app.',
+			description: 'Authenticator app for the administrator account.',
 			icon: ShieldCheckIcon,
 			component: StepTwoFactor
 		},
 		{
 			title: 'Operating mode',
-			description: 'One mode is active at a time. Corporate hides bug bounty tooling.',
+			description: 'Corporate mode hides bug bounty features.',
 			icon: CompassIcon,
 			component: StepMode
 		},
@@ -76,7 +76,7 @@
 		},
 		{
 			title: 'Bug bounty platforms',
-			description: 'Platform API tokens add private programs and their scope.',
+			description: 'Platform API tokens provide access to private programs and scope details.',
 			icon: NinjaIcon,
 			component: StepPlatforms,
 			capability: Capability.BOUNTY_PLATFORMS
@@ -89,20 +89,19 @@
 		},
 		{
 			title: 'Out-of-band testing',
-			description: 'Callback server for checks that confirm a finding out of band.',
+			description: 'Callback server for out-of-band testing.',
 			icon: SatelliteDishIcon,
 			component: StepOast
 		},
 		{
 			title: 'Proxy',
-			description: 'Optional. Scan traffic exits through the proxy.',
+			description: 'Optional proxy for scan traffic.',
 			icon: ShieldIcon,
 			component: StepProxy
 		},
 		{
 			title: 'AI analysis',
-			description:
-				'A language model summarizes findings and drafts remediation. A computed summary of each scan is sent to the selected provider.',
+			description: 'Enabled features send the data listed below to the selected AI provider.',
 			icon: BotIcon,
 			component: StepAi
 		},
@@ -114,13 +113,11 @@
 		},
 		{
 			title: 'Create a project',
-			description: 'First project on this instance.',
 			icon: FolderPlusIcon,
 			component: StepFinish
 		},
 		{
 			title: 'Project created',
-			description: 'Review your settings, then open the dashboard to add your first target.',
 			icon: CircleCheckIcon,
 			component: StepCelebration
 		}

@@ -138,7 +138,7 @@
 						size="icon-xs"
 						class="text-muted-foreground hover:bg-primary/10"
 						onclick={onClearAbout}
-						aria-label="Ask about everything in scope"
+						aria-label="Ask about assets in scope"
 					>
 						<X class="size-3" />
 					</Button>
@@ -179,7 +179,7 @@
 							<DropdownMenu.RadioItem value="check">
 								<span
 									>Cross-check<span class="block text-xs text-muted-foreground"
-										>Check one more fact and suggest follow-ups. Uses more AI tokens.</span
+										>Additional verification and follow-up suggestions. Uses more AI tokens.</span
 									></span
 								>
 							</DropdownMenu.RadioItem>

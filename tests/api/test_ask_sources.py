@@ -536,7 +536,11 @@ def test_a_software_cve_is_inferred_until_something_else_agrees():
     ranged = next(f for f in facts if f.label == "Version in NVD's affected range")
     assert ranged.detail == ">= 2.4.49, < 2.4.51. Fixed in 2.4.51"
     assert "Known exploited" in labels
-    untested = next(f for f in facts if f.label.startswith("1 library check"))
+    untested = next(
+        f
+        for f in facts
+        if f.label == "1 library template for this CVE. No local finding."
+    )
     assert untested.tone == FactTone.UNKNOWN.value
 
     bundle.findings = [{"check": "CVE-2021-41773", "name": "x", "evidence": "observed"}]
@@ -553,7 +557,7 @@ def test_a_software_cve_is_inferred_until_something_else_agrees():
     assert verdict == Verdict.UNCERTAIN.value
     against = [f.label for f in facts if f.tone == FactTone.AGAINST.value]
     assert against == ["Distribution build", "Major version only"]
-    assert "No library check for this CVE" in {f.label for f in facts}
+    assert "No library template for this CVE" in {f.label for f in facts}
 
 
 def test_a_version_a_check_read_is_a_fact_naming_the_check():
@@ -566,7 +570,7 @@ def test_a_version_a_check_read_is_a_fact_naming_the_check():
     )
     _verdict, facts = software.assess(bundle)
     assert facts[0].label == (
-        "Apache HTTP Server 2.4.49 read by the apache-httpd-eol check"
+        "Apache HTTP Server 2.4.49 detected by template apache-httpd-eol"
     )
     assert facts[0].tone == FactTone.FOR.value
     assert [f.label for f in facts if f.tone == FactTone.AGAINST.value] == [
@@ -663,7 +667,7 @@ async def test_ask_on_a_software_cve(estate, now, monkeypatch, flush_only):
     assert (
         brief.starters[0] == "Does CVE-2021-41773 apply to Apache HTTP Server 2.4.49?"
     )
-    assert "Which check would confirm it?" in brief.starters
+    assert "Which Nuclei template could verify this?" in brief.starters
     assert await service.brief_software(sid, fingerprint, uuid.uuid4()) is None
     assert await service.brief_software(sid, "missing", estate.project_id) is None
 

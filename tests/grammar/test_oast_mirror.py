@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -35,7 +36,10 @@ def _block(text: str, name: str) -> str:
 
 
 def _strings(text: str, name: str) -> list[str]:
-    return re.findall(r"'((?:[^'\\]|\\.)*)'", _block(text, name))
+    literals = re.findall(
+        r"""(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")""", _block(text, name)
+    )
+    return [ast.literal_eval(value) for value in literals]
 
 
 def _keys(text: str, name: str) -> set[str]:

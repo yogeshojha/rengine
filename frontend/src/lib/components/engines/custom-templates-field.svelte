@@ -47,10 +47,12 @@
 </script>
 
 {#if loaded && failed}
-	<p class="w-[280px] max-w-full text-right text-2xs text-destructive">Checks not loaded.</p>
+	<p class="w-[280px] max-w-full text-right text-2xs text-destructive">
+		Custom templates not loaded.
+	</p>
 {:else if loaded && templates.length === 0}
 	<div class="w-[280px] max-w-full text-right">
-		<p class="text-2xs text-muted-foreground">No custom checks.</p>
+		<p class="text-2xs text-muted-foreground">No custom templates.</p>
 		{#if isAdmin}
 			<Button
 				variant="link"
@@ -71,8 +73,8 @@
 			onSelect={(item) => onChange(value.includes(item.id) ? value : [...value, item.id])}
 			onRemove={(item) => onChange(value.filter((v) => v !== item.id))}
 			allowCreate={false}
-			placeholder="Search checks…"
-			emptyText="No custom checks match."
+			placeholder="Search templates…"
+			emptyText="No matching custom templates."
 		/>
 		{#if value.length}
 			<Badge variant="secondary" class="text-2xs font-normal">

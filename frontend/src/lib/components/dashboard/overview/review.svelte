@@ -17,7 +17,7 @@
 	import type { useQueue } from './queue.svelte';
 	import { returnFocus } from './focus';
 	import Hint from '$lib/components/hint.svelte';
-	import { severityLabel } from '$lib/config/vulnerabilities';
+	import { Scanner, severityLabel } from '$lib/config/vulnerabilities';
 	import { evidenceLabel } from '$lib/config/evidence';
 	import { SurfaceDimension as Dim } from '$lib/config/surface';
 	import { relativeTime, formatDateTime } from '$lib/utilities/dates';
@@ -84,6 +84,11 @@
 		event.preventDefault();
 		move(event.key === 'ArrowLeft' ? -1 : 1);
 	}
+	function idLabel(f: DashboardFinding) {
+		if (f.scanner === Scanner.NUCLEI) return 'Template ID';
+		if (f.scanner === Scanner.RENGINE) return 'Rule ID';
+		return 'Template or rule ID';
+	}
 	async function copySummary(f: DashboardFinding) {
 		const text = [
 			severityLabel(f.severity) + ' · ' + f.name,
@@ -94,17 +99,17 @@
 				plural(f.host_count, 'asset'),
 			'Detected ' + formatDateTime(f.latest_at ?? f.discovered_at),
 			'Evidence · ' + (evidenceLabel(f.evidence) || 'Observed'),
-			'Check · ' + f.template_id
+			idLabel(f) + ' · ' + f.template_id
 		];
 		if (await writeClipboard(text.join('\n'))) toast.success('Finding summary copied');
-		else toast.error('Could not copy finding summary');
+		else toast.error('Finding summary not copied');
 	}
 	async function toggle(f: DashboardFinding, advance = false) {
 		if (advance && position === rows.length - 1 && queue.remaining) {
 			await queue.more();
 			if (selectedId !== f.id || queue.failed) return;
 			if (queue.pageError) {
-				toast.error('Could not load the next group. Your progress is unchanged.');
+				toast.error('Next group not loaded.');
 				return;
 			}
 		}
@@ -153,7 +158,7 @@
 				onclick={() => dashboardStore.refresh()}>Refresh dashboard</Button
 			>
 		{:else}
-			Could not load more groups.
+			Additional groups not loaded.
 			<Button variant="link" disabled={queue.busy || queue.moreBusy} onclick={() => queue.refresh()}
 				>Retry</Button
 			>
@@ -188,19 +193,15 @@
 {:else if queue.remaining}
 	{#if !queue.pageError}
 		<div class="empty" role="status">
-			{queue.moreBusy || queue.busy
-				? 'Checking remaining groups…'
-				: 'More groups are available to check.'}
+			{queue.moreBusy || queue.busy ? 'Checking remaining groups…' : 'More groups available.'}
 		</div>
 	{/if}
 {:else if !queue.failed && !queue.pageError}
 	<div class="empty">
 		<strong>{reviewed ? 'No reviewed groups' : 'No pending groups'}</strong>
-		<span class="sub"
-			>{reviewed
-				? 'Review progress is separate from finding status.'
-				: 'All open findings remain available.'}</span
-		>
+		{#if reviewed}
+			<span class="sub">Review progress is separate from finding status.</span>
+		{/if}
 	</div>
 {/if}
 {#if queue.remaining && big && !queue.pageError && !queue.failed}
@@ -301,7 +302,7 @@
 					<dd>{formatDateTime(f.latest_at ?? f.discovered_at)}</dd>
 					<dt>Evidence</dt>
 					<dd>{evidenceLabel(f.evidence) || 'Observed'}</dd>
-					<dt>Check</dt>
+					<dt>{idLabel(f)}</dt>
 					<dd>{f.template_id}</dd>
 				</dl>
 				<div class="flex flex-wrap gap-2 px-5 pb-5">
@@ -314,10 +315,10 @@
 				</div>
 				<p class="px-5 pb-5 text-xs text-muted-foreground">
 					{queue.failed
-						? 'Review progress unavailable. You can still view findings.'
+						? 'Review progress unavailable.'
 						: canEdit
-							? 'Your progress is private. Reviewing a group keeps its findings open.'
-							: 'You need triage access to save review progress.'}
+							? 'Review progress is private. Finding status is unchanged.'
+							: 'Saving review progress requires triage access.'}
 				</p>
 			</ScrollArea>
 			<div class="flex flex-wrap items-center justify-between gap-3 border-t p-5">
@@ -340,7 +341,7 @@
 						{#if canAdvance}
 							<Button
 								disabled={queue.busy || queue.failed || queue.moreBusy}
-								onclick={() => toggle(f, true)}>Review & next <ArrowRight /></Button
+								onclick={() => toggle(f, true)}>Mark reviewed and continue <ArrowRight /></Button
 							>
 						{/if}
 					</div>

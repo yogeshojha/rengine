@@ -24,7 +24,7 @@ describe('launchLocked', () => {
 
 	it('names the context in the refusal the api sends', () => {
 		expect(credentialLaunchRefusal(CONTEXT_NOUN, 'prod')).toBe(
-			'Context prod carries credentials. Its creator or an administrator can launch with it.'
+			'Context prod contains credentials. Only its creator or an administrator can start a scan with it.'
 		);
 	});
 });

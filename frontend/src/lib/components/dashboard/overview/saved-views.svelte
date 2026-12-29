@@ -30,5 +30,5 @@
 		{currentQuery}
 		onApply={(query) => applyView(query, onScope)}
 		placeholder="Weekly review"
-		description="Save the current filters, period and widget layout for this project in this browser."
+		description="Saved in this browser for this project · Filters, period and widget layout."
 	/>{/key}

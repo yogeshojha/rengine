@@ -397,7 +397,7 @@
 				bare
 				icon={StickyNote}
 				title={filtered ? 'No notes match' : 'No notes'}
-				description={filtered ? undefined : 'Add notes from a target, scan or result.'}
+				description={filtered ? undefined : 'Notes are attached to targets, scans or results.'}
 			>
 				{#if filtered}
 					<Button variant="outline" size="sm" onclick={clearFilters}>Clear filters</Button>

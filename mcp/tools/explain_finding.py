@@ -29,8 +29,8 @@ class Input(ToolInput):
     target: str = Field(description="The target the finding was reported on.")
     finding: str = Field(
         description=(
-            "A template id, check name, CVE or finding fingerprint, as returned by "
-            "query_assets in template_id, template_name, cve_ids or fingerprint."
+            "Finding identifier from query_assets. Accepted fields are template_id, "
+            "template_name, cve_ids and fingerprint."
         )
     )
 
@@ -40,9 +40,8 @@ class ExplainFinding(Tool):
     title = "Explain finding"
     group = ToolGroup.EXPLAIN.value
     description = (
-        "One finding in full: what the check tests for, impact, remediation, CVE, "
-        "CWE, CVSS, EPSS and KEV signals, every location on the target, and the "
-        "triage decision with its reason."
+        "Finding details, impact, remediation, CVE, CWE, CVSS, EPSS, KEV, affected "
+        "locations and triage rationale."
     )
     Input = Input
     examples = (

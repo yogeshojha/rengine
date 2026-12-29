@@ -575,11 +575,11 @@ def new_checks_result(result: NewChecksResult) -> dict | None:
     return {
         "type": NotificationType.NEW_CHECKS,
         "severity": _worst_severity(result.by_severity),
-        "title": f"New checks found {_count(result.findings, *_FINDING)} on {result.target}",
+        "title": f"{result.target} · {_count(result.findings, *_FINDING)} from new templates",
         "message": "\n".join(
             (
                 _findings_line(result.findings, result.by_severity, new=False),
-                f"{_count(result.checks, 'new check', 'new checks')} tested",
+                f"{_count(result.checks, 'new template', 'new templates')} selected",
             )
         ),
         "metadata": _scan_meta(result.scan_id, ScanTab.VULNERABILITIES.value),
@@ -728,13 +728,17 @@ def tripwire_leak(event: TripwireLeak) -> dict:
         facts.append(
             _count(
                 event.employees,
-                "more compromised employee",
-                "more compromised employees",
+                "additional affected employee device",
+                "additional affected employee devices",
             )
         )
     if event.users > 0:
         facts.append(
-            _count(event.users, "more compromised user", "more compromised users")
+            _count(
+                event.users,
+                "additional affected user device",
+                "additional affected user devices",
+            )
         )
     if not facts:
         facts.append(

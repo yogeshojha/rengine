@@ -40,8 +40,8 @@ def test_loaded_library_without_the_check_is_none_and_empty_library_is_unknown()
 
 
 def test_note_names_the_library_count_or_its_absence():
-    assert _library_note(38, HAS_TEMPLATE) == "38 checks in the library"
-    assert _library_note(1, HAS_TEMPLATE) == "1 check in the library"
+    assert _library_note(38, HAS_TEMPLATE) == "38 templates in the library"
+    assert _library_note(1, HAS_TEMPLATE) == "1 template in the library"
     assert _library_note(0, HAS_TEMPLATE) == "not in the library"
     assert _library_note(0, NO_TEMPLATE) is None
 

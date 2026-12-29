@@ -358,7 +358,7 @@
 				<InfoIcon />
 				<Alert.Title>Default templates are read-only</Alert.Title>
 				<Alert.Description>
-					<p>Duplicate it to change its sections, look, branding or narrative.</p>
+					<p>Duplicate the template to edit it.</p>
 					<LoadingButton
 						size="sm"
 						class="mt-2"

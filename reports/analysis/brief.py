@@ -7,6 +7,8 @@ from datetime import datetime
 from shared.definitions.ai import MAX_BRIEF_BYTES
 from shared.definitions.vulnerabilities import ACTIONABLE_SEVERITIES
 
+NO_VULNERABILITY_FINDINGS = "No vulnerability findings recorded."
+
 
 @dataclass
 class Posture:

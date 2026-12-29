@@ -562,7 +562,7 @@
 			/>
 		</div>
 		<Hint
-			text="Reported versions matched against NVD and CVE record ranges. Not confirmed by a request."
+			text="Reported versions match affected ranges in NVD or CVE records. No active verification."
 		>
 			{#snippet child(props)}
 				<Badge {...props} variant="outline" class="h-5 shrink-0 px-1.5 text-2xs">Inferred</Badge>
@@ -574,7 +574,7 @@
 		<div class="flex items-start gap-2 border-b bg-muted/10 px-4 py-2 text-xs">
 			<TriangleAlert class="mt-0.5 size-3.5 shrink-0 text-warning" />
 			<span class="text-muted-foreground">
-				The NVD corpus has not been downloaded. Turn on feed downloads in Arsenal.
+				NVD data unavailable. Check feed downloads in Arsenal.
 			</span>
 		</div>
 	{:else if coverage && coverage.components > 0}

@@ -14,6 +14,7 @@ from sqlmodel import Field, SQLModel
 
 from shared.definitions.ai import MAX_MODEL_ID
 from shared.definitions.ask import (
+    ASK_DIMENSION_UNAVAILABLE,
     ASK_DIMENSIONS,
     ENGINE_HISTORY_TURNS,
     MAX_ANSWER_CHARS,
@@ -161,8 +162,7 @@ class AskThreadCreate(BaseModel):
     @classmethod
     def _known(cls, value: str) -> str:
         if value not in ASK_DIMENSIONS:
-            msg = "Ask is not offered on that dimension."
-            raise ValueError(msg)
+            raise ValueError(ASK_DIMENSION_UNAVAILABLE)
         return value
 
 

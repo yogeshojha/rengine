@@ -73,9 +73,6 @@
 	>
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>New engine</Dialog.Title>
-			<Dialog.Description
-				>Start from a preset. Stages and settings can be changed later.</Dialog.Description
-			>
 		</Dialog.Header>
 
 		<ScrollArea class="min-h-0">

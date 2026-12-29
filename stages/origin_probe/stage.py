@@ -39,9 +39,7 @@ _HTTP_FIELDS = set(HttpAsset.model_fields)
 class OriginProbeStage(Stage):
     name = "origin_probe"
     title = "Origin probe"
-    description = (
-        "Request each address by IP and record what it serves without a hostname."
-    )
+    description = "Records the response to a request by IP address without a hostname."
     phase = Phase.EXPANSION.value
     depends_on = frozenset({"http_probe"})
     group = StageGroup.SERVICES.value

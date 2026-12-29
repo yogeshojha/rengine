@@ -118,7 +118,7 @@ describe('review order and context', () => {
 		expect(reviewRow(fresh, false).reason).toBe('First seen');
 		expect(
 			reviewRow(fresh, false, undefined, { ...check(0, 4), library_scan_id: 'current' }).reason
-		).toBe('New check');
+		).toBe('New template');
 		expect(reviewRow(fresh, false, undefined, check(1, 4)).reason).toBe('Wider impact');
 		expect(reviewRow(fresh, false, life(State.OPEN, State.OPEN, { is_new: false })).reason).toBe(
 			'Seen again'

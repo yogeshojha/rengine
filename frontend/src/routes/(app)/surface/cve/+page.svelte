@@ -224,7 +224,7 @@
 		index
 			? [
 					`${plural(index.software_scans, 'target')} with software inference`,
-					`${plural(index.finding_scans, 'target')} with checks`
+					`${plural(index.finding_scans, 'target')} with vulnerability scans`
 				].join(' · ')
 			: ''
 	);
@@ -245,10 +245,10 @@
 				<TriangleAlert />
 				<Alert.AlertTitle>Software inference not available</Alert.AlertTitle>
 				<Alert.AlertDescription>
-					The NVD corpus is not loaded. Only CVEs a check reported are listed. {plural(
+					NVD data unavailable. Only scanner-reported CVEs are listed. {plural(
 						index.finding_scans,
 						'target'
-					)} with checks.
+					)} with vulnerability scans.
 				</Alert.AlertDescription>
 			</Alert.Alert>
 		{:else if index}

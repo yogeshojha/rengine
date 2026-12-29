@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from shared.definitions.intensity import Transport
-from shared.definitions.scan_surface import Tier
+from shared.definitions.scan_surface import BUDGET_STOP_NOTE, Tier
 from shared.services.scan_surface import SurfaceItem, SurfacePlan
 from stages.base import NetOptions
 from stages.vulnerability_scan.config import VulnerabilityScanConfig
@@ -233,7 +233,7 @@ async def test_a_batch_cut_by_the_budget_is_not_retried(monkeypatch):
         coverage.status = "partial"
         coverage.templates_loaded = 4
         coverage.hosts_dropped = [{"host": "b.example.com:443", "reason": "x"}]
-        coverage.error = "Stopped at the time budget. Remaining checks did not run."
+        coverage.error = BUDGET_STOP_NOTE
         return coverage
 
     monkeypatch.setattr(NucleiScanner, "_one", one)

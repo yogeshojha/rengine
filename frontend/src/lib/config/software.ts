@@ -9,8 +9,8 @@ export enum Caveat {
 
 export const CAVEAT_HELP: Record<string, string> = {
 	[Caveat.BACKPORT]:
-		'The banner names a distribution build. Fixes may land without a version change.',
-	[Caveat.CONDITIONAL]: 'NVD ties this CVE to a further component not identified on the asset.',
+		'Distribution build detected. Security fixes may retain the original version number.',
+	[Caveat.CONDITIONAL]: 'NVD lists an additional component that was not identified on this asset.',
 	[Caveat.FINGERPRINT]: 'The version was read from the page body.',
 	[Caveat.COARSE]:
 		'Only a major version was reported. The match covers every release in that series.'

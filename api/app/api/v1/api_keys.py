@@ -59,7 +59,7 @@ async def _test_intigriti(key_value: str, _key_meta: dict | None) -> dict:
 
 async def _test_telegram(key_value: str, _key_meta: dict | None) -> dict:
     if not valid_token(key_value):
-        msg = "The bot token does not have the shape Telegram issues."
+        msg = "Invalid Telegram bot token format."
         raise ValueError(msg)
     try:
         info = await verify_bot(key_value)
@@ -181,7 +181,7 @@ async def test_api_key(
         return {
             "provider": api_key.provider,
             "success": False,
-            "message": f"No key test for {api_key.provider.value}.",
+            "message": f"Key testing unavailable for {api_key.provider.value}.",
         }
 
     key_value = _plain(api_key)

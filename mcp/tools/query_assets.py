@@ -84,7 +84,7 @@ class QueryAssets(Tool):
                 project_id, dim.key, ctx.scoped_targets()
             )
             if not query_scope:
-                msg = f"No settled scan in this project has produced {dim.noun_plural}."
+                msg = f"No results recorded for {dim.noun_plural} in a finished scan."
                 raise ToolError(msg)
             targets = await ctx.session.scalar(
                 select(func.count(distinct(Scan.target_id))).where(

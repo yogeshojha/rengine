@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from reports.analysis.brief import ReportBrief
+from reports.analysis.brief import NO_VULNERABILITY_FINDINGS, ReportBrief
 from reports.narrate.base import Narrator
 from shared.definitions.surface import SURFACE_NOUN, SurfaceDimension
 from shared.definitions.vulnerabilities import SEVERITY_LABELS
@@ -42,21 +42,24 @@ class PlainNarrator(Narrator):
         return "\n\n".join(p for p in parts if p)
 
     def _opening(self, brief: ReportBrief) -> str:
-        observed = (
-            brief.observed_at.strftime("%d %B %Y")
+        parts = [
+            f"{brief.subject} was assessed on {brief.observed_at:%d %B %Y}."
             if brief.observed_at
-            else "an unrecorded date"
-        )
+            else f"{brief.subject} · Date unavailable."
+        ]
         covered = [
             SURFACE_NOUN[c["dimension"]][1]
             for c in brief.coverage
             if c["covered"] and c["dimension"] in SURFACE_NOUN
         ]
-        scope = _join(covered) if covered else "no result dimensions"
-        return (
-            f"This report covers {brief.subject}, assessed on {observed}. "
-            f"The run produced {scope}. {brief.headline}"
+        parts.append(
+            f"Coverage included {_join(covered)}."
+            if covered
+            else "Coverage unavailable."
         )
+        if brief.headline:
+            parts.append(brief.headline)
+        return " ".join(parts)
 
     def _position(self, brief: ReportBrief) -> str:
         severity = brief.severity
@@ -67,8 +70,12 @@ class PlainNarrator(Narrator):
                 if c["dimension"] == _DIM.VULNERABILITIES.value
             )
             if not covered:
-                return "No vulnerability checks were run. This report describes the surface only."
-            return "The checks that ran recorded no findings."
+                return "No vulnerability scan coverage recorded."
+            return (
+                ""
+                if brief.headline == NO_VULNERABILITY_FINDINGS
+                else NO_VULNERABILITY_FINDINGS
+            )
         listed = [
             key
             for key in ("critical", "high", "medium", "low", "info")
@@ -83,9 +90,10 @@ class PlainNarrator(Narrator):
         detail = ""
         if posture.deductions:
             top = posture.deductions[0]
+            points = round(top["points"])
             detail = (
-                f" The posture score is {posture.score} out of 100, grade {posture.grade}. "
-                f"{top['label']} account for the largest deduction at {top['points']:.0f} points."
+                f" Posture score · {posture.score}/100 · Grade {posture.grade}. "
+                f"Largest deduction · {top['label']}, {_count(points, 'point')}."
             )
         kev = brief.kev_count
         if kev:
@@ -103,9 +111,9 @@ class PlainNarrator(Narrator):
 
     def _change(self, brief: ReportBrief) -> str:
         if brief.first_run:
-            return "No earlier completed run of this target."
+            return "No previous completed scan for this target."
         if not brief.changes:
-            return "Nothing was added or retired since the previous run."
+            return "No additions or removals recorded since the previous scan."
         pieces = []
         for line in brief.changes[:4]:
             noun = SURFACE_NOUN[line.dimension][1]
@@ -117,7 +125,7 @@ class PlainNarrator(Narrator):
             if bits:
                 pieces.append(f"{_join(bits)} {noun}")
         return (
-            f"Since the previous run the surface changed by {_join(pieces)}."
+            f"Changes since the previous scan include {_join(pieces)}."
             if pieces
             else ""
         )
@@ -133,7 +141,7 @@ class PlainNarrator(Narrator):
             else ""
         )
         return (
-            f"The first action addresses {first.title}. It clears "
+            f"The first priority is {first.title}. It addresses "
             f"{_count(first.clears, 'observation')} across {_count(first.assets, 'asset')}.{tail}"
         )
 
@@ -155,7 +163,7 @@ class PlainNarrator(Narrator):
             )
             if index == 0
             else (
-                f"{item.name} follows with {_count(item.count, 'observation')} across "
+                f"{item.name} accounted for {_count(item.count, 'observation')} across "
                 f"{_count(item.hosts, 'asset')}."
             )
             for index, item in enumerate(top)
@@ -170,8 +178,8 @@ class PlainNarrator(Narrator):
 
     def remediation_plan(self, brief: ReportBrief) -> str:
         if not brief.actions:
-            return "No remediation is required from the findings in this report."
-        return "Actions are ordered by the risk they remove."
+            return "No remediation actions listed."
+        return "Actions are listed in priority order."
 
     def surface_narrative(self, brief: ReportBrief) -> str:
         hosting = brief.hosting

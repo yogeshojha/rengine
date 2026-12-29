@@ -49,7 +49,7 @@ logger = get_logger(__name__)
 
 _VULN_STAGE = FOLLOW_UP_STAGES[-1]
 
-MONITORING_OWNER = "the account that switched on new checks"
+MONITORING_OWNER = "the account that enabled new template scans"
 
 _BUSY_TARGETS = """
 SELECT count(*)

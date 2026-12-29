@@ -61,9 +61,7 @@ class _Gate:
 class CloudStorageStage(Stage):
     name = CLOUD_STORAGE_STAGE
     title = "Cloud storage"
-    description = (
-        "Find storage buckets named after the target and report which are open."
-    )
+    description = "Identifies storage buckets associated with the target name and reports public access."
     phase = Phase.DISCOVERY.value
     depends_on = frozenset({"subdomain_discovery", "seed_resolution", "http_probe"})
     group = StageGroup.ANALYSIS.value

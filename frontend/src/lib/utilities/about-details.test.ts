@@ -27,7 +27,7 @@ describe('aboutDetails', () => {
 				'- Architecture: x86_64',
 				'- PostgreSQL: 16.11',
 				'- Redis: Not available',
-				'- Check library: 12,864 checks, synced 2026-10-04 12:38 UTC',
+				'- Nuclei template library · 12,864 templates, synced 2026-10-04 12:38 UTC',
 				'- Tools:',
 				'  - dnsx v1.3.1',
 				'  - wafw00f 2.4.2'
@@ -37,12 +37,16 @@ describe('aboutDetails', () => {
 
 	it('marks a library never synced as not available', () => {
 		expect(aboutDetails({ ...about, check_library: null })).toContain(
-			'- Check library: Not available'
+			'- Nuclei template library · Not available'
 		);
 	});
 });
 
 describe('checkCount', () => {
+	it('uses the singular for one template', () => {
+		expect(checkCount({ version: null, checks: 1, synced_at: null })).toBe('1 template');
+	});
+
 	it('prefers a stated library version over the count', () => {
 		expect(checkCount({ version: 'v10.3.0', checks: 12864, synced_at: null })).toBe('v10.3.0');
 		expect(checkCount({ version: null, checks: null, synced_at: null })).toBeNull();

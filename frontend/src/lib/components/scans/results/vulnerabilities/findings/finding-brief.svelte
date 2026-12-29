@@ -26,7 +26,13 @@
 	import { formatShortDate } from '$lib/utilities/dates';
 	import { httpStatusTextClass } from '$lib/utilities/scan-correlation';
 	import { exactToken } from '$lib/utilities/scan-insights';
-	import { epssPercent, locationLabel, type VulnerabilityRead } from '$lib/utilities/vulns';
+	import {
+		epssPercent,
+		locationLabel,
+		relatedFindingsAction,
+		sameFindingLabel,
+		type VulnerabilityRead
+	} from '$lib/utilities/vulns';
 	import { externalHref } from '$lib/utilities/links';
 	import { BRIEF_TABS, BRIEF_TAB_LABELS, findingBriefTabs, type BriefTab } from './prefs.svelte';
 	import AssetTiles from './asset-tiles.svelte';
@@ -69,7 +75,7 @@
 		<Tabs.List variant="line" class="h-8">
 			{#each BRIEF_TABS as t, i (t)}
 				<Tabs.Trigger value={t} class="flex-none px-3 text-xs">
-					{BRIEF_TAB_LABELS[t]}
+					{t === 'check' ? sameFindingLabel(v.scanner) : BRIEF_TAB_LABELS[t]}
 					{#if t === 'host' && hostTotal > 1}
 						<span class="text-xs text-muted-foreground tabular-nums">{hostTotal - 1}</span>
 					{:else if t === 'check' && v.host_count > 1}
@@ -227,7 +233,7 @@
 				class="ml-auto text-2xs text-primary hover:text-primary/80"
 				onclick={() => onFilter(templateToken)}
 			>
-				All findings from this check
+				{relatedFindingsAction(v.scanner)}
 			</button>
 		</div>
 		{#if v.corroborated_by.length}

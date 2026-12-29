@@ -108,7 +108,7 @@
 			<div class="between wrap px-5 py-2 text-xs" role="status">
 				{feed.data
 					? 'Activity refresh failed. Showing earlier events.'
-					: 'Could not load recent activity.'}
+					: 'Recent activity not loaded.'}
 				<Button variant="link" class="link" onclick={feed.retry}>Retry</Button>
 			</div>
 		{:else if !feed.data}

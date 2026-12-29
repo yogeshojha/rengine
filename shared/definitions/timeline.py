@@ -332,7 +332,7 @@ class FindingTimelineMode(StrEnum):
 
 FINDING_MODE_LABELS: dict[str, str] = {
     FindingTimelineMode.LIFESPANS.value: "Lifespans",
-    FindingTimelineMode.CHECKS.value: "By check",
+    FindingTimelineMode.CHECKS.value: "By finding type",
 }
 
 
@@ -383,10 +383,10 @@ FINDING_GROUP_LABELS: dict[str, str] = {
 }
 
 FINDING_GROUP_HELP: dict[str, str] = {
-    FindingGroup.REGRESSED.value: "Came back after a run that found it fixed.",
+    FindingGroup.REGRESSED.value: "Detected again after a negative retest.",
     FindingGroup.NEW.value: "First seen in this scan.",
-    FindingGroup.OPEN.value: "Found in this scan, or absent with the check untested since.",
-    FindingGroup.FIXED.value: "A later run tested for it and found nothing.",
+    FindingGroup.OPEN.value: "Detected in this scan or awaiting retest.",
+    FindingGroup.FIXED.value: "A later scan retested the finding without a match.",
     FindingGroup.SET_ASIDE.value: "Reviewed as a false positive or an accepted risk.",
 }
 
@@ -409,7 +409,7 @@ class CheckState(StrEnum):
 CHECK_STATE_LABELS: dict[str, str] = {
     CheckState.TESTED.value: "Tested",
     CheckState.NOT_TESTED.value: "Not tested",
-    CheckState.NOT_IN_LIBRARY.value: "Check not in the library yet",
+    CheckState.NOT_IN_LIBRARY.value: "Template unavailable at scan time",
     CheckState.UNOBSERVED.value: "No vulnerability scan",
 }
 
@@ -424,17 +424,17 @@ class CheckFlag(StrEnum):
 CHECK_FLAG_ORDER: tuple[str, ...] = tuple(flag.value for flag in CheckFlag)
 
 CHECK_FLAG_LABELS: dict[str, str] = {
-    CheckFlag.SPREAD.value: "Spread",
-    CheckFlag.SHRANK.value: "Shrank",
+    CheckFlag.SPREAD.value: "More affected assets",
+    CheckFlag.SHRANK.value: "Fewer affected assets",
     CheckFlag.CLEARED.value: "Cleared",
     CheckFlag.LIBRARY_NEW.value: "New to the library",
 }
 
 CHECK_FLAG_HELP: dict[str, str] = {
-    CheckFlag.SPREAD.value: "The check matches more web assets than in the first run of the window that found it.",
-    CheckFlag.SHRANK.value: "The check matches fewer web assets than in the first run of the window that found it.",
-    CheckFlag.CLEARED.value: "No web asset carries the finding in this scan.",
-    CheckFlag.LIBRARY_NEW.value: "The library gained the check inside the window.",
+    CheckFlag.SPREAD.value: "More affected web assets than at first detection in this period.",
+    CheckFlag.SHRANK.value: "Fewer affected web assets than at first detection in this period.",
+    CheckFlag.CLEARED.value: "No affected web assets observed in this scan.",
+    CheckFlag.LIBRARY_NEW.value: "Template added during this period.",
 }
 
 

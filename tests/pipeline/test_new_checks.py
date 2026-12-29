@@ -66,9 +66,19 @@ def test_the_run_notice_is_sent_only_with_findings():
     payload = new_checks_result(loud)
     assert payload is not None
     assert payload["severity"] is NotificationSeverity.ERROR
-    assert payload["title"] == "New checks found 2 findings on example.com"
-    assert payload["message"] == "2 findings · 1 critical, 1 low\n3 new checks tested"
+    assert payload["title"] == "example.com · 2 findings from new templates"
+    assert (
+        payload["message"] == "2 findings · 1 critical, 1 low\n3 new templates selected"
+    )
     assert payload["metadata"]["url"] == "/scans/s?tab=vulnerabilities"
+
+
+def test_new_template_notification_singular():
+    result = NewChecksResult(scan_id="s", target="example.com", checks=1, findings=1)
+    payload = new_checks_result(result)
+    assert payload is not None
+    assert payload["title"] == "example.com · 1 finding from new templates"
+    assert payload["message"].endswith("1 new template selected")
 
 
 def test_new_checks_is_a_default_channel_category():

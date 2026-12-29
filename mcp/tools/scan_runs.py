@@ -70,9 +70,8 @@ class ScanStatus(Tool):
     title = "Scan status"
     group = ToolGroup.ORIENT.value
     description = (
-        "Status of a scan: stages finished, running and failed, and counts found so "
-        "far. Pass a scan id, a target for its most recent run, or neither for every "
-        "running scan."
+        "Scan status, stage progress and current counts. Accepts a scan ID or target. "
+        "Without either, returns all running scans."
     )
     Input = StatusInput
     examples = (
@@ -179,8 +178,8 @@ class PauseScan(Tool):
     feature = Feature.SCANS
     group = ToolGroup.ACT.value
     description = (
-        "Pause a running scan. Stages in flight stop and run again from the start "
-        "when the scan resumes. Results written so far are kept."
+        "Pauses a scan and preserves recorded results. Active stages restart from the "
+        "beginning on resume."
     )
     Input = PauseInput
     examples = ("pause_scan target=example.com", "pause_scan scan=<id>")
@@ -242,10 +241,7 @@ class ResumeScan(Tool):
     capability = Capability.LAUNCH.value
     feature = Feature.SCANS
     group = ToolGroup.ACT.value
-    description = (
-        "Resume a paused scan. It restarts at its first unfinished stage. Stages "
-        "that already succeeded are not run again."
-    )
+    description = "Resumes a paused scan at the first unfinished stage."
     Input = ResumeInput
     examples = ("resume_scan target=example.com", "resume_scan scan=<id>")
 
@@ -300,9 +296,7 @@ async def _one_run(
     if scan:
         row = await scan_by_id(ctx, parse_id(scan, "scan"))
         if row is None:
-            msg = (
-                f"No scan with id {scan!r}. Take the id from start_scan or scan_status."
-            )
+            msg = f"Scan {scan!r} not found. Valid IDs are available from start_scan and scan_status."
             raise ToolError(msg)
         return row
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from reports.analysis.brief import (
+    NO_VULNERABILITY_FINDINGS,
     Action,
     Caveat,
     ChangeLine,
@@ -223,7 +224,7 @@ def _caveats(source: ReportSource) -> list[Caveat]:
         out.append(
             Caveat(
                 kind="cancelled",
-                text="The run was cancelled. Results are those written before it stopped.",
+                text="Scan cancelled. Results include data recorded before cancellation.",
             )
         )
     if source.suppressed_count:
@@ -275,14 +276,14 @@ def _headline(brief: ReportBrief) -> str:
     severity = brief.severity
     if brief.kev_count:
         return (
-            "1 known exploited weakness is present."
+            "One finding is linked to CISA KEV."
             if brief.kev_count == 1
-            else f"{brief.kev_count} known exploited weaknesses are present."
+            else f"{brief.kev_count} findings are linked to CISA KEV."
         )
     if severity.get(Severity.CRITICAL.value):
         return _identified(severity[Severity.CRITICAL.value], "critical finding")
     if severity.get(Severity.HIGH.value):
-        return _identified(severity[Severity.HIGH.value], "high severity finding")
+        return _identified(severity[Severity.HIGH.value], "high-severity finding")
     if brief.paths:
         return brief.paths[0].title + "."
     if brief.counts.get(
@@ -290,7 +291,7 @@ def _headline(brief: ReportBrief) -> str:
     ) == 0 and _DIM.VULNERABILITIES.value in {
         c["dimension"] for c in brief.coverage if c["covered"]
     }:
-        return "No actionable weaknesses were identified in the checks that ran."
+        return NO_VULNERABILITY_FINDINGS
     catalogued = brief.counts.get(_DIM.WEB_ASSETS.value, 0)
     noun = "web asset was" if catalogued == 1 else "web assets were"
     return f"{catalogued:,} {noun} catalogued."

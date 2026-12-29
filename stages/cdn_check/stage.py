@@ -21,9 +21,7 @@ _CDN_KINDS = ("cdn", "waf")
 class CdnCheckStage(Stage):
     name = "cdn_check"
     title = "CDN and cloud attribution"
-    description = (
-        "Identify which addresses are fronted by a CDN, WAF or cloud provider."
-    )
+    description = "Identifies addresses associated with CDN, WAF and cloud providers."
     phase = Phase.EXPANSION.value
     depends_on = frozenset({"host_discovery", "seed_resolution", "subdomain_discovery"})
     group = StageGroup.ADDRESSES.value

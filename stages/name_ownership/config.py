@@ -9,5 +9,5 @@ class NameOwnershipConfig(StageConfig):
     enabled: bool = Field(
         default=True,
         title="Check hostname ownership",
-        description="Report hostnames that serve third-party content or resolve to a server with no site for them.",
+        description="Flags hostnames serving third-party content or lacking a configured site.",
     )

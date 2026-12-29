@@ -7,7 +7,7 @@
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
 	import { Switch } from '$lib/components/ui/switch';
-	import { NEW_CHECKS_HELP, NEW_CHECKS_TITLE } from '$lib/config/new-checks';
+	import { NEW_CHECKS_HELP, NEW_CHECKS_LABEL, NEW_CHECKS_TITLE } from '$lib/config/new-checks';
 	import { ROUTES } from '$lib/config/routes';
 	import { formatShortDate, relativeTime } from '$lib/utilities/dates';
 	import type { TargetSummaryRead } from '$lib/types/target-summary';
@@ -102,7 +102,7 @@
 			</dd>
 		</div>
 		<div class="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2">
-			<dt class="flex h-5 items-center text-xs text-muted-foreground">New checks</dt>
+			<dt class="flex h-5 items-center text-xs text-muted-foreground">{NEW_CHECKS_LABEL}</dt>
 			<dd class="flex min-w-0 flex-col gap-1">
 				<label class="flex items-center gap-2">
 					<GrantedControl feature={switching}>

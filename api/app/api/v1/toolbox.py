@@ -32,9 +32,7 @@ router = APIRouter(prefix="/toolbox", tags=["toolbox"])
 
 INLINE_TIMEOUT = 45
 REJECTED_VALUE_CHARS = 200
-UNEXPECTED_FAILURE = (
-    "The lookup failed with an unexpected error. It is recorded in the api log."
-)
+UNEXPECTED_FAILURE = "Lookup failed. See the API log for details."
 
 
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -157,7 +155,7 @@ async def _start(
         )
         complete(run, outcome)
     except TimeoutError:
-        fail(run, f"The lookup did not answer within {INLINE_TIMEOUT} seconds.")
+        fail(run, f"Lookup timed out after {INLINE_TIMEOUT} seconds.")
     except ToolError as exc:
         fail(run, str(exc))
     except Exception as exc:

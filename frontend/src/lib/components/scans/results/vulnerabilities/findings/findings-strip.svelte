@@ -212,7 +212,7 @@
 						<Stat
 							label="Open findings"
 							value={overview.total}
-							caption={plural(overview.issues, 'check')}
+							caption={plural(overview.issues, 'finding type')}
 						/>
 					{/if}
 					<Stat
