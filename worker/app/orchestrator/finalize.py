@@ -49,6 +49,7 @@ from shared.services.celery_dispatch import (
     dispatch_investigate_rule,
     dispatch_investigate_settle,
     dispatch_issue_observe,
+    dispatch_mobile_app_follow_up,
     dispatch_source_ip_check,
     dispatch_threat_intel,
     dispatch_tripwire_settle,
@@ -550,6 +551,7 @@ def _settle(session: Session, scan: Scan) -> None:
         _dispatch(dispatch_investigate_settle, str(scan.id))
     elif scan.scope == ScanScope.FULL.value and not new_checks.is_follow_up(scan):
         _dispatch(dispatch_investigate_rule, str(scan.id))
+        _dispatch(dispatch_mobile_app_follow_up, str(scan.target_id), str(scan.id))
 
 
 def _check_source_ip(scan: Scan) -> None:

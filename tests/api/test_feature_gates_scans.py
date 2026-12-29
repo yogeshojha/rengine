@@ -106,7 +106,7 @@ def client(api):  # noqa: F811
 
 
 def test_the_lane_gates_its_routes():
-    assert len(GATED) == 45
+    assert len(GATED) == 46
     assert {f for f, _, _ in GATED} == set(LANE)
     gated = {(m, p) for _, m, p in GATED}
     assert ("POST", "/endpoints/verify") in gated

@@ -5,6 +5,16 @@ on:
     branches:
       - master
       - release/*
+    paths:
+      - '*/Dockerfile'
+      - '*/pyproject.toml'
+      - '*/uv.lock'
+      - frontend/package.json
+      - frontend/package-lock.json
+      - api/entrypoint.sh
+      - worker/chrome.sh
+      - .dockerignore
+      - .github/workflows/build-pr.yml
 
 permissions:
   contents: read

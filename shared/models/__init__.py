@@ -36,6 +36,7 @@ from shared.models.issue_tracker import (
     TrackedIssueFinding,
 )
 from shared.models.lookalike import LookalikeDomain, LookalikeTriage
+from shared.models.mobile_app import MobileApp, MobileAppChange, TargetMobileApps
 from shared.models.note import Note
 from shared.models.notification import Notification, NotificationReceipt
 from shared.models.notification_channel import NotificationChannel
@@ -149,6 +150,8 @@ __all__ = [
     "IssueTrackerRoute",
     "LookalikeDomain",
     "LookalikeTriage",
+    "MobileApp",
+    "MobileAppChange",
     "Note",
     "Notification",
     "NotificationChannel",
@@ -201,6 +204,7 @@ __all__ = [
     "TargetImportRequest",
     "TargetImportResult",
     "TargetInfostealer",
+    "TargetMobileApps",
     "TargetRead",
     "TargetSeed",
     "TargetSeedRead",

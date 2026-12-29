@@ -101,6 +101,7 @@ class InstanceSettingsService:
             screenshot_retention_days=settings.screenshot_retention_days,
             cert_recheck_enabled=settings.cert_recheck_enabled,
             infostealer_lookups=settings.infostealer_lookups,
+            mobile_app_lookups=settings.mobile_app_lookups,
             source_ip_lookups=settings.source_ip_lookups,
             investigate_replay_kev=settings.investigate_replay_kev,
             update_checks=settings.update_checks,
@@ -154,6 +155,8 @@ class InstanceSettingsService:
             settings.cert_recheck_enabled = data.cert_recheck_enabled
         if data.infostealer_lookups is not None:
             settings.infostealer_lookups = data.infostealer_lookups
+        if data.mobile_app_lookups is not None:
+            settings.mobile_app_lookups = data.mobile_app_lookups
         if data.source_ip_lookups is not None:
             settings.source_ip_lookups = data.source_ip_lookups
         if data.investigate_replay_kev is not None:

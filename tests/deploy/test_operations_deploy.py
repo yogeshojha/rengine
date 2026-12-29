@@ -92,7 +92,8 @@ def test_images_are_built_from_the_tag_never_from_the_release():
     assert set(triggers) == {"push"}
     assert triggers["push"]["tags"] == ["v*"]
     assert workflow["jobs"]["publish"]["needs"] == "build"
-    assert workflow["jobs"]["release"]["needs"] == "publish"
+    assert workflow["jobs"]["smoke"]["needs"] == "publish"
+    assert workflow["jobs"]["release"]["needs"] == "smoke"
     assert "--draft" in _text(".github/workflows/build.yml")
 
 

@@ -56,6 +56,11 @@
 	import { needsReview, chartView, targetRows, exportReport, changeSeries } from './report';
 	import Briefing from '../briefing.svelte';
 	import { useBriefing } from './briefing.svelte';
+	import Shortcuts from './shortcuts.svelte';
+	import Activity from '../activity-cell.svelte';
+	import Inventory from '../inventory-cell.svelte';
+	import Programs from '../programs-cell.svelte';
+	import { useActivity, usePrograms } from './feeds.svelte';
 	import Monitoring from '../monitoring-cell.svelte';
 	import Deadlines from '../deadlines-cell.svelte';
 	import Discovery from '../discovery-cell.svelte';
@@ -112,6 +117,9 @@
 	const labels = {
 		...metricLabels,
 		board: 'Review queue',
+		activity: 'Activity',
+		inventory: 'Asset inventory',
+		programs: 'Bug bounty updates',
 		geo: 'IP geography',
 		changes: 'Surface changes',
 		distribution: 'Open findings',
@@ -129,6 +137,11 @@
 	);
 	let targetView = $state({ ...defaultView });
 	let healthFilter = $state('all');
+	let activityFilter = $state('all');
+	let programFilter = $state('all');
+	const context = () => ({ projectId, overview });
+	const activity = useActivity(context);
+	const programs = usePrograms(context);
 	const history = useRemediation(
 		() => overview,
 		() => projectId,
@@ -140,11 +153,18 @@
 			.filter((d) => d.n > 0)
 			.sort((a, b) => b.n - a.n)
 	);
-	let keys = $derived<Key[]>([
-		...(show('briefing') ? ['briefing' as const] : []),
-		...(show('metrics') && !baseline ? metricKeys : []),
-		...OVERVIEW_ROWS.flat().filter(show)
-	]);
+	let n = $derived(overview.targets_total);
+	let keys = $derived<Key[]>(
+		!n
+			? show('programs')
+				? ['programs']
+				: []
+			: [
+					...(show('briefing') ? ['briefing' as const] : []),
+					...(show('metrics') && !baseline ? metricKeys : []),
+					...OVERVIEW_ROWS.flat().filter(show)
+				]
+	);
 	let selected = $state<Key | null>(null);
 	let open = $state(false);
 	let dialog = $state<HTMLDivElement | null>(null);
@@ -226,7 +246,6 @@
 	let daily = $derived(bucketsSince(overview.daily, overview.since));
 	let totals = $derived(store.windowCounts?.window === overview.window ? store.windowCounts : null);
 	const fresh = (key: Dim) => totals?.new.find((n) => n.key === key);
-	let n = $derived(overview.targets_total);
 	let scheduled = $derived(overview.targets_monitored);
 	let rows = $derived(targetRows(overview, store.surfaceRisk));
 	let date = $derived(
@@ -256,6 +275,8 @@
 			widgetTop: dialog?.querySelector('[data-slot=scroll-area-viewport]')?.scrollTop ?? 0,
 			dimension,
 			healthFilter,
+			activityFilter,
+			programFilter,
 			coverage,
 			targetView: $state.snapshot(targetView),
 			target: review?.capture(),
@@ -274,6 +295,8 @@
 		store.setWindow(state.period);
 		dimension = state.dimension;
 		healthFilter = state.healthFilter;
+		activityFilter = state.activityFilter ?? 'all';
+		programFilter = state.programFilter ?? 'all';
 		coverage = state.coverage;
 		targetView = state.targetView;
 		await tick();
@@ -414,6 +437,34 @@
 				{big}
 				{heading}
 				{history}
+				maximize={() => maximize(k)}
+			/>
+		{:else if k === 'activity'}
+			<Activity
+				{overview}
+				{projectId}
+				{big}
+				{heading}
+				feed={activity}
+				bind:filter={activityFilter}
+				maximize={() => maximize(k)}
+			/>
+		{:else if k === 'inventory'}
+			<Inventory
+				{overview}
+				{totals}
+				{big}
+				{heading}
+				maximize={() => maximize(k)}
+				onTargets={() => review?.show()}
+			/>
+		{:else if k === 'programs'}
+			<Programs
+				feed={programs}
+				period={overview.window}
+				{big}
+				{heading}
+				bind:filter={programFilter}
 				maximize={() => maximize(k)}
 			/>
 		{:else if k === 'monitoring'}
@@ -558,6 +609,7 @@
 			known={overview.targets}
 			onChange={onScope}
 		/>{/if}
+	<Shortcuts {maximize} {keys} />
 	{#if !n}
 		<div class="card empty">
 			<h2>No matching targets</h2>
@@ -565,6 +617,9 @@
 				>Clear filters</Button
 			>
 		</div>
+		{#if show('programs')}
+			<div class="mt-4">{@render widget('programs', false)}</div>
+		{/if}
 	{:else}
 		{#if show('briefing')}{@render widget('briefing', false)}{/if}
 		{#if show('metrics')}
@@ -619,13 +674,14 @@
 				<div>
 					<Dialog.Title aria-live="polite">{labels[selected]}</Dialog.Title><Dialog.Description
 						class="sub"
-						>{plural(n, 'target')} in scope · {selected === 'briefing'
+						>{selected === 'programs' ? 'All platforms' : plural(n, 'target') + ' in scope'} · {selected ===
+						'briefing'
 							? 'Daily totals in UTC'
 							: date}</Dialog.Description
 					>
 				</div>
 				<div class="row">
-					{#if dimFor(selected) || selected === 'remediation'}{@render period()}{/if}
+					{#if dimFor(selected) || ['remediation', 'programs', 'activity', 'inventory'].includes(selected)}{@render period()}{/if}
 					<Button
 						variant="ghost"
 						size="icon-sm"

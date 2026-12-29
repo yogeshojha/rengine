@@ -57,6 +57,7 @@ class InstanceSettings(SQLModel, table=True):
     threat_intel_auto_sync: bool = Field(default=True)
     cert_recheck_enabled: bool = Field(default=False)
     infostealer_lookups: bool = Field(default=True)
+    mobile_app_lookups: bool = Field(default=True)
     source_ip_lookups: bool = Field(default=True)
     # replay KEV findings at finalize
     investigate_replay_kev: bool = Field(default=False)
@@ -93,6 +94,7 @@ class InstanceSettingsUpdate(BaseModel):
     screenshot_retention_days: int | None = None
     cert_recheck_enabled: bool | None = None
     infostealer_lookups: bool | None = None
+    mobile_app_lookups: bool | None = None
     source_ip_lookups: bool | None = None
     investigate_replay_kev: bool | None = None
     update_checks: bool | None = None
@@ -116,6 +118,7 @@ class InstanceSettingsRead(BaseModel):
     screenshot_retention_days: int
     cert_recheck_enabled: bool
     infostealer_lookups: bool = True
+    mobile_app_lookups: bool = True
     source_ip_lookups: bool = True
     investigate_replay_kev: bool = False
     update_checks: bool = True

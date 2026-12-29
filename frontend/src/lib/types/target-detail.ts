@@ -8,6 +8,7 @@ import type {
 } from './target';
 import type { WhoisRecordRead } from './whois';
 import type { InfostealerSummary } from './infostealer';
+import type { MobileAppsSummary } from './mobile-apps';
 import type {
 	AnnouncedPrefixRead,
 	ASNNeighbourRead,
@@ -88,4 +89,7 @@ export interface TargetDetailRead {
 	infostealer_status: TaskStatus;
 	infostealer_error: string | null;
 	infostealer: InfostealerSummary | null;
+	mobile_apps_status: TaskStatus;
+	mobile_apps_error: string | null;
+	mobile_apps: MobileAppsSummary | null;
 }

@@ -1,0 +1,82 @@
+name: 🚦 Install smoke test
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Image tag to install
+        type: string
+        required: true
+  pull_request:
+    branches:
+      - master
+      - release/*
+    paths:
+      - install.sh
+      - docker-compose.prod.yml
+      - deploy/**
+      - .github/workflows/smoke.yml
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: 🚦 Install and sign in
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      TAG: ${{ inputs.tag || 'edge' }}
+      ORIGIN: http://localhost:8080
+      RENGINE_HOME: /home/runner/rengine
+    steps:
+      - name: 📥 Checkout the git repo
+        uses: actions/checkout@v4
+
+      - name: 🔑 Generate an administrator password
+        run: echo "RENGINE_ADMIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+
+      - name: 📦 Run the installer
+        run: bash install.sh --local --ui-port 8080 --no-api-port --admin-user rengine --admin-email admin@rengine.local --dir "$RENGINE_HOME" --tag "$TAG" < /dev/null
+
+      - name: 🩺 Wait for every service
+        working-directory: ${{ env.RENGINE_HOME }}
+        run: |
+          for _ in $(seq 1 60); do
+            docker compose ps --format '{{.Health}}' | grep -q starting || break
+            sleep 5
+          done
+          docker compose ps -a
+          bad="$(docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}' \
+            | awk '$3 == "starting" || $3 == "unhealthy" || $2 == "restarting" || ($2 == "exited" && $NF != 0)')"
+          if [ -n "$bad" ]; then
+            echo "$bad"
+            exit 1
+          fi
+
+      - name: 🔢 Check the image version
+        if: ${{ inputs.tag && inputs.tag != 'edge' }}
+        working-directory: ${{ env.RENGINE_HOME }}
+        run: test "$(docker compose exec -T api cat /app/VERSION)" = "${TAG#v}"
+
+      - name: 🐘 Check the migration head
+        working-directory: ${{ env.RENGINE_HOME }}
+        run: |
+          current="$(docker compose exec -T api uv run alembic current 2>/dev/null | awk '{print $1}')"
+          head="$(docker compose exec -T api uv run alembic heads 2>/dev/null | awk '{print $1}')"
+          echo "current=$current head=$head"
+          test -n "$head"
+          test "$current" = "$head"
+
+      - name: 🔐 Sign in through the proxy
+        run: |
+          curl -sSf "$ORIGIN/" -o /dev/null
+          curl -sSf -c "$RUNNER_TEMP/jar" -H 'Content-Type: application/json' \
+            -d "{\"username\":\"rengine\",\"password\":\"$RENGINE_ADMIN_PASSWORD\"}" \
+            "$ORIGIN/api/v1/auth/login" -o /dev/null
+          curl -sSf -b "$RUNNER_TEMP/jar" "$ORIGIN/api/v1/auth/me" | jq -e '.username == "rengine"'
+
+      - name: 📜 Service logs on failure
+        if: failure()
+        working-directory: ${{ env.RENGINE_HOME }}
+        run: docker compose logs --tail 100

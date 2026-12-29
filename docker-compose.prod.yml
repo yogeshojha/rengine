@@ -335,10 +335,15 @@ services:
       REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_DB: ${REDIS_DB:-0}
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-    command: >
-      uv run celery -A app.celery flower
-      --port=5555
-      --basic-auth=${FLOWER_USER:-admin}:${FLOWER_PASSWORD:-admin}
+      FLOWER_BASIC_AUTH: ${FLOWER_USER:-admin}:${FLOWER_PASSWORD:-}
+    command:
+      - sh
+      - -c
+      - |
+        case "$$FLOWER_BASIC_AUTH" in
+          *:) echo "FLOWER_PASSWORD is not set." >&2; exit 1 ;;
+        esac
+        exec uv run celery -A app.celery flower --port=5555
     depends_on:
       redis:
         condition: service_healthy

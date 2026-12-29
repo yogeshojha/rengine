@@ -30,6 +30,7 @@ from app.api.pagination import Page
 from app.api.result_gates import Deletion, MayDelete, Triage, deletion_refused
 from app.core.database import get_session
 from app.services.infostealer import InfostealerService
+from app.services.mobile_apps import MobileAppsService
 from app.services.program_coverage import ProgramCoverageService
 from app.services.target import TargetService
 from app.services.target_assets import TargetAssetService
@@ -57,6 +58,7 @@ from shared.models import (
 )
 from shared.models.estate import EstateTriageUpdate, ProjectEstate, TargetEstate
 from shared.models.infostealer import TargetInfostealerRead
+from shared.models.mobile_app import TargetMobileAppsRead
 from shared.models.relations import TargetPrograms, TargetRelations
 from shared.models.target import Target, TargetValidationBatch
 from shared.models.target_asset import TargetAssetFilter, TargetAssetPage
@@ -594,6 +596,36 @@ async def get_target_infostealer(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Infostealer report not found.",
+        )
+    return report
+
+
+@router.post(
+    "/{target_id}/mobile-apps/refresh", response_model=EnrichmentRefreshResponse
+)
+async def refresh_target_mobile_apps(
+    target_id: str,
+    _current_user: CurrentUser,
+    access: Access,
+    service: Annotated[TargetService, Depends(get_target_service)],
+    _granted: TargetEditing,
+):
+    return await service.refresh_target_mobile_apps(target_id, access=access)
+
+
+@router.get("/{target_id}/mobile-apps", response_model=TargetMobileAppsRead)
+async def get_target_mobile_apps(
+    target_id: UUID,
+    _current_user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    access: Access,
+):
+    await require_owned(session, access, Target, target_id, "Target")
+    report = await MobileAppsService(session).report(target_id)
+    if report is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Mobile apps not found.",
         )
     return report
 

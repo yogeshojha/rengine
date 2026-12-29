@@ -64,7 +64,7 @@
 
 <Sidebar.Root bind:ref {collapsible} variant="inset" {...restProps}>
 	<Sidebar.Header>
-		<div class="dashboard-brand hidden"><span aria-hidden="true">r</span>{PRODUCT_NAME}</div>
+		<div class="dashboard-brand"><span aria-hidden="true">r</span>{PRODUCT_NAME}</div>
 		<ProjectSwitcher />
 	</Sidebar.Header>
 	<Sidebar.Content class="overflow-hidden">

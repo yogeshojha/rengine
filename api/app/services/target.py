@@ -22,6 +22,7 @@ from sqlmodel import col
 from app.api.access import not_found, project_by_slug
 from app.core.validation_errors import validation_detail
 from app.services.infostealer import InfostealerService
+from app.services.mobile_apps import MobileAppsService
 from app.services.target_filters import (
     SignalName,
     SortDir,
@@ -97,6 +98,7 @@ from shared.services.activity_log import ActivityLogService
 from shared.services.celery_dispatch import (
     dispatch_dns_lookups,
     dispatch_infostealer_lookups,
+    dispatch_mobile_app_lookups,
     dispatch_ripestat_enrichment,
     dispatch_whois_lookups,
 )
@@ -451,6 +453,13 @@ class TargetService:
                 target.infostealer_status = TaskStatus.PENDING
                 target.infostealer_error = None
                 eligible.append(target)
+            elif (
+                kind == EnrichmentKind.MOBILE_APPS
+                and target.target_type in HOSTNAME_TARGET_TYPES
+            ):
+                target.mobile_apps_status = TaskStatus.PENDING
+                target.mobile_apps_error = None
+                eligible.append(target)
             else:
                 continue
             target.updated_at = utc_now()
@@ -465,6 +474,8 @@ class TargetService:
                 await _queue(dispatch_dns_lookups, ids)
             elif kind == EnrichmentKind.INFOSTEALER:
                 await _queue(dispatch_infostealer_lookups, ids)
+            elif kind == EnrichmentKind.MOBILE_APPS:
+                await _queue(dispatch_mobile_app_lookups, ids)
             else:
                 await _queue(dispatch_ripestat_enrichment, ids)
         return len(ids)
@@ -1077,6 +1088,7 @@ class TargetService:
 
         bgp = await self._build_bgp_detail(target)
         infostealer = await InfostealerService(self.session).summary(target.id)
+        mobile_apps = await MobileAppsService(self.session).summary(target.id)
         organizations, tags = _org_tags(target)
 
         return TargetDetailRead(
@@ -1101,6 +1113,9 @@ class TargetService:
             infostealer_status=target.infostealer_status,
             infostealer_error=target.infostealer_error,
             infostealer=infostealer,
+            mobile_apps_status=target.mobile_apps_status,
+            mobile_apps_error=target.mobile_apps_error,
+            mobile_apps=mobile_apps,
         )
 
     async def get_target_dns(
@@ -1201,6 +1216,34 @@ class TargetService:
             enrichment_type=EnrichmentKind.INFOSTEALER,
             status="queued",
             message=f"Infostealer lookup queued for {target.target_value}",
+        )
+
+    async def refresh_target_mobile_apps(
+        self, target_id: str, *, access: ProjectSet
+    ) -> EnrichmentRefreshResponse:
+        target = await self._get_target_or_404(target_id, access)
+
+        if target.target_type not in HOSTNAME_TARGET_TYPES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=validation_detail(
+                    ["path", "target_id"],
+                    "Mobile app lookup applies to domain and URL targets only.",
+                ),
+            )
+
+        target.mobile_apps_status = TaskStatus.PENDING
+        target.mobile_apps_error = None
+        target.updated_at = utc_now()
+        await self.session.commit()
+
+        await _queue(dispatch_mobile_app_lookups, [str(target.id)])
+
+        return EnrichmentRefreshResponse(
+            target_id=target.id,
+            enrichment_type=EnrichmentKind.MOBILE_APPS,
+            status="queued",
+            message=f"Mobile app lookup queued for {target.target_value}",
         )
 
     async def refresh_target_bgp(
@@ -1585,5 +1628,6 @@ class TargetService:
                 [str(t.id) for t in targets if t.target_type in NETWORK_TARGET_TYPES]
             )
             dispatch_infostealer_lookups(all_ids)
+            dispatch_mobile_app_lookups(all_ids)
         except Exception:
             logger.warning("Enrichment dispatch failed", exc_info=True)

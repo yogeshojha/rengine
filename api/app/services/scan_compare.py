@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.validation_errors import validation_detail
 from app.services import scan_deltas as stored_deltas
+from app.services.mobile_apps import MobileAppsService
 from shared.definitions.compare import (
     AUTH_STATUS,
     COMPARABILITY_LABELS,
@@ -85,6 +86,7 @@ from shared.models.compare import (
 )
 from shared.models.endpoint import Endpoint, EndpointCoverage
 from shared.models.ip_address import IpAddress
+from shared.models.mobile_app import MobileAppsBetween
 from shared.models.port import Port
 from shared.models.scan import Scan, run_seconds
 from shared.models.scan_activity import ScanActivity
@@ -547,7 +549,25 @@ class ScanCompareService:
             changes_total=total,
             live=current.status in SCAN_OPEN_STATUSES,
             suggestion=suggestion,
+            mobile_apps=await self._mobile_apps(baseline, current),
             generated_at=utc_now(),
+        )
+
+    async def _mobile_apps(
+        self, baseline: Scan, current: Scan
+    ) -> MobileAppsBetween | None:
+        older, newer = baseline, current
+        if (_started_at(older) or utc_now()) > (_started_at(newer) or utc_now()):
+            older, newer = newer, older
+        after = older.completed_at or _started_at(older)
+        if after is None:
+            return None
+        return await MobileAppsService(self.session).between(
+            current.target_id,
+            after,
+            newer.completed_at or utc_now(),
+            older_scan=older.id,
+            newer_scan=newer.id,
         )
 
     async def rows(

@@ -62,7 +62,7 @@ export const DASHBOARD_WIDGETS: DashboardWidgetSpec[] = [
 		modes: BOTH,
 		skeleton: 'bars'
 	},
-	{ id: 'inventory', label: 'Inventory', row: 'estate', modes: BOTH, skeleton: 'list' },
+	{ id: 'inventory', label: 'Asset inventory', row: 'estate', modes: BOTH, skeleton: 'list' },
 	{ id: 'changes', label: 'Surface changes', row: 'estate', modes: BOTH, skeleton: 'bars' },
 	{ id: 'geo', label: 'IP geography', row: 'estate', modes: BOTH, skeleton: 'map' },
 	{ id: 'board', label: 'Review queue', row: 'findings', modes: BOTH, skeleton: 'board' },
@@ -78,7 +78,7 @@ export const DASHBOARD_WIDGETS: DashboardWidgetSpec[] = [
 	{ id: 'exposures', label: 'Exposures', row: 'findings', modes: BOTH, skeleton: 'ranked' },
 	{
 		id: 'programs',
-		label: 'Platform events',
+		label: 'Bug bounty updates',
 		row: 'programs',
 		modes: BB,
 		capability: Capability.BOUNTY_PROGRAMS,
@@ -139,7 +139,9 @@ export function widgetDefaultOn(spec: DashboardWidgetSpec, mode: InstanceMode): 
 // The shared catalog also describes cells used on target pages.
 // Only these rows appear on the dashboard and in its layout controls.
 export const OVERVIEW_ROWS = [
+	['programs'],
 	['board', 'geo'],
+	['activity', 'inventory'],
 	['changes', 'distribution'],
 	['surface-risk'],
 	['remediation', 'monitoring'],

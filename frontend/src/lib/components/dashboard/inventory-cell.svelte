@@ -1,206 +1,196 @@
 <script lang="ts">
-	import { formatCount } from '$lib/utilities/numbers';
-	import Stat from '$lib/components/stat.svelte';
-	import { useScopedRoutes } from './scope-links';
-	import { SvelteMap } from 'svelte/reactivity';
-	import Cell from './cell.svelte';
-	import { ScrollArea } from '$lib/components/ui/scroll-area';
-	import { ROUTES } from '$lib/config/routes';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import { Button } from '$lib/components/ui/button';
+	import { Progress } from '$lib/components/ui/progress';
 	import { SURFACE_ORDER, SurfaceDimension } from '$lib/config/surface';
-	import { Severity } from '$lib/config/vulnerabilities';
-	import { liveScans } from '$lib/stores/live-scans.svelte';
-	import { scanSchedulesStore } from '$lib/stores/scan-schedules.svelte';
-	import { elapsedSeconds, elapsedText } from '$lib/utilities/scan-status';
-	import { relativeTime, untilTime } from '$lib/utilities/dates';
-	import type { DashboardOverview, DashboardPrograms } from '$lib/types/dashboard';
-	import type { ThreatIntelStatus } from '$lib/types/threat-intel';
+	import {
+		windowDays,
+		type DashboardOverview,
+		type DashboardWindowCounts
+	} from '$lib/types/dashboard';
+	import { formatCount } from '$lib/utilities/numbers';
+	import { cappedCount, plural } from '$lib/utilities/strings';
+	import type { WidgetHeading } from './overview/report';
+	import { useScopedRoutes } from './scope-links';
+
+	let {
+		overview,
+		totals,
+		heading,
+		big,
+		maximize,
+		onTargets
+	}: {
+		overview: DashboardOverview;
+		totals: DashboardWindowCounts | null;
+		heading: WidgetHeading;
+		big: boolean;
+		maximize: () => void;
+		onTargets: () => void;
+	} = $props();
 
 	const routes = useScopedRoutes();
-
-	interface Props {
-		overview: DashboardOverview;
-		intel: ThreatIntelStatus | null;
-		programs: DashboardPrograms | null;
-		now: number;
-		class?: string;
-	}
-
-	let { overview, intel, programs, now, class: className = '' }: Props = $props();
-
-	const FILL: Record<string, string> = {
-		[SurfaceDimension.WEB_ASSETS]: 'var(--chart-1)',
-		[SurfaceDimension.ENDPOINTS]: 'var(--chart-4)',
-		[SurfaceDimension.SERVICES]: 'var(--chart-3)',
-		[SurfaceDimension.IPS]: 'var(--chart-2)',
-		[SurfaceDimension.SOFTWARE]: 'var(--series)'
-	};
-	const MAX_RUNS = 3;
-
-	let answering = $derived(overview.answering_hosts);
-	let targetsHref = $derived.by<string | null>(() => {
-		const { targetIds, organizationId, tagId } = routes.scope;
-		if (targetIds?.length) return targetIds.length === 1 ? ROUTES.target(targetIds[0]) : null;
-		const params = [
-			organizationId && `org=${encodeURIComponent(organizationId)}`,
-			tagId && `tag=${encodeURIComponent(tagId)}`
-		].filter(Boolean);
-		return params.length ? `${ROUTES.targets}?${params.join('&')}` : String(ROUTES.targets);
-	});
-	interface Row {
-		key: string;
-		label: string;
-		value: number;
-		sub: string | null;
-		href: string | null;
-		fill: string;
-		ring: boolean;
-	}
-	let rows = $derived.by<Row[]>(() => {
-		const out: Row[] = [
-			{
-				key: 'targets',
-				label: 'Targets',
-				value: overview.targets_total,
-				sub: `${overview.targets_scanned} scanned`,
-				href: targetsHref,
-				fill: 'var(--series)',
-				ring: false
-			}
-		];
-		for (const spec of SURFACE_ORDER) {
-			const key = spec.key;
-			const metric = overview.surface.find((m) => m.key === key);
-			if (!metric) continue;
-			let sub: string | null = null;
-			if (key === SurfaceDimension.WEB_ASSETS && answering)
-				sub = `${formatCount(answering)} answering`;
-			if (key === SurfaceDimension.SERVICES && overview.exposure.sensitive)
-				sub = `${formatCount(overview.exposure.sensitive)} sensitive`;
-			if (key === SurfaceDimension.VULNERABILITIES) {
-				const crit =
-					overview.risk.by_severity.find((s) => s.severity === Severity.CRITICAL)?.count ?? 0;
-				sub = crit ? `${formatCount(crit)} critical` : null;
-			}
-			out.push({
-				key,
-				label: spec.label,
-				value: metric.value,
-				sub,
-				href: routes.rows(key, ''),
-				fill: FILL[key] ?? 'var(--series)',
-				ring: key === SurfaceDimension.VULNERABILITIES
-			});
-		}
-		return out;
-	});
-
-	let names = $derived(new SvelteMap(overview.targets.map((t) => [t.id, t.value])));
-	let running = $derived(liveScans.scans.filter((s) => names.has(s.target_id)));
-	let overflow = $derived(running.length > MAX_RUNS);
-	let next = $derived.by(() => {
-		const upcoming = scanSchedulesStore.schedules
-			.filter(
-				(s) => s.next_run_at && s.status === 'active' && s.targets.some((t) => names.has(t.id))
-			)
-			.sort((a, b) => (a.next_run_at! < b.next_run_at! ? -1 : 1));
-		return upcoming[0] ?? null;
-	});
-	let feedsAt = $derived.by(() => {
-		const stamps = (intel?.feeds ?? []).map((f) => f.last_synced_at).filter(Boolean) as string[];
-		return stamps.length ? stamps.sort().at(-1)! : null;
-	});
-	let unscheduled = $derived(overview.targets_total - overview.targets_monitored);
+	const total = $derived(overview.targets_total);
+	const rows = $derived(
+		SURFACE_ORDER.map((spec) => ({
+			...spec,
+			label: spec.key === SurfaceDimension.VULNERABILITIES ? 'Open findings' : spec.label,
+			metric: overview.surface.find((m) => m.key === spec.key),
+			added: totals?.new.find((m) => m.key === spec.key),
+			retired: overview.retired_in_window[spec.key]
+		}))
+	);
 </script>
 
-<Cell id="inventory" class={className}>
-	<div class="grid grid-cols-2 gap-x-4 gap-y-2.5">
-		{#each rows as r (r.key)}
-			<Stat
-				size="sm"
-				label={r.label}
-				value={r.value}
-				caption={r.sub}
-				dot={r.fill}
-				ring={r.ring}
-				href={r.href}
-			/>
-		{/each}
-	</div>
+{@render heading(
+	big
+		? 'Current counts and changes in the last ' + windowDays(overview.window) + ' days'
+		: 'Coverage across ' + plural(total, 'target')
+)}
 
-	<div class="mt-1 flex flex-col gap-2">
-		<span
-			class="flex items-baseline justify-between text-2xs tracking-wide text-muted-foreground uppercase"
-		>
-			<span>{running.length ? 'Running now' : 'Next run'}</span>
-			{#if overflow}
-				<a href={ROUTES.scans} class="tracking-normal normal-case hover:text-foreground">
-					{running.length} running
-				</a>
-			{/if}
-		</span>
-		{#if running.length}
-			<ScrollArea class={overflow ? 'h-[5.25rem]' : ''}>
-				<ul class="flex flex-col gap-1.5">
-					{#each running as scan (scan.id)}
-						{@const run = liveScans.runFor(scan.id)}
-						{@const elapsed = elapsedSeconds(scan, now)}
-						<li>
-							<a
-								href={ROUTES.scan(scan.id)}
-								class="flex items-center gap-2 text-sm hover:text-primary"
-							>
-								<span class="size-1.5 shrink-0 rounded-full bg-info"></span>
-								<span class="min-w-0 flex-1 truncate">
-									<span class="font-medium">{names.get(scan.target_id) ?? scan.engine_name}</span>
-									{#if run?.stage}<span class="text-muted-foreground">
-											· {run.stage.title}</span
-										>{/if}
-								</span>
-								{#if elapsed !== null}
-									<span class="shrink-0 text-xs text-muted-foreground tabular-nums">
-										{elapsedText(elapsed)}
-									</span>
-								{/if}
-							</a>
-						</li>
-					{/each}
-				</ul>
-			</ScrollArea>
-		{/if}
-		{#if next}
-			<a href={ROUTES.schedules} class="flex items-center gap-2 text-sm hover:text-primary">
-				<span class="size-1.5 shrink-0 rounded-full bg-muted-foreground/60"></span>
-				<span class="min-w-0 flex-1 truncate">
-					<span class="font-medium">{next.targets[0]?.target_value ?? next.name}</span>
-					{#if next.targets.length > 1}
-						<span class="text-muted-foreground"> · {next.targets.length} targets</span>
-					{/if}
-				</span>
-				<span class="shrink-0 text-xs text-muted-foreground">
-					{untilTime(next.next_run_at) ?? relativeTime(next.next_run_at)}
-				</span>
-			</a>
-		{:else if !running.length}
-			<span class="text-sm text-muted-foreground">No schedules</span>
-		{/if}
-	</div>
-
-	{#snippet footer()}
-		{#if programs}
-			<span>
-				{programs.watches.stream_running
-					? programs.watches.stream_certificates === null
-						? 'CT stream listening'
-						: `CT stream listening · ${formatCount(programs.watches.stream_certificates)} certificates`
-					: 'CT stream stopped'}
+<div class="inventoryList" class:expanded={big}>
+	{#if big}
+		<div class="columns" aria-hidden="true">
+			<span>Category</span><span>Assessed targets</span><span>New</span><span>Retired</span><span
+				>Current</span
+			>
+		</div>
+	{/if}
+	{#each rows as row (row.key)}
+		{@const covered = row.metric?.covered_targets ?? 0}
+		{@const measured = !!covered || !!row.metric?.value}
+		{@const coverage = formatCount(covered) + ' of ' + plural(total, 'target') + ' assessed'}
+		<a href={routes.rows(row.key, '')} class="asset" title={row.label + ' · ' + coverage}>
+			<span class="category"
+				><row.icon class="size-4 shrink-0 text-muted-foreground" />{row.label}</span
+			>
+			<span class="coverage">
+				<Progress
+					value={covered}
+					max={total}
+					aria-label={row.label + ' coverage'}
+					aria-valuetext={coverage}
+					class="h-1.5 bg-muted"
+				/>
+				{#if big}<span>{formatCount(covered)} / {formatCount(total)}</span>{/if}
 			</span>
-		{:else if feedsAt}
-			<span>Feeds updated {relativeTime(feedsAt)}</span>
-		{/if}
-		{#if unscheduled > 0}
-			<a href={ROUTES.schedules} class="hit-line font-medium text-foreground">
-				{unscheduled} not on a schedule
-			</a>
-		{/if}
-	{/snippet}
-</Cell>
+			{#if big}
+				<span class="change"
+					><span>New </span>{measured && row.added
+						? cappedCount(row.added.count, row.added.capped)
+						: 'N/A'}</span
+				>
+				<span class="change"
+					><span>Retired </span>{measured && row.retired != null
+						? formatCount(row.retired)
+						: 'N/A'}</span
+				>
+			{/if}
+			<strong class:missing={!measured}
+				>{measured && row.metric ? formatCount(row.metric.value) : 'Not assessed'}</strong
+			>
+			<ChevronRight class="size-3.5 shrink-0 text-muted-foreground" />
+		</a>
+	{/each}
+</div>
+<div class="foot between wrap">
+	<span>{formatCount(overview.targets_assessed)} of {plural(total, 'target')} assessed</span>
+	{#if big}
+		<Button variant="link" size="sm" class="link" onclick={onTargets}
+			>Review targets <ArrowRight /></Button
+		>
+	{:else}
+		<Button variant="link" size="sm" class="link" onclick={maximize}
+			>View inventory <ArrowRight /></Button
+		>
+	{/if}
+</div>
+
+<style>
+	.inventoryList {
+		container-type: inline-size;
+		padding: 0 10px 8px;
+	}
+	.inventoryList .asset,
+	.columns {
+		display: grid;
+		align-items: center;
+		grid-template-columns: minmax(124px, 1.7fr) minmax(32px, 1fr) minmax(65px, auto) 14px;
+		gap: 10px;
+		padding: 10px;
+		font-size: var(--text-sm);
+		border-radius: 8px;
+	}
+	.asset:hover {
+		background: var(--soft);
+		color: var(--blue);
+	}
+	.category,
+	.coverage {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+	}
+	strong {
+		font-weight: 600;
+		text-align: right;
+	}
+	.coverage,
+	.missing,
+	.change,
+	.columns {
+		font-size: var(--text-xs);
+		color: var(--mut);
+		font-weight: 400;
+	}
+	.coverage {
+		white-space: nowrap;
+	}
+	.change,
+	.columns span:nth-child(n + 3) {
+		text-align: right;
+	}
+	.change span {
+		position: absolute;
+		clip-path: inset(50%);
+	}
+	.expanded .asset,
+	.columns {
+		grid-template-columns: minmax(134px, 1.5fr) minmax(145px, 2fr) repeat(3, minmax(68px, 1fr)) 14px;
+		padding: 16px 12px;
+	}
+	@container (max-width:640px) {
+		.columns {
+			display: none;
+		}
+		.expanded .asset {
+			grid-template-columns: 1fr 1fr auto 14px;
+			gap: 6px;
+			border-top: 1px solid var(--line);
+		}
+		.expanded .category {
+			grid-column: span 2;
+		}
+		.expanded .coverage {
+			grid-area: 2 / 1 / 3 / -1;
+		}
+		.expanded .change {
+			grid-row: 3;
+			text-align: left;
+			white-space: nowrap;
+		}
+		.change span {
+			position: static;
+			clip-path: none;
+		}
+	}
+	@container (max-width:295px) {
+		.inventoryList:not(.expanded) .asset {
+			grid-template-columns: 1fr auto 14px;
+		}
+		.inventoryList:not(.expanded) .coverage {
+			grid-area: 2 / 1 / 3 / -1;
+		}
+	}
+</style>

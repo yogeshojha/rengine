@@ -7,6 +7,7 @@ import httpx
 from shared.enums.scan import Phase, StageGroup, StageRole
 from shared.enums.target import TargetType
 from shared.logging import get_logger
+from shared.utils.validation import validate_target
 from stages.base import ALL_TARGETS, Stage, StageResult
 from stages.session_check.config import SessionCheckConfig
 
@@ -76,6 +77,8 @@ class SessionCheckStage(Stage):
             return []
         scheme = self.net_options().probe_scheme
         if self.ctx.target_type == TargetType.URL.value:
+            if validate_target(value) is None:
+                return []
             return [value] if scheme is None or value.startswith(f"{scheme}://") else []
         if self.ctx.target_type != TargetType.DOMAIN.value:
             return []

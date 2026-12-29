@@ -48,6 +48,12 @@ export const CHANNEL_EVENTS: ChannelEvent[] = [
 		capability: null
 	},
 	{
+		type: 'target',
+		label: 'Mobile apps',
+		hint: 'Apps added to a target',
+		capability: null
+	},
+	{
 		type: 'system',
 		label: 'Reports and exports',
 		hint: 'Reports and exports that did not complete',

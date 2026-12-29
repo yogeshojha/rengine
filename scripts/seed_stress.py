@@ -2189,9 +2189,9 @@ async def insert_header(
         await conn.execute(
             "INSERT INTO targets (id, target_value, display_name, target_type, project_id, "
             "created_at, updated_at, created_by, whois_status, bgp_status, dns_status, "
-            "infostealer_status, seed_scans, new_checks) "
+            "infostealer_status, mobile_apps_status, seed_scans, new_checks) "
             "VALUES ($1, $2, $3, $4::targettype, $5, $6, $6, $7, $8::taskstatus, $9::taskstatus, "
-            "$9::taskstatus, $9::taskstatus, true, false)",
+            "$9::taskstatus, $9::taskstatus, $9::taskstatus, true, false)",
             plan.id,
             plan.value,
             plan.brand.title() if plan.kind == TargetType.DOMAIN.value else None,
