@@ -11,7 +11,11 @@
 	import RankedList from './ranked-list.svelte';
 	import type { RankedRow } from './ranked-list.svelte';
 	import TechIcon from '../tech-icon.svelte';
-	import { SERVICE_CLASS_FILL, ServiceClass } from '$lib/config/service-classes';
+	import {
+		SERVICE_CLASS_FILL,
+		SERVICE_CLASS_ICONS,
+		ServiceClass
+	} from '$lib/config/service-classes';
 	import type { ScanExposure } from '$lib/utilities/services';
 	import { plural } from '$lib/utilities/strings';
 
@@ -26,6 +30,13 @@
 	const SVC = SURFACE[SurfaceDimension.SERVICES];
 
 	const TOP = 5;
+	const protocolClasses = new Map([
+		['http', ServiceClass.WEB],
+		['https', ServiceClass.WEB],
+		['ssh', ServiceClass.REMOTE],
+		['ftp', ServiceClass.INFRA],
+		['smtp', ServiceClass.MAIL]
+	]);
 	const NON_WEB_FILTER = `not class:${ServiceClass.WEB}`;
 	const SENSITIVE_FILTER = 'is:sensitive';
 	const PASSIVE_FILTER = 'is:passive';
@@ -218,7 +229,13 @@
 					</div>
 					<RankedList rows={services} base={exposure.services} onSelect={pick}>
 						{#snippet icon(r)}
-							<TechIcon name={r.label} class="size-4" />
+							{@const group = protocolClasses.get(r.key.toLowerCase())}
+							{#if group}
+								{@const Icon = SERVICE_CLASS_ICONS[group]}
+								<Icon class="size-4 text-muted-foreground" />
+							{:else}
+								<TechIcon name={r.label} class="size-4" />
+							{/if}
 						{/snippet}
 					</RankedList>
 					<Button

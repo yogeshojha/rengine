@@ -2,6 +2,8 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Smartphone from '@lucide/svelte/icons/smartphone';
+	import { Input } from '$lib/components/ui/input';
+	import ResultsPagination from '$lib/components/scans/results/table/results-pagination.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import BuildBadge from './build-badge.svelte';
 	import CopyButton from '$lib/components/copy-button.svelte';
@@ -25,6 +27,23 @@
 	const GRID =
 		'grid grid-cols-[minmax(0,1fr)_1.75rem] items-center gap-x-3 md:grid-cols-[minmax(0,1fr)_7rem_minmax(0,16rem)_1.75rem]';
 	const open = new SvelteSet<string>();
+	const pageSize = 25;
+	let page = $state(0);
+	let search = $state('');
+	let term = $derived(search.trim().toLowerCase());
+	let large = $derived(report.apps.length > pageSize);
+	let matches = $derived(
+		large && term
+			? report.apps.filter(
+					(app) =>
+						[app.identifier, app.app_id, app.name, app.team_id, app.seller].some((value) =>
+							value?.toLowerCase().includes(term)
+						) || app.hosts.some((host) => host.toLowerCase().includes(term))
+				)
+			: report.apps
+	);
+	let current = $derived(Math.min(page, Math.max(0, Math.ceil(matches.length / pageSize) - 1)));
+	let start = $derived(current * pageSize);
 
 	const key = (app: MobileApp) => `${app.platform}|${app.identifier}`;
 
@@ -35,8 +54,16 @@
 </script>
 
 <section class="overflow-hidden rounded-xl border bg-card">
-	<div class="px-4 pt-3.5 pb-3">
+	<div class="flex flex-wrap items-center justify-between gap-3 px-4 pt-3.5 pb-3">
 		<SectionHead title="Apps" icon={Smartphone} count={report.apps.length} />
+		{#if large}<Input
+				class="h-8 sm:max-w-64"
+				aria-label="Filter apps"
+				placeholder="Filter by name, ID or host"
+				type="search"
+				bind:value={search}
+				oninput={() => (page = 0)}
+			/>{/if}
 	</div>
 
 	<div
@@ -49,7 +76,7 @@
 		<span></span>
 	</div>
 	<ul aria-label="Apps">
-		{#each report.apps as app (key(app))}
+		{#each matches.slice(start, start + pageSize) as app (key(app))}
 			{@const id = key(app)}
 			{@const expanded = open.has(id)}
 			{@const store = externalHref(app.store_url)}
@@ -166,6 +193,15 @@
 					</dl>
 				{/if}
 			</li>
-		{/each}
+		{:else}<li class="px-4 py-5 text-sm text-muted-foreground">No matching apps</li>{/each}
 	</ul>
+	{#if large}
+		<ResultsPagination
+			noun="app"
+			page={current}
+			{pageSize}
+			total={matches.length}
+			onPage={(n) => (page = n)}
+		/>
+	{/if}
 </section>

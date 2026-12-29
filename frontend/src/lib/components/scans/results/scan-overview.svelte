@@ -1,10 +1,18 @@
 <script lang="ts">
-	import { SURFACE, SurfaceDimension, type ResultTab } from '$lib/config/surface';
+	import { SURFACE, SurfaceDimension } from '$lib/config/surface';
 	import { onDestroy, untrack } from 'svelte';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import SearchX from '@lucide/svelte/icons/search-x';
 	import { Button } from '$lib/components/ui/button';
 	import EmptyState from '$lib/components/empty-state.svelte';
+	import AnalystPanel from './overview/analyst-panel.svelte';
+	import RunRibbon from './overview/run-ribbon.svelte';
+	import VisualChanges from './overview/visual-changes.svelte';
+	import ResultHighlights from './overview/result-highlights.svelte';
+	import type { ScanComparison } from '$lib/types/compare';
+	import type { ScanTab } from '$lib/config/scan-tabs';
+	import { CLOUD_STORAGE_STAGE } from '$lib/config/cloud-storage';
+	import { plannedStages } from '$lib/utilities/scan-progress';
 	import HeroPanel from './overview/hero-panel.svelte';
 	import AttentionPanel from './overview/attention-panel.svelte';
 	import PosturePanel from './overview/posture-panel.svelte';
@@ -53,7 +61,7 @@
 		active?: boolean;
 		revision?: number;
 		onFilter: (search: string) => void;
-		onTab: (tab: ResultTab, filter?: string) => void;
+		onTab: (tab: ScanTab, filter?: string) => void;
 		onRescan?: () => void;
 	}
 
@@ -85,6 +93,8 @@
 	let estate = $state<TargetEstate | null>(null);
 	let exposure = $state<ScanExposure | null>(null);
 	let structure = $state<ScanStructure | null>(null);
+	let vulnsReady = $state(false);
+	let browse = $state(false);
 	let vulns = $state<ScanVulnerabilities | null>(null);
 	let origins = $state<OriginExposure | null>(null);
 	let loading = $state(true);
@@ -134,7 +144,10 @@
 	const loadStructure = (mine: number) =>
 		into(mine, endpointsApi.structure(projectId, scanId), (d) => (structure = d));
 	const loadVulns = (mine: number) =>
-		into(mine, vulnerabilitiesApi.overview(projectId, scanId), (d) => (vulns = d));
+		into(mine, vulnerabilitiesApi.overview(projectId, scanId), (d) => {
+			vulns = d;
+			vulnsReady = true;
+		});
 	const loadOrigins = (mine: number) =>
 		into(mine, servicesApi.origins(projectId, scanId), (d) => (origins = d));
 
@@ -199,8 +212,14 @@
 		ports: stat('ports'),
 		networks: stat('asns')
 	});
-	let insightsFailed = $derived(errored && !insights);
 	let empty = $derived(scanFoundNothing(scan));
+	let comparison = $state.raw<ScanComparison | null>(null);
+	let showReview = $derived(seen && scan.status === 'completed' && scan.scope === 'full' && !empty);
+	let cloudPlanned = $derived(
+		plannedStages(scan, catalog).some((stage) => stage.name === CLOUD_STORAGE_STAGE)
+	);
+	let insightsFailed = $derived(errored && !insights);
+
 	let emptyReason = $derived.by(() => {
 		switch (scan.status) {
 			case 'failed':
@@ -215,29 +234,60 @@
 	});
 </script>
 
-<div class="flex flex-col gap-5">
-	<HeroPanel
-		{scan}
-		{previous}
-		{history}
-		{historyLoaded}
-		{stats}
-		vulnTotal={vulns?.total ?? null}
-		endpointTotal={structure?.endpoints ?? null}
-		httpServices={exposure?.answering_http ?? null}
-		{run}
-		{catalog}
-		{activities}
-		{previousDuration}
-		{now}
-		{scanId}
-		{projectId}
-		geography={insights?.geography ?? []}
-		geoTotal={insights?.geo_total ?? 0}
-		geoReady={!loading || insightsFailed}
-		{onTab}
-	/>
-
+<div data-scan-overview class="flex flex-col gap-5">
+	{#if showReview}
+		<AnalystPanel
+			{scan}
+			{active}
+			{vulnsReady}
+			onBrowse={() => (browse = true)}
+			{projectId}
+			{history}
+			{historyLoaded}
+			{vulns}
+			counts={{
+				assets: stats.assets ?? scan.subdomains_found,
+				ports: stats.ports ?? scan.open_ports_found,
+				ips: stats.ips ?? scan.ips_found,
+				endpoints: structure?.endpoints ?? scan.endpoints_found,
+				live: stats.live,
+				resolved: stats.resolved,
+				networks: stats.networks,
+				input: structure?.with_params ?? null,
+				sensitive: exposure?.sensitive ?? null
+			}}
+			geography={insights?.geography ?? []}
+			geoTotal={insights?.geo_total ?? 0}
+			ready={!loading || insightsFailed}
+			{onTab}
+			onCompare={(result) => (comparison = result)}
+		/>
+		{#if !scan.is_first_scan && scan.http_assets_found}
+			<VisualChanges {scan} {projectId} {onFilter} />
+		{/if}
+	{:else if active}
+		<HeroPanel
+			{scan}
+			{previous}
+			{history}
+			{historyLoaded}
+			{stats}
+			vulnTotal={vulns?.total ?? null}
+			endpointTotal={structure?.endpoints ?? null}
+			httpServices={exposure?.answering_http ?? null}
+			{run}
+			{catalog}
+			{activities}
+			{previousDuration}
+			{now}
+			{scanId}
+			{projectId}
+			geography={insights?.geography ?? []}
+			geoTotal={insights?.geo_total ?? 0}
+			geoReady={!loading || insightsFailed}
+			{onTab}
+		/>
+	{/if}
 	{#if empty}
 		{#if !live}
 			<EmptyState compact icon={SearchX} title="No {nounPlural} found" description={emptyReason}>
@@ -275,19 +325,46 @@
 			{onTab}
 		/>
 
+		{#if showReview}
+			<ResultHighlights
+				{scan}
+				{browse}
+				{insights}
+				{isDomain}
+				httpServices={exposure?.answering_http ?? null}
+				{projectId}
+				{comparison}
+				{cloudPlanned}
+				{onTab}
+			/>
+		{/if}
 		{#if insightsFailed}
 			<EmptyState compact icon={TriangleAlert} title="Scan insights not loaded">
 				<Button variant="outline" size="sm" onclick={() => loadInsights(generation)}>Retry</Button>
 			</EmptyState>
-		{:else}
-			<VulnerabilityPanel {vulns} {onTab} />
-			<HostingPanel {hosting} onPick={(q) => onTab(WEB.tab, q)} />
-			<PosturePanel {insights} {loading} {isDomain} {nounPlural} {onFilter} />
-			<HygienePanel summary={hygiene} loading={loading && !hygiene} {onFilter} />
-			<DomainPosturePanel summary={posture} loading={loading && !posture} {onFilter} />
-			<ExposurePanel {exposure} {loading} {onTab} />
-			<StructurePanel {structure} {loading} {onTab} />
-			<CompositionPanel {insights} {loading} {scanId} {projectId} {onFilter} />
+		{/if}
+		<VulnerabilityPanel {vulns} {onTab} />
+		<HostingPanel {hosting} onPick={(q) => onTab(WEB.tab, q)} />
+		<PosturePanel {insights} {loading} {isDomain} {nounPlural} {onFilter} />
+		<HygienePanel summary={hygiene} loading={loading && !hygiene} {onFilter} />
+		<DomainPosturePanel summary={posture} loading={loading && !posture} {onFilter} />
+		<ExposurePanel {exposure} {loading} {onTab} />
+		<StructurePanel {structure} {loading} {onTab} />
+		<CompositionPanel {insights} {loading} {scanId} {projectId} {onFilter} />
+		{#if showReview}
+			<div class="grid min-w-0 gap-4 rounded-xl border bg-card p-5">
+				<h2 class="font-semibold">Scan coverage</h2>
+				<RunRibbon
+					{scan}
+					{run}
+					{catalog}
+					{activities}
+					{now}
+					{previousDuration}
+					{scanId}
+					{projectId}
+				/>
+			</div>
 		{/if}
 	{/if}
 </div>
