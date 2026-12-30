@@ -268,7 +268,7 @@
 				{#if !vulns}Finding summary unavailable.
 				{:else if !vulns.ran}Vulnerability scan not run.
 				{:else if vulns.total}No findings available in this preview.
-				{:else if vulns.coverage.some((row) => row.status !== CoverageStatus.COMPLETED)}
+				{:else if vulns.coverage.some((row) => row.status !== CoverageStatus.COMPLETED && row.status !== CoverageStatus.SKIPPED)}
 					No findings to review
 				{:else}
 					No findings recorded.
