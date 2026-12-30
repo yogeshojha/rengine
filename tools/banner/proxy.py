@@ -31,15 +31,17 @@ class ProxyError(Exception):
     """The proxy refused the connection or cannot carry it."""
 
 
-def _tls_context() -> ssl.SSLContext:
+def _tls_context(*, verify: bool) -> ssl.SSLContext:
     context = ssl.create_default_context()
-    context.check_hostname = False
-    context.verify_mode = ssl.CERT_NONE
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    if not verify:
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
     return context
 
 
-_TLS_CONTEXT = _tls_context()
-_VERIFIED_CONTEXT = ssl.create_default_context()
+_TLS_CONTEXT = _tls_context(verify=False)
+_VERIFIED_CONTEXT = _tls_context(verify=True)
 
 
 def split_proxy(proxy_url: str) -> SplitResult:
