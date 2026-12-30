@@ -293,6 +293,9 @@ RULE_MODE_LABELS: dict[str, str] = {
     RuleMode.QUERY.value: "Query",
 }
 
+# the rule fields that decide what a rule matches
+MATCHER_FIELDS: tuple[str, ...] = ("query", "keywords", "keyword_fields", "live_only")
+
 KEYWORD_FIELD_LABELS: dict[str, str] = {
     "host": "Hostname",
     "title": "Page title",

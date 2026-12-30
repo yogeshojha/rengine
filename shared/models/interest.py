@@ -49,6 +49,9 @@ class InterestRule(SQLModel, table=True):
     builtin: bool = Field(default=False, index=True)
     notify: bool = Field(default=False)
     created_by: uuid.UUID | None = Field(default=None, foreign_key="users.id")
+    edited_by: uuid.UUID | None = Field(
+        default=None, foreign_key="users.id", ondelete="SET NULL"
+    )
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
 

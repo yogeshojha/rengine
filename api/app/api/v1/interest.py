@@ -93,7 +93,7 @@ async def update_rule(
 ) -> InterestRuleRead:
     try:
         rule = await InterestReadService(session).update(
-            rule_id, payload, project_id, superuser=user.is_superuser
+            rule_id, payload, project_id, user.id, superuser=user.is_superuser
         )
     except InterestError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc

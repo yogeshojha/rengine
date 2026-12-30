@@ -16,6 +16,7 @@ from shared.definitions.interest import (
     JUDGEMENT_SOURCES,
     KEYWORD_FIELD_LABELS,
     KINDS,
+    MATCHER_FIELDS,
     MAX_RULES,
     MAX_SCORE,
     RULE_MODE_LABELS,
@@ -257,6 +258,7 @@ class InterestReadService:
             builtin=False,
             notify=payload.notify,
             created_by=user_id,
+            edited_by=user_id,
         )
         self.session.add(rule)
         await self.session.commit()
@@ -268,6 +270,7 @@ class InterestReadService:
         rule_id: uuid.UUID,
         payload: InterestRuleUpdate,
         project_id: uuid.UUID,
+        user_id: uuid.UUID,
         *,
         superuser: bool = False,
     ) -> InterestRuleRead | None:
@@ -296,6 +299,8 @@ class InterestReadService:
             if value is None and not _clearable(key):
                 continue
             setattr(rule, key, value)
+        if any(key in MATCHER_FIELDS for key in data):
+            rule.edited_by = user_id
         rule.updated_at = utc_now()
         self.session.add(rule)
         await self.session.commit()
