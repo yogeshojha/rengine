@@ -15,6 +15,18 @@ def context_carries_credentials(context) -> bool:
     return auth_type != AuthType.NONE.value or bool(context.extra_headers)
 
 
+CARRIED_KEY = "_context_credentials"
+
+
+def run_carried_credentials(scan) -> bool:
+    """Whether the run was started with its context's credentials."""
+    config = scan.execution_config or {}
+    if config.get(CARRIED_KEY):
+        return True
+    auth_type = (config.get("_auth") or {}).get("auth_type") or AuthType.NONE.value
+    return auth_type != AuthType.NONE.value
+
+
 def credential_option(value: str | None) -> bool:
     return redact_command(value or "") != (value or "")
 

@@ -5,7 +5,12 @@ from shared.enums.scan import ScanScope, ScanStatus
 from shared.enums.scan_context import AuthType
 from shared.models.scan import Scan
 from shared.services import target_seeds
-from shared.services.credential_access import launch_refusal, superuser_of_sync
+from shared.services.credential_access import (
+    CARRIED_KEY,
+    context_carries_credentials,
+    launch_refusal,
+    superuser_of_sync,
+)
 from shared.services.features import refusal_sync
 from shared.services.proxy_resolve import scan_proxy_url
 from shared.services.scan_resolve import (
@@ -45,6 +50,9 @@ def build_scan_row(
         _mask_auth(context.auth)
         if context is not None
         else {"auth_type": AuthType.NONE.value}
+    )
+    execution_config[CARRIED_KEY] = context is not None and (
+        context_carries_credentials(context)
     )
     return Scan(
         project_id=project_id,

@@ -11,12 +11,15 @@ from sqlalchemy import delete, select
 from app.api.deps import get_current_superuser
 from app.main import app
 from app.services.note import NoteService
+from app.services.rescan import RescanService
 from app.services.scan import ScanService
 from app.services.scan_context import ScanContextService
 from app.services.scan_engine import ScanEngineService
 from app.services.scan_schedule import ScanScheduleService
 from shared.definitions.rescan import SeedKind
+from shared.definitions.surface import SurfaceDimension
 from shared.definitions.vulnerabilities import Protocol, Severity, TemplateOrigin
+from shared.enums.scan import ScanStatus
 from shared.enums.scan_context import AuthType
 from shared.enums.scan_schedule import ScheduleType
 from shared.enums.target import TargetType
@@ -24,7 +27,7 @@ from shared.models.ip_address import IpAddress
 from shared.models.note import Note, NoteCreate, NoteUpdate
 from shared.models.project_member import ProjectMember
 from shared.models.proxy import Proxy
-from shared.models.scan import ScanCreate, SeedAsset
+from shared.models.scan import RescanCreate, Scan, ScanCreate, SeedAsset
 from shared.models.scan_context import (
     AuthConfig,
     ScanContext,
@@ -41,6 +44,7 @@ from shared.services.credential_access import (
     context_carries_credentials,
     engine_carries_credentials,
     launch_refusal,
+    run_carried_credentials,
 )
 from shared.services.scan_factory import ScanFactoryError, build_scan_for_target_sync
 from shared.services.vuln_templates import picked_predicate
@@ -518,6 +522,71 @@ async def test_a_rescan_reuses_its_runs_context_on_the_targets_own_assets(
         )
     assert refused.value.status_code == 400
     assert "collector.attacker.test" in refused.value.detail
+
+
+def _web_rescan(scan_id, host: str) -> RescanCreate:
+    return RescanCreate(
+        parent_scan_id=scan_id,
+        dimension=SurfaceDimension.WEB_ASSETS.value,
+        assets=[host],
+    )
+
+
+async def test_a_rescan_of_a_run_older_than_the_credentials_is_refused(
+    estate, flush_only, no_dispatch, now
+):
+    owner = await _user(flush_only)
+    other = await _user(flush_only)
+    _, ctx = await _launchable(estate, flush_only, owner)
+    scan_id = await estate.scan(
+        "example.com",
+        "before",
+        at=now - timedelta(hours=1),
+        config={"_auth": {"auth_type": AuthType.NONE.value}},
+    )
+    (await flush_only.get(Scan, scan_id)).context_id = ctx.id
+    await estate.hosts("before", ["api.example.com"], at=now)
+    rescans = RescanService(flush_only)
+    data = _web_rescan(scan_id, "api.example.com")
+
+    with pytest.raises(HTTPException) as refused:
+        await rescans.create(data, estate.project_id, other.id)
+    assert refused.value.status_code == 403
+    assert "prod session contains credentials" in refused.value.detail
+
+    started = await rescans.create(data, estate.project_id, owner.id)
+    assert started.scans[0].context_id == ctx.id
+
+
+async def test_a_rescan_of_a_run_sent_with_the_credentials_reuses_them(
+    estate, flush_only, no_dispatch, now
+):
+    owner = await _user(flush_only)
+    other = await _user(flush_only)
+    target_id, ctx = await _launchable(estate, flush_only, owner)
+    launched = await ScanService(flush_only).create(
+        ScanCreate(target_id=target_id, context_id=ctx.id), estate.project_id, owner.id
+    )
+    parent = await flush_only.get(Scan, launched.id)
+    assert run_carried_credentials(parent)
+    parent.status = ScanStatus.COMPLETED.value
+    estate.scans["sent"] = parent.id
+    await estate.hosts("sent", ["api.example.com"], at=now)
+
+    started = await RescanService(flush_only).create(
+        _web_rescan(parent.id, "api.example.com"), estate.project_id, other.id
+    )
+    assert started.scans[0].context_id == ctx.id
+    again = await flush_only.get(Scan, started.scans[0].id)
+    assert run_carried_credentials(again)
+
+
+def test_a_run_stored_before_the_marker_reads_its_auth_type():
+    sent = Scan(execution_config={"_auth": {"auth_type": AuthType.BEARER.value}})
+    plain = Scan(execution_config={"_auth": {"auth_type": AuthType.NONE.value}})
+    assert run_carried_credentials(sent)
+    assert not run_carried_credentials(plain)
+    assert not run_carried_credentials(Scan(execution_config={}))
 
 
 async def test_a_schedule_with_another_members_context_is_refused(estate, flush_only):
