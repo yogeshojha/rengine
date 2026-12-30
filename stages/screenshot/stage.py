@@ -104,6 +104,7 @@ class ScreenshotStage(Stage):
                 store_dir=store_dir,
                 recorder=self.ctx.recorder,
                 extra_args=self.ctx.resolved.tool_args("httpx"),
+                confine_browser=True,
             )
         except HttpxError as exc:
             logger.warning("httpx unavailable, skipping screenshots")

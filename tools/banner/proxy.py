@@ -142,6 +142,47 @@ def _credentials(parts: SplitResult) -> tuple[str, str] | None:
     return unquote(parts.username), unquote(parts.password or "")
 
 
+def _basic(parts: SplitResult) -> str | None:
+    credentials = _credentials(parts)
+    if credentials is None:
+        return None
+    raw = f"{credentials[0]}:{credentials[1]}".encode()
+    return "Basic " + base64.b64encode(raw).decode()
+
+
+def proxy_authorization(proxy_url: str) -> str | None:
+    """The Proxy-Authorization value the proxy's credentials make, or None."""
+    return _basic(split_proxy(proxy_url))
+
+
+def _to_proxy(
+    parts: SplitResult,
+    scheme: str,
+    timeout: float,
+    context: ssl.SSLContext,
+    deadline: float | None,
+) -> socket.socket:
+    sock = _dial(parts, scheme, timeout, deadline)
+    if scheme != "https":
+        return sock
+    try:
+        sock.settimeout(_remaining(timeout, deadline))
+        return context.wrap_socket(sock, server_hostname=parts.hostname)
+    except Exception:
+        sock.close()
+        raise
+
+
+def open_proxy(proxy_url: str, timeout: float) -> socket.socket:
+    """A socket to an HTTP proxy itself, for a request sent in absolute form."""
+    parts = split_proxy(proxy_url)
+    scheme = (parts.scheme or "").lower()
+    if scheme not in HTTP_SCHEMES or not parts.hostname:
+        msg = f"unusable proxy {proxy_url!r}"
+        raise ProxyError(msg)
+    return _to_proxy(parts, scheme, timeout, _TLS_CONTEXT, None)
+
+
 def _http_connect(
     parts: SplitResult,
     scheme: str,
@@ -151,17 +192,13 @@ def _http_connect(
     context: ssl.SSLContext,
     deadline: float | None,
 ) -> socket.socket:
-    sock = _dial(parts, scheme, timeout, deadline)
+    sock = _to_proxy(parts, scheme, timeout, context, deadline)
     try:
-        if scheme == "https":
-            sock.settimeout(_remaining(timeout, deadline))
-            sock = context.wrap_socket(sock, server_hostname=parts.hostname)
         authority = host_port(host, port)
         lines = [f"CONNECT {authority} HTTP/1.1", f"Host: {authority}"]
-        credentials = _credentials(parts)
-        if credentials is not None:
-            raw = f"{credentials[0]}:{credentials[1]}".encode()
-            lines.append("Proxy-Authorization: Basic " + base64.b64encode(raw).decode())
+        authorization = _basic(parts)
+        if authorization is not None:
+            lines.append(f"Proxy-Authorization: {authorization}")
         sock.settimeout(_remaining(timeout, deadline))
         sock.sendall(("\r\n".join([*lines, "", ""])).encode())
         _read_connect_reply(sock, timeout, deadline)
