@@ -79,7 +79,7 @@ public class ReNgineConnector implements BurpExtension {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (InvocationTargetException e) {
-                api.logging().logToError("Could not build the reNgine tab", e);
+                api.logging().logToError("reNgine tab unavailable", e);
             }
         }
         return holder.get();

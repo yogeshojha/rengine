@@ -177,7 +177,7 @@ async def endpoint_verify_branch(
 
 @router.post(
     "/gone",
-    summary="Endpoints absent from a scan that earlier runs found",
+    summary="Endpoints present in earlier scans but absent from this scan",
     response_model=GonePage,
 )
 async def endpoint_gone(

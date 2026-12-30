@@ -31,21 +31,19 @@ export const SHEET_TABS = [
 	'intel'
 ] as const;
 export type SheetTab = (typeof SHEET_TABS)[number];
-export const SHEET_TAB_LABELS: Record<SheetTab, string> = {
+export const SHEET_TAB_LABELS: Record<Exclude<SheetTab, 'related'>, string> = {
 	overview: 'Overview',
 	ask: 'Ask',
 	investigate: 'Investigate',
 	evidence: 'Evidence',
-	related: 'Same check',
 	intel: 'Intel'
 };
 
 export const BRIEF_TABS = ['asset', 'host', 'check', 'evidence', 'intel'] as const;
 export type BriefTab = (typeof BRIEF_TABS)[number];
-export const BRIEF_TAB_LABELS: Record<BriefTab, string> = {
+export const BRIEF_TAB_LABELS: Record<Exclude<BriefTab, 'check'>, string> = {
 	asset: 'Web asset',
 	host: 'Same web asset',
-	check: 'Same check',
 	evidence: 'Evidence',
 	intel: 'Intel'
 };

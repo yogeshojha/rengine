@@ -52,8 +52,8 @@
 			<Dialog.Title>{selected ? 'Rename project' : 'Manage projects'}</Dialog.Title>
 			<Dialog.Description
 				>{selected
-					? 'The name changes for everyone. Existing links will still work.'
-					: 'Choose a project to rename.'}</Dialog.Description
+					? 'Project name changes apply to all members. Existing links remain valid.'
+					: 'No project selected'}</Dialog.Description
 			>
 		</Dialog.Header>
 		{#if selected}

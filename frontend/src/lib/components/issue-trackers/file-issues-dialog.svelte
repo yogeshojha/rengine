@@ -184,7 +184,7 @@
 					</p>
 				{:else if tooMany}
 					<p class="text-sm text-destructive" role="alert">
-						Select up to {MAX_FILE_CHECKS} checks.
+						Select up to {MAX_FILE_CHECKS} finding types.
 					</p>
 				{:else}
 					<div class="grid gap-3 sm:grid-cols-2">

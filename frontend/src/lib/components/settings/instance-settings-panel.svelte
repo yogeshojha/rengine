@@ -235,7 +235,7 @@
 			</SettingRow>
 			<SettingRow
 				label="Replay known exploited findings"
-				help="Re-runs a known exploited finding's own check at the end of a scan, with no approval"
+				help="Automatically retests findings linked to known exploited vulnerabilities after each scan. No approval required."
 				for="instance-replay-kev"
 			>
 				<Switch
@@ -250,7 +250,7 @@
 		<SettingSection title="Retention">
 			<SettingRow
 				label="Scan history"
-				help="Excludes the newest run of each target"
+				help="The latest scan for each target is retained."
 				for="instance-scan-retention"
 			>
 				<Select.Root
@@ -297,7 +297,7 @@
 		<SettingSection title="Updates">
 			<SettingRow
 				label="Check for updates"
-				help="Asks GitHub for the latest release once a day"
+				help="Daily release check on GitHub."
 				for="instance-update-checks"
 			>
 				<Switch
@@ -314,7 +314,7 @@
 
 		{#if !isAdmin}
 			<div class="border-t px-4 py-2.5 text-xs text-muted-foreground">
-				Editable by administrators.
+				Administrator access required to edit settings.
 			</div>
 		{/if}
 	</Card.Root>

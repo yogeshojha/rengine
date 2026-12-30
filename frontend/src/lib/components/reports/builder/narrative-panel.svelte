@@ -71,9 +71,7 @@
 	<div class="flex items-start justify-between gap-4">
 		<div class="space-y-0.5">
 			<Label for="{uid}-ai">Draft the narrative with AI</Label>
-			<p class="text-xs text-muted-foreground">
-				The model receives a summary of the computed findings.
-			</p>
+			<p class="text-xs text-muted-foreground">The AI provider receives a summary of findings.</p>
 		</div>
 		<Switch
 			id="{uid}-ai"
@@ -88,7 +86,7 @@
 			<div class="flex items-start justify-between gap-4">
 				<div class="space-y-0.5">
 					<span class="text-sm">Explain each finding</span>
-					<p class="text-xs text-muted-foreground">Written once per check and cached.</p>
+					<p class="text-xs text-muted-foreground">One cached narrative per finding type.</p>
 				</div>
 				<Switch
 					checked={narrative.explain_findings}

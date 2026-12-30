@@ -18,7 +18,7 @@ from app.services.ask import engine
 from app.services.ask.estate import service as estate
 from app.services.ask.estate.service import EstateService
 from app.services.ask.service import AskService, stream_reply
-from shared.definitions.ask import ASK_DIMENSIONS, BLOCK_ID
+from shared.definitions.ask import ASK_DIMENSION_UNAVAILABLE, ASK_DIMENSIONS, BLOCK_ID
 from shared.definitions.features import Feature
 from shared.definitions.notes import MAX_ASSET_KEY
 from shared.definitions.surface import SurfaceDimension
@@ -121,9 +121,7 @@ def _dimension(value: str) -> str:
     if value not in ASK_DIMENSIONS:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            validation_detail(
-                ["query", "dimension"], "Ask is not offered on that dimension."
-            ),
+            validation_detail(["query", "dimension"], ASK_DIMENSION_UNAVAILABLE),
         )
     return value
 

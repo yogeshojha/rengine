@@ -52,15 +52,15 @@
 <div class="inventoryList" class:expanded={big}>
 	{#if big}
 		<div class="columns" aria-hidden="true">
-			<span>Category</span><span>Assessed targets</span><span>New</span><span>Retired</span><span
-				>Current</span
-			>
+			<span>Category</span><span>Targets with completed scans</span><span>New</span><span
+				>Retired</span
+			><span>Current</span>
 		</div>
 	{/if}
 	{#each rows as row (row.key)}
 		{@const covered = row.metric?.covered_targets ?? 0}
 		{@const measured = !!covered || !!row.metric?.value}
-		{@const coverage = formatCount(covered) + ' of ' + plural(total, 'target') + ' assessed'}
+		{@const coverage = formatCount(covered) + ' of ' + plural(total, 'target') + ' scanned'}
 		<a href={routes.rows(row.key, '')} class="asset" title={row.label + ' · ' + coverage}>
 			<span class="category"
 				><row.icon class="size-4 shrink-0 text-muted-foreground" />{row.label}</span
@@ -88,14 +88,16 @@
 				>
 			{/if}
 			<strong class:missing={!measured}
-				>{measured && row.metric ? formatCount(row.metric.value) : 'Not assessed'}</strong
+				>{measured && row.metric ? formatCount(row.metric.value) : 'Not scanned'}</strong
 			>
 			<ChevronRight class="size-3.5 shrink-0 text-muted-foreground" />
 		</a>
 	{/each}
 </div>
 <div class="foot between wrap">
-	<span>{formatCount(overview.targets_assessed)} of {plural(total, 'target')} assessed</span>
+	<span
+		>{formatCount(overview.targets_assessed)} of {plural(total, 'target')} with completed scans</span
+	>
 	{#if big}
 		<Button variant="link" size="sm" class="link" onclick={onTargets}
 			>Review targets <ArrowRight /></Button

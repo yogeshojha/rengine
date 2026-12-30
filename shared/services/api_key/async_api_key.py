@@ -118,7 +118,7 @@ class APIKeyService:
         if MASK in data.key_value:
             raise _http_error(
                 HTTPStatus.BAD_REQUEST,
-                f"The {name} key carries a masked value. Enter the key again.",
+                f"Masked value for {name}. Enter the API key again.",
             )
         key_value = data.key_value.strip()
         problem = key_error(data.provider, key_value) or account_error(

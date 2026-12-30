@@ -42,20 +42,20 @@ class DastScanConfig(StageConfig):
     )
     directories: bool = Field(
         default=False,
-        title="Directory exposure checks",
-        description="Run the exposure checks under each discovered directory.",
+        title="Directory exposure templates",
+        description="Tests discovered directories for exposed files and data.",
     )
     headless: bool = Field(
         default=False,
         title="Browser fuzzing",
-        description="Run the fuzzing checks that need a rendered page. Most DAST checks do.",
+        description="Enables fuzzing templates that require a rendered page.",
     )
     max_minutes: int = Field(
         default=30,
         ge=0,
         le=1440,
         title="Time budget (min)",
-        description="Stop starting batches after this many minutes. 0 runs until the system time limit.",
+        description="Time limit for starting new batches, in minutes. Zero uses the system limit.",
     )
     max_requests_per_origin: int = advanced(
         MAX_REQUESTS_PER_ORIGIN,

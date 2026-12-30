@@ -82,7 +82,7 @@ async def search_vulnerabilities(
 
 @router.post(
     "/search/issues",
-    summary="Findings grouped into issues by check",
+    summary="Findings grouped by template or rule ID",
     response_model=IssuePage,
 )
 async def search_issues(

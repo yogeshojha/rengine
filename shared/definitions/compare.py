@@ -320,7 +320,7 @@ REFUSAL_REASON: dict[str, str] = {
     Refusal.NO_EARLIER_RUN.value: "No earlier run of this target to compare with.",
     Refusal.NEED_ONE_MORE.value: "Select one more run of the same target.",
     Refusal.TOO_MANY.value: "Select exactly two runs.",
-    Refusal.NO_STAGES.value: "This run ran no stages.",
+    Refusal.NO_STAGES.value: "No stages ran.",
 }
 
 MAX_RUN_DIFFERENCES = 12

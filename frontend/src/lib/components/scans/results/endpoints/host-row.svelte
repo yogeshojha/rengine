@@ -102,7 +102,7 @@
 	}
 	function chipHint(chip: FolderChip): string {
 		const parts = [FOLDER_GLYPH_LABELS[chip.glyph] ?? 'Folder'];
-		if (chip.archive_only) parts.push('Known only to an archive. No endpoint here answered.');
+		if (chip.archive_only) parts.push('Archived endpoints only. No responses recorded.');
 		return parts.join(' · ');
 	}
 </script>

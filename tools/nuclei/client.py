@@ -19,6 +19,7 @@ from shared.definitions.ports import SCHEME_PORTS
 from shared.logging import get_logger
 from shared.services.scan_resolve import held_secrets, redact_recorded
 from shared.utils.net import bracketed, host_port, split_host_port, url_port
+from shared.utils.text import counted
 from tools.nuclei.parser import Finding, parse_finding
 from tools.runner import CLIToolRunner, ToolNotFoundError
 from tools.runner.abort import StageAbortedError
@@ -157,10 +158,10 @@ def _settle_run(run: NucleiRun, outcome, timeout: int, max_minutes: int) -> None
     if run.error is not None or run.budget_hit:
         return
     if outcome.timed_out:
-        run.error = f"nuclei timed out after {timeout} seconds"
+        run.error = f"Nuclei timed out after {counted(timeout, 'second')}"
     elif outcome.return_code not in (0, None):
         excerpt = failure_excerpt(outcome.stderr, None)
-        run.error = f"nuclei exited {outcome.return_code}" + (
+        run.error = f"Nuclei exited with code {outcome.return_code}" + (
             f": {excerpt}" if excerpt else ""
         )
 

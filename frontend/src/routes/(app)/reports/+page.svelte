@@ -354,10 +354,7 @@
 {/snippet}
 
 <div class="flex flex-col gap-6">
-	<PageHeader
-		title={routeLabels.reports}
-		description="Reports for a scan or target, with templates, themes and branding"
-	>
+	<PageHeader title={routeLabels.reports} description="Scan and target reports">
 		{#snippet actions()}
 			<RefreshButton
 				onclick={() =>

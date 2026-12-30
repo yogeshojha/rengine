@@ -283,7 +283,7 @@
 						<span class="text-muted-foreground"
 							>{missing.includes('Mobile apps')
 								? 'Target inventory could not be loaded.'
-								: 'No mobile app inventory is available for this target yet.'}</span
+								: 'No mobile app inventory'}</span
 						>
 						<span class="mt-auto text-xs text-primary">View target</span></a
 					>

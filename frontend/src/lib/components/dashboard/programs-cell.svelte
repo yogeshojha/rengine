@@ -78,7 +78,7 @@
 )}
 {#if feed.failed}
 	<div class="between wrap px-5 pb-3 text-xs" role="status">
-		{summary ? 'Refresh failed. Showing earlier updates.' : 'Could not load bug bounty updates.'}
+		{summary ? 'Refresh failed. Showing earlier updates.' : 'Bug bounty updates not loaded.'}
 		<Button variant="link" class="link" onclick={feed.retry}>Retry</Button>
 	</div>
 {/if}

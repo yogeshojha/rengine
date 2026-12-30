@@ -15,7 +15,7 @@ class VhostConfig(StageConfig):
     wordlist: str = wordlist(
         WordlistKind.VHOST.value,
         title="Wordlist",
-        description="List of host names to try. Custom lists are uploaded in the Arsenal.",
+        description="Hostname wordlist. Custom lists are available in Arsenal.",
     )
 
 

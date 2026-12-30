@@ -17,10 +17,7 @@ logger = get_logger(__name__)
 class SecretMiningStage(Stage):
     name = "secret_mining"
     title = "Response secret mining"
-    description = (
-        "Credentials, tokens, keys and contacts read from stored responses. "
-        "No request is sent."
-    )
+    description = "Extracts credentials, tokens, keys and contacts from stored responses without additional requests."
     phase = Phase.DEPTH.value
     depends_on = frozenset({"http_probe", "endpoint_probe"})
     group = StageGroup.ANALYSIS.value

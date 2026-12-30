@@ -1107,8 +1107,8 @@
 			<p class="rounded-md border border-info/30 bg-info/5 p-3 text-sm">
 				<span class="font-medium">Focused scan.</span>
 				<span class="text-muted-foreground">
-					Counts cover the {seedNoun} it was seeded with. The target summary and dashboard read full runs
-					only.
+					Counts include only the selected {seedNoun}. Target summaries and dashboards use full
+					scans.
 				</span>
 			</p>
 		{/if}

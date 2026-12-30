@@ -79,12 +79,12 @@
 	async function copy() {
 		const text = [
 			date + ' UTC · ' + plural(overview.targets_total, 'target') + ' in scope',
-			'Assessments ending on this date',
+			'Scans ending on this date',
 			...stats.map((s) => s.title + ' ' + s.value + ' · ' + s.note),
 			...available.map((t) => label(t, briefing?.[t].count ?? 0) + '')
 		];
 		if (await writeClipboard(text.join('\n'))) toast.success('Daily summary copied');
-		else toast.error('Could not copy daily summary');
+		else toast.error('Daily summary not copied');
 	}
 </script>
 
@@ -113,7 +113,7 @@
 				>
 			</div>
 			<ScrollArea class="reviewScroll">
-				<h3>Assessments ending on this day</h3>
+				<h3>Scans ending on this date</h3>
 				<div class="dayNumbers">
 					{#each stats as stat (stat.title)}
 						<div>
@@ -142,7 +142,7 @@
 					<div class="empty">
 						{briefing
 							? quietBriefing(briefing.runs, 'on this day')
-							: 'Assessment history unavailable for this date.'}
+							: 'Scan history unavailable for this date.'}
 						{#if previous && !briefing?.runs}<Button
 								variant="link"
 								size="sm"

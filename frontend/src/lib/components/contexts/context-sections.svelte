@@ -144,9 +144,7 @@
 {#snippet authInfo()}
 	<p class="mb-1 font-medium text-foreground">Precedence</p>
 	<ul class="space-y-1 pl-3">
-		<li class="list-disc">
-			Context headers are added to the engine headers. On a conflict, the context value is used.
-		</li>
+		<li class="list-disc">Scan context headers override engine headers with the same name.</li>
 		<li class="list-disc">A context cannot enable a stage the engine disabled.</li>
 	</ul>
 {/snippet}
@@ -155,7 +153,7 @@
 	<p class="mb-1 font-medium text-foreground">Precedence</p>
 	<ul class="space-y-1 pl-3">
 		<li class="list-disc">Context rate overrides replace the engine rate limits.</li>
-		<li class="list-disc">The global limit is a ceiling.</li>
+		<li class="list-disc">The global rate limit applies.</li>
 	</ul>
 {/snippet}
 

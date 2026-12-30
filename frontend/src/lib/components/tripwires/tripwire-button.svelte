@@ -241,12 +241,10 @@
 			</FormField>
 			{#if text}
 				<p class="text-xs text-muted-foreground">
-					Checked after each scan. Sent to the channels subscribed to Tripwires.
+					Evaluated after each scan. Alerts go to channels subscribed to Tripwires.
 				</p>
 			{:else}
-				<p class="text-xs text-muted-foreground">
-					Type a query in the search bar to set a tripwire on it.
-				</p>
+				<p class="text-xs text-muted-foreground">A query is required to create a tripwire.</p>
 			{/if}
 		</div>
 		<div class="flex items-center justify-between gap-2 border-t bg-muted/30 px-4 py-3">

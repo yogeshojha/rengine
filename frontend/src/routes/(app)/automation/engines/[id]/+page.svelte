@@ -415,7 +415,7 @@
 			return;
 		}
 		if (!draft.name.trim()) {
-			saveError = 'Enter an engine name before saving.';
+			saveError = 'Engine name required';
 			toast.error(saveError);
 			return;
 		}
@@ -702,7 +702,7 @@
 		<ScrollArea class="min-h-0 flex-1">
 			<div class="stages">
 				{#if !parsed}
-					<p class="none text-xs">The YAML has a syntax error. Fix it in the editor.</p>
+					<p class="none text-xs">Invalid YAML syntax.</p>
 				{:else if visibleGroups.length === 0}
 					<EmptyState icon={SearchX} title="No stages match" compact>
 						<Button

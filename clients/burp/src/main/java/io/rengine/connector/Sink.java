@@ -31,7 +31,7 @@ final class Sink {
     static final int UNAUTHORIZED = 401;
     static final int TOO_MANY_REQUESTS = 429;
     static final String NOT_RENGINE =
-            "The address is not a reNgine connector endpoint. Check the host and the path.";
+            "Invalid connector endpoint. Check the hostname and path.";
     static final int MAX_ATTEMPTS = 8;
     static final long RETRY_MIN_MILLIS = 2000;
     static final long RETRY_MAX_MILLIS = 30_000;
@@ -230,7 +230,7 @@ final class Sink {
             failed.addAndGet(batch.size());
             if (code == UNAUTHORIZED) {
                 rejectedAt = settings.generation();
-                lastError = "The token was rejected. Sending is stopped.";
+                lastError = "Connector token rejected. Sending stopped.";
             } else {
                 lastError = refusal(response);
             }
@@ -257,7 +257,7 @@ final class Sink {
         if (code / 100 == 3) {
             String to = response.headers().firstValue("Location").orElse("");
             return to.isBlank()
-                    ? "The endpoint redirects elsewhere."
+                    ? "Connector endpoint returned a redirect."
                     : "The endpoint redirects to " + to + ". Enter that address.";
         }
         if (code == 404 || code == 405) {
@@ -324,10 +324,10 @@ final class Sink {
                 || e instanceof NoRouteToHostException
                 || e instanceof UnknownHostException
                 || e.getCause() instanceof UnresolvedAddressException) {
-            return "The endpoint could not be reached. Check the address and the port.";
+            return "Endpoint unreachable. Check the address and port.";
         }
         if (e instanceof HttpTimeoutException) {
-            return "The endpoint did not answer in time.";
+            return "Endpoint request timed out.";
         }
         if (e instanceof IllegalArgumentException) {
             return "The endpoint is not a valid URL. Enter an address that starts with "

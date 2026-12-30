@@ -21,7 +21,7 @@
       {% if issue.epss_score %}<span><span class="facts__k">EPSS</span><span class="facts__v">{{ (issue.epss_score * 100)|round(1) }}%</span></span>{% endif %}
       {% if issue.cve_ids %}<span><span class="facts__k">CVE</span><span class="facts__v mono">{{ issue.cve_ids[:3]|join(', ') }}</span></span>{% endif %}
       {% if issue.cwe_ids %}<span><span class="facts__k">CWE</span><span class="facts__v mono">{{ issue.cwe_ids[:3]|join(', ') }}{% if issue.cwe_rank %} <span class="faint">Top 25 #{{ issue.cwe_rank }}</span>{% endif %}</span></span>{% endif %}
-      <span><span class="facts__k">Check</span><span class="facts__v mono">{{ issue.template_id }}</span></span>
+      <span><span class="facts__k">Template or rule</span><span class="facts__v mono">{{ issue.template_id }}</span></span>
     </div>
     {% endif %}
 
@@ -104,9 +104,9 @@
 {% if rolled %}
 <div class="sub">
   <h3 class="sub__title">Observations</h3>
-  <p class="micro faint block">Informational checks that fired.</p>
+  <p class="micro faint block">Informational findings</p>
   <table class="table table--fixed">
-    <thead><tr><th style="width:17mm">Severity</th><th>Check</th><th class="num" style="width:16mm">Seen</th><th class="num" style="width:16mm">Assets</th><th style="width:58mm">First location</th></tr></thead>
+    <thead><tr><th style="width:17mm">Severity</th><th>Template or rule</th><th class="num" style="width:16mm">Seen</th><th class="num" style="width:16mm">Assets</th><th style="width:58mm">First location</th></tr></thead>
     <tbody>
       {% for row in rolled %}
       <tr>

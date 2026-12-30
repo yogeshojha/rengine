@@ -89,7 +89,111 @@ async def test_overview_counts_checks_run_and_each_dropped_target_once(estate, n
 
     assert out.templates_run == 298
     assert out.targets_dropped == 2
-    assert out.headline_detail.startswith("298 checks ran against")
+    assert out.headline == "Incomplete scan coverage"
+    assert out.headline_detail == "No findings recorded."
+    assert out.headline_tone == "warning"
+
+
+@pytest.mark.parametrize(
+    ("selected", "loaded", "expected"),
+    [(None, None, None), (12, 0, 0), (12, None, None), (12, 9, 9)],
+)
+async def test_overview_template_counts(estate, now, selected, loaded, expected):
+    sid = await estate.scan("example.com", "run", at=now)
+    estate.session.add(
+        VulnerabilityCoverage(
+            scan_id=sid,
+            target_id=estate.targets["example.com"],
+            project_id=estate.project_id,
+            group="Standard rate",
+            templates_selected=selected,
+            templates_loaded=loaded,
+        )
+    )
+    await estate.session.flush()
+
+    out = await VulnerabilityService(estate.session).overview(sid)
+    assert out.templates_run == expected
+    assert out.headline == "No findings"
+    assert out.headline_tone == "success"
+    assert ("checks ran" in out.headline_detail) is bool(expected)
+
+
+def _batch(estate, sid, status, **fields):
+    return VulnerabilityCoverage(
+        scan_id=sid,
+        target_id=estate.targets["example.com"],
+        project_id=estate.project_id,
+        group="Standard rate",
+        status=status,
+        **fields,
+    )
+
+
+async def test_a_failed_vulnerability_scan_is_not_an_empty_result(estate, now):
+    sid = await estate.scan("example.com", "run", at=now)
+    estate.session.add(
+        _batch(
+            estate,
+            sid,
+            "failed",
+            templates_selected=7,
+            templates_loaded=0,
+            hosts_total=1,
+            hosts_scanned=0,
+        )
+    )
+    await estate.session.flush()
+
+    out = await VulnerabilityService(estate.session).overview(sid)
+    assert out.headline == "Vulnerability scan failed"
+    assert out.headline_detail == "No targets tested."
+    assert out.headline_tone == "destructive"
+    assert out.templates_run == 0
+
+
+async def test_findings_from_a_failed_scan_keep_their_headline(estate, now):
+    sid = await estate.scan("example.com", "run", at=now)
+    estate.session.add_all(
+        [
+            _batch(estate, sid, "completed", templates_loaded=5, hosts_total=1),
+            _batch(estate, sid, "failed", templates_selected=7, hosts_total=1),
+        ]
+    )
+    await estate.vulns("run", [("sqli", "high")], at=now)
+
+    out = await VulnerabilityService(estate.session).overview(sid)
+    assert out.headline == "1 high-severity finding"
+    assert out.headline_detail == "Incomplete scan coverage."
+    assert out.templates_run is None
+
+
+async def test_a_skipped_scanner_reports_its_reason(estate, now):
+    sid = await estate.scan("example.com", "run", at=now)
+    reason = "nuclei is not installed. Scan skipped for this scanner."
+    estate.session.add(_batch(estate, sid, "skipped", error=reason))
+    await estate.session.flush()
+
+    out = await VulnerabilityService(estate.session).overview(sid)
+    assert out.ran is False
+    assert out.headline == "Vulnerability scan not run"
+    assert out.headline_detail == reason
+
+
+async def test_a_completed_scan_with_no_findings_reports_its_coverage(estate, now):
+    sid = await estate.scan("example.com", "run", at=now)
+    estate.session.add_all(
+        [
+            _batch(estate, sid, "completed", templates_loaded=40, hosts_total=3),
+            _batch(estate, sid, "completed", templates_loaded=12, hosts_total=3),
+        ]
+    )
+    await estate.session.flush()
+
+    out = await VulnerabilityService(estate.session).overview(sid)
+    assert out.headline == "No findings"
+    assert out.headline_detail == "40 checks ran against 6 targets."
+    assert out.headline_tone == "success"
 
 
 async def test_a_run_that_never_scanned_is_not_covered(estate, now):

@@ -30,10 +30,7 @@ class ListEngines(Tool):
     name = "list_engines"
     title = "List scan engines"
     group = ToolGroup.ORIENT.value
-    description = (
-        "The saved scan engines in a project, with the id start_scan and plan_scan "
-        "take. An engine is a named configuration of stages."
-    )
+    description = "Saved scan engines with IDs for start_scan and plan_scan."
     Input = EnginesInput
     examples = ("list_engines", "list_engines contains=passive")
 
@@ -91,9 +88,8 @@ class ListContexts(Tool):
     title = "List scan contexts"
     group = ToolGroup.ORIENT.value
     description = (
-        "The saved scan contexts in a project, with the id start_scan takes. A context "
-        "carries authentication, scope, rate limits and proxy. Credentials are not "
-        "returned."
+        "Saved scan contexts and IDs for start_scan. Includes authentication "
+        "settings, scope, rate limits and proxy. Credentials are excluded."
     )
     Input = ContextsInput
     examples = ("list_contexts",)

@@ -10,7 +10,7 @@
 
 	interface StepMeta {
 		title: string;
-		description: string;
+		description?: string;
 		icon: IconComponent;
 	}
 
@@ -67,7 +67,9 @@
 					<h1 class="text-3xl font-semibold leading-tight tracking-tight text-foreground">
 						{current.title}
 					</h1>
-					<p class="text-base leading-relaxed text-muted-foreground">{current.description}</p>
+					{#if current.description}
+						<p class="text-base leading-relaxed text-muted-foreground">{current.description}</p>
+					{/if}
 				</div>
 			</div>
 
@@ -91,7 +93,9 @@
 				<Progress value={pct} class="h-0.5 w-full rounded-none" />
 				<div class="space-y-1 px-6 pb-4 pt-3">
 					<h1 class="text-lg font-semibold tracking-tight">{current.title}</h1>
-					<p class="text-sm text-muted-foreground">{current.description}</p>
+					{#if current.description}
+						<p class="text-sm text-muted-foreground">{current.description}</p>
+					{/if}
 				</div>
 			</header>
 

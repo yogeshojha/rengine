@@ -191,11 +191,7 @@
 			<RowSkeleton rows={4} avatar={null} trailing="h-5 w-20 rounded-md" />
 		</Card.Root>
 	{:else if empty}
-		<EmptyState
-			icon={CalendarClock}
-			title="No schedules"
-			description="Daily, interval, once or cron."
-		>
+		<EmptyState icon={CalendarClock} title="No schedules">
 			<GrantedControl feature={Feature.SCAN_SETUP}>
 				{#snippet children({ denied, props })}
 					<Button {...props} size="sm" disabled={denied} onclick={handleNew}>

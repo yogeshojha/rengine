@@ -47,6 +47,7 @@
 		TEMPLATE_SET_LABELS,
 		VULN_STATE_LABELS,
 		VulnState,
+		Scanner,
 		Severity
 	} from '$lib/config/vulnerabilities';
 	import {
@@ -233,8 +234,8 @@
 				{#if it.corroborated > 0}
 					<Hint
 						text={it.corroborated === it.findings
-							? 'Cross-checked by another check at the same location'
-							: `${it.corroborated} of ${it.findings} findings cross-checked by another check`}
+							? 'Corroborated at the same location'
+							: `${it.corroborated} of ${it.findings} findings corroborated`}
 					>
 						{#snippet child(props)}
 							<button
@@ -285,7 +286,9 @@
 				>
 					<SeverityMark severity={it.severity} />
 				</button>
-				<Hint text="Filter to this check">
+				<Hint
+					text={it.scanner === Scanner.NUCLEI ? 'Filter by template' : 'Filter by finding type'}
+				>
 					{#snippet child(props)}
 						<button
 							{...props}
@@ -487,7 +490,12 @@
 					</DropdownMenu.Item>
 					<DropdownMenu.Separator />
 					<DropdownMenu.Item onclick={() => copy(it.template_id)}>
-						<Copy class="size-3.5" /> Copy check identifier
+						<Copy class="size-3.5" />
+						{it.scanner === Scanner.NUCLEI
+							? 'Copy template ID'
+							: it.scanner === Scanner.RENGINE
+								? 'Copy rule ID'
+								: 'Copy finding type ID'}
 					</DropdownMenu.Item>
 					{#if it.template_url}
 						<DropdownMenu.Item>
@@ -498,7 +506,7 @@
 									target="_blank"
 									rel="noopener noreferrer"
 								>
-									<ExternalLink class="size-3.5" /> View check
+									<ExternalLink class="size-3.5" /> View template
 								</a>
 							{/snippet}
 						</DropdownMenu.Item>

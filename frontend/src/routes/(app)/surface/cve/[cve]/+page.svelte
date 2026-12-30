@@ -206,7 +206,7 @@
 			<Alert.Alert>
 				<Alert.AlertTitle>Software inference not available</Alert.AlertTitle>
 				<Alert.AlertDescription>
-					The NVD corpus is not loaded. Only findings a check reported are counted.
+					NVD data unavailable. Counts include only scanner-reported findings.
 				</Alert.AlertDescription>
 			</Alert.Alert>
 		{/if}
@@ -236,11 +236,11 @@
 							</span>
 						{/if}
 					{:else}
-						<span class="text-lg leading-6 font-semibold">No asset carries this CVE</span>
+						<span class="text-lg leading-6 font-semibold">No affected assets identified</span>
 						<span class="text-xs text-muted-foreground">
 							{#if report.corpus_ready}{plural(report.software_scans, 'target', 'targets')} with software
 								inference ·
-							{/if}{plural(report.finding_scans, 'target', 'targets')} with checks
+							{/if}{plural(report.finding_scans, 'target', 'targets')} with vulnerability scans
 						</span>
 					{/if}
 				</div>
@@ -273,7 +273,7 @@
 						title="No locations"
 						description={report.finding_scans === 0 && report.software_scans === 0
 							? 'Not scanned'
-							: 'No version implies it and no check reported it.'}
+							: 'No matching versions or reported findings.'}
 					/>
 				{/if}
 			</div>

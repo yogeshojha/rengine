@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from shared.definitions.intensity import Transport
-from shared.definitions.scan_surface import ROOT_TIERS, Tier
+from shared.definitions.scan_surface import BUDGET_STOP_NOTE, ROOT_TIERS, Tier
 from shared.definitions.vulnerabilities import Scanner
 from shared.services.scan_surface import SurfaceItem, SurfacePlan, split
 from stages.vulnerability_scan.config import VulnerabilityScanConfig
@@ -378,7 +378,7 @@ def test_skipped_hosts_are_marked_alone_and_the_rest_complete():
     budget = Coverage(group=STANDARD, tier="blind", batch=1)
     budget.status = "partial"
     budget.templates_loaded = 10
-    budget.error = "Stopped at the time budget. Remaining checks did not run."
+    budget.error = BUDGET_STOP_NOTE
     budget.hosts_dropped = list(coverage.hosts_dropped)
     assert nuclei_scanner._local_drops(budget) == frozenset()
     assert nuclei_scanner._item_marks(job, "partial", frozenset()) == [

@@ -486,7 +486,7 @@ export enum FindingTimelineMode {
 
 export const FINDING_MODE_LABELS: Record<FindingTimelineMode, string> = {
 	[FindingTimelineMode.LIFESPANS]: 'Lifespans',
-	[FindingTimelineMode.CHECKS]: 'By check'
+	[FindingTimelineMode.CHECKS]: 'By finding type'
 };
 
 export enum FindingState {
@@ -540,10 +540,10 @@ export const FINDING_GROUP_LABELS: Record<FindingGroup, string> = {
 };
 
 export const FINDING_GROUP_HELP: Record<FindingGroup, string> = {
-	[FindingGroup.REGRESSED]: 'Came back after a run that found it fixed.',
+	[FindingGroup.REGRESSED]: 'Detected again after a negative retest.',
 	[FindingGroup.NEW]: 'First seen in this scan.',
-	[FindingGroup.OPEN]: 'Found in this scan, or absent with the check untested since.',
-	[FindingGroup.FIXED]: 'A later run tested for it and found nothing.',
+	[FindingGroup.OPEN]: 'Detected in this scan or awaiting retest.',
+	[FindingGroup.FIXED]: 'A later scan retested the finding without a match.',
 	[FindingGroup.SET_ASIDE]: 'Reviewed as a false positive or an accepted risk.'
 };
 
@@ -560,7 +560,7 @@ export const FINDING_SORTS: SortOption[] = [
 	{ key: FindingSort.LAST_CHANGE, label: 'Last change' },
 	{ key: FindingSort.SEVERITY, label: 'Severity' },
 	{ key: FindingSort.FIRST_SEEN, label: 'First seen' },
-	{ key: FindingSort.NAME, label: 'Check' }
+	{ key: FindingSort.NAME, label: 'Finding type' }
 ];
 
 export enum CheckState {
@@ -573,7 +573,7 @@ export enum CheckState {
 export const CHECK_STATE_LABELS: Record<CheckState, string> = {
 	[CheckState.TESTED]: 'Tested',
 	[CheckState.NOT_TESTED]: 'Not tested',
-	[CheckState.NOT_IN_LIBRARY]: 'Check not in the library yet',
+	[CheckState.NOT_IN_LIBRARY]: 'Template unavailable at scan time',
 	[CheckState.UNOBSERVED]: 'No vulnerability scan'
 };
 
@@ -592,19 +592,17 @@ export const CHECK_FLAG_ORDER: CheckFlag[] = [
 ];
 
 export const CHECK_FLAG_LABELS: Record<CheckFlag, string> = {
-	[CheckFlag.SPREAD]: 'Spread',
-	[CheckFlag.SHRANK]: 'Shrank',
+	[CheckFlag.SPREAD]: 'More affected assets',
+	[CheckFlag.SHRANK]: 'Fewer affected assets',
 	[CheckFlag.CLEARED]: 'Cleared',
 	[CheckFlag.LIBRARY_NEW]: 'New to the library'
 };
 
 export const CHECK_FLAG_HELP: Record<CheckFlag, string> = {
-	[CheckFlag.SPREAD]:
-		'The check matches more web assets than in the first run of the window that found it.',
-	[CheckFlag.SHRANK]:
-		'The check matches fewer web assets than in the first run of the window that found it.',
-	[CheckFlag.CLEARED]: 'No web asset carries the finding in this scan.',
-	[CheckFlag.LIBRARY_NEW]: 'The library gained the check inside the window.'
+	[CheckFlag.SPREAD]: 'More affected web assets than at first detection in this period.',
+	[CheckFlag.SHRANK]: 'Fewer affected web assets than at first detection in this period.',
+	[CheckFlag.CLEARED]: 'No affected web assets observed in this scan.',
+	[CheckFlag.LIBRARY_NEW]: 'Template added during this period.'
 };
 
 export enum CheckSort {
@@ -618,7 +616,7 @@ export const CHECK_SORTS: SortOption[] = [
 	{ key: CheckSort.HOSTS, label: 'Hosts' },
 	{ key: CheckSort.SEVERITY, label: 'Severity' },
 	{ key: CheckSort.LAST_CHANGE, label: 'Last change' },
-	{ key: CheckSort.NAME, label: 'Check' }
+	{ key: CheckSort.NAME, label: 'Finding type' }
 ];
 
 export const DEFAULT_FINDING_SORT = { key: FindingSort.AGE, dir: -1 as const };

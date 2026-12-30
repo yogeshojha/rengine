@@ -247,7 +247,7 @@
 			{:else if failed || total === null}
 				<p role="alert" class="py-2 text-sm text-destructive">Scan history unavailable.</p>
 			{:else if !total}
-				<p class="py-2 text-sm text-muted-foreground">No scans yet</p>
+				<p class="py-2 text-sm text-muted-foreground">No scans</p>
 			{/if}
 			{#if visible.length}
 				<ol aria-label="Scan timeline" class="my-2 flex justify-center">

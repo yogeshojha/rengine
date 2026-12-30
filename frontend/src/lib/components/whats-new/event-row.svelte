@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { plural } from '$lib/utilities/strings';
 	import { formatCount } from '$lib/utilities/numbers';
 	import { Feature } from '$lib/config/features';
 	import { may } from '$lib/utilities/features';
@@ -125,7 +126,7 @@
 			const more = names.length + group.more - SUMMARY_NAMES;
 			return [
 				...names.slice(0, SUMMARY_NAMES),
-				...(more > 0 ? [`${more} more ${more === 1 ? 'check' : 'checks'}`] : [])
+				...(more > 0 ? [plural(more, 'more finding type')] : [])
 			].join(' · ');
 		}
 		if (subject.kind === SubjectKind.PROGRAM) {

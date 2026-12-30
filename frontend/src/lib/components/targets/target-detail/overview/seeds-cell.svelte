@@ -184,7 +184,7 @@
 	<Dialog.Content size="md" class="gap-0 p-0">
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Add seed assets</Dialog.Title>
-			<Dialog.Description>One host name, address or URL per line</Dialog.Description>
+			<Dialog.Description>One hostname, IP address or URL per line</Dialog.Description>
 		</Dialog.Header>
 		<div class="flex flex-col gap-3 px-6 py-5">
 			<Textarea

@@ -1044,6 +1044,7 @@ class DashboardOverviewService:
         for row, hosts, target_value, replays, findings, latest, tier, _, _ in items:
             out.append(
                 DashboardFinding(
+                    scanner=row.scanner,
                     id=row.id,
                     scan_id=row.scan_id,
                     target_id=row.target_id,

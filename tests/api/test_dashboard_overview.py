@@ -400,3 +400,20 @@ async def test_setup_history_survives_recent_failures(estate, now):
     )
     assert out.runs_completed == 2
     assert out.targets_assessed == 1
+
+
+async def test_a_cancelled_vulnerability_scan_keeps_its_finding(estate, now):
+    await estate.scan("a.example", "discovery", at=now)
+    await estate.activity("discovery", {"http_probe": "success"})
+    await estate.hosts("discovery", ["www.a.example"], at=now, status=200)
+    await estate.scan("b.example", "cut", at=now, status="cancelled")
+    await estate.vulns("cut", [("sqli", "high")], at=now, host="www.b.example")
+
+    overview = await DashboardOverviewService(estate.session).overview(
+        estate.project_id, "7d"
+    )
+
+    assert overview.risk.total == 1
+    assert overview.risk.targets_scanned == 1
+    assert _metric(overview, VULNS).value == 1
+    assert _metric(overview, VULNS).covered_targets == 0

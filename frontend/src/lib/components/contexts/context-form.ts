@@ -24,7 +24,7 @@ const PATTERN_METACHARS = /[*?^$()[\]{}+|\\]/;
 
 export function patternError(v: string): string | null {
 	if (v.includes('.') && !PATTERN_METACHARS.test(v)) {
-		return 'Domain names are not patterns. Enter a keyword, wildcard or regex';
+		return 'Expected a keyword, wildcard or regular expression.';
 	}
 	return null;
 }

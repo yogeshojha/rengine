@@ -161,7 +161,7 @@
 				aria-label="Search web assets"
 			/>
 		</InputGroup.Root>
-		<Hint text="Only assets that answered an HTTP request">
+		<Hint text="Web assets with an HTTP response">
 			{#snippet child(props)}
 				<Toggle
 					{...props}

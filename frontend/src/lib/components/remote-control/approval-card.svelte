@@ -119,7 +119,7 @@
 		</div>
 		{#if account && !account.totp_enabled && level > 0}
 			<span class="text-xs text-warning">
-				Read only until {account.username} enrols an authenticator.
+				Read-only until {account.username} sets up an authenticator.
 			</span>
 		{/if}
 	</div>

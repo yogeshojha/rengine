@@ -55,7 +55,7 @@
 					{ label: 'Architecture', value: about.architecture, mono: true },
 					{ label: 'PostgreSQL', value: about.postgres, mono: true },
 					{ label: 'Redis', value: about.redis, mono: true },
-					{ label: 'Check library', value: library, mono: false, sub: synced }
+					{ label: 'Nuclei template library', value: library, mono: false, sub: synced }
 				]
 			: []
 	);

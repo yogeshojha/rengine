@@ -20,7 +20,7 @@ export const CHANNEL_EVENTS: ChannelEvent[] = [
 	{
 		type: 'vulnerability',
 		label: 'New findings',
-		hint: 'Findings and known exploited software CVEs',
+		hint: 'New findings and KEV-listed software CVEs',
 		capability: null
 	},
 	{
@@ -37,8 +37,8 @@ export const CHANNEL_EVENTS: ChannelEvent[] = [
 	},
 	{
 		type: 'new_checks',
-		label: 'New checks',
-		hint: 'Findings from checks added to the library',
+		label: 'New Nuclei templates',
+		hint: 'Findings from newly added Nuclei templates',
 		capability: null
 	},
 	{
@@ -56,7 +56,7 @@ export const CHANNEL_EVENTS: ChannelEvent[] = [
 	{
 		type: 'system',
 		label: 'Reports and exports',
-		hint: 'Reports and exports that did not complete',
+		hint: 'Incomplete reports and exports',
 		capability: null
 	}
 ];

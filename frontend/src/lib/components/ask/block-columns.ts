@@ -192,7 +192,7 @@ export const BLOCK_COLUMNS: Record<string, BlockColumn[]> = {
 		},
 		{
 			key: 'check',
-			label: 'Check',
+			label: 'Finding type',
 			width: 'min-w-[14rem]',
 			cell: (r) => text(r.template_name || r.template_id)
 		},

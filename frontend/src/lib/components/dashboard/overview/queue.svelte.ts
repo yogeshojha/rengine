@@ -112,7 +112,7 @@ export function useQueue(project: () => string, risk: () => DashboardRisk) {
 			return true;
 		} catch (e) {
 			if (current === generation) {
-				toast.error(e instanceof Error ? e.message : 'Could not save your review.');
+				toast.error(e instanceof Error ? e.message : 'Review progress not saved.');
 				await refresh();
 			}
 			return false;

@@ -428,7 +428,7 @@ def _extract(archive: Path, destination: Path) -> int:
                 shutil.copyfileobj(source, handle)
             written += 0 if payload else 1
     if not written:
-        msg = "Template archive held no checks."
+        msg = "No templates found in the archive."
         raise ValueError(msg)
     previous = destination.parent / f"{destination.name}.previous"
     shutil.rmtree(previous, ignore_errors=True)

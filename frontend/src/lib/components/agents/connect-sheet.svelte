@@ -247,7 +247,7 @@
 							<div
 								class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed px-3 py-3"
 							>
-								<span class="text-sm">Server stopped. Calls are refused.</span>
+								<span class="text-sm">MCP server stopped. Agent calls unavailable.</span>
 								<LoadingButton
 									size="sm"
 									loading={mcp.isSaving}

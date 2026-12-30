@@ -41,7 +41,7 @@
 
 <Cell
 	id="evidence"
-	description="Findings by severity and rung"
+	description="Findings by severity and evidence level"
 	href={proven ? routes.rows(SurfaceDimension.VULNERABILITIES, PROVEN_QUERY) : undefined}
 	hrefLabel="{formatCount(proven)} proven"
 	hrefHint={PROVEN_QUERY}

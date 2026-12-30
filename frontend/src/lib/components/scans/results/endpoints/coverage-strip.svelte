@@ -143,7 +143,7 @@
 						size="sm"
 						class="h-6 px-1.5 text-xs font-normal text-muted-foreground hover:text-foreground"
 					>
-						<Info class="size-3" /> What ran
+						<Info class="size-3" /> View coverage
 					</Button>
 				{/snippet}
 			</Popover.Trigger>

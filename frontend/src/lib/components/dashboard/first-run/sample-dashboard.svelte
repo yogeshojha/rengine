@@ -49,9 +49,7 @@
 		<div class="between sampleHeader">
 			<div>
 				<Dialog.Title>Sample dashboard</Dialog.Title>
-				<Dialog.Description class="sub"
-					>Illustrative data only. Your project stays unchanged.</Dialog.Description
-				>
+				<Dialog.Description class="sr-only">Sample data</Dialog.Description>
 			</div>
 			<Button
 				variant="ghost"
@@ -67,10 +65,7 @@
 					<h2 class="row">
 						<Sunrise class="i blue" />Daily briefing <span class="sub">Jun 21</span>
 					</h2>
-					<p>
-						Three web assets appeared across two targets. The review queue has two high severity
-						findings.
-					</p>
+					<p>Three new web assets across two targets. Two high-severity findings pending review.</p>
 				</section>
 				<div class="metrics">
 					{#each readings as row (row[0])}

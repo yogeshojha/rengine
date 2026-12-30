@@ -60,7 +60,7 @@
 				Scan rates
 			</Sheet.Title>
 			<Sheet.Description>
-				Requests a second and concurrency per tool. Empty uses the {INTENSITY_LABELS[
+				Per-tool request rate and concurrency. Blank fields use the {INTENSITY_LABELS[
 					intensity
 				]?.toLowerCase() ?? intensity} preset.
 			</Sheet.Description>

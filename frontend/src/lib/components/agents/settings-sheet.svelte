@@ -123,7 +123,7 @@
 				<section class="flex flex-col gap-3 py-5">
 					<div class="flex flex-col gap-0.5">
 						<SectionHead title="Ceiling" />
-						<span class="text-xs text-muted-foreground">Highest access any key may hold.</span>
+						<span class="text-xs text-muted-foreground">Maximum permissions for agent keys.</span>
 					</div>
 					{#each status.capabilities as capability (capability.key)}
 						{@const on = capability.always || (status.ceiling[capability.key] ?? false)}

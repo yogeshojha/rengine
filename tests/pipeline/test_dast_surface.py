@@ -254,7 +254,7 @@ def test_a_selection_of_callback_checks_alone_is_skipped(monkeypatch):
     assert jobs == []
     (row,) = result.coverage
     assert row.status == "skipped"
-    assert row.error.startswith("Every check in the selection needs a callback.")
+    assert row.error.startswith("All selected templates require a callback.")
 
 
 def test_a_callback_check_is_not_dropped_for_a_reason_it_does_not_cause(monkeypatch):
@@ -268,7 +268,7 @@ def test_a_callback_check_is_not_dropped_for_a_reason_it_does_not_cause(monkeypa
 
     assert jobs == []
     (row,) = result.coverage
-    assert row.error == "No fuzzing check applies to what this scan found."
+    assert row.error == "No fuzzing templates apply to the discovered assets."
 
 
 def test_callback_checks_wait_once_per_lane_in_their_own_tier(monkeypatch):

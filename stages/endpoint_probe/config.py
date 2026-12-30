@@ -22,7 +22,7 @@ class EndpointProbeConfig(StageConfig):
         ge=0,
         le=100000,
         title="URLs to verify",
-        description="Most endpoints to request, best first. 0 fits the list to 30 minutes at the scan's rate.",
+        description="Maximum endpoints by priority. Zero sets the limit to 30 minutes of requests at the scan rate.",
     )
 
 

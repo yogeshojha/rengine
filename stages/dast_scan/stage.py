@@ -55,7 +55,7 @@ class DastScanStage(Stage):
         self._check_abort()
         cfg = self.cfg
         if not library_ready(self.session):
-            msg = "The check library is empty. Run a vulnerability scan first or sync the library."
+            msg = "No Nuclei templates available. Sync the library in Arsenal."
             raise RuntimeError(msg)
 
         plan = scan_surface.build_requests(

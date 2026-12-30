@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from shared.definitions.mode_features import CAP_BOUNTY_PROGRAMS, CAP_PROGRAM_WATCHES
+from shared.definitions.new_checks import RUN_LABEL as NEW_CHECKS_LABEL
 from shared.enums.notification import NotificationSeverity, NotificationType
 
 
@@ -25,7 +26,7 @@ CHANNEL_EVENTS: tuple[ChannelEvent, ...] = (
     ChannelEvent(
         NotificationType.VULNERABILITY.value,
         "New findings",
-        "Findings and known exploited software CVEs",
+        "New findings and KEV-listed software CVEs",
     ),
     ChannelEvent(
         NotificationType.INTEGRATION.value,
@@ -41,8 +42,8 @@ CHANNEL_EVENTS: tuple[ChannelEvent, ...] = (
     ),
     ChannelEvent(
         NotificationType.NEW_CHECKS.value,
-        "New checks",
-        "Findings from checks added to the library",
+        NEW_CHECKS_LABEL,
+        "Findings from newly added Nuclei templates",
     ),
     ChannelEvent(
         NotificationType.TRIPWIRE.value,
@@ -57,7 +58,7 @@ CHANNEL_EVENTS: tuple[ChannelEvent, ...] = (
     ChannelEvent(
         NotificationType.SYSTEM.value,
         "Reports and exports",
-        "Reports and exports that did not complete",
+        "Incomplete reports and exports",
     ),
 )
 

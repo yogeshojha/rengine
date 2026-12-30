@@ -62,10 +62,7 @@ export function panelSummary(brief: AskBrief, subject: SummaryContext) {
 			return {
 				label,
 				headline: caveat?.label ?? missing?.label ?? 'The scan did not record enough evidence',
-				detail:
-					caveat && missing
-						? missing.label
-						: 'Review the recorded evidence before deciding whether this applies.',
+				detail: caveat && missing ? missing.label : 'Additional evidence required.',
 				warning: true
 			};
 		case Verdict.FALSE_POSITIVE:

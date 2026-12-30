@@ -16,12 +16,12 @@ export const EVIDENCE_LABELS: Record<string, string> = {
 	[Evidence.INFERRED]: 'Inferred',
 	[Evidence.OBSERVED]: 'Observed',
 	[Evidence.CROSS_CHECKED]: 'Cross-checked',
-	[Evidence.PROVEN]: 'Proven'
+	[Evidence.PROVEN]: 'Callback observed'
 };
 
 export const EVIDENCE_HELP: Record<string, string> = {
 	[Evidence.INFERRED]: 'The reported version falls inside the affected range.',
-	[Evidence.OBSERVED]: 'A check matched the response it received.',
+	[Evidence.OBSERVED]: 'The response matched a detection rule.',
 	[Evidence.CROSS_CHECKED]: 'Two independent signals agree at the same location.',
 	[Evidence.PROVEN]: 'The asset produced an out-of-band interaction.'
 };

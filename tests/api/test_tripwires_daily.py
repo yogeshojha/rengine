@@ -182,6 +182,8 @@ def test_rows_put_counts_first_and_only_hosts_carry_a_seed():
         "employee|vpn.example.com",
         "user|shop.example.com",
     ]
+    assert rows[0].label == "Affected employee devices"
+    assert rows[1].label == "Affected user devices"
     assert rows[0].detail == "3 to 5"
     assert rows[2].detail == "Employees · 2 credentials · first listed"
     assert rows[3].detail == "Users · 10 to 12 credentials"
@@ -418,8 +420,8 @@ def test_the_message_leads_with_employees_and_warns():
     )
     assert payload["severity"] is NotificationSeverity.WARNING
     assert payload["message"].split("\n") == [
-        "2 more compromised employees on example.com",
-        "1 more compromised user",
+        "2 additional affected employee devices on example.com",
+        "1 additional affected user device",
         "vpn.example.com · Employees · 2 credentials",
     ]
     assert payload["metadata"]["url"].endswith("run=r")

@@ -20,9 +20,11 @@ export const WINDOW = 5;
 export const PREVIEW_LIMIT = 100;
 export const PAGE_SIZE = 5;
 
+export const NEW_TEMPLATE = 'New template';
+
 export type ReviewReason =
 	| 'Returned'
-	| 'New check'
+	| typeof NEW_TEMPLATE
 	| 'Wider impact'
 	| 'Listed in KEV'
 	| 'First seen'
@@ -60,7 +62,7 @@ export function reviewRow(
 	let reason: ReviewReason = 'Observed';
 	if (history?.state === FindingState.REGRESSED && history.returned_scan_id === finding.scan_id)
 		reason = 'Returned';
-	else if (!baseline && check?.library_scan_id === finding.scan_id) reason = 'New check';
+	else if (!baseline && check?.library_scan_id === finding.scan_id) reason = NEW_TEMPLATE;
 	else if (spread) reason = 'Wider impact';
 	else if (finding.is_kev) reason = 'Listed in KEV';
 	else if (baseline) reason = 'Baseline';

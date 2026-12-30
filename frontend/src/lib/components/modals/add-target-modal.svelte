@@ -101,7 +101,7 @@
 					? {
 							valid: false,
 							target_type: result.target_type,
-							error: 'Already a target in this project.',
+							error: 'Target exists in this project.',
 							existing: { id: result.target_id, value: result.target_value || value.trim() }
 						}
 					: result;
@@ -395,7 +395,7 @@
 							class="font-mono text-xs"
 						/>
 						<p class="text-2xs text-muted-foreground">
-							One host name, address or URL per line. Every scan of this target starts from them.
+							One hostname, IP address or URL per line. Every scan of this target starts from them.
 						</p>
 					</div>
 

@@ -10,8 +10,7 @@ class AiDetectionConfig(StageConfig):
         default=True,
         title="AI detection",
         description=(
-            "Identify model servers, AI gateways, AI applications and MCP servers "
-            "on every web asset. About 55 requests per web asset."
+            "Detects AI applications, gateways, model servers and MCP servers. About 55 requests per web asset."
         ),
     )
     mcp_paths: bool = Field(
@@ -24,14 +23,14 @@ class AiDetectionConfig(StageConfig):
         ge=1,
         le=480,
         title="Time budget (min)",
-        description="Stop starting batches after this many minutes. Web assets not reached are reported.",
+        description="Time limit for starting new batches, in minutes. Unreached assets are listed separately.",
     )
     max_assets: int = advanced(
         5000,
         ge=1,
         le=100_000,
         title="Web asset budget",
-        description="Stop after this many web assets. Non-standard ports are probed first.",
+        description="Maximum web assets per scan. Nonstandard ports take priority.",
     )
 
 

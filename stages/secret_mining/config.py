@@ -10,7 +10,6 @@ class SecretMiningConfig(StageConfig):
         default=True,
         title="Response secret mining",
         description=(
-            "Credentials, tokens, keys and contacts read from stored responses. "
-            "No request is sent."
+            "Extracts credentials, tokens, keys and contacts from stored responses without additional requests."
         ),
     )

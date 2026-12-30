@@ -101,7 +101,6 @@
 				};
 			});
 	});
-	let checks = $derived(vulns.templates_run ?? 0);
 	let targets = $derived(vulns.scanned_hosts);
 	let covered = $derived(vulns.surface?.covered ?? 0);
 	let requests = $derived(vulns.requests_sent);
@@ -116,7 +115,7 @@
 	let summary = $derived.by(() => {
 		if (!ran) return vulns.total ? 'No scanner coverage recorded' : 'Not scanned';
 		const parts = [
-			`${n(checks)} ${checks === 1 ? 'check' : 'checks'}`,
+			`Max templates per batch · ${n(vulns.templates_run) ?? 'Unavailable'}`,
 			`${n(targets)} ${targets === 1 ? 'target' : 'targets'}`
 		];
 		if (covered) parts.push(`${n(covered)} covered by an equivalent web asset`);
@@ -147,16 +146,14 @@
 							size="sm"
 							class="h-6 px-1.5 text-xs font-normal text-muted-foreground hover:text-foreground"
 						>
-							<Info class="size-3" /> What ran
+							<Info class="size-3" /> View coverage
 						</Button>
 					{/snippet}
 				</Popover.Trigger>
 				<Popover.Content class="w-96 p-0" align="start">
 					<div class="border-b px-3 py-2">
 						<p class="text-sm font-medium">Scanner coverage</p>
-						<p class="text-xs text-muted-foreground">
-							A dash is a count the scanner did not report.
-						</p>
+						<p class="text-xs text-muted-foreground">A dash indicates an unreported count.</p>
 					</div>
 					<ScrollArea class="[&_[data-slot=scroll-area-viewport]]:max-h-96">
 						<div class="divide-y">
@@ -179,8 +176,8 @@
 										<p class="text-2xs text-muted-foreground">{row.help}</p>
 									{/if}
 									<dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-2xs">
-										<div class="flex justify-between gap-2">
-											<dt class="text-muted-foreground">Checks</dt>
+										<div class="col-span-2 flex justify-between gap-2">
+											<dt class="text-muted-foreground">Max templates selected per batch</dt>
 											<dd class="tabular-nums">{n(row.checks) ?? '—'}</dd>
 										</div>
 										<div class="flex justify-between gap-2">
@@ -206,7 +203,7 @@
 									</dl>
 									{#if row.unloaded}
 										<p class="text-2xs text-warning">
-											{n(row.unloaded)} selected {row.unloaded === 1 ? 'check' : 'checks'} did not load.
+											Templates not loaded · {n(row.unloaded)}
 										</p>
 									{/if}
 									{#if row.dropped && row.sample}

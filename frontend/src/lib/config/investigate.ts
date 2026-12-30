@@ -22,16 +22,16 @@ export const VERDICT_LABELS: Record<string, string> = {
 	[Verdict.CONFIRMED]: 'Confirmed from evidence',
 	[Verdict.NOT_REPRODUCED]: 'Not reproduced',
 	[Verdict.FALSE_POSITIVE]: 'False positive',
-	[Verdict.NEEDS_PERSON]: 'Needs a person'
+	[Verdict.NEEDS_PERSON]: 'Manual review required'
 };
 
 export const VERDICT_HELP: Record<string, string> = {
 	[Verdict.PENDING]: 'No verdict yet.',
-	[Verdict.REPRODUCED]: 'The check ran again and matched.',
+	[Verdict.REPRODUCED]: 'Template matched on retest.',
 	[Verdict.CONFIRMED]: 'The stored evidence is conclusive on its own.',
-	[Verdict.NOT_REPRODUCED]: 'The check ran again and did not match.',
+	[Verdict.NOT_REPRODUCED]: 'No template match on retest.',
 	[Verdict.FALSE_POSITIVE]: 'The stored evidence contradicts the match.',
-	[Verdict.NEEDS_PERSON]: 'Verification needs a step the agent does not take.'
+	[Verdict.NEEDS_PERSON]: 'Verification requires manual review.'
 };
 
 export const VERIFIED_VERDICTS: string[] = [Verdict.REPRODUCED, Verdict.CONFIRMED];
@@ -51,8 +51,8 @@ export const PlanKind = {
 export type PlanKindValue = (typeof PlanKind)[keyof typeof PlanKind];
 
 export const PLAN_LABELS: Record<string, string> = {
-	[PlanKind.REPLAY]: 'Replay the check',
-	[PlanKind.CHECK]: 'Run a check'
+	[PlanKind.REPLAY]: 'Rerun template',
+	[PlanKind.CHECK]: 'Run template'
 };
 
 export const PlanState = {
@@ -107,21 +107,20 @@ export const REFUSAL_LABELS: Record<string, string> = {
 	[RefusalReason.FUZZ]: 'Fuzzes the target',
 	[RefusalReason.CALLBACK]: 'Needs a callback',
 	[RefusalReason.CREDENTIALS]: 'Sends credentials',
-	[RefusalReason.OUT_OF_SCOPE]: 'Host is not under this target',
+	[RefusalReason.OUT_OF_SCOPE]: 'Host outside target scope',
 	[RefusalReason.REQUESTS]: 'Sends too many requests',
-	[RefusalReason.BUDGET]: 'Request budget is spent'
+	[RefusalReason.BUDGET]: 'Request limit reached'
 };
 
 export const REFUSAL_HELP: Record<string, string> = {
-	[RefusalReason.INTRUSIVE]: 'The check is tagged intrusive and runs only by hand.',
-	[RefusalReason.DOS]: 'The check is tagged for denial of service.',
-	[RefusalReason.FUZZ]: 'The check fuzzes parameters and runs only by hand.',
-	[RefusalReason.CALLBACK]:
-		'The check proves itself through a callback listener that is not configured.',
-	[RefusalReason.CREDENTIALS]: 'The check authenticates against the target.',
-	[RefusalReason.OUT_OF_SCOPE]: "The host does not sit under the finding's target.",
-	[RefusalReason.REQUESTS]: 'The check sends more requests than a replay allows.',
-	[RefusalReason.BUDGET]: 'The investigation reached its request budget.'
+	[RefusalReason.INTRUSIVE]: 'Intrusive templates require manual execution.',
+	[RefusalReason.DOS]: 'Template tagged for denial of service.',
+	[RefusalReason.FUZZ]: 'Parameter fuzzing requires manual execution.',
+	[RefusalReason.CALLBACK]: 'Template requires a callback server. No server configured.',
+	[RefusalReason.CREDENTIALS]: 'Template requires target authentication.',
+	[RefusalReason.OUT_OF_SCOPE]: "Host outside the finding's target scope.",
+	[RefusalReason.REQUESTS]: 'Template exceeds the request limit for a retest.',
+	[RefusalReason.BUDGET]: 'Investigation request limit reached.'
 };
 
 export const StreamEvent = {

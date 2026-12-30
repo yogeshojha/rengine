@@ -15,9 +15,7 @@ from stages.broken_links.finding import link_finding
 class BrokenLinksStage(Stage):
     name = "broken_links"
     title = "Broken link hijacking"
-    description = (
-        "Report embedded resources loaded from a domain that can now be registered."
-    )
+    description = "Flags scripts, frames and stylesheets linked to potentially registrable domains."
     phase = Phase.DEPTH.value
     depends_on = frozenset({"http_probe"})
     group = StageGroup.HOSTS.value

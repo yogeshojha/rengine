@@ -89,8 +89,7 @@ FEEDS: tuple[FeedSpec, ...] = (
         label="NVD",
         tagline="Affected versions per CVE",
         description=(
-            "Every published CVE with the software versions it applies to. Matched "
-            "against reported versions without sending a request."
+            "NVD affected version ranges matched against reported software versions. No additional requests."
         ),
         url=f"{NVD_RELEASE}/CVE-<year>.json.xz",
         source="NIST NVD via fkie-cad",
@@ -215,7 +214,7 @@ SIGNALS: tuple[SignalSpec, ...] = (
     ),
     SignalSpec(
         ExploitSignal.RANSOM_PATH.value,
-        "Ransomware path",
+        "Ransomware link and exposed service",
         "Used in ransomware campaigns. The address exposes a remote access or database service.",
         35,
         Tone.CRITICAL.value,
@@ -244,7 +243,7 @@ SIGNALS: tuple[SignalSpec, ...] = (
     SignalSpec(
         ExploitSignal.WEAPONISED.value,
         "Public exploit available",
-        "Working exploit code is published.",
+        "Public exploit code reported.",
         20,
         TONE_WARNING,
     ),
@@ -258,14 +257,14 @@ SIGNALS: tuple[SignalSpec, ...] = (
     SignalSpec(
         ExploitSignal.REACHABLE.value,
         "Directly reachable",
-        "Answers from the internet. No CDN or WAF.",
+        "HTTP response received. No CDN or WAF detected.",
         15,
         TONE_WARNING,
     ),
     SignalSpec(
         ExploitSignal.BYPASSED.value,
-        "Matched through a WAF",
-        "The check matched through a WAF or CDN.",
+        "Match behind a WAF or CDN",
+        "The scanner reported a match on an asset with a detected WAF or CDN.",
         15,
         TONE_WARNING,
     ),
@@ -278,8 +277,8 @@ SIGNALS: tuple[SignalSpec, ...] = (
     ),
     SignalSpec(
         ExploitSignal.UNTESTABLE.value,
-        "No scanner template",
-        "No scanner template covers this CVE.",
+        "No template reported",
+        "No Nuclei template reported by ProjectDiscovery.",
         0,
         TONE_INFO,
     ),

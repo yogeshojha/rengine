@@ -7,6 +7,7 @@
 
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { pluralWord } from '$lib/utilities/strings';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import * as Collapsible from '$lib/components/ui/collapsible';
@@ -172,7 +173,7 @@
 			<div
 				class="flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs"
 			>
-				<p class="text-muted-foreground">Check library not loaded</p>
+				<p class="text-muted-foreground">Template library not loaded</p>
 				<Button size="sm" variant="outline" class="h-7" onclick={() => loadStats()}>Retry</Button>
 			</div>
 		{:else if !ready}
@@ -180,7 +181,7 @@
 				class="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-xs"
 			>
 				<TriangleAlert class="mt-0.5 size-3.5 shrink-0 text-warning" />
-				<p class="text-muted-foreground">The check library is empty. Sync it in Arsenal.</p>
+				<p class="text-muted-foreground">No templates available. Sync the library in Arsenal.</p>
 			</div>
 		{:else}
 			<div class="space-y-3 rounded-md border bg-muted/20 p-3">
@@ -191,7 +192,9 @@
 						<span class="text-lg leading-6 font-semibold tabular-nums">
 							{formatCount(preview.total)}
 						</span>
-						<span class="text-xs text-muted-foreground"> checks selected </span>
+						<span class="text-xs text-muted-foreground">
+							{pluralWord(preview.total, 'template')} selected
+						</span>
 					{/if}
 				</div>
 
@@ -220,7 +223,7 @@
 					<Collapsible.Trigger
 						class="flex w-full items-center justify-between rounded-sm text-xs text-muted-foreground hover:text-foreground"
 					>
-						<span>Severity and check sets</span>
+						<span>Severity and template sets</span>
 						<ChevronDown class="size-3.5 transition-transform {open ? 'rotate-180' : ''}" />
 					</Collapsible.Trigger>
 					<Collapsible.Content class="space-y-3 pt-3">
@@ -253,7 +256,7 @@
 						</div>
 
 						<div class="space-y-1.5">
-							<p class="text-2xs font-medium text-muted-foreground">Check sets</p>
+							<p class="text-2xs font-medium text-muted-foreground">Template sets</p>
 							<div class="grid grid-cols-1 gap-1">
 								{#each sets as set (set.key)}
 									{@const on = current?.template_sets.includes(set.key) ?? false}

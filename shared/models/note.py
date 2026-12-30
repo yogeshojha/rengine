@@ -77,12 +77,12 @@ def clean_note_tags(values: list[str]) -> list[str]:
             raise ValueError(msg)
         if not all(map(_tag_char, tag)):
             msg = (
-                f'Tag "{tag}" has a character outside letters, digits, dot, '
-                "underscore, hyphen and colon."
+                f"Invalid tag “{tag}”. Allowed characters include letters, digits, "
+                "periods, underscores, hyphens and colons."
             )
             raise ValueError(msg)
     if len(tags) > MAX_NOTE_TAGS:
-        msg = f"A note takes at most {MAX_NOTE_TAGS} tags."
+        msg = f"Maximum {MAX_NOTE_TAGS} tags per note."
         raise ValueError(msg)
     return tags
 

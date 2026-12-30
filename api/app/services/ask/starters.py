@@ -93,7 +93,7 @@ def for_software(bundle: SoftwareBundle) -> list[str]:
     if Caveat.BACKPORT.value in (row.caveats or []):
         asks.append("Could this build carry the fix without a version change?")
     if bundle.checks_total and not bundle.findings:
-        asks.append("Which check would confirm it?")
+        asks.append("Which Nuclei template could verify this?")
     else:
         asks.append("How do I confirm it?")
     asks.append(

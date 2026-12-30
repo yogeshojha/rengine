@@ -43,18 +43,18 @@ const reasonList = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
 function coverageSummary({ failed, cancelled, skipped }: BriefingDay) {
 	const reasons: string[] = [];
-	const subject = (n: number) => (reasons.length ? formatCount(n) : plural(n, 'assessment'));
+	const subject = (n: number) => (reasons.length ? formatCount(n) : plural(n, 'scan'));
 	if (failed) reasons.push(subject(failed) + ' failed');
 	if (cancelled)
 		reasons.push(subject(cancelled) + (cancelled === 1 ? ' was' : ' were') + ' cancelled');
-	if (skipped) reasons.push(subject(skipped) + ' skipped vulnerability checks');
+	if (skipped) reasons.push(subject(skipped) + ' skipped vulnerability scanning');
 	return reasonList.format(reasons);
 }
 
 export function quietBriefing(runs: number, when: 'today' | 'on this day' | 'during this period') {
-	if (!runs) return 'No assessments completed ' + when + '.';
+	if (!runs) return 'No scans completed ' + when + '.';
 	return (
-		'No new critical findings, coverage gaps or web assets in ' + plural(runs, 'assessment') + '.'
+		'No new critical findings, coverage gaps or new web assets in ' + plural(runs, 'scan') + '.'
 	);
 }
 
@@ -63,8 +63,8 @@ export function story(day: BriefingDay, topic: Topic, names: Map<string, string>
 	const scope = plural(targets, 'target');
 	if (topic === 'coverage') {
 		return {
-			title: scope + (targets === 1 ? ' has' : ' have') + ' incomplete assessment coverage',
-			body: coverageSummary(day) + '. Review affected targets to restore coverage.'
+			title: scope + (targets === 1 ? ' has' : ' have') + ' incomplete scan coverage',
+			body: coverageSummary(day) + '.'
 		};
 	}
 
@@ -78,19 +78,18 @@ export function story(day: BriefingDay, topic: Topic, names: Map<string, string>
 		const assets = count === 1 ? 'New web asset' : plural(count, 'new web asset');
 		return {
 			title: assets + ' discovered' + location + (targets === 1 ? where : scope),
-			body: 'Verify asset ownership and intended public exposure.'
+			body: null
 		};
 	}
 
 	const title = day.critical_title?.trim();
 	const findings = plural(count, 'critical finding') + location;
-	const action = 'Validate exposure and assess business impact.';
 	if (title && title.length <= 85) {
-		return { title, body: findings + where + '. ' + action };
+		return { title, body: findings + where + '.' };
 	}
 	return {
 		title: findings + scope,
-		body: where === scope ? action : 'First observed on ' + where + '. ' + action
+		body: where === scope ? null : 'First observed on ' + where + '.'
 	};
 }
 
@@ -106,9 +105,9 @@ export function evidenceLink(topic: Topic, run: BriefingRun) {
 export function describeRun(topic: Topic, run: BriefingRun) {
 	if (run.reason)
 		return {
-			failed: 'Assessment failed',
-			cancelled: 'Assessment cancelled',
-			skipped: 'Vulnerability checks skipped'
+			failed: 'Scan failed',
+			cancelled: 'Scan cancelled',
+			skipped: 'Vulnerability scan skipped'
 		}[run.reason];
 	return label(topic, run.count);
 }

@@ -128,7 +128,7 @@
 		switch (scan.status) {
 			case 'pending':
 				return scan.queue_position != null
-					? 'Held by the concurrent scan limit.'
+					? 'Queued at the concurrent scan limit.'
 					: 'Waiting for a worker.';
 			case 'running': {
 				const parts = [run?.stage ? run.stage.title : progress.label];
@@ -138,7 +138,7 @@
 				return parts.join(' · ');
 			}
 			case 'failed':
-				return scan.error ?? 'A stage failed. Select the stage for details.';
+				return scan.error ?? 'Stage failed.';
 			case 'paused':
 			case 'cancelled':
 				return '';

@@ -132,8 +132,8 @@ ACTION_HELP: dict[str, str] = {
 }
 
 CHECK_STATUS_LABELS: dict[str, str] = {
-    CheckStatus.FIRED.value: "Fired",
-    CheckStatus.QUIET.value: "Not fired",
+    CheckStatus.FIRED.value: "Triggered",
+    CheckStatus.QUIET.value: "Not triggered",
     CheckStatus.NO_BASELINE.value: "First scan",
     CheckStatus.NOT_COVERED.value: "Not scanned",
     CheckStatus.ERROR.value: "Error",
@@ -204,7 +204,7 @@ SOURCES: dict[str, SourceSpec] = {
     ),
 }
 SOURCE_ORDER: tuple[str, ...] = tuple(SOURCES)
-SOURCE_REQUIRED = "Choose what the daily check reads."
+SOURCE_REQUIRED = "Daily data source required."
 DAILY_QUIET_DETAIL = "The change is outside the chosen audience."
 DAILY_NOT_SCANNED = "No completed scan of the target."
 

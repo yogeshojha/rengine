@@ -28,9 +28,8 @@ class ResolveTarget(Tool):
     title = "Resolve target"
     group = ToolGroup.ORIENT.value
     description = (
-        "For each of a target's result dimensions: whether it was scanned, what the "
-        "most recent covering scan found, when, and the scan id other tools take. "
-        "Call this first. covered=false means not scanned, not zero."
+        "Returns coverage, counts, dates and scan IDs for each result type on the "
+        "target. covered=false indicates an unscanned category."
     )
     Input = Input
     examples = ("resolve_target target=example.com",)

@@ -180,7 +180,7 @@
 						</div>
 						{#if shown.fixed}
 							<div class="flex justify-between gap-3">
-								<span class="text-muted-foreground">Fixed in this run</span>
+								<span class="text-muted-foreground">Not detected on retest in this scan</span>
 								<span>{shown.fixed}</span>
 							</div>
 						{/if}

@@ -256,7 +256,7 @@ async def test_a_follow_up_whose_owner_lost_scanning_is_refused_and_keeps_its_wa
         lambda s: new_checks.owner_refusal(s, target, covering)
     )
     assert refused == (
-        "Scanning is not granted to the account that switched on new checks."
+        "Scanning is not granted to the account that enabled new template scans."
     )
 
 
@@ -277,7 +277,7 @@ async def test_a_follow_up_runs_as_the_account_that_switched_it_on(estate, now):
         await estate.session.run_sync(
             lambda s: new_checks.owner_refusal(s, target, covering)
         )
-        == "The account that switched on new checks has no access to this project."
+        == "The account that enabled new template scans has no access to this project."
     )
 
 
@@ -302,7 +302,7 @@ async def test_the_monitoring_cell_names_why_follow_ups_stopped(estate):
 
     summary = await service.summary(target_id, estate.project_id, EVERY_PROJECT)
     assert summary.new_checks_refused == (
-        "Scanning is not granted to the account that switched on new checks."
+        "Scanning is not granted to the account that enabled new template scans."
     )
 
     owner.features = [*owner.features, Feature.SCANS.value]

@@ -25,7 +25,7 @@ class VersionSource(StrEnum):
 VERSION_SOURCE_LABELS: dict[str, str] = {
     VersionSource.BANNER.value: "Server header",
     VersionSource.FINGERPRINT.value: "Fingerprint",
-    VersionSource.CHECK.value: "Fingerprint check",
+    VersionSource.CHECK.value: "Fingerprint template",
 }
 
 
@@ -63,10 +63,10 @@ CAVEAT_LABELS: dict[str, str] = {
 
 CAVEAT_HELP: dict[str, str] = {
     Caveat.BACKPORT.value: (
-        "The banner names a distribution build. Fixes may land without a version change."
+        "Distribution build detected. Security fixes may retain the original version number."
     ),
     Caveat.CONDITIONAL.value: (
-        "NVD ties this CVE to a further component not identified on the asset."
+        "NVD lists an additional component that was not identified on this asset."
     ),
     Caveat.FINGERPRINT.value: ("The version was read from the page body."),
     Caveat.COARSE.value: (

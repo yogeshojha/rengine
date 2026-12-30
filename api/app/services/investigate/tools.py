@@ -242,7 +242,7 @@ class InvestigateTools:
                 "missing",
                 time.monotonic(),
             )
-            return "A check needs a host and a template id.", step
+            return "Host and template ID required.", step
         tags, requests, needs_oast, name = await self._template_facts(
             template_id, frozenset()
         )

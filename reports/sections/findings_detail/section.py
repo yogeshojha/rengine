@@ -20,7 +20,7 @@ class FindingsDetailConfig(SectionConfig):
     group_by_issue: bool = flag(
         True,
         title="Group by weakness",
-        description="One entry per check with every affected asset.",
+        description="One entry per finding type with all affected assets.",
     )
     severities: list[str] = multi(
         [s for s in SEVERITY_ORDER if s != Severity.UNKNOWN.value],
@@ -38,7 +38,7 @@ class FindingsDetailConfig(SectionConfig):
     roll_up_info: bool = flag(
         True,
         title="Roll informational observations into a table",
-        description="One row per informational check.",
+        description="One row per informational finding type.",
     )
     max_assets: int = limit(
         25, title="Affected assets listed per weakness", minimum=1, maximum=500

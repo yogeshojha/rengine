@@ -32,7 +32,7 @@ STAGE_COUNT_LABELS: dict[str, Label] = {
     "bgp": ("BGP record", "BGP records"),
     "cdn": ("CDN-fronted address", "CDN-fronted addresses"),
     "checked": ("checked", "checked"),
-    "checks": ("check run", "checks run"),
+    "checks": ("template in largest batch", "templates in largest batch"),
     "candidates": ("bucket name checked", "bucket names checked"),
     "cloud": ("cloud-hosted address", "cloud-hosted addresses"),
     "cloud_buckets": ("cloud bucket", "cloud buckets"),

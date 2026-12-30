@@ -34,9 +34,9 @@
 	const STARTER = `id: custom-check
 
 info:
-  name: Custom check
+  name: Custom template
   severity: medium
-  description: What this check detects.
+  description: Example response match.
   tags: custom
 
 http:
@@ -94,7 +94,7 @@ http:
 			draft = res.content;
 			original = res.content;
 		} catch {
-			if (mine === loadSeq) error = 'Check not loaded.';
+			if (mine === loadSeq) error = 'Template not loaded.';
 		} finally {
 			if (mine === loadSeq) loading = false;
 		}
@@ -114,7 +114,7 @@ http:
 					error = rejected.reason;
 					return;
 				}
-				toast.success(`${res.accepted[0]?.name ?? 'Check'} added`);
+				toast.success(`${res.accepted[0]?.name ?? 'Template'} added`);
 			} else if (template) {
 				const updated = await vulnTemplatesApi.saveSource(template.id, draft);
 				toast.success(`${updated.name} saved`);
@@ -123,7 +123,7 @@ http:
 			onSaved();
 			onOpenChange(false);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Check not saved.';
+			error = err instanceof Error ? err.message : 'Template not saved.';
 		} finally {
 			saving = false;
 		}
@@ -171,11 +171,13 @@ http:
 				{/if}
 				<div class="min-w-0 flex-1">
 					<Sheet.Title class="wrap-anywhere">
-						{creating ? 'New check' : (template?.name ?? '')}
+						{creating ? 'New template' : (template?.name ?? '')}
 					</Sheet.Title>
-					<Sheet.Description class="mt-0.5 font-mono text-xs wrap-anywhere">
-						{creating ? 'Custom check' : (source?.path ?? template?.template_id ?? '')}
-					</Sheet.Description>
+					{#if !creating}
+						<Sheet.Description class="mt-0.5 font-mono text-xs wrap-anywhere">
+							{source?.path ?? template?.template_id ?? ''}
+						</Sheet.Description>
+					{/if}
 				</div>
 			</div>
 			{#if template}
@@ -201,7 +203,7 @@ http:
 				<div class="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2">
 					<Lock class="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
 					<p class="text-xs text-muted-foreground">
-						{source?.editable ? 'Editable by administrators.' : 'Default checks are read-only.'}
+						{source?.editable ? 'Editable by administrators.' : 'Official templates are read-only.'}
 					</p>
 				</div>
 			{/if}
@@ -246,7 +248,7 @@ http:
 						disabled={!dirty && !creating}
 						onclick={save}
 					>
-						{creating ? 'Add check' : 'Save'}
+						{creating ? 'Add template' : 'Save'}
 					</LoadingButton>
 				{/if}
 			</div>

@@ -255,7 +255,7 @@ export const CHECKS: CheckSpec[] = [
 		key: 'server_version',
 		label: 'Server version disclosed',
 		control: 'Server banner',
-		help: 'The Server header carries a version number.',
+		help: 'The Server header includes a version number.',
 		applies: 'Every response with a Server header.',
 		fix: 'Strip the version from the Server header.',
 		header: 'Server',

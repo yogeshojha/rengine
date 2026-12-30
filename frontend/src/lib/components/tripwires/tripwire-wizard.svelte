@@ -149,7 +149,7 @@
 	let stepReady = $derived([scopeReady, conditionOk, actionsReady, name.trim().length > 0]);
 	let blocker = $derived.by((): string | null => {
 		if (step === 0 && !scopeReady) return 'Choose at least one target, organization or tag.';
-		if (step === 1 && daily) return sourceSpec ? null : 'Choose what the daily check reads.';
+		if (step === 1 && daily) return sourceSpec ? null : 'Daily data source required.';
 		if (step === 1) {
 			if (!query.trim()) return 'A query is required.';
 			if (queryError) return 'The query has an error.';

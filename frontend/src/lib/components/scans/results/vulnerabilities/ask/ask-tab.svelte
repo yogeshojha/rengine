@@ -65,7 +65,7 @@
 		onOpenEvidence
 	}: Props = $props();
 
-	const NO_ANSWER = 'The response was interrupted. Try sending your question again.';
+	const NO_ANSWER = 'Response interrupted. Resend the question.';
 	const icons = [ListChecks, FileSearch, MessageSquare];
 	let question = $state('');
 	let viewport = $state<HTMLDivElement | null>(null);
@@ -229,7 +229,7 @@
 		const starter = queued;
 		onQueued?.();
 		if (pending) {
-			toast.info('Wait for the current answer or select Stop.');
+			toast.info('An answer is in progress. Stop it to send another question.');
 			return;
 		}
 		untrack(() => void send(starter));

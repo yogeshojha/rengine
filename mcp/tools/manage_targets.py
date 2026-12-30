@@ -55,8 +55,8 @@ class AddTarget(Tool):
     feature = Feature.TARGETS
     group = ToolGroup.ACT.value
     description = (
-        "Add targets to a project. Records each target and queues WHOIS, DNS and "
-        "routing enrichment. Runs no scan. An existing value is reused."
+        "Adds targets and queues WHOIS, DNS and routing enrichment. Existing targets "
+        "are reused. No scan starts."
     )
     Input = AddInput
     examples = (

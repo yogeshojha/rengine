@@ -20,16 +20,22 @@ class BurpConnector(ProxyConnector):
                 control=SetupControl.DOWNLOAD.value,
             ),
             SetupStep(
-                title="Load it into Burp",
-                detail="Extensions, Installed, Add. Extension type Java. Select the jar.",
+                title="Install the Burp extension",
+                detail=(
+                    "In Burp, open Extensions, Installed, Add. Select Java and the "
+                    "JAR file."
+                ),
             ),
             SetupStep(
-                title="Paste the endpoint and the token",
-                detail="Open the reNgine tab in Burp. Press Save and test.",
+                title="Configure the connector endpoint and token",
+                detail="In the reNgine tab, select Save and test.",
                 control=SetupControl.CREDENTIALS.value,
             ),
             SetupStep(
                 title="Select the target",
-                detail="Select it under Working on. Press Apply scope to Burp. Tick Send captured requests to reNgine.",
+                detail=(
+                    "Choose the target under Working on. Select Apply scope to Burp, "
+                    "then enable Send captured requests to reNgine."
+                ),
             ),
         ]

@@ -179,7 +179,8 @@ class CompareRuns(Tool):
         out: list[str] = []
         if report.comparability != Comparability.LIKE_FOR_LIKE.value:
             out.append(
-                "The runs are not like for like. Read the per-dimension comparability."
+                "Scan settings or coverage differ. See the comparison for each result "
+                "type."
             )
         material = [row for row in report.run_diff if row.material]
         if material:

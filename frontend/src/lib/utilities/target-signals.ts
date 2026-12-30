@@ -1,3 +1,4 @@
+import { NEW_CHECKS_LABEL } from '$lib/config/new-checks';
 import { STALE_DAYS } from '$lib/config/dashboard';
 
 export type SortKey = 'updated' | 'created' | 'name' | 'type' | 'expiry' | 'enrichment';
@@ -19,7 +20,7 @@ export const SIGNAL_LABELS: Record<SignalFilter, string> = {
 	attention: 'Needs attention',
 	awaiting: 'Enriching',
 	enriched: 'Enriched',
-	monitored: 'New checks',
+	monitored: NEW_CHECKS_LABEL,
 	unscanned: 'Not scanned',
 	stale: `Stale · ${STALE_DAYS} days`,
 	critical: 'Critical findings',

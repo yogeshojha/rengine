@@ -179,7 +179,7 @@
 				<Hint text="Always on">
 					{#snippet child(props)}
 						<span {...props} class="inline-flex">
-							<Switch checked disabled aria-label="{stage.title} is always on" />
+							<Switch checked disabled aria-label="{stage.title} is required" />
 						</span>
 					{/snippet}
 				</Hint>

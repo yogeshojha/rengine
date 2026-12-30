@@ -64,7 +64,7 @@
 <div class="flex flex-col gap-3 rounded-lg border bg-muted/20 p-4">
 	<SectionHead title="Last {backtest?.days ?? RECENT_DAYS} days" />
 	{#if !enabled}
-		<p class="text-xs text-muted-foreground">Not evaluated until the query is valid.</p>
+		<p class="text-xs text-muted-foreground">Valid query required for preview.</p>
 	{:else if loading && !backtest}
 		<Skeleton class="h-4 w-40" />
 		<Skeleton class="h-12 w-full" />
@@ -81,7 +81,11 @@
 			</span>
 		</p>
 		{#if bars.length > 0}
-			<div class="flex h-12 items-end gap-0.5 border-b" role="img" aria-label="Rows fired per run">
+			<div
+				class="flex h-12 items-end gap-0.5 border-b"
+				role="img"
+				aria-label="Rows that triggered the rule per scan"
+			>
 				{#each bars as run (run.scan_id)}
 					<div
 						class="flex-1 rounded-t-sm {run.fired ? 'bg-series' : 'bg-muted'}"
@@ -101,7 +105,7 @@
 				{/each}
 			</div>
 		{:else}
-			<p class="text-xs text-muted-foreground">No settled run in the window.</p>
+			<p class="text-xs text-muted-foreground">No scans finished in this period.</p>
 		{/if}
 	{/if}
 </div>

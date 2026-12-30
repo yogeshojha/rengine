@@ -163,13 +163,13 @@ def source(surface: AssetSurface | None, *, asset: bool = False) -> Source | Non
         if asset:
             out.fact(
                 FactTone.FOR,
-                "Every planned check tier completed",
+                "All planned scan tiers completed",
                 ", ".join(TIER_LABELS.get(t, t) for t in tiers) or None,
             )
     elif surface.state == SurfaceState.PARTIAL.value:
         out.fact(
             FactTone.UNKNOWN,
-            "Check tiers partly completed on this host",
+            "Partial scan coverage on this host",
             ", ".join(unfinished) or None,
         )
     elif surface.state == SurfaceState.COVERED.value:
@@ -207,13 +207,13 @@ def checks_source(found: Checked | None) -> Source | None:
     if quiet and not found.fired:
         out.fact(
             FactTone.AGAINST,
-            f"{counted(len(quiet), 'check')} for this CVE ran here and did not fire",
+            f"{counted(len(quiet), 'template')} for this CVE ran on this host without a match",
             ", ".join(quiet[:MAX_SOFTWARE_CHECKS]),
         )
     elif not found.sent and found.probed >= found.total:
         out.fact(
             FactTone.UNKNOWN,
-            "No check for this CVE completed on this host",
-            f"{counted(found.total, 'check')} in the library",
+            "No template for this CVE completed on this host",
+            f"{counted(found.total, 'template')} in the library",
         )
     return out

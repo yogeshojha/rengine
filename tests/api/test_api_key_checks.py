@@ -254,7 +254,7 @@ async def test_a_key_is_stored_trimmed_with_its_account_alone(estate, flush_only
         (APIProvider.ZOOMEYE, "k", {"host": "127.0.0.1"}, "zoomeye.ai or zoomeye.hk"),
         (APIProvider.CENSYS, "k", {"organization_id": "nope"}, "UUID"),
         (APIProvider.HACKERONE, "k", {"username": ""}, "requires the username"),
-        (APIProvider.SHODAN, f"x{MASK}", None, "masked value"),
+        (APIProvider.SHODAN, f"x{MASK}", None, "Masked value"),
     ],
 )
 async def test_a_key_that_cannot_be_used_is_refused(

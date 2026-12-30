@@ -89,7 +89,7 @@
 					<span>Last certificate {relativeTime(stream.last_certificate_at)}</span>
 				{/if}
 			{:else if stream.reachable}
-				<span>Certificate stream idle. No apex is watched.</span>
+				<span>Certificate stream idle. No monitored domains.</span>
 			{:else}
 				<span>Certificate stream not running. Check that the ct-stream service is up.</span>
 			{/if}

@@ -537,6 +537,24 @@ class ReportSource:
         return counts
 
     @cached_property
+    def kev_findings(self) -> int:
+        scan_id = self.scan_for(_DIM.VULNERABILITIES.value)
+        if scan_id is None:
+            return 0
+        return int(
+            self.session.execute(
+                select(func.count())
+                .select_from(Vulnerability)
+                .where(
+                    Vulnerability.scan_id == scan_id,
+                    Vulnerability.is_kev.is_(True),
+                    self._not_suppressed(scan_id),
+                )
+            ).scalar()
+            or 0
+        )
+
+    @cached_property
     def suppressed_count(self) -> int:
         scan_id = self.scan_for(_DIM.VULNERABILITIES.value)
         if scan_id is None:

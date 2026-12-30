@@ -1,3 +1,4 @@
+import { NEW_CHECKS_LABEL } from '$lib/config/new-checks';
 import type { MessageLevel } from '$lib/types/message-level';
 
 export const NOTIFICATION_TYPES = [
@@ -24,7 +25,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
 	resource: 'Resource',
 	integration: 'Programs',
 	watch: 'Watch',
-	new_checks: 'New checks',
+	new_checks: NEW_CHECKS_LABEL,
 	tripwire: 'Tripwire'
 };
 

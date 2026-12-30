@@ -87,6 +87,7 @@ export interface DashboardEvidenceCell {
 }
 
 export interface DashboardFinding {
+	scanner?: string | null;
 	id: string;
 	scan_id: string;
 	target_id: string;

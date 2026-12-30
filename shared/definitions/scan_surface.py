@@ -51,7 +51,7 @@ DROP_REASON_LABELS: dict[str, str] = {
 }
 
 BUDGET_NOTE = f"{DROP_REASON_LABELS[DropReason.BUDGET.value]}."
-BUDGET_STOP_NOTE = "Stopped at the time budget. Remaining checks did not run."
+BUDGET_STOP_NOTE = "Time limit reached. Remaining templates skipped."
 
 
 class ClusterSignal(StrEnum):
@@ -106,31 +106,30 @@ TIER_ORDER: tuple[str, ...] = (
 )
 
 TIER_LABELS: dict[str, str] = {
-    Tier.ONE_REQUEST.value: "One-request checks",
-    Tier.UNIVERSAL.value: "Universal checks",
-    Tier.MATCHED.value: "Checks for detected software",
-    Tier.BLIND.value: "Known exploited sweep",
-    Tier.OAST.value: "Out-of-band checks",
-    Tier.DEEP.value: "Remaining checks",
-    Tier.SERVICES.value: "TLS and network checks",
-    Tier.NAMES.value: "DNS checks",
+    Tier.ONE_REQUEST.value: "Common path templates",
+    Tier.UNIVERSAL.value: "General web templates",
+    Tier.MATCHED.value: "Templates for detected software",
+    Tier.BLIND.value: "Priority software templates",
+    Tier.OAST.value: "Out-of-band templates",
+    Tier.DEEP.value: "Other software templates",
+    Tier.SERVICES.value: "TLS and network templates",
+    Tier.NAMES.value: "DNS templates",
     Tier.REPLAY.value: "Confirmation on equivalent web assets",
     Tier.DAST.value: "Fuzzing",
-    Tier.BASES.value: "Directory exposure checks",
+    Tier.BASES.value: "Directory exposure templates",
 }
 
 TIER_HELP: dict[str, str] = {
-    Tier.ONE_REQUEST.value: "Root-page checks on every web asset. At most ten requests each.",
-    Tier.UNIVERSAL.value: "Checks for any web server. One web asset per origin.",
-    Tier.MATCHED.value: "Checks for the software the web asset was seen running.",
-    Tier.BLIND.value: "Known exploited and severe checks on every origin, within a request budget sized to the time left.",
-    Tier.OAST.value: "Checks that report through a callback to an external server.",
-    Tier.DEEP.value: "Every remaining software-specific check. Runs last and does not count toward an origin's coverage.",
-    Tier.SERVICES.value: "Certificate and protocol checks on open ports.",
-    Tier.NAMES.value: "Record-level checks on resolved names.",
-    Tier.REPLAY.value: "A finding re-run against each web asset the origin stands for.",
+    Tier.ONE_REQUEST.value: "Tests common paths on each web asset.",
+    Tier.UNIVERSAL.value: "Tests one web asset per origin without requiring a software match.",
+    Tier.BLIND.value: "Prioritizes known exploited vulnerabilities and higher severities within the remaining time.",
+    Tier.OAST.value: "Requires a callback server.",
+    Tier.DEEP.value: "Runs last. Excluded from origin coverage.",
+    Tier.SERVICES.value: "Tests certificates and protocols on open ports.",
+    Tier.NAMES.value: "Tests DNS records for resolved names.",
+    Tier.REPLAY.value: "Retests a finding on each equivalent web asset.",
     Tier.DAST.value: "Parameter fuzzing on discovered requests.",
-    Tier.BASES.value: "Exposure checks under each discovered directory.",
+    Tier.BASES.value: "Tests discovered directories for exposed files and data.",
 }
 
 # tiers a root web asset can be planned for

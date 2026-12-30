@@ -50,12 +50,12 @@ export const SEVERITY_LABELS: Record<string, string> = {
 };
 
 export const SEVERITY_HELP: Record<string, string> = {
-	[Severity.CRITICAL]: 'Exploitable now. System or data compromise.',
-	[Severity.HIGH]: 'Direct path to compromise with one further condition.',
+	[Severity.CRITICAL]: 'Potential for system compromise or major data loss.',
+	[Severity.HIGH]: 'Potential for significant loss of confidentiality, integrity or availability.',
 	[Severity.MEDIUM]: 'Exploitable under specific conditions.',
-	[Severity.LOW]: 'Hygiene defect.',
+	[Severity.LOW]: 'Minor security weakness.',
 	[Severity.INFO]: 'An observation, not a weakness.',
-	[Severity.UNKNOWN]: 'The check did not state a severity.'
+	[Severity.UNKNOWN]: 'Severity unspecified.'
 };
 
 export const SEVERITY_FILL: Record<string, string> = {
@@ -247,15 +247,15 @@ export const TEMPLATE_SET_LABELS: Record<string, string> = {
 	network: 'Network services',
 	ssl: 'TLS and certificates',
 	dns: 'DNS hygiene',
-	headless: 'Browser checks',
+	headless: 'Browser templates',
 	technologies: 'Technology versions'
 };
 
 export const TemplateOrigin = { OFFICIAL: 'official', CUSTOM: 'custom' } as const;
 
 export const TEMPLATE_ORIGIN_LABELS: Record<string, string> = {
-	[TemplateOrigin.OFFICIAL]: 'Default checks',
-	[TemplateOrigin.CUSTOM]: 'Custom checks'
+	[TemplateOrigin.OFFICIAL]: 'Official templates',
+	[TemplateOrigin.CUSTOM]: 'Custom templates'
 };
 
 export enum CoverageStatus {

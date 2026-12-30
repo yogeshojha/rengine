@@ -24,7 +24,7 @@
 		const named = peers.slice(0, MAX_NAMED).map((p) => p.template_name);
 		const rest = peers.length - named.length;
 		const tail = rest > 0 ? ` and ${rest} more` : '';
-		return `Also reported by ${peers.length} other checks: ${named.join(', ')}${tail}`;
+		return `Also reported by ${peers.length} other rules · ${named.join(', ')}${tail}`;
 	});
 
 	let crossScanner = $derived(peers.some((p) => p.scanner !== scanner));

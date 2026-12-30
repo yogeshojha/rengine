@@ -268,7 +268,7 @@ class VulnTemplateService:
         if not total_rows:
             return SelectionPreview(
                 warnings=[
-                    "The check library is empty. Sync it before running a vulnerability scan."
+                    "No Nuclei templates available. Sync the library in Arsenal."
                 ],
             )
         severity = (
@@ -293,12 +293,12 @@ class VulnTemplateService:
         total = official + custom
         if total == 0:
             warnings.append(
-                "Nothing matches this plan. Widen the severities or add a check set."
+                "No matching templates. Review the severity filters and template sets."
             )
         headless_only = [k for k in selection.template_sets if k in HEADLESS_SETS]
         if headless_only and not selection.headless:
             warnings.append(
-                "Browser checks are selected and the browser is off. They will not run."
+                "Browser templates selected. Browser execution is disabled."
             )
         return SelectionPreview(
             total=total,
@@ -332,7 +332,7 @@ class VulnTemplateService:
                         result.rejected.append(
                             VulnTemplateRejection(
                                 filename=item.filename,
-                                reason="A custom check with this id exists. Change the id.",
+                                reason="A custom template with this ID exists. Use a different ID.",
                             )
                         )
                         continue
@@ -402,12 +402,12 @@ class VulnTemplateService:
         if row is None:
             return None
         if row.origin != TemplateOrigin.CUSTOM.value:
-            msg = "Default checks are read-only. Copy the source into a custom check to edit it."
+            msg = "Official templates are read-only. Save a copy as a custom template."
             raise TemplateError(msg)
         parsed = parse_template(content)
         destination = _resolve(custom_root(), row.path)
         if destination is None:
-            msg = "The check is not at a writable path in the library."
+            msg = "The template file is read-only at this location."
             raise TemplateError(msg)
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(content, encoding="utf-8")
@@ -447,7 +447,7 @@ class VulnTemplateService:
         ok = dispatch_template_sync()
         return TemplateSyncResult(
             started=ok,
-            message="Downloading and indexing the check library."
+            message="Downloading and indexing Nuclei templates."
             if ok
             else "Sync not queued. Check that the worker service is running.",
         )

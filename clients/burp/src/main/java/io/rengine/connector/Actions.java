@@ -96,7 +96,7 @@ final class Actions {
         HttpResponse<String> response = Tls.get(settings, endpointFor(settings.endpoint()));
         if (response.statusCode() == Sink.UNAUTHORIZED) {
             rejectedAt = settings.generation();
-            lastError = "The token was rejected. Collection is stopped.";
+            lastError = "Connector token rejected. Collection stopped.";
             return false;
         }
         if (response.statusCode() / 100 != 2) {

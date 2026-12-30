@@ -165,6 +165,7 @@ SECRET_TAGS: frozenset[str] = frozenset(
     }
 )
 
+ASK_DIMENSION_UNAVAILABLE = "Ask is unavailable for this result type."
 ASK_DIMENSIONS: tuple[str, ...] = (
     SurfaceDimension.VULNERABILITIES.value,
     SurfaceDimension.WEB_ASSETS.value,

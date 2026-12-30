@@ -253,10 +253,8 @@ def _surface(**over) -> AssetSurface:
 
 def test_a_scanned_host_is_a_fact_on_a_web_asset_alone():
     assert "One backend with 12 other web assets" in _labels(tested.source(_surface()))
-    assert "Every planned check tier completed" not in _labels(
-        tested.source(_surface())
-    )
-    assert "Every planned check tier completed" in _labels(
+    assert "All planned scan tiers completed" not in _labels(tested.source(_surface()))
+    assert "All planned scan tiers completed" in _labels(
         tested.source(_surface(), asset=True)
     )
 
@@ -270,9 +268,13 @@ def test_a_host_that_was_not_scanned_is_not_evidence_either_way():
 def test_a_check_that_ran_without_firing_counts_against_a_software_cve():
     quiet = tested.checks_source(tested.Checked(total=2, sent=["a", "b"], fired=[]))
     assert quiet.facts[0][0] == FactTone.AGAINST
-    assert quiet.facts[0][1] == "2 checks for this CVE ran here and did not fire"
+    assert (
+        quiet.facts[0][1] == "2 templates for this CVE ran on this host without a match"
+    )
     unsent = tested.checks_source(tested.Checked(total=1, probed=1))
     assert unsent.facts[0][0] == FactTone.UNKNOWN
+    assert unsent.facts[0][1] == "No template for this CVE completed on this host"
+    assert unsent.facts[0][2] == "1 template in the library"
     assert tested.checks_source(tested.Checked()) is None
     unread = tested.checks_source(tested.Checked(total=30, probed=25))
     assert unread.recorded["checks_not_read"] == 5

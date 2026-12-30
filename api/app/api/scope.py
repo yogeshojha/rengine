@@ -18,7 +18,7 @@ from shared.models.scan import Scan
 from shared.services.asset_query import QueryScope
 from shared.services.project_access import ProjectSet, may_open, project_ids
 
-_MISSING = "Pass scan_id for one run, or project_id for the whole project."
+_MISSING = "Use scan_id for a single scan or project_id for project results."
 
 
 def target_filter(

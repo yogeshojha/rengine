@@ -86,7 +86,7 @@
 	>
 		<Dialog.Header class="border-b px-6 py-4">
 			<Dialog.Title>Save as scan engine</Dialog.Title>
-			<Dialog.Description>Saves the selected stages and their settings.</Dialog.Description>
+			<Dialog.Description>Includes the selected stages and settings.</Dialog.Description>
 		</Dialog.Header>
 		<div class="flex flex-col gap-4 px-6 py-5">
 			<FormField label="Name" required error={error ?? undefined}>

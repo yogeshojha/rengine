@@ -2,7 +2,7 @@
 	import { toast } from 'svelte-sonner';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import { Button } from '$lib/components/ui/button';
-	import { formatCount } from '$lib/utilities/numbers';
+	import { plural } from '$lib/utilities/strings';
 	import { vulnTemplatesApi } from '$lib/api/vulnerabilities';
 	import { auth } from '$lib/stores/auth.svelte';
 	import type { DashboardReadiness } from '$lib/types/dashboard';
@@ -45,7 +45,6 @@
 		<i class="statusdot" style:color={failed ? 'var(--hi)' : 'var(--mut)'}></i>
 		<div>
 			<strong>{failed ? 'Readiness unavailable' : 'Checking system readiness'}</strong>
-			{#if failed}<p>Refresh to try again. Your inventory is still available.</p>{/if}
 		</div>
 	</div>
 {:else}
@@ -53,11 +52,7 @@
 		<i class="statusdot" style:color={workerReady ? 'var(--mint)' : 'var(--hi)'}></i>
 		<div>
 			<strong>{workerReady ? 'Worker online' : 'Worker offline'}</strong>
-			<p>
-				{workerReady
-					? concurrency || 'The worker is connected.'
-					: 'You can save targets now. Assessments need an available worker.'}
-			</p>
+			{#if workerReady && concurrency}<p>{concurrency}</p>{/if}
 		</div>
 	</div>
 	<div class="srow">
@@ -65,16 +60,14 @@
 		<div>
 			<strong
 				>{checksReady
-					? 'Checks indexed'
+					? 'Templates indexed'
 					: downloading
 						? 'Library sync requested'
-						: 'Checks pending'}</strong
+						: 'No templates indexed'}</strong
 			>
-			<p>
-				{checksReady
-					? formatCount(readiness.checks_total) + ' vulnerability checks available.'
-					: 'The vulnerability check library has not been indexed.'}
-			</p>
+			{#if checksReady}
+				<p>{plural(readiness.checks_total, 'Nuclei template')} in the library.</p>
+			{/if}
 		</div>
 		{#if !checksReady && isAdmin && !downloading}
 			<Button variant="link" size="sm" class="link sync" disabled={syncing} onclick={sync}

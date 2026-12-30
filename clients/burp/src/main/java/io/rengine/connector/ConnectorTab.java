@@ -469,7 +469,7 @@ final class ConnectorTab {
         Object selected = target.getSelectedItem();
         Targets.Option option = selected instanceof Targets.Option value ? value : null;
         if (option == null || option.id() == null) {
-            hostLine.setText("Choose a target or a program first.");
+            hostLine.setText("Target or program required.");
             return;
         }
         hostLine.setText("Applying scope.");
@@ -487,7 +487,7 @@ final class ConnectorTab {
                         api.scope().excludeFromScope(url);
                     }
                     message = scope.hostsKnown() == 0
-                            ? "Target added to scope. No hostnames recorded for it."
+                            ? "Target added to scope. No recorded hostnames."
                             : scope.include().size() + " hosts added to scope"
                                     + (scope.exclude().isEmpty()
                                             ? ""
@@ -604,7 +604,7 @@ final class ConnectorTab {
     private void renderLink() {
         String failure = actions.lastError() != null ? actions.lastError() : sink.lastError();
         if (!settings.isConfigured()) {
-            link(muted, "Not configured", "Paste the endpoint and the token from reNgine.");
+            link(muted, "Not configured", "Connector endpoint and token from reNgine");
         } else if (failure != null) {
             link(FAIL, "Not connected", failure);
         } else if (actions.online(ONLINE_MILLIS)) {
@@ -631,7 +631,7 @@ final class ConnectorTab {
             return error;
         }
         String summary = handoff.summary();
-        return summary.isEmpty() ? "Nothing sent from reNgine." : "From reNgine: " + summary;
+        return summary.isEmpty() ? "No requests received from reNgine." : "From reNgine: " + summary;
     }
 
     private void renderNotices() {

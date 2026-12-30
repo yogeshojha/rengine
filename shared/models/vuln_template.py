@@ -145,7 +145,7 @@ class TemplateFilter(BaseModel):
     @field_validator("sets")
     @classmethod
     def _known_sets(cls, value: list[str]) -> list[str]:
-        return reject_unknown(value, TEMPLATE_SET_KEYS, "check set")
+        return reject_unknown(value, TEMPLATE_SET_KEYS, "template set")
 
 
 class TemplatePage(BaseModel):
@@ -190,7 +190,7 @@ class TemplateSelection(BaseModel):
     @field_validator("template_sets")
     @classmethod
     def _known_sets(cls, value: list[str]) -> list[str]:
-        return reject_unknown(value, TEMPLATE_SET_KEYS, "check set")
+        return reject_unknown(value, TEMPLATE_SET_KEYS, "template set")
 
 
 class SelectionBreakdown(BaseModel):

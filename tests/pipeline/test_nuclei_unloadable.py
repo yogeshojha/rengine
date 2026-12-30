@@ -64,7 +64,7 @@ def test_unloaded_checks_are_reported_once_for_the_run() -> None:
     row = _unloaded_row(_unloaded(coverage))
     assert row.status == "skipped"
     assert row.group == "Library"
-    assert "48 selected checks did not load" in (row.error or "")
+    assert "48 selected templates failed to load" in (row.error or "")
 
 
 def test_a_full_load_reports_nothing() -> None:

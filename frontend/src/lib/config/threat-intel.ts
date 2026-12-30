@@ -45,16 +45,16 @@ export enum ExploitSignal {
 
 export const SIGNAL_LABELS: Record<string, string> = {
 	[ExploitSignal.KEV]: 'Known exploited',
-	[ExploitSignal.RANSOM_PATH]: 'Ransomware path',
+	[ExploitSignal.RANSOM_PATH]: 'Ransomware link and exposed service',
 	[ExploitSignal.RANSOMWARE]: 'Used by ransomware',
 	[ExploitSignal.FRESH_EXPLOIT]: 'Exploit published after the scan',
 	[ExploitSignal.OVERDUE]: 'Past the CISA deadline',
 	[ExploitSignal.WEAPONISED]: 'Public exploit available',
 	[ExploitSignal.LIKELY]: 'Likely to be exploited',
 	[ExploitSignal.REACHABLE]: 'Directly reachable',
-	[ExploitSignal.BYPASSED]: 'Matched through a WAF',
+	[ExploitSignal.BYPASSED]: 'Match behind a WAF or CDN',
 	[ExploitSignal.CROWD]: 'Widely deployed software',
-	[ExploitSignal.UNTESTABLE]: 'No scanner template'
+	[ExploitSignal.UNTESTABLE]: 'No template reported'
 };
 
 export const SIGNAL_ICONS: Record<string, IconComponent> = {

@@ -468,9 +468,7 @@
 			<Dialog.Header class="border-b px-6 py-4">
 				<Dialog.Title>{launch.rescan ? 'Rescan' : 'New scan'}</Dialog.Title>
 				<Dialog.Description class="sr-only">
-					{launch.rescan
-						? 'Stages to re-run against the selected assets.'
-						: 'Targets, configuration and context for a new scan.'}
+					{launch.rescan ? 'Stages for the selected assets.' : 'Targets and scan settings.'}
 				</Dialog.Description>
 			</Dialog.Header>
 

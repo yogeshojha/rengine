@@ -2,7 +2,7 @@ import { MAX_NOTE_TAG_CHARS, MAX_NOTE_TAGS, NOTE_TAG_PUNCTUATION } from '$lib/ty
 
 const LETTER_OR_DIGIT = /[\p{L}\p{M}\p{N}]/u;
 
-export const TOO_MANY_TAGS = `A note takes at most ${MAX_NOTE_TAGS} tags.`;
+export const TOO_MANY_TAGS = `Maximum ${MAX_NOTE_TAGS} tags per note.`;
 
 /** A tag as stored: trimmed, no leading #, lowercase, whitespace as hyphens. */
 export function noteTag(value: string): string {
@@ -15,7 +15,7 @@ export function noteTagError(tag: string): string | null {
 	if (chars.length > MAX_NOTE_TAG_CHARS)
 		return `Tags are at most ${MAX_NOTE_TAG_CHARS} characters.`;
 	if (!chars.every((ch) => LETTER_OR_DIGIT.test(ch) || NOTE_TAG_PUNCTUATION.includes(ch)))
-		return `Tag "${tag}" has a character outside letters, digits, dot, underscore, hyphen and colon.`;
+		return `Invalid tag “${tag}”. Allowed characters include letters, digits, periods, underscores, hyphens and colons.`;
 	return null;
 }
 

@@ -244,7 +244,7 @@ class Grouping(StrEnum):
 
 
 GROUPING_LABELS: dict[str, str] = {
-    Grouping.AUTO.value: "Group by check",
+    Grouping.AUTO.value: "Group by finding type",
     Grouping.SEPARATE.value: "One issue per finding",
 }
 

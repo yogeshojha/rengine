@@ -335,9 +335,9 @@
 										<span class="text-muted-foreground">No domain or wildcard in scope.</span>
 									{:else}
 										<span class="block w-full text-xs text-muted-foreground">
-											Followed from now on. Earlier certificates come from the baseline scan.
+											Monitoring starts now. Earlier certificates come from the baseline scan.
 											{#if preview.wildcards === 0}
-												No wildcard in scope: only certificates for the listed names are followed.
+												No wildcard in scope. Monitoring covers listed hostnames only.
 											{/if}
 										</span>
 									{/if}
@@ -398,7 +398,7 @@
 						<span class="flex flex-col gap-0.5">
 							Passive only
 							<span class="text-xs text-muted-foreground">
-								Every baseline run at passive intensity. New hosts are not probed.
+								Passive baselines only. New hosts are not probed.
 							</span>
 						</span>
 						<Switch
@@ -426,7 +426,7 @@
 					{/if}
 					<FormField
 						label="Rate ceiling"
-						description="Requests per second per target, all tools."
+						description="Requests per second per target across all tools."
 						error={rateInvalid ? `Enter a whole number from 1 to ${MAX_RATE_LIMIT}.` : undefined}
 					>
 						{#snippet children({ id })}
@@ -454,8 +454,8 @@
 						<span class="flex flex-col gap-0.5">
 							Probe a new host when it resolves
 							<span class="text-xs text-muted-foreground">
-								One HTTP request and a screenshot. Status, title and technologies are included in
-								the alert.
+								One HTTP request and one screenshot per probe. Alerts include status, title and
+								detected technologies.
 							</span>
 						</span>
 						<Switch
@@ -468,7 +468,7 @@
 						<span class="flex flex-col gap-0.5">
 							Follow scope changes
 							<span class="text-xs text-muted-foreground">
-								An added asset becomes a target. A removed asset leaves the baseline.
+								New assets become targets. Removed assets are excluded from the baseline.
 							</span>
 						</span>
 						<Switch checked={followScope} onCheckedChange={(v) => (followScope = v)} />
@@ -484,7 +484,7 @@
 					</label>
 					<FormField
 						label="Alert when"
-						description="A Web assets query evaluated against the probe alone. Empty matches every resolving host."
+						description="Filters probe results with a Web assets query. An empty query matches all resolving hosts."
 						error={queryError ?? undefined}
 					>
 						{#snippet children({ id })}
@@ -528,7 +528,7 @@
 					</label>
 					{#if channels.length === 0}
 						<p class="text-xs text-muted-foreground">
-							No notification channel is set up.
+							No notification channels configured.
 							<a href={ROUTES.settings('notifications')} class="underline hover:text-foreground">
 								Notifications
 							</a>
@@ -551,7 +551,7 @@
 						</div>
 						{#if channelIds.length === 0}
 							<p class="text-xs text-muted-foreground">
-								With none chosen, channels subscribed to Program watches receive the alert.
+								By default, alerts go to channels subscribed to Program watches.
 							</p>
 						{/if}
 					{/if}

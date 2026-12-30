@@ -38,7 +38,7 @@
 
 	const TABS = [
 		{ key: 'all', label: 'All' },
-		{ key: 'fired', label: `Fired in ${RECENT_DAYS} days` },
+		{ key: 'fired', label: `Triggered in the last ${RECENT_DAYS} days` },
 		{ key: 'paused', label: 'Paused' }
 	];
 
@@ -228,7 +228,7 @@
 <div class="flex flex-col gap-6">
 	<PageHeader
 		title={routeLabels.tripwires}
-		description="A saved condition that notifies or starts a scan when a result or a daily check matches it"
+		description="A saved condition that sends an alert or starts a scan when a scan result or daily evaluation matches."
 	>
 		{#snippet actions()}
 			<RefreshButton onclick={() => projectId && tripwiresStore.fetch(projectId)} />

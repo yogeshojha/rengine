@@ -389,11 +389,11 @@
 						{/snippet}
 					</GrantedControl>
 				{:else if !projectWide && summary?.ai_available}
-					<Hint text="Asset judgement is off. Enable it on the AI page.">
+					<Hint text="Exposure review disabled. Enable it in AI settings.">
 						{#snippet child(props)}
 							<Button {...props} variant="outline" size="sm" href={ROUTES.ai('features')}>
 								<Sparkle class="size-3.5" />
-								Enable AI judgement
+								Enable exposure review
 							</Button>
 						{/snippet}
 					</Hint>

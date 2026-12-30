@@ -38,7 +38,7 @@ SOURCE_LABELS: dict[str, str] = {
 SOURCE_HELP: dict[str, str] = {
     InterestSource.KEYWORD.value: "Matched a configured keyword.",
     InterestSource.RULE.value: "Matched a saved query.",
-    InterestSource.CORRELATION.value: "Stands out from the rest of this estate.",
+    InterestSource.CORRELATION.value: "Uncommon among scanned assets.",
     InterestSource.AI.value: "A judgement written by a model, not an observation.",
 }
 
@@ -128,7 +128,7 @@ KINDS: tuple[KindSpec, ...] = (
     KindSpec(
         InterestKind.INTERNAL_NAMING.value,
         "Internal naming",
-        "Carries internal or private naming on a publicly resolvable hostname.",
+        "Publicly resolvable hostname with an internal naming pattern.",
         18,
         TONE_INFO,
     ),
@@ -155,9 +155,8 @@ KINDS: tuple[KindSpec, ...] = (
     ),
     KindSpec(
         InterestKind.EXPLOITED_SOFTWARE.value,
-        "Known exploited software",
-        "Runs a product on the CISA Known Exploited Vulnerabilities list. "
-        "The version was not identified.",
+        "Possible KEV exposure",
+        "Detected product associated with a CVE in CISA KEV. Version unknown.",
         28,
         TONE_WARNING,
     ),
@@ -192,28 +191,28 @@ KINDS: tuple[KindSpec, ...] = (
     KindSpec(
         InterestKind.NETWORK_OUTLIER.value,
         "Network outlier",
-        "Sits on a network almost nothing else in this estate uses.",
+        "Few other assets use this network.",
         18,
         TONE_INFO,
     ),
     KindSpec(
         InterestKind.RARE_TECHNOLOGY.value,
         "Rare technology",
-        "Runs software almost nothing else in this estate runs.",
+        "Few other assets use this software.",
         16,
         TONE_INFO,
     ),
     KindSpec(
         InterestKind.RARE_IDENTITY.value,
         "Distinct application",
-        "Serves an icon or page shared by almost nothing else in this estate.",
+        "Few other assets share this icon or page.",
         14,
         TONE_INFO,
     ),
     KindSpec(
         InterestKind.UNPROTECTED_EDGE.value,
-        "Outside the edge",
-        "Answers directly while the rest of this estate sits behind a CDN.",
+        "Direct response",
+        "This asset responds directly. Most other assets use a CDN.",
         20,
         TONE_INFO,
     ),

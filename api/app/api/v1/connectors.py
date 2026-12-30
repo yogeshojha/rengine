@@ -153,7 +153,7 @@ async def target_scope(
     if (target_id is None) == (program_id is None):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Pass exactly one of target_id or program_id.",
+            detail="Specify either target_id or program_id.",
         )
     try:
         if program_id is not None:

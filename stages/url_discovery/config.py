@@ -36,7 +36,7 @@ class UrlDiscoveryConfig(StageConfig):
     providers: list[str] = Field(
         default_factory=lambda: list(DEFAULT_PROVIDERS),
         title="Sources",
-        description="Sources URLs are collected from. Response mining reads stored response bodies and sends no request.",
+        description="URL sources. Response mining uses stored response bodies without additional requests.",
         json_schema_extra={
             "options": list(_PROVIDER_LABELS),
             "option_labels": dict(_PROVIDER_LABELS),
@@ -101,14 +101,14 @@ class UrlDiscoveryConfig(StageConfig):
         ge=1,
         le=MAX_NOISE_KEEP_PER_FAMILY,
         title="URLs kept per family",
-        description="URLs stored for one path shape and parameter set. The rest are dropped.",
+        description="Maximum stored URLs per path pattern and parameter set.",
     )
     sibling_cap: int = advanced(
         NOISE_SIBLING_CAP,
         ge=1,
         le=MAX_NOISE_SIBLING_CAP,
         title="Sibling cap",
-        description="Children of one folder, of one kind, stored before the rest are dropped.",
+        description="Maximum stored entries of each type per directory.",
     )
 
     @field_validator("providers")

@@ -45,7 +45,7 @@
 	} = $props();
 
 	const routes = useScopedRoutes();
-	const steps = ['Project created', 'Add targets', 'First assessment', 'Review baseline'];
+	const steps = ['Project created', 'Add targets', 'First scan', 'Review baseline'];
 	const baseline = $derived(stage === 'baseline');
 	const empty = $derived(stage === 'empty');
 	const saved = $derived(stage === 'inventory');
@@ -56,7 +56,7 @@
 	const summary = $derived(baselineSummary(overview));
 	const scope = $derived(
 		overview.targets_total === 1
-			? overview.targets[0]?.value
+			? (overview.targets[0]?.value ?? plural(overview.targets_total, 'target'))
 			: plural(overview.targets_total, 'target')
 	);
 	const run = $derived(live.find((s) => s.status === stage));
@@ -68,58 +68,40 @@
 			.join(' · ')
 	);
 	const titles = {
-		empty: 'Add your first target',
-		inventory: 'Your inventory is saved',
-		pending: 'Your first assessment is queued',
-		running: 'Your first assessment is in progress',
-		paused: 'Your first assessment is paused',
-		failed: 'Your first assessment failed',
-		cancelled: 'Your first assessment was cancelled',
-		baseline: 'Your baseline is ready'
+		empty: 'No targets',
+		inventory: 'Inventory saved',
+		pending: 'First scan queued',
+		running: 'First scan in progress',
+		paused: 'First scan paused',
+		failed: 'First scan failed',
+		cancelled: 'First scan cancelled',
+		baseline: 'Initial scan complete'
 	};
 	const description = $derived.by(() => {
 		switch (stage) {
 			case 'empty':
-				if (!canAdd)
-					return 'A project member with target access can add assets. You can explore the sample dashboard in the meantime.';
-				return (
-					(bounty
-						? 'Choose an asset within the approved scope of your program.'
-						: 'Choose a domain or another asset your team manages.') +
-					(ready === false
-						? ' You can save your inventory while the worker is offline.'
-						: ' You can save the inventory before your first assessment.')
-				);
+				if (!canAdd) return 'Adding targets requires target management access.';
+				return [
+					bounty && 'Approved program scope only.',
+					ready === false && 'Targets can be added. Scans require an online worker.'
+				]
+					.filter(Boolean)
+					.join(' ');
 			case 'inventory':
-				if (!may(Feature.SCANS))
-					return 'Your inventory is saved. A team member with assessment access can continue setup.';
-				if (ready === false)
-					return 'The worker is offline. Your inventory is safe. Once a worker is online, choose the first assessment from your inventory. Nothing starts automatically.';
-				if (!ready)
-					return 'Worker availability is unconfirmed. Check system readiness before continuing. No assessment is queued.';
-				return (
-					'Open your inventory to choose the first assessment for ' +
-					scope +
-					'. Nothing starts automatically.'
-				);
+				if (!may(Feature.SCANS)) return 'Scan permission required to start a scan.';
+				if (ready === false) return 'Worker offline. No scan queued.';
+				if (!ready) return 'Worker status unknown. No scan queued.';
+				return `No scan queued for ${scope}.`;
 			case 'running':
-				return 'Your inventory will update as results arrive. You can leave this page and come back at any time.';
-			case 'pending':
-				return ready === false
-					? 'Waiting for a worker to come online. Your saved inventory is available.'
-					: 'Waiting for a worker. This page updates automatically.';
 			case 'paused':
-				return 'Your inventory is saved. Review activity for the latest status.';
+				return null;
+			case 'pending':
+				return ready === false ? 'No worker online.' : 'Waiting for a worker.';
 			case 'failed':
 			case 'cancelled':
-				return 'Your inventory is saved, but the assessment did not finish. Review the activity before relying on partial results.';
+				return 'Results may be incomplete.';
 			case 'baseline':
-				return (
-					summary.result +
-					(summary.measured
-						? ' Future assessments will show what changed.'
-						: ' Review activity for details.')
-				);
+				return summary.result;
 		}
 	});
 	let preview = $state(false);
@@ -144,7 +126,7 @@
 			>{projectName}<span class="slash">/</span>{empty
 				? 'Project setup'
 				: baseline
-					? 'First assessment complete'
+					? 'First scan complete'
 					: scope}</span
 		>
 	</div>
@@ -170,19 +152,13 @@
 				<div class="row smalltitle">
 					{#if baseline}<Sunrise class="i" />Daily briefing
 					{:else if empty || saved}<Target class="i" />Target inventory
-					{:else}<Layers class="i" />{interrupted
-							? 'Assessment status'
-							: 'Building your baseline'}{/if}
+					{:else}<Layers class="i" />{interrupted ? 'Scan status' : 'Baseline scan'}{/if}
 				</div>
 				<div aria-live="polite">
 					<h2>
-						{empty && !canAdd
-							? 'Waiting for the first target'
-							: baseline && !summary.measured
-								? 'Assessment complete'
-								: titles[stage]}
+						{baseline && !summary.measured ? 'Scan complete' : titles[stage]}
 					</h2>
-					<p>{description}</p>
+					{#if description}<p>{description}</p>{/if}
 				</div>
 				<div class="row acts">
 					{#if empty}
@@ -229,7 +205,7 @@
 							class={may(Feature.SCANS) && !ready ? 'link' : 'btn primary'}
 							href={ROUTES.targets}
 						>
-							{ready && may(Feature.SCANS) ? 'Continue to inventory' : 'View inventory'}
+							View inventory
 							<ArrowRight class="i sm" /></Button
 						>
 						{#if canAdd}<Button variant="link" size="sm" class="link" onclick={onAdd}
@@ -250,6 +226,15 @@
 						>
 						<Button variant="link" size="sm" class="link" href={ROUTES.targets}
 							>View inventory <ArrowRight class="i sm" /></Button
+						>
+					{/if}
+					{#if !empty && !baseline}
+						<Button variant="link" size="sm" class="link" onclick={() => (preview = true)}
+							>Preview sample dashboard</Button
+						>
+					{:else if baseline && summary.hasFindings}
+						<Button variant="link" size="sm" class="link" href={ROUTES.targets}
+							>View inventory</Button
 						>
 					{/if}
 				</div>
@@ -280,7 +265,7 @@
 	<div class="setupcols">
 		<section class="card">
 			<div class="settitle">
-				<h2>{empty || saved ? 'System readiness' : 'Assessment status'}</h2>
+				<h2>{empty || saved ? 'System readiness' : 'Scan status'}</h2>
 				<Button variant="link" size="sm" class="link" onclick={refresh} disabled={store.loading}>
 					<RefreshCw
 						class={['i sm', store.loading && 'motion-safe:animate-spin'].filter(Boolean).join(' ')}
@@ -302,22 +287,28 @@
 					<i class="statusdot mint"></i>
 					<div>
 						<strong>Completed</strong>
-						<p>Assessment complete for {summary.scope}.</p>
+						<p>{summary.scope} scanned.</p>
 					</div>
 				</div>
 				<div class="srow">
 					<i class="statusdot blue"></i>
 					<div>
-						<strong
-							>{summary.checked
-								? plural(overview.risk.total, 'open finding')
-								: 'Findings not assessed'}</strong
-						>
-						<p>
-							{summary.checked
-								? severity || 'No open findings recorded for the assessed targets.'
-								: 'Vulnerability coverage is unconfirmed.'}
-						</p>
+						{#if summary.coverage !== 'none'}
+							<strong
+								>{[
+									overview.risk.total
+										? plural(overview.risk.total, 'open finding')
+										: 'No open findings',
+									summary.coverage === 'partial' && 'Partial coverage'
+								]
+									.filter(Boolean)
+									.join(' · ')}</strong
+							>
+							{#if severity}<p>{severity}</p>{/if}
+						{:else}
+							<strong>Vulnerabilities</strong>
+							<p>{store.error ? 'Coverage unavailable' : 'Not scanned'}</p>
+						{/if}
 					</div>
 				</div>
 			{:else}
@@ -332,9 +323,7 @@
 									: stage[0].toUpperCase() + stage.slice(1)}</strong
 						>
 						<p>
-							{interrupted
-								? 'No completed baseline is available.'
-								: 'The first results are pending. Coverage is still unknown.'}
+							{interrupted ? 'No baseline recorded.' : 'Results pending. Coverage unknown.'}
 						</p>
 					</div>
 				</div>
@@ -346,38 +335,6 @@
 					</div>
 				</div>
 			{/if}
-		</section>
-		<section class="card">
-			<div class="settitle">
-				<h2>{baseline ? 'What changes next' : 'What to expect'}</h2>
-				{#if !empty && !baseline}<Button
-						variant="link"
-						size="sm"
-						class="link"
-						onclick={() => (preview = true)}>Preview sample dashboard</Button
-					>{/if}
-				{#if baseline}<Button variant="link" size="sm" class="link" href={ROUTES.targets}
-						>View inventory</Button
-					>{/if}
-			</div>
-			<div class="srow">
-				<Layers class="i blue" />
-				<div>
-					<strong>{baseline ? 'Surface changes' : 'First assessment'}</strong>
-					<p>
-						{baseline
-							? 'The next assessment can reveal new or retired assets.'
-							: 'The first results establish your asset inventory and open findings.'}
-					</p>
-				</div>
-			</div>
-			<div class="srow">
-				<Sunrise class="i blue" />
-				<div>
-					<strong>Daily briefing</strong>
-					<p>See new critical findings, coverage gaps and web assets as your project changes.</p>
-				</div>
-			</div>
 		</section>
 	</div>
 </div>

@@ -234,7 +234,7 @@ def test_a_tag_takes_letters_digits_and_four_marks():
     )
     assert created.tags == ["café", "नेपाल", "a.b_c-d:e"]
     for bad in ("a/b", "<script>", "a,b", "50%", "a#b"):
-        with pytest.raises(ValidationError, match="has a character outside"):
+        with pytest.raises(ValidationError, match="Invalid tag"):
             NoteCreate(target_id=uuid.uuid4(), body="x", tags=[bad])
 
 
@@ -252,7 +252,7 @@ def test_a_note_takes_a_bounded_number_of_tags():
         len(NoteCreate(target_id=uuid.uuid4(), body="x", tags=names).tags)
         == MAX_NOTE_TAGS
     )
-    with pytest.raises(ValidationError, match=f"at most {MAX_NOTE_TAGS} tags"):
+    with pytest.raises(ValidationError, match=f"Maximum {MAX_NOTE_TAGS} tags per note"):
         NoteUpdate(tags=[*names, "one-more"])
     assert NoteUpdate(tags=[*names, *names]).tags == names
 

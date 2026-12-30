@@ -134,8 +134,8 @@
 				<Card.Title class="text-xl">Two-factor authentication</Card.Title>
 				<Card.Description>
 					{useBackupCode
-						? 'Enter one of the backup codes saved at enrollment'
-						: `Enter the ${TOTP_DIGITS}-digit code from the authenticator app`}
+						? 'Backup code from enrollment'
+						: `${TOTP_DIGITS}-digit authenticator code`}
 				</Card.Description>
 			</Card.Header>
 			<Card.Content>
@@ -219,7 +219,7 @@
 								oninput={() => (missing.username = false)}
 							/>
 							{#if missing.username}
-								<FieldError id="username-error">Enter the username</FieldError>
+								<FieldError id="username-error">Username required</FieldError>
 							{/if}
 						</Field>
 						<Field>
@@ -239,7 +239,7 @@
 								onblur={() => (capsLock = false)}
 							/>
 							{#if missing.password}
-								<FieldError id="password-error">Enter the password</FieldError>
+								<FieldError id="password-error">Password required</FieldError>
 							{/if}
 							{#if capsLock}
 								<p class="text-xs text-warning" role="status">Caps Lock is on</p>

@@ -27,13 +27,13 @@
 	const routes = useScopedRoutes();
 	let loaded = $state.raw<BriefingGroup | null>(null);
 	let busy = $state(false);
-	let error = $state('');
+	let error = $state<'changed' | 'failed' | null>(null);
 	const current = $derived(loaded ?? group);
 	async function load() {
 		const project = projectsStore.activeProject;
 		if (!project || busy) return;
 		busy = true;
-		error = '';
+		error = null;
 		try {
 			const offset = loaded?.examples.length ?? 0;
 			const result = await dashboardApi.evidence(project.id, routes.scope, start, end, offset);
@@ -45,12 +45,12 @@
 				!next.examples.length ||
 				new Set(examples.map((e) => e.scan_id)).size !== examples.length
 			) {
-				error = 'The evidence changed. Refresh the dashboard before continuing.';
+				error = 'changed';
 				return;
 			}
 			loaded = { ...next, examples };
 		} catch {
-			error = 'Could not load the evidence. Try again.';
+			error = 'failed';
 		} finally {
 			busy = false;
 		}
@@ -61,7 +61,7 @@
 	<span class="sub" aria-live="polite"
 		>{current.examples.length < current.runs ? current.examples.length + ' of ' : ''}{plural(
 			current.runs,
-			'assessment'
+			'scan'
 		)} · {plural(current.targets, 'target')}</span
 	>
 	{#if !loaded && group.runs > group.examples.length}<Button
@@ -69,12 +69,13 @@
 			size="sm"
 			class="link"
 			disabled={busy}
-			onclick={load}>{busy ? 'Loading…' : 'View all ' + group.runs}</Button
+			onclick={load}
+			>{busy ? 'Loading…' : error === 'failed' ? 'Retry' : 'View all ' + group.runs}</Button
 		>{/if}
 </div>
 {#each current.examples as run (run.scan_id)}
 	<a class="dayEvidence" href={evidenceLink(topic, run)}>
-		<strong class="mono">{names.get(run.target_id) ?? 'Assessment'}</strong>
+		<strong class="mono">{names.get(run.target_id) ?? 'Scan'}</strong>
 		<span>{describeRun(topic, run)}</span>
 		<time class="sub" datetime={run.at}
 			>{acrossDays ? formatDay(run.at.slice(0, 10)) + ' ' : ''}{run.at.slice(11, 16)} UTC</time
@@ -85,7 +86,11 @@
 	<Button class="link" size="sm" variant="link" disabled={busy} onclick={load}
 		>{busy
 			? 'Loading…'
-			: 'Load more · ' + (current.runs - current.examples.length) + ' remaining'}</Button
+			: error === 'failed'
+				? 'Retry'
+				: 'Load more · ' + (current.runs - current.examples.length) + ' remaining'}</Button
 	>
 {/if}
-{#if error}<p role="alert" class="text-sm text-destructive">{error}</p>{/if}
+{#if error}<p role="alert" class="text-sm text-destructive">
+		{error === 'changed' ? 'Evidence changed. Refresh the dashboard.' : 'Evidence not loaded.'}
+	</p>{/if}

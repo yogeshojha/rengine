@@ -52,7 +52,7 @@
 		<div class="flex min-w-48 flex-1 flex-col gap-0.5">
 			<Alert.Title class="line-clamp-none">{names} not connected</Alert.Title>
 			<Alert.Description>
-				Public programs come from the feed. Credentials add private programs.
+				Public programs use the program feed. Private programs require platform credentials.
 			</Alert.Description>
 		</div>
 		<div class="ml-auto flex shrink-0 items-center gap-1">

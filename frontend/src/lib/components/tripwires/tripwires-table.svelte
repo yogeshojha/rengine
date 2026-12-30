@@ -14,6 +14,8 @@
 	import {
 		RECENT_DAYS,
 		ActionKind,
+		CheckStatus,
+		checkStatusLabel,
 		actionLabel,
 		dimensionSpec,
 		fireOnLabel,
@@ -57,11 +59,11 @@
 <div class="@container/tripwires w-full" role="table" aria-label="Tripwires">
 	<div class={HEAD_ROW} role="row">
 		<div class={TRIPWIRE_COL.tripwire} role="columnheader">Tripwire</div>
-		<div class={TRIPWIRE_COL.fires} role="columnheader">Fires on</div>
+		<div class={TRIPWIRE_COL.fires} role="columnheader">Condition</div>
 		<div class={TRIPWIRE_COL.scope} role="columnheader">Scope</div>
 		<div class={TRIPWIRE_COL.then} role="columnheader">Then</div>
-		<div class={TRIPWIRE_COL.last} role="columnheader">Last fired</div>
-		<div class={TRIPWIRE_COL.recent} role="columnheader">Fired, {RECENT_DAYS}d</div>
+		<div class={TRIPWIRE_COL.last} role="columnheader">Last triggered</div>
+		<div class={TRIPWIRE_COL.recent} role="columnheader">Triggers · {RECENT_DAYS}d</div>
 		<div class={TRIPWIRE_COL.enabled} role="columnheader"><span class="sr-only">Enabled</span></div>
 		<div class={TRIPWIRE_COL.actions} role="columnheader"><span class="sr-only">Actions</span></div>
 	</div>
@@ -132,7 +134,9 @@
 				{/if}
 			</div>
 			<div class="{TRIPWIRE_COL.last} text-sm text-muted-foreground" role="cell">
-				{tripwire.last_fired_at ? relativeTime(tripwire.last_fired_at) : 'Not fired'}
+				{tripwire.last_fired_at
+					? relativeTime(tripwire.last_fired_at)
+					: checkStatusLabel(CheckStatus.Quiet)}
 			</div>
 			<div
 				class="{TRIPWIRE_COL.recent} text-sm tabular-nums {tripwire.recent_fired > 0

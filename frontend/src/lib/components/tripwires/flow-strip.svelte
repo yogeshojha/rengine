@@ -64,10 +64,7 @@
 	}
 </script>
 
-<ol
-	class="flex flex-col gap-1 sm:flex-row sm:items-stretch sm:gap-2"
-	aria-label="What this tripwire does"
->
+<ol class="flex flex-col gap-1 sm:flex-row sm:items-stretch sm:gap-2" aria-label="Rule summary">
 	{#each NODES as node, index (node.key)}
 		{@const Icon = node.icon}
 		<li class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-stretch sm:gap-2">

@@ -9,5 +9,5 @@ class BrokenLinksConfig(StageConfig):
     enabled: bool = Field(
         default=True,
         title="Check broken links",
-        description="Report embedded scripts, frames and stylesheets loaded from a domain that no longer exists and can be registered.",
+        description="Flags scripts, frames and stylesheets linked to potentially registrable domains.",
     )

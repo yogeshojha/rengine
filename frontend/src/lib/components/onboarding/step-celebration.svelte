@@ -99,9 +99,9 @@
 			});
 		}
 		items.push(
-			{ label: 'Remote control', detail: 'Commands from a chat app', href: ROUTES.remoteControl() },
+			{ label: 'Remote control', detail: 'Chat commands', href: ROUTES.remoteControl() },
 			{ label: 'Agents', detail: 'MCP access for AI clients', href: ROUTES.agents() },
-			{ label: 'Connectors', detail: 'Proxy traffic into the inventory', href: ROUTES.connectors() }
+			{ label: 'Connectors', detail: 'Proxy traffic import', href: ROUTES.connectors() }
 		);
 		return items;
 	});
@@ -119,7 +119,7 @@
 	$effect(() => {
 		setFooter({
 			onNext: problem ? finish : launch,
-			nextLabel: problem ? 'Retry setup' : 'Go to dashboard',
+			nextLabel: problem ? 'Retry setup' : 'Open dashboard',
 			nextLoading: finishing,
 			nextLoadingLabel: 'Completing setup'
 		});
@@ -134,10 +134,10 @@
 		problem = '';
 		try {
 			const status = await onboardingApi.complete();
-			if (!status.completed) throw new Error('Setup has not finished.');
+			if (!status.completed) throw new Error('Setup incomplete.');
 			await Promise.all([projectsStore.refresh(), onboardingStore.refresh()]);
 			if (!onboardingStore.status?.completed || !projectsStore.hasFetched) {
-				throw new Error('Could not verify setup. Your project is saved.');
+				throw new Error('Project saved. Setup status unavailable.');
 			}
 		} catch (e) {
 			problem = e instanceof Error ? e.message : 'Setup not completed';
@@ -186,7 +186,7 @@
 		</SettingSection>
 	{/if}
 
-	<SettingSection title="Set up on their own pages">
+	<SettingSection title="Additional settings">
 		{#each later as item (item.label)}
 			<SettingRow label={item.label} help={item.detail}>
 				<Button variant="outline" size="sm" href={item.href} aria-label="Open {item.label}">

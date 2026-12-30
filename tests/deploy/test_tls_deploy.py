@@ -439,7 +439,7 @@ def _cert_install(
 def test_tls_set_restores_the_previous_certificate_when_caddy_does_not_load(tmp_path):
     done, log = _cert_install(tmp_path, "false true 2")
     assert done.returncode == 1
-    assert "The previous certificate is restored." in done.stderr
+    assert "Previous certificate restored." in done.stderr
     assert "Caddy restarted" not in done.stdout
     assert "mv -f /tls/.cert.pem.prev /tls/cert.pem" in log
     assert log.count("compose up -d --force-recreate --no-deps caddy") == 2

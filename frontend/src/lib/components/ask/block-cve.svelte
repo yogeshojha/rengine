@@ -64,7 +64,7 @@
 			{/if}
 		</div>
 		<div class="flex flex-col gap-1 px-4 py-3">
-			<span class="text-2xs text-muted-foreground">Checks in library</span>
+			<span class="text-2xs text-muted-foreground">Nuclei templates in library</span>
 			<span class="text-base leading-5 font-semibold tabular-nums">{record.checks}</span>
 		</div>
 	</div>
@@ -116,9 +116,7 @@
 		{#if !record.finding_scans}
 			<span class="text-xs text-muted-foreground">Not scanned</span>
 		{:else if !record.checks && !record.assets}
-			<span class="text-xs text-muted-foreground"
-				>No check in the library tests for {record.cve}.</span
-			>
+			<span class="text-xs text-muted-foreground">No library templates for {record.cve}.</span>
 		{/if}
 	</div>
 </div>
