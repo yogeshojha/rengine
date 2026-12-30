@@ -79,6 +79,28 @@ def checked_addresses(host: str, port: int, timeout: float) -> list[str]:
     return kept
 
 
+def refuse_local(host: str, port: int, timeout: float) -> None:
+    """Refuse an address literal or a localhost name a scan is not aimed at."""
+    if _literal(host) is not None or _local_name(host):
+        checked_addresses(host, port, timeout)
+
+
+def open_checked(
+    host: str, port: int, upstream: str | None, timeout: float
+) -> socket.socket:
+    """A connection to a checked address, direct or through the scan's proxy."""
+    if upstream:
+        refuse_local(host, port, timeout)
+        return open_tunnel(upstream, bracketed(host), port, timeout)
+    refused: OSError | None = None
+    for address in checked_addresses(host, port, timeout):
+        try:
+            return socket.create_connection((address, port), timeout)
+        except OSError as exc:
+            refused = exc
+    raise refused or OSError(host)
+
+
 class _Request:
     def __init__(self, head: bytes, rest: bytes) -> None:
         lines = head.decode("latin-1").split("\r\n")
@@ -130,7 +152,7 @@ def _read_head(sock: socket.socket) -> tuple[bytes, bytes]:
     return head, rest
 
 
-def _relay(client: socket.socket, remote: socket.socket, *, both: bool) -> None:
+def relay(client: socket.socket, remote: socket.socket, *, both: bool) -> None:
     pairs = {remote: client}
     if both:
         pairs[client] = remote
@@ -169,11 +191,11 @@ class _Handler(socketserver.BaseRequestHandler):
             if request.tunnel:
                 client.sendall(_ESTABLISHED)
                 remote.sendall(request.rest)
-                _relay(client, remote, both=True)
+                relay(client, remote, both=True)
                 return
             remote.sendall(proxy.rewritten(request))
             self._send_body(client, remote, request)
-            _relay(client, remote, both=False)
+            relay(client, remote, both=False)
 
     @staticmethod
     def _answer(client: socket.socket, status: str) -> None:
@@ -251,19 +273,9 @@ class BrowserEgress:
 
     def dial(self, request: _Request) -> socket.socket:
         """A socket for the request, to a checked address or through the scan's proxy."""
-        host, port = request.host, request.port
-        if not self.upstream:
-            refused: OSError | None = None
-            for address in checked_addresses(host, port, self.timeout):
-                try:
-                    return socket.create_connection((address, port), self.timeout)
-                except OSError as exc:
-                    refused = exc
-            raise refused or OSError(host)
-        if _literal(host) is not None or _local_name(host):
-            checked_addresses(host, port, self.timeout)
         if request.tunnel or not self._through_http_proxy():
-            return open_tunnel(self.upstream, bracketed(host), port, self.timeout)
+            return open_checked(request.host, request.port, self.upstream, self.timeout)
+        refuse_local(request.host, request.port, self.timeout)
         return open_proxy(self.upstream, self.timeout)
 
     def rewritten(self, request: _Request) -> bytes:
