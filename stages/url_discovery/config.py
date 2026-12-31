@@ -25,6 +25,7 @@ _PROVIDER_LABELS = {
     EndpointSource.JS.value: "Source maps",
     EndpointSource.API_SPEC.value: "API schemas",
 }
+PROVIDERS: tuple[str, ...] = tuple(_PROVIDER_LABELS)
 
 
 class UrlDiscoveryConfig(StageConfig):

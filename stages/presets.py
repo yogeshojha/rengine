@@ -5,8 +5,15 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from shared.definitions.endpoints import EndpointSource
+from shared.definitions.vulnerabilities import Surface
 from shared.enums.scan import Intensity
-from stages.url_discovery.config import DEFAULT_PROVIDERS
+from stages.url_discovery.config import DEFAULT_PROVIDERS, PROVIDERS
+
+DEEP_SUBDOMAINS: Mapping[str, bool] = {
+    "zone_transfer": True,
+    "bruteforce": True,
+    "permutations": True,
+}
 
 
 class Preset(StrEnum):
@@ -45,7 +52,12 @@ PRESETS: tuple[PresetSpec, ...] = (
     PresetSpec(
         Preset.FULL.value,
         "Full Sweep",
-        "Every stage enabled.",
+        "Every stage and every discovery source enabled.",
+        settings={
+            "subdomain_discovery": DEEP_SUBDOMAINS,
+            "url_discovery": {"providers": list(PROVIDERS)},
+            "vulnerability_scan": {"surface": Surface.FULL.value},
+        },
     ),
     PresetSpec(
         Preset.BLANK.value,

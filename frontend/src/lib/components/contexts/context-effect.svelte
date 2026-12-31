@@ -14,6 +14,7 @@
 	import { engineCatalogStore } from '$lib/stores/engine-catalog.svelte';
 	import { projectsStore } from '$lib/stores/projects.svelte';
 	import {
+		defaultEngine,
 		targetTypeLabel,
 		targetTypePhrase,
 		type EnginePreviewResult,
@@ -57,7 +58,8 @@
 	});
 
 	$effect(() => {
-		if (!engineId && engines.length) untrack(() => (engineId = engines[0].id));
+		const first = defaultEngine(engines);
+		if (!engineId && first) untrack(() => (engineId = first.id));
 	});
 
 	function retryEngines() {

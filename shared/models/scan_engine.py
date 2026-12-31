@@ -8,6 +8,7 @@ from sqlalchemy import Column
 from sqlalchemy.types import JSON, Text
 from sqlmodel import Field, SQLModel
 
+from shared.definitions.default_engine import MAX_BUILTIN_KEY
 from shared.definitions.intensity import clean_transport_overrides
 from shared.enums.scan import Intensity
 from shared.models.scan_context import MAX_DESCRIPTION, HttpProtocol, ScanContextCreate
@@ -39,6 +40,7 @@ class ScanEngine(SQLModel, table=True):
         default_factory=dict, sa_column=Column(EncryptedJSON, nullable=False)
     )
     builtin: bool = Field(default=False)
+    builtin_key: str | None = Field(default=None, max_length=MAX_BUILTIN_KEY)
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
     last_used_at: datetime | None = Field(default=None)
@@ -101,6 +103,7 @@ class ScanEngineRead(BaseModel):
     tool_options: dict[str, str] = PydanticField(default_factory=dict)
     usage: EngineUsage = PydanticField(default_factory=EngineUsage)
     builtin: bool = False
+    builtin_key: str | None = None
     carries_credentials: bool = False
     created_at: datetime
     updated_at: datetime
