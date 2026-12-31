@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import queue
@@ -20,10 +21,12 @@ from shared.logging import get_logger
 from shared.services.scan_resolve import held_secrets, redact_recorded
 from shared.utils.net import bracketed, host_port, split_host_port, url_port
 from shared.utils.text import counted
+from tools.banner.proxy import SOCKS_SCHEMES, split_proxy
+from tools.nuclei.egress import ScanEgress
 from tools.nuclei.parser import Finding, parse_finding
 from tools.runner import CLIToolRunner, ToolNotFoundError
 from tools.runner.abort import StageAbortedError
-from tools.runner.executor import failure_excerpt
+from tools.runner.executor import failure_excerpt, merge_extra_args
 from tools.runner.models import CommandRecorder
 
 logger = get_logger(__name__)
@@ -33,6 +36,7 @@ DEFAULT_TIMEOUT = 7200
 
 # nuclei spells it -H/-header
 HEADER_FLAG = "-header"
+PROXY_FLAG = "-proxy"
 # short spellings of the flags the stage sets
 NUCLEI_ALIASES: dict[str, str] = {
     "-H": "-header",
@@ -70,6 +74,7 @@ NUCLEI_ALIASES: dict[str, str] = {
     "-srd": "-store-resp-dir",
     "-ss": "-scan-strategy",
     "-t": "-templates",
+    "-ho": "-headless-options",
     "-hpd": "-honeypot-detect",
     "-hpt": "-honeypot-threshold",
     "-shp": "-suppress-honeypot",
@@ -319,6 +324,12 @@ def _int(value) -> int | None:
         return None
 
 
+def _proxy_args(opt: NucleiOptions, egress: ScanEgress | None) -> list[str]:
+    if egress is not None:
+        return egress.nuclei_args(headless=opt.headless)
+    return [PROXY_FLAG, opt.proxy_url] if opt.proxy_url else []
+
+
 class NucleiClient:
     def __init__(
         self,
@@ -339,7 +350,7 @@ class NucleiClient:
         except ToolNotFoundError as exc:
             raise NucleiError(str(exc)) from exc
 
-    def args(self) -> list[str]:
+    def args(self, egress: ScanEgress | None = None) -> list[str]:
         opt = self.options
         args: list[str] = []
         if opt.templates_file:
@@ -388,8 +399,7 @@ class NucleiClient:
                 str(opt.honeypot_threshold),
                 "-suppress-honeypot",
             ]
-        if opt.proxy_url:
-            args += ["-proxy", opt.proxy_url]
+        args += _proxy_args(opt, egress)
         for name, value in (opt.headers or {}).items():
             args += [HEADER_FLAG, f"{name}: {value}"]
         if opt.exclude_hosts:
@@ -481,17 +491,35 @@ class NucleiClient:
             )
         return run
 
+    def _filtered(self) -> bool:
+        """Whether the run's connections pass the address filter."""
+        opt = self.options
+        extra = list(opt.extra_args)
+        if merge_extra_args([PROXY_FLAG], extra, aliases=NUCLEI_ALIASES) != extra:
+            return False
+        if not opt.proxy_url:
+            return True
+        return (split_proxy(opt.proxy_url).scheme or "").lower() in SOCKS_SCHEMES
+
+    @contextlib.contextmanager
     def _stream(self, targets: list[str], sink, timeout: int | None, should_stop=None):
-        return self._runner.stream_json(
-            args=self.args(),
-            input_data=targets,
-            input_flag="-list",
-            json_flag="-jsonl",
-            silent=False,
-            timeout=timeout,
-            stderr_sink=sink,
-            should_stop=should_stop,
-        )
+        opt = self.options
+        with contextlib.ExitStack() as stack:
+            egress = None
+            if self._filtered():
+                egress = stack.enter_context(ScanEgress(opt.proxy_url, opt.timeout))
+            yield stack.enter_context(
+                self._runner.stream_json(
+                    args=self.args(egress),
+                    input_data=targets,
+                    input_flag="-list",
+                    json_flag="-jsonl",
+                    silent=False,
+                    timeout=timeout,
+                    stderr_sink=sink,
+                    should_stop=should_stop,
+                )
+            )
 
     def _command(self, targets: list[str]) -> str:
         command = " ".join(
