@@ -39,6 +39,8 @@ export interface EngineUsage {
 	scans: number;
 }
 
+export const DEFAULT_ENGINE_KEY = 'default';
+
 export interface ScanEngine {
 	id: string;
 	project_id: string;
@@ -53,10 +55,17 @@ export interface ScanEngine {
 	tool_options: Record<string, string>;
 	usage: EngineUsage;
 	builtin: boolean;
+	builtin_key: string | null;
 	carries_credentials: boolean;
 	created_at: string;
 	updated_at: string;
 	last_used_at: string | null;
+}
+
+export function defaultEngine<T extends Pick<ScanEngine, 'builtin_key'>>(
+	engines: readonly T[]
+): T | undefined {
+	return engines.find((e) => e.builtin_key === DEFAULT_ENGINE_KEY) ?? engines[0];
 }
 
 export interface ScanEngineCreate {

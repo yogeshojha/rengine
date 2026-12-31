@@ -38,7 +38,7 @@ class ListEngines(Tool):
         from app.services.scan_engine import ScanEngineService  # noqa: PLC0415
 
         project_id = await project_for(ctx, parse_id(args.project_id, "project_id"))
-        rows = await ScanEngineService(ctx.session).list(project_id)
+        rows = await ScanEngineService(ctx.session).list(project_id, ensure=True)
         if args.contains:
             needle = args.contains.strip().lower()
             rows = [

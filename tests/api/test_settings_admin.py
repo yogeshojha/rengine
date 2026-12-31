@@ -17,6 +17,8 @@ from app.services.instance_settings import InstanceSettingsService, _check_windo
 from app.services.proxy import ProxyService, _summarize
 from app.services.scan_context import ScanContextService
 from app.services.scan_engine import ScanEngineService
+from shared.definitions.builtin_engines import BUILTIN_ENGINES
+from shared.definitions.default_engine import DEFAULT_ENGINE_KEY
 from shared.definitions.retention import KEEP_FOREVER, SCAN_RETENTION_DAYS
 from shared.enums.api_key import APIProvider
 from shared.models.ai import (
@@ -147,17 +149,58 @@ async def test_an_account_that_owns_records_is_not_deleted(estate, flush_only):
     assert "Disable the account" in err.value.detail
 
 
-async def test_the_lazy_built_in_engine_belongs_to_the_project_creator(
+async def test_the_lazy_built_in_engines_belong_to_the_project_creator(
     estate, flush_only
 ):
     rows = await ScanEngineService(flush_only).list(estate.project_id, ensure=True)
-    builtin = await flush_only.scalar(
+    builtin = (
+        await flush_only.scalars(
+            sa.select(ScanEngine).where(
+                ScanEngine.project_id == estate.project_id, ScanEngine.builtin.is_(True)
+            )
+        )
+    ).all()
+    assert {row.id for row in rows if row.builtin} == {row.id for row in builtin}
+    assert [row.name for row in rows if row.builtin] == [
+        spec.name for spec in BUILTIN_ENGINES
+    ]
+    assert {row.builtin_key for row in builtin} == {
+        spec.key for spec in BUILTIN_ENGINES
+    }
+    assert {row.created_by for row in builtin} == {estate.user_id}
+
+
+async def test_a_project_holding_the_default_engine_gains_the_others(
+    estate, flush_only
+):
+    service = ScanEngineService(flush_only)
+    await service.ensure_builtin(estate.project_id)
+    default = await flush_only.scalar(
         sa.select(ScanEngine).where(
-            ScanEngine.project_id == estate.project_id, ScanEngine.builtin.is_(True)
+            ScanEngine.project_id == estate.project_id,
+            ScanEngine.builtin_key == DEFAULT_ENGINE_KEY,
         )
     )
-    assert [row.id for row in rows if row.builtin] == [builtin.id]
-    assert builtin.created_by == estate.user_id
+    await flush_only.execute(
+        sa.delete(ScanEngine).where(
+            ScanEngine.project_id == estate.project_id,
+            ScanEngine.builtin.is_(True),
+            ScanEngine.id != default.id,
+        )
+    )
+    default.name = "Renamed"
+    await flush_only.flush()
+
+    again = await service.ensure_builtin(estate.project_id)
+    rows = await service.list(estate.project_id)
+
+    assert again.id == default.id
+    assert again.name == "Renamed"
+    assert sorted(row.name for row in rows if row.builtin) == sorted(
+        ["Renamed", *(spec.name for spec in BUILTIN_ENGINES[1:])]
+    )
+    assert await service.ensure_builtin(estate.project_id) is again
+    assert len(await service.list(estate.project_id)) == len(rows)
 
 
 async def test_a_built_in_engine_does_not_block_deleting_its_owner(estate, flush_only):

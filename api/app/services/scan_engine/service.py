@@ -3,7 +3,7 @@ from uuid import UUID
 
 import yaml
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,12 +25,8 @@ from app.services.scan_engine.validation import (
     _without_secret_keys,
     _yaml_error,
 )
-from shared.definitions.default_engine import (
-    DEFAULT_ENGINE_DESCRIPTION,
-    DEFAULT_ENGINE_INTENSITY,
-    DEFAULT_ENGINE_NAME,
-    default_engine_stages,
-)
+from shared.definitions.builtin_engines import BUILTIN_ENGINES
+from shared.definitions.default_engine import DEFAULT_ENGINE_KEY
 from shared.definitions.launch import CREDENTIAL_CHANGE, ENGINE_NOUN
 from shared.enums.scan import SCAN_OPEN_STATUSES, Intensity
 from shared.models.project import Project
@@ -63,6 +59,12 @@ _ENGINE_KEYS = frozenset(
     }
 )
 
+_BUILTIN_ORDER = case(
+    {spec.key: position for position, spec in enumerate(BUILTIN_ENGINES)},
+    value=ScanEngine.builtin_key,
+    else_=len(BUILTIN_ENGINES),
+)
+
 _NAME_LINE = re.compile(r"^name:[^\n]*(?:\n[ \t]+[^\n]*)*", re.MULTILINE)
 
 
@@ -92,6 +94,7 @@ def _to_read(
         yaml_source=_without_secret_keys(engine.yaml_source),
         tool_options=_mask_tool_options(engine.tool_options, superuser=superuser),
         builtin=bool(engine.builtin),
+        builtin_key=engine.builtin_key,
         carries_credentials=engine_carries_credentials(engine),
         created_at=engine.created_at,
         updated_at=engine.updated_at,
@@ -163,41 +166,48 @@ class ScanEngineService:
     async def ensure_builtin(
         self, project_id: UUID, created_by: UUID | None = None
     ) -> ScanEngine:
-        """The project's built-in engine, created on first sight and owned by the project's creator."""
-        existing = await self._builtin_for(project_id)
-        if existing is not None:
-            return existing
+        """The project's default engine, after creating each built-in engine the project lacks."""
+        rows = await self._builtins_for(project_id)
+        missing = [spec for spec in BUILTIN_ENGINES if spec.key not in rows]
+        if not missing:
+            return rows[DEFAULT_ENGINE_KEY]
         if created_by is None:
             created_by = await self.session.scalar(
                 select(Project.created_by).where(Project.id == project_id)
             )
-        engine = ScanEngine(
-            project_id=project_id,
-            created_by=created_by,
-            name=DEFAULT_ENGINE_NAME,
-            description=DEFAULT_ENGINE_DESCRIPTION,
-            intensity=DEFAULT_ENGINE_INTENSITY,
-            stages=_validate_stages(default_engine_stages()),
-            builtin=True,
-        )
+        now = utc_now()
         try:
             async with self.session.begin_nested():
-                self.session.add(engine)
+                for spec in missing:
+                    self.session.add(
+                        ScanEngine(
+                            project_id=project_id,
+                            created_by=created_by,
+                            name=spec.name,
+                            description=spec.description,
+                            intensity=spec.intensity,
+                            stages=_validate_stages(spec.stages()),
+                            builtin=True,
+                            builtin_key=spec.key,
+                            created_at=now,
+                            updated_at=now,
+                        )
+                    )
                 await self.session.flush()
         except IntegrityError:
-            raced = await self._builtin_for(project_id)
-            if raced is None:
+            rows = await self._builtins_for(project_id)
+            if any(spec.key not in rows for spec in BUILTIN_ENGINES):
                 raise
-            return raced
-        return engine
+            return rows[DEFAULT_ENGINE_KEY]
+        return (await self._builtins_for(project_id))[DEFAULT_ENGINE_KEY]
 
-    async def _builtin_for(self, project_id: UUID) -> ScanEngine | None:
+    async def _builtins_for(self, project_id: UUID) -> dict[str, ScanEngine]:
         result = await self.session.execute(
             select(ScanEngine).where(
                 ScanEngine.project_id == project_id, ScanEngine.builtin.is_(True)
             )
         )
-        return result.scalar_one_or_none()
+        return {row.builtin_key: row for row in result.scalars().all()}
 
     async def list(
         self,
@@ -212,7 +222,7 @@ class ScanEngineService:
         result = await self.session.execute(
             select(ScanEngine)
             .where(ScanEngine.project_id == project_id)
-            .order_by(ScanEngine.updated_at.desc())
+            .order_by(ScanEngine.updated_at.desc(), _BUILTIN_ORDER)
         )
         engines = list(result.scalars().all())
         usage = await _usage_for(self.session, [e.id for e in engines])

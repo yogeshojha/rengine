@@ -36,7 +36,7 @@
 	import { WatchCadence, type Watch, type WatchPreview } from '$lib/types/watch';
 	import { DiscardGuard } from '$lib/utilities/discard-guard.svelte';
 	import { plural } from '$lib/utilities/strings';
-	import { PASSIVE_INTENSITY } from '$lib/types/scan-engine';
+	import { PASSIVE_INTENSITY, defaultEngine } from '$lib/types/scan-engine';
 
 	interface Props {
 		program: Pick<BountyProgram, 'name' | 'handle' | 'platform' | 'platform_label'>;
@@ -177,7 +177,7 @@
 
 	$effect(() => {
 		if (!open || isEdit) return;
-		const first = scanEnginesStore.engines[0];
+		const first = defaultEngine(scanEnginesStore.engines);
 		if (!enginesReady || !first) return;
 		untrack(() => {
 			if (engineId !== SELECT_NONE) return;
