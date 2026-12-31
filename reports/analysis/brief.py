@@ -10,6 +10,12 @@ from shared.definitions.vulnerabilities import ACTIONABLE_SEVERITIES
 NO_VULNERABILITY_FINDINGS = "No vulnerability findings recorded."
 
 
+def kev_sentence(count: int) -> str:
+    if count == 1:
+        return "1 finding is linked to CISA KEV."
+    return f"{count:,} findings are linked to CISA KEV."
+
+
 @dataclass
 class Posture:
     score: int = 100
