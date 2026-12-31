@@ -461,7 +461,7 @@ def test_the_report_survives_json():
 class _Stage:
     def __init__(self, results: list[ProviderResult], credentials: dict) -> None:
         stage = SubdomainStage.__new__(SubdomainStage)
-        stage.session = None
+        stage.session = SimpleNamespace(commit=lambda: None)
         stage.ctx = SimpleNamespace(
             target_value="example.com",
             resolved=ResolvedScanConfig(

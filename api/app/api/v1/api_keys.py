@@ -185,6 +185,7 @@ async def test_api_key(
         }
 
     key_value = _plain(api_key)
+    await service.session.commit()
     try:
         result = await tester(key_value, api_key.key_meta)
     except Exception as e:

@@ -38,7 +38,9 @@ def _collect(monkeypatch, *, passive: bool):
         net=None,
     )
     coverage: list = []
-    stage = SimpleNamespace(_check_abort=lambda: None)
+    stage = SimpleNamespace(
+        _check_abort=lambda: None, session=SimpleNamespace(commit=lambda: None)
+    )
     results = UrlDiscoveryStage._collect(
         stage, list(URL_PROVIDERS), context, passive, coverage, lambda: None
     )

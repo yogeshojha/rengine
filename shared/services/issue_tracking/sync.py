@@ -301,10 +301,11 @@ def _create(
 
 def _serialize(session: Session, tracker: IssueTracker) -> None:
     """Hold the tracker's lock until the transaction ends."""
-    session.execute(
-        text("SELECT pg_advisory_xact_lock(:key)"),
-        {"key": locks.issue_tracker(tracker.id)},
-    )
+    with locks.unbounded(session):
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(:key)"),
+            {"key": locks.issue_tracker(tracker.id)},
+        )
 
 
 def _pace(tracker: IssueTracker) -> None:
@@ -797,10 +798,11 @@ def observe_scan(session: Session, scan_id: uuid.UUID) -> int:
         or scan.status != ScanStatus.COMPLETED.value
     ):
         return 0
-    session.execute(
-        text("SELECT pg_advisory_xact_lock(:key)"),
-        {"key": locks.issue_observe(scan.target_id)},
-    )
+    with locks.unbounded(session):
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(:key)"),
+            {"key": locks.issue_observe(scan.target_id)},
+        )
     if scan.completed_at is not None and _superseded(session, scan):
         session.commit()
         return 0

@@ -797,9 +797,10 @@ class IssueFilingService:
     async def file(
         self, scope: ScopeLike, sel: FileSelection, user_id: uuid.UUID
     ) -> FilingResult:
-        await self.session.execute(
-            text("SELECT pg_advisory_xact_lock(:key)"), {"key": locks.ISSUE_FILING}
-        )
+        async with locks.unbounded_async(self.session):
+            await self.session.execute(
+                text("SELECT pg_advisory_xact_lock(:key)"), {"key": locks.ISSUE_FILING}
+            )
         plans, refusal, names = await self._plan(scope, sel)
         if refusal:
             await self.session.rollback()

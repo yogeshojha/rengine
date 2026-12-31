@@ -76,6 +76,8 @@ services:
       -c pg_stat_statements.max=5000
       -c pg_stat_statements.track=top
       -c track_io_timing=on
+      -c log_lock_waits=on
+      -c deadlock_timeout=1s
       -c log_min_duration_statement=${POSTGRES_LOG_MIN_DURATION:-2000}
       -c max_wal_size=${POSTGRES_MAX_WAL_SIZE:-2GB}
       -c min_wal_size=512MB

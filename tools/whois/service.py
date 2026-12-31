@@ -17,6 +17,7 @@ from shared.enums.whois import WhoisLookupType
 from shared.logging import get_logger
 from shared.models.target import Target
 from shared.models.whois import WhoisNameserver, WhoisRecord
+from shared.services import locks
 from shared.services.project_access import ProjectSet, project_clause
 from shared.utils.datetime import normalize_datetime, utc_now
 from shared.utils.net import is_registry_routable
@@ -373,10 +374,11 @@ class WhoisService:
         if not force and self._reusable_sync(session, existing, projects):
             return existing
 
-        session.execute(
-            text("SELECT pg_advisory_xact_lock(:ns, hashtext(:q))"),
-            {"ns": WHOIS_LOCK_NAMESPACE, "q": normalized_query},
-        )
+        with locks.unbounded(session):
+            session.execute(
+                text("SELECT pg_advisory_xact_lock(:ns, hashtext(:q))"),
+                {"ns": WHOIS_LOCK_NAMESPACE, "q": normalized_query},
+            )
         existing = self.get_cached_record_sync(session, normalized_query)
         if not force and self._reusable_sync(session, existing, projects):
             return existing

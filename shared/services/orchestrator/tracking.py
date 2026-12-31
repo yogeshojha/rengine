@@ -80,7 +80,6 @@ class ScanActivityService:
         )
         self.session.add(activity)
         self.session.commit()
-        self.session.refresh(activity)
         return activity
 
     def finish(

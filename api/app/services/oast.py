@@ -157,6 +157,7 @@ class OastService:
         server = normalize_server(row.oast_server)
         if row.oast_mode == OastMode.PUBLIC.value:
             server = PUBLIC_SERVERS[0]
+        await self.session.commit()
         if not server:
             return OastTest(ok=False, detail="No server is set.")
         address, refusal = await asyncio.to_thread(self._resolve, server)

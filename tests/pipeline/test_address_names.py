@@ -77,7 +77,9 @@ class _Run:
         self.resolved: list[str] = []
         self.progress: list[str] = []
         stage = SubdomainStage.__new__(SubdomainStage)
-        stage.session = None
+        stage.session = SimpleNamespace(
+            commit=lambda: None, scalar=lambda *_a, **_k: False
+        )
         stage.ctx = SimpleNamespace(
             target_value=APEX,
             resolved=ResolvedScanConfig(target_value=APEX, target_type="domain"),

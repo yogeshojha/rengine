@@ -719,10 +719,11 @@ def match_scan(
 ) -> MatchResult:
     """Rebuild this scan's inferred CVEs from the software its assets reported."""
     params = {"scan_id": str(scan_id)}
-    session.execute(
-        text("SELECT pg_advisory_xact_lock(:key)"),
-        {"key": locks.software_match(scan_id)},
-    )
+    with locks.unbounded(session):
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(:key)"),
+            {"key": locks.software_match(scan_id)},
+        )
     components, unmapped = _gather(session, scan_id)
     mapped = sum(c.filed_product is None for c in components)
     had_previous = bool(session.execute(text(_HAD_PREVIOUS), params).scalar())

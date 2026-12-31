@@ -180,9 +180,10 @@ def never_checked(session: Session) -> bool:
 def record(session: Session, found: list[Published]) -> None:
     """Replace the stored releases with what a check read."""
     row = _settings(session)
-    session.execute(
-        text("SELECT pg_advisory_xact_lock(:key)"), {"key": locks.UPDATE_CHECK}
-    )
+    with locks.unbounded(session):
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(:key)"), {"key": locks.UPDATE_CHECK}
+        )
     session.execute(delete(Release))
     session.add_all(
         Release(

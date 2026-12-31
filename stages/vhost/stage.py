@@ -82,6 +82,7 @@ class VhostStage(Stage):
 
         candidates, total = self._wordlist_with_discovered(wordlist, apex)
         net = self.net_options()
+        self.session.commit()
         try:
             client = FfufClient(
                 wordlist=str(candidates),

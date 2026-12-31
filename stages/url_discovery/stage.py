@@ -123,6 +123,7 @@ class UrlDiscoveryStage(Stage):
             is_aborted=self.ctx.is_aborted,
             address_excluded=address_excluded,
         )
+        self.session.commit()
 
         passive = self.ctx.resolved.intensity == Intensity.PASSIVE.value
         created = seeded.created
@@ -219,6 +220,7 @@ class UrlDiscoveryStage(Stage):
             else:
                 pooled.append(provider_cls)
         if pooled:
+            self.session.commit()
             workers = min(_MAX_PROVIDER_WORKERS, len(pooled))
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 remaining = {pool.submit(cls(context).run) for cls in pooled}

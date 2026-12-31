@@ -258,10 +258,29 @@ class ProxyService:
             )
 
         tested = endpoints[:_MAX_TESTED]
+        tested_pool = proxy.endpoints_encrypted
+        # End the read transaction: the probes below take up to ~14s each.
+        await self.session.commit()
         results = await asyncio.gather(
             *(self._probe(ep, _build_url(ep)) for ep in tested)
         )
-        return await self._persist_test(proxy, _summarize(tested, results))
+        summary = _summarize(tested, results)
+
+        # The pool may have been deleted or replaced while the probes ran. Take
+        # the row afresh: recording an answer about endpoints it no longer has
+        # would mislabel the new pool, and a deleted row cannot be updated.
+        current = (
+            await self.session.execute(
+                select(Proxy)
+                .where(Proxy.id == id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one_or_none()
+        if current is None or current.endpoints_encrypted != tested_pool:
+            await self.session.rollback()
+            return summary
+        return await self._persist_test(current, summary)
 
     async def scan_proxy(self, context: ScanContext | None) -> Proxy | None:
         """The context's proxy, or the default proxy for a scan without a context."""
@@ -334,9 +353,10 @@ class ProxyService:
         return result
 
     async def _lock_defaults(self) -> None:
-        await self.session.execute(
-            text("SELECT pg_advisory_xact_lock(:k)"), {"k": locks.PROXY_DEFAULT}
-        )
+        async with locks.unbounded_async(self.session):
+            await self.session.execute(
+                text("SELECT pg_advisory_xact_lock(:k)"), {"k": locks.PROXY_DEFAULT}
+            )
 
     async def _unset_other_defaults(self, keep_id: UUID) -> None:
         await self.session.execute(

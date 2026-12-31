@@ -38,6 +38,7 @@ class WafDetectStage(Stage):
                 HttpAsset.status_code.isnot(None),
             )
         ).all()
+        self.session.commit()
         if not live:
             return StageResult(counts={"waf": 0})
 

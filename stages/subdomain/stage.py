@@ -202,6 +202,7 @@ class SubdomainStage(Stage):
         domain = self.ctx.target_value.strip().lower().rstrip(".")
 
         credentials = self._prefetch_keys()
+        self.session.commit()
         pctx = ProviderContext(
             domain=domain,
             timeout=tool_timeout(resolved.intensity),
@@ -227,6 +228,8 @@ class SubdomainStage(Stage):
         if stealer is not None:
             results.append(stealer)
             write(stealer)
+        else:
+            self.session.commit()
         self._check_abort()
 
         merged, dropped = self._sift(
@@ -321,8 +324,10 @@ class SubdomainStage(Stage):
         try:
             words, label = read_words(self.session, cfg.wordlist, cfg.wordlist_limit)
         except WordlistError as exc:
+            self.session.commit()
             yield None, str(exc)
             return
+        self.session.commit()
         if not words:
             yield None, f"{label} has no usable words"
             return

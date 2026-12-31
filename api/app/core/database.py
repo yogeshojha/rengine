@@ -1,5 +1,6 @@
 from fastapi import HTTPException, status
 from sqlalchemy import text
+from sqlalchemy.exc import TimeoutError as SATimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.config import settings
@@ -12,6 +13,7 @@ logger = get_logger(__name__)
 
 CONNECT_TIMEOUT_SECONDS = 10
 COMMAND_TIMEOUT_SECONDS = 30
+LOCK_TIMEOUT_SECONDS = 10
 DATABASE_UNAVAILABLE = (
     "The database did not respond. Check that the db service is running."
 )
@@ -19,7 +21,10 @@ DATABASE_UNAVAILABLE = (
 
 def connect_args(role: str) -> dict:
     """asyncpg arguments that bound the connect, every statement and an idle transaction."""
-    server = {"application_name": f"{APP_NAME}-{role}"}
+    server = {
+        "application_name": f"{APP_NAME}-{role}",
+        "lock_timeout": str(LOCK_TIMEOUT_SECONDS * 1000),
+    }
     if settings.DB_IDLE_TX_TIMEOUT > 0:
         server["idle_in_transaction_session_timeout"] = str(
             settings.DB_IDLE_TX_TIMEOUT * 1000
@@ -54,7 +59,7 @@ async def get_session() -> AsyncSession:
     session = async_db_session()
     try:
         yield session
-    except TimeoutError as exc:
+    except (TimeoutError, SATimeoutError) as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=DATABASE_UNAVAILABLE,
@@ -62,7 +67,7 @@ async def get_session() -> AsyncSession:
     finally:
         try:
             await session.close()
-        except TimeoutError:
+        except (TimeoutError, SATimeoutError):
             logger.warning("database session close timed out")
 
 

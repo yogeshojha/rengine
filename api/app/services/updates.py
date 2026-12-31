@@ -62,6 +62,7 @@ class UpdateService:
         async with _checking:
             if self._skips(await self._settings()):
                 return await self.read()
+            await self.session.commit()
             try:
                 found = update_check.newer(
                     await asyncio.to_thread(update_check.fetch_published)

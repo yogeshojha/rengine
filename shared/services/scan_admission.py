@@ -79,9 +79,10 @@ def admits(session: Session, scan: Scan) -> bool:
     if exempt(scan):
         return True
     limit = resolve(configured(session))
-    session.execute(
-        text("SELECT pg_advisory_xact_lock(:key)"), {"key": locks.SCAN_ADMISSION}
-    )
+    with locks.unbounded(session):
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(:key)"), {"key": locks.SCAN_ADMISSION}
+        )
     busy = session.scalar(
         select(func.count())
         .select_from(Scan)
