@@ -9,6 +9,7 @@ from sqlalchemy.exc import DataError
 
 from interest.base import InterestProvider, RawSignal
 from interest.context import InterestContext
+from shared.definitions.features import Feature
 from shared.definitions.interest import (
     KEYWORD_FIELD_LABELS,
     MAX_EVIDENCE,
@@ -28,6 +29,8 @@ from shared.services.asset_query import (
     parse_query,
 )
 from shared.services.asset_query.ast import QuerySyntaxError
+from shared.services.asset_query.withheld import withholding
+from shared.services.features import refusal_sync
 from shared.utils.text import counted
 
 logger = get_logger(__name__)
@@ -71,9 +74,21 @@ class RulesProvider(InterestProvider):
 
     def __init__(self) -> None:
         self.warnings: list[str] = []
+        self._masked: dict = {}
+
+    def _withheld(self, ctx: InterestContext, rule: InterestRule) -> bool:
+        """Whether the account that last wrote the rule reads secret values."""
+        if rule.builtin:
+            return False
+        if rule.edited_by not in self._masked:
+            self._masked[rule.edited_by] = (
+                refusal_sync(ctx.session, rule.edited_by, Feature.SECRETS) is not None
+            )
+        return self._masked[rule.edited_by]
 
     def evaluate(self, ctx: InterestContext) -> Iterable[RawSignal]:
         self.warnings = []
+        self._masked = {}
         query_ctx = QueryContext(scope=QueryScope((ctx.scan.id,)), now=ctx.now)
         for rule in ctx.rules:
             if not rule.enabled:
@@ -87,7 +102,8 @@ class RulesProvider(InterestProvider):
         if not text_query:
             return
         try:
-            predicate = compile_query(parse_query(text_query), query_ctx)
+            with withholding(self._withheld(ctx, rule)):
+                predicate = compile_query(parse_query(text_query), query_ctx)
         except QuerySyntaxError as exc:
             logger.warning(
                 "interest rule did not compile", rule=rule.name, error=exc.message
