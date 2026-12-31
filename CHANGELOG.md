@@ -1,5 +1,62 @@
 # Changelog
 
+## v3.1.0
+
+### Security
+- A rescan checks its scan context when the run it starts from was not sent with the context's credentials. A member who ran a scan with a context before its owner added a token could rescan that run and have the token sent. GHSA-vc5f-rjfq-2wx3, reported by @0xluk3.
+- An interest rule is evaluated under the Secret values access of the account that last edited it. A rule from an account without Secret values matched stored response bodies and headers, and its match count answered a guess. GHSA-mjhh-w929-574q, reported by @0xluk3.
+- The screenshot browser refuses loopback, link-local, multicast, reserved and cloud metadata addresses. A redirect, frame or image from such an address was rendered into the stored screenshot. GHSA-9qc4-qjxx-7936, reported by @0xluk3.
+- Nuclei refuses the same address space on HTTP, TCP, TLS, JavaScript and headless templates. A template that followed a redirect to such an address stored the answer in its finding. Private RFC1918 networks stay scannable.
+- A connection to a scan proxy requires TLS 1.2.
+
+### Dashboard
+- The dashboard opens on a daily briefing of what changed, with each count linked to the targets and findings behind it. Since last visit covers several days and Change history opens one day.
+- A review queue groups critical and high findings. Mark reviewed and Review & next record progress per account and project, and Back returns to the same group.
+- The command palette lists actions for the current project and page, with Continue review for pending work.
+- The project switcher is searchable.
+- The first-run panel shows findings from a cancelled or failed first scan, with Partial coverage beside the count.
+- The dashboard fills the content area.
+
+### Scans and targets
+- The scan overview compares a run with the previous one: findings that are new, came back, tested clean or were not retested, with finding history across runs.
+- The target overview has one review queue for exposures, changes and gaps in coverage. Each row opens the results behind it.
+- The scan overview headline reads Vulnerability scan failed, Incomplete scan coverage or No findings from the batch statuses.
+- Tested targets count the targets a scan tier completed or partly completed. The template figure is labelled Max templates per batch.
+
+### Mobile apps
+- A Mobile apps tab on domain and URL targets lists the iOS and Android apps a domain declares, with build type, declaring hosts and a store link. It reads Apple's app-site-association cache and Google Digital Asset Links, and the target is not contacted.
+- Lookups run when a target is added, on Refresh and after a full scan, with a switch in Settings. Existing targets are looked up after their next full scan or on Refresh.
+- Changes are recorded per lookup, with a notification when an app is added. Compare runs shows apps added and removed.
+- A Toolbox tool and the `/apps <domain>` chat command run the same lookup.
+
+### Scan engines
+- Every project has five built-in engines: Default, Passive Recon, Subdomain Discovery, Vulnerability Scan and Full Sweep. An existing project gains the four new ones the first time its engines are listed. A renamed or edited Default engine is left as stored.
+- The Full Sweep preset enables zone transfer, bruteforce, permutations, every URL discovery source and the full vulnerability surface. This applies to the New engine template and the Ask AI preset too.
+- The engine editor has an Ask AI tab that builds and edits the engine draft from a description. Each answer lists its changes with the old and new value, and Undo reverts the latest answer. Rates, tool args and request headers are not sent to the provider.
+- `POST /ask/engine` replaces `POST /ask/engine-details`.
+
+### Ask
+- Ask shows suggested questions and the scan coverage behind an answer.
+- The Ask sidebar is redesigned for findings, web assets and software CVEs.
+
+### Software CVEs
+- A fifth dataset, CVE List, holds the CVE Program's own records. A CVE that NVD has not analysed is matched on the affected versions its record states, and moves to NVD's range when NVD files one. The detail sheet names the source and `range:record` filters on it. The first download is 665 MB.
+- A CVE matched on its record carries its publisher's score.
+- A new template set, Technologies, runs nuclei's `http/technologies` fingerprints. It is off by default. A version a fingerprint reads feeds the software CVE match and is listed as software, not as a finding. Contributed by @dustin2050 in #1593.
+
+### Fixes
+- A hostname on a project's own IP or IP-range target is not reported as a foreign site, and a device's factory certificate, such as Synology's, names no owner. Reported by @dustin2050 in #1599.
+- WHOIS resolves `.co.za`, `.net.za`, `.org.za` and `.web.za` names through ZARC, and reads ZARC's reply for an unregistered name. Contributed by @whiterabb17 in #1601.
+- The executive report counts KEV findings across the reported scan and states the count once. It counts findings of unknown severity and reads "Web assets were not assessed." for a scan without web asset coverage.
+- A table row's pinned actions match the row tint on hover.
+- An egress connection attempt is bounded at ten seconds.
+
+### Copy
+- Product wording is rewritten in plain language across labels, help text, errors, empty states, reports, MCP tool descriptions, chat replies and the Burp connector. "Scan" replaces "assessment", "templates" replaces "checks" for nuclei templates, and "Not scanned" replaces "Not assessed".
+
+### Upgrade
+- Seven migrations run on update.
+
 ## v3.0.2
 
 
