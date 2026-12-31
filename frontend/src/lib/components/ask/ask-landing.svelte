@@ -177,7 +177,7 @@
 				sendable={available}
 				disabled={busy || offline || unknown}
 				placeholder={offline
-					? 'AI provider required'
+					? 'Ask unavailable'
 					: (starters?.example ?? 'Ask about findings, changes or coverage…')}
 				leading={filters}
 				{onIntelligent}

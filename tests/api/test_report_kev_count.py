@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from reports.analysis.engine import _MAX_RISKS, build_brief
@@ -46,7 +48,8 @@ async def test_one_template_on_three_assets_is_three_kev_findings(estate, now):
     assert brief.kev_count == 3
     assert brief.ranked_kev == 1
     assert brief.headline == "3 findings are linked to CISA KEV."
-    assert "3 findings are linked to CISA KEV." in PlainNarrator()._position(brief)
+    summary = PlainNarrator().executive_summary(brief)
+    assert summary.count("3 findings are linked to CISA KEV.") == 1
 
 
 async def test_the_kev_count_is_not_capped_by_the_ranked_risks(estate, now):
@@ -86,3 +89,36 @@ async def test_no_kev_finding_leaves_the_headline_to_severity(estate, now):
 
     assert brief.kev_count == 0
     assert brief.headline == "1 high-severity finding was identified."
+
+
+async def test_the_kev_count_is_stated_once_in_the_summary(estate, now):
+    await estate.scan("example.com", "run", at=now)
+    await estate.activity("run", RAN_VULNS)
+    await estate.vulns("run", [("log4shell", "critical")], at=now, kev=True)
+
+    brief = await _brief(estate, "run")
+    summary = PlainNarrator().executive_summary(brief)
+
+    assert summary.count("linked to CISA KEV") == 1
+
+
+async def test_findings_without_a_known_severity_are_counted(estate, now):
+    await estate.scan("example.com", "run", at=now)
+    await estate.activity("run", RAN_VULNS)
+    await estate.vulns("run", [("sqli", "high")], at=now)
+
+    brief = await _brief(estate, "run")
+    narrator = PlainNarrator()
+
+    unrated = narrator._position(replace(brief, severity={"unknown": 1}))
+    assert unrated.startswith("The scan recorded 1 finding of unknown severity.")
+    mixed = narrator._position(replace(brief, severity={"high": 2, "unknown": 1}))
+    assert mixed.startswith("The scan recorded 2 high and 1 unknown-severity findings.")
+
+
+async def test_a_scan_without_web_asset_coverage_does_not_report_zero(estate, now):
+    await estate.scan("example.com", "run", at=now)
+
+    brief = await _brief(estate, "run")
+
+    assert brief.headline == "Web assets were not assessed."

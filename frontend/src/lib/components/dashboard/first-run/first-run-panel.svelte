@@ -54,6 +54,7 @@
 	const canAdd = $derived(may(Feature.TARGETS));
 	const bounty = $derived(capabilitiesStore.mode === InstanceMode.BugBounty);
 	const summary = $derived(baselineSummary(overview));
+	const partial = $derived(interrupted && summary.hasFindings);
 	const scope = $derived(
 		overview.targets_total === 1
 			? (overview.targets[0]?.value ?? plural(overview.targets_total, 'target'))
@@ -218,9 +219,18 @@
 								href={ROUTES.scans}>View activity <ArrowRight class="i sm" /></Button
 							>{/if}
 					{:else}
+						{#if partial}
+							<Button
+								variant="default"
+								class="btn primary"
+								href={routes.rows(Dim.VULNERABILITIES, '')}
+								>Review findings <ArrowRight class="i sm" /></Button
+							>
+						{/if}
 						<Button
-							variant="default"
-							class="btn primary"
+							variant={partial ? 'link' : 'default'}
+							size={partial ? 'sm' : undefined}
+							class={partial ? 'link' : 'btn primary'}
 							href={run ? ROUTES.scan(run.id) : ROUTES.scans}
 							>View activity <ArrowRight class="i sm" /></Button
 						>
@@ -323,7 +333,11 @@
 									: stage[0].toUpperCase() + stage.slice(1)}</strong
 						>
 						<p>
-							{interrupted ? 'No baseline recorded.' : 'Results pending. Coverage unknown.'}
+							{partial
+								? plural(overview.risk.total, 'open finding') + ' · Partial coverage'
+								: interrupted
+									? 'No baseline recorded.'
+									: 'Results pending. Coverage unknown.'}
 						</p>
 					</div>
 				</div>

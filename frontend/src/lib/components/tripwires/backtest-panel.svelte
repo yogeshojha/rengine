@@ -105,7 +105,7 @@
 				{/each}
 			</div>
 		{:else}
-			<p class="text-xs text-muted-foreground">No scans finished in this period.</p>
+			<p class="text-xs text-muted-foreground">No eligible scans in this period.</p>
 		{/if}
 	{/if}
 </div>

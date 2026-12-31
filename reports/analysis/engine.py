@@ -10,6 +10,7 @@ from reports.analysis.brief import (
     Concentration,
     ReportBrief,
     RiskItem,
+    kev_sentence,
 )
 from reports.analysis.narratives import attack_paths
 from reports.analysis.scoring import effort_for, issue_risk, posture
@@ -272,14 +273,20 @@ def _identified(count: int, noun: str) -> str:
     return f"{count} {noun}s were identified."
 
 
+def _web_asset_headline(brief: ReportBrief) -> str:
+    if not any(
+        c["covered"] for c in brief.coverage if c["dimension"] == _DIM.WEB_ASSETS.value
+    ):
+        return "Web assets were not assessed."
+    catalogued = brief.counts.get(_DIM.WEB_ASSETS.value, 0)
+    noun = "web asset was" if catalogued == 1 else "web assets were"
+    return f"{catalogued:,} {noun} catalogued."
+
+
 def _headline(brief: ReportBrief) -> str:
     severity = brief.severity
     if brief.kev_count:
-        return (
-            "1 finding is linked to CISA KEV."
-            if brief.kev_count == 1
-            else f"{brief.kev_count:,} findings are linked to CISA KEV."
-        )
+        return kev_sentence(brief.kev_count)
     if severity.get(Severity.CRITICAL.value):
         return _identified(severity[Severity.CRITICAL.value], "critical finding")
     if severity.get(Severity.HIGH.value):
@@ -292,9 +299,7 @@ def _headline(brief: ReportBrief) -> str:
         c["dimension"] for c in brief.coverage if c["covered"]
     }:
         return NO_VULNERABILITY_FINDINGS
-    catalogued = brief.counts.get(_DIM.WEB_ASSETS.value, 0)
-    noun = "web asset was" if catalogued == 1 else "web assets were"
-    return f"{catalogued:,} {noun} catalogued."
+    return _web_asset_headline(brief)
 
 
 def build_brief(source: ReportSource) -> ReportBrief:

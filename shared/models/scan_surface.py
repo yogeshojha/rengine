@@ -83,6 +83,7 @@ class SurfaceSummary(BaseModel):
     roots: int = 0
     origins: int = 0
     covered: int = 0
+    tested: int = 0
     dropped: dict[str, int] = PydanticField(default_factory=dict)
     names: int = 0
     services: int = 0

@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from reports.analysis.brief import NO_VULNERABILITY_FINDINGS, ReportBrief
+from reports.analysis.brief import (
+    NO_VULNERABILITY_FINDINGS,
+    ReportBrief,
+    kev_sentence,
+)
 from reports.narrate.base import Narrator
 from shared.definitions.surface import SURFACE_NOUN, SurfaceDimension
 from shared.definitions.vulnerabilities import SEVERITY_LABELS
@@ -85,7 +89,16 @@ class PlainNarrator(Narrator):
             f"{severity[key]:,} {SEVERITY_LABELS[key].lower()}" for key in listed
         ]
         total = sum(severity[key] for key in listed)
-        lead = f"The scan recorded {_join(ordered)} finding{'s' if total != 1 else ''}."
+        unrated = sum(severity.values()) - total
+        if unrated and ordered:
+            ordered.append(f"{unrated:,} unknown-severity")
+        count = total + unrated
+        lead = (
+            f"The scan recorded {_join(ordered)} finding{'s' if count != 1 else ''}."
+            if ordered
+            else f"The scan recorded {_count(unrated, 'finding', 'findings')} "
+            "of unknown severity."
+        )
         posture = brief.posture
         detail = ""
         if posture.deductions:
@@ -96,11 +109,8 @@ class PlainNarrator(Narrator):
                 f"Largest deduction · {top['label']}, {_count(points, 'point')}."
             )
         kev = brief.kev_count
-        if kev:
-            detail += (
-                f" {_count(kev, 'finding', 'findings')} {'is' if kev == 1 else 'are'} "
-                "linked to CISA KEV."
-            )
+        if kev and kev_sentence(kev) != brief.headline:
+            detail += f" {kev_sentence(kev)}"
         return lead + detail
 
     def _paths(self, brief: ReportBrief) -> str:
