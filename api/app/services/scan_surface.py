@@ -6,8 +6,9 @@ import json
 from collections import Counter
 from uuid import UUID
 
-from sqlalchemy import Text, cast, func, select
+from sqlalchemy import Text, and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from shared.definitions.scan_surface import (
     TIER_LABELS,
@@ -32,10 +33,23 @@ _RAN = frozenset(
         CoverageStatus.FAILED.value,
     }
 )
+_TESTED = frozenset({CoverageStatus.COMPLETED.value, CoverageStatus.PARTIAL.value})
+_TESTED_CLASSES = frozenset(
+    {SurfaceClass.ROOT.value, SurfaceClass.SERVICE.value, SurfaceClass.NAME.value}
+)
 
 
 def _outcome(stamp) -> str:
     return str(stamp or "").split("@", 1)[0]
+
+
+def _tested(outcomes: dict) -> bool:
+    return any(_outcome(stamp) in _TESTED for stamp in outcomes.values())
+
+
+def _stamped(column, statuses: frozenset[str]):
+    text = cast(column, Text)
+    return or_(*(text.like(f'%"{status}@%') for status in sorted(statuses)))
 
 
 def _tally_tiers(
@@ -114,12 +128,40 @@ class ScanSurfaceService:
                 continue
             if class_ == SurfaceClass.ROOT.value:
                 summary.origins += n
+            if class_ in _TESTED_CLASSES and _tested(dict(done or {})):
+                summary.tested += n
             _tally_tiers(tiers, planned or [], dict(done or {}), n)
+        summary.tested += await self._covered_tested(scope)
         summary.dropped = dict(dropped)
         summary.tiers = [tiers[t] for t in TIER_ORDER if t in tiers]
         ranked = sorted(unmapped.items(), key=lambda item: (-item[1], item[0]))
         summary.unmapped_tech = [name for name, _ in ranked[:_MAX_UNMAPPED]]
         return summary
+
+    async def _covered_tested(self, scope: QueryScope) -> int:
+        """Web assets covered by an origin a tier tested."""
+        origin = aliased(ScanSurfaceItem)
+        return int(
+            await self.session.scalar(
+                select(func.count())
+                .select_from(ScanSurfaceItem)
+                .join(
+                    origin,
+                    and_(
+                        origin.scan_id == ScanSurfaceItem.scan_id,
+                        origin.http_asset_id == ScanSurfaceItem.representative_id,
+                        origin.class_ == SurfaceClass.ROOT.value,
+                        origin.drop_reason.is_(None),
+                    ),
+                )
+                .where(
+                    scope.match(ScanSurfaceItem.scan_id),
+                    ScanSurfaceItem.drop_reason == DropReason.COVERED_BY_ORIGIN.value,
+                    _stamped(origin.tiers_done, _TESTED),
+                )
+            )
+            or 0
+        )
 
     async def for_asset(self, scan_id: UUID, asset_id: UUID) -> AssetSurface | None:
         item = (

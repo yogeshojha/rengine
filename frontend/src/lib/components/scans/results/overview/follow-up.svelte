@@ -245,9 +245,7 @@
 				{#each [['Hosts scanned', vulns.scanned_hosts], ['Targets dropped', vulns.targets_dropped], [batchLabel, vulns.templates_run], ['Templates not loaded', shortfall], ['Requests', vulns.requests_sent]] as [name, value] (name)}
 					<div class="flex justify-between gap-4 border-b py-3 text-sm">
 						{#if name === batchLabel}
-							<Hint
-								text="Highest template count in one batch, based on loaded templates or the selected count when unavailable."
-							>
+							<Hint text="Maximum number of templates loaded in a single batch.">
 								{#snippet child(props)}
 									<button
 										{...props}

@@ -3,11 +3,12 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.services.scan import ScanService
 from app.services.vulnerability import VulnerabilityService
 from shared.models.scan import Scan
+from shared.models.scan_surface import ScanSurfaceItem
 from shared.models.vulnerability import VulnerabilityCoverage, VulnerabilityTriage
 from shared.services.orchestrator.aggregate import DERIVED_COUNTS
 
@@ -116,7 +117,7 @@ async def test_overview_template_counts(estate, now, selected, loaded, expected)
     assert out.templates_run == expected
     assert out.headline == "No findings"
     assert out.headline_tone == "success"
-    assert ("checks ran" in out.headline_detail) is bool(expected)
+    assert ("Max templates per batch" in out.headline_detail) is bool(expected)
 
 
 def _batch(estate, sid, status, **fields):
@@ -192,8 +193,38 @@ async def test_a_completed_scan_with_no_findings_reports_its_coverage(estate, no
 
     out = await VulnerabilityService(estate.session).overview(sid)
     assert out.headline == "No findings"
-    assert out.headline_detail == "40 checks ran against 6 targets."
+    assert out.headline_detail == "Max templates per batch · 40 · 6 targets tested"
     assert out.headline_tone == "success"
+
+
+async def test_scanned_hosts_counts_the_hosts_a_batch_tested(estate, now):
+    sid = await estate.scan("example.com", "run", at=now)
+    estate.session.add_all(
+        [
+            _batch(estate, sid, "partial", hosts_total=3, hosts_scanned=2),
+            _batch(estate, sid, "failed", hosts_total=3, hosts_scanned=0),
+            _batch(estate, sid, "failed", hosts_total=3),
+        ]
+    )
+    await estate.session.flush()
+
+    out = await VulnerabilityService(estate.session).overview(sid)
+    assert out.scanned_hosts == 2
+
+
+async def test_scanned_hosts_leaves_out_planned_hosts_no_tier_tested(estate, now):
+    sid = await estate.scan("example.com", "run", at=now)
+    estate.session.add(_batch(estate, sid, "partial", hosts_total=2))
+    await estate.surface("run", ["a.example.com", "b.example.com"])
+    await estate.session.execute(
+        update(ScanSurfaceItem)
+        .where(ScanSurfaceItem.scan_id == sid, ScanSurfaceItem.host == "b.example.com")
+        .values(tiers_done={"universal": "failed@2026-12-30T00:00:00+00:00"})
+    )
+    await estate.session.flush()
+
+    out = await VulnerabilityService(estate.session).overview(sid)
+    assert out.scanned_hosts == 1
 
 
 async def test_a_run_that_never_scanned_is_not_covered(estate, now):
