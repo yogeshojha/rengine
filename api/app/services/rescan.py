@@ -43,6 +43,7 @@ from shared.models.scan import (
 from shared.models.target import Target
 from shared.models.vuln_template import VulnTemplate
 from shared.services import target_seeds
+from shared.services.credential_access import run_carried_credentials
 from shared.services.focused import focused_overrides
 from shared.services.recheck import seed_keys
 from shared.utils.validation import validate_ip
@@ -130,7 +131,8 @@ class RescanService:
                     ),
                     project_id,
                     created_by,
-                    reused_context=context_id == parent.context_id,
+                    reused_context=context_id == parent.context_id
+                    and run_carried_credentials(parent),
                 )
             )
         counts, (noun, noun_plural) = _counted(resolved.groups, kind)

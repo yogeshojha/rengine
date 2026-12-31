@@ -289,6 +289,11 @@ def _build_focused_run(session: Session, scan: Scan, template_id: str, seed_url:
     from shared.models.scan_context import ScanContext  # noqa: PLC0415
     from shared.models.scan_engine import ScanEngine  # noqa: PLC0415
     from shared.models.target import Target  # noqa: PLC0415
+    from shared.services.credential_access import (  # noqa: PLC0415
+        launch_refusal,
+        run_carried_credentials,
+        superuser_of_sync,
+    )
     from shared.services.focused import focused_overrides  # noqa: PLC0415
     from shared.services.launch_plan import AdHocEngine  # noqa: PLC0415
     from shared.services.proxy_resolve import scan_proxy_url  # noqa: PLC0415
@@ -304,6 +309,13 @@ def _build_focused_run(session: Session, scan: Scan, template_id: str, seed_url:
     context = session.get(ScanContext, scan.context_id) if scan.context_id else None
     if context is not None and context.project_id != target.project_id:
         context = None
+    if not run_carried_credentials(scan) and launch_refusal(
+        engine=None,
+        context=context,
+        user_id=scan.created_by,
+        superuser=superuser_of_sync(session, scan.created_by),
+    ):
+        return None
     overrides = focused_overrides(FOLLOW_UP_STAGES)
     overrides[VULNERABILITY_STAGE] = {
         **(overrides.get(VULNERABILITY_STAGE) or {}),
