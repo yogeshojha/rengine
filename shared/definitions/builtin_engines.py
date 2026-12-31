@@ -97,14 +97,14 @@ BUILTIN_ENGINES: tuple[BuiltinEngine, ...] = (
     BuiltinEngine(
         "subdomain_discovery",
         "Subdomain Discovery",
-        "Passive sources, bruteforce and permutations, with a screenshot of each web asset.",
+        "Subdomain discovery with zone transfer, bruteforce and permutations, and screenshots of web assets.",
         Intensity.NORMAL.value,
         _subdomain_stages,
     ),
     BuiltinEngine(
         "vulnerability_scan",
         "Vulnerability Scan",
-        "Port scan and Nuclei on web assets and network services.",
+        "Port scan and Nuclei vulnerability scanning of web assets and network services.",
         Intensity.NORMAL.value,
         _vulnerability_stages,
     ),
