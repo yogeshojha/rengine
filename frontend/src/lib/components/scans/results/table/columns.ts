@@ -125,9 +125,13 @@ export function selectAllState(checked: number, total: number): boolean | 'indet
 	return checked > 0 ? 'indeterminate' : false;
 }
 
+/** Opaque equivalents of the rowTone tints over the card. */
 export function pinTone(active: boolean, focused: boolean): string {
-	if (active) return 'bg-primary/5 group-hover:bg-primary/10';
-	return focused ? 'bg-muted/40' : 'group-hover:bg-muted/30';
+	if (active)
+		return 'bg-[color-mix(in_srgb,var(--primary)_5%,var(--card))] group-hover:bg-[color-mix(in_srgb,var(--primary)_10%,var(--card))]';
+	return focused
+		? 'bg-[color-mix(in_srgb,var(--muted)_40%,var(--card))]'
+		: 'group-hover:bg-[color-mix(in_srgb,var(--muted)_30%,var(--card))]';
 }
 
 const CONTROL =
