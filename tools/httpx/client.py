@@ -5,6 +5,7 @@ from collections.abc import Iterator
 
 from shared.definitions.constants import HTTPX_RESPONSE_CAP
 from shared.utils.validation import UNSCANNABLE_NETWORKS
+from tools.httpx.egress import BrowserEgress
 from tools.runner import CLIToolRunner, StreamOutcome, ToolNotFoundError
 from tools.runner.models import CommandRecorder
 
@@ -37,6 +38,7 @@ HTTPX_ALIASES: dict[str, str] = {
     "-ss": "-screenshot",
     "-esb": "-exclude-screenshot-bytes",
     "-srd": "-store-response-dir",
+    "-ho": "-headless-options",
 }
 HEADER_FLAG = "-header"
 
@@ -107,7 +109,9 @@ class HttpxClient:
         probe_scheme: str | None = None,
         recorder: CommandRecorder | None = None,
         extra_args: list[str] | None = None,
+        confine_browser: bool = False,
     ) -> None:
+        self.confine_browser = confine_browser
         self.rate_limit = rate_limit
         self.threads = threads
         self.timeout = timeout
@@ -200,8 +204,19 @@ class HttpxClient:
         if not targets:
             yield StreamOutcome(records=iter(()), return_code=0)
             return
-        with self._runner.stream_json(
-            args=self._capture_args(),
+        with contextlib.ExitStack() as stack:
+            args = self._capture_args()
+            if self.confine_browser:
+                egress = stack.enter_context(
+                    BrowserEgress(self.proxy_url, max(self.timeout, 20))
+                )
+                args += egress.browser_args()
+            stream = stack.enter_context(self._capture_stream(args, targets))
+            yield stream
+
+    def _capture_stream(self, args: list[str], targets: list[str]):
+        return self._runner.stream_json(
+            args=args,
             input_data=self._scoped(targets),
             input_flag="-l",
             json_flag="-json",
@@ -212,5 +227,4 @@ class HttpxClient:
             recorder=self.recorder,
             tool=HTTPX_BINARY,
             extra_args=self.extra_args,
-        ) as stream:
-            yield stream
+        )
